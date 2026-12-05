@@ -20,6 +20,7 @@ import {
   coachSessionForGeneralConversation,
   coachSessionView,
   createGeneralCoachSession,
+  l2GeneralConversation,
   loadCoachSessionView,
   requireOwnedGeneralConversation,
   requireOwnedCoachSession,
@@ -482,7 +483,6 @@ const harnessActivityValidator = v.object({
 
 type HarnessActivity = Infer<typeof harnessActivityValidator>;
 
-/** L2 inside a run: up to three open activities it can offer. */
 export const l2ListOpenActivities = internalQuery({
   args: { actor: l2ActorValidator },
   returns: v.array(harnessActivityValidator),
@@ -525,10 +525,10 @@ async function readHarnessTurnEffect(
 }
 
 export const getHarnessTurnEffect = internalQuery({
-  args: harnessTurnArgs,
+  args: { actor: l2ActorValidator, ...harnessTurnArgs },
   returns: v.union(harnessTurnEffectValidator, v.null()),
-  handler: async (ctx, args): Promise<HarnessTurnEffect | null> => {
-    await requireOwnedGeneralConversation(ctx, args.generalConversationId);
+  handler: async (ctx, { actor, ...args }): Promise<HarnessTurnEffect | null> => {
+    await l2GeneralConversation(ctx, actor, args.generalConversationId);
     return readHarnessTurnEffect(ctx, args);
   },
 });
@@ -550,10 +550,10 @@ async function persistHarnessTurnEffect(
 }
 
 export const stageHarnessOffer = internalMutation({
-  args: { ...harnessTurnArgs, expectedTurnCount: v.number(), card: chatMessageCardV2Validator },
+  args: { actor: l2ActorValidator, ...harnessTurnArgs, expectedTurnCount: v.number(), card: chatMessageCardV2Validator },
   returns: harnessTurnEffectValidator,
-  handler: async (ctx, args): Promise<HarnessTurnEffect> => {
-    const { generalConversation } = await requireOwnedGeneralConversation(ctx, args.generalConversationId);
+  handler: async (ctx, { actor, ...args }): Promise<HarnessTurnEffect> => {
+    const generalConversation = await l2GeneralConversation(ctx, actor, args.generalConversationId);
     const previous = await readHarnessTurnEffect(ctx, args);
     if (previous) return previous;
     if (generalConversation.turnCount !== args.expectedTurnCount) throw new ConvexError("COACH_TURN_CONFLICT");

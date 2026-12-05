@@ -72,10 +72,14 @@ type HarnessContext = {
   onOffer: (card: ChatMessageCardV2) => void;
 };
 
-export async function recoverHarnessTurn(ctx: Pick<ActionCtx, "runQuery">, turn: TurnArgs) {
+export function l2TurnActor(learningProfileId: Id<"learningProfiles">, turn: Pick<TurnArgs, "generalConversationId" | "clientTurnId">): L2Actor {
+  return { kind: "l2", learningProfileId, runId: `turn:${turn.generalConversationId}:${turn.clientTurnId}` };
+}
+
+export async function recoverHarnessTurn(ctx: Pick<ActionCtx, "runQuery">, actor: L2Actor, turn: TurnArgs) {
   const { generalConversationId, clientTurnId, requestFingerprint } = turn;
   return ctx.runQuery(internal.domains.coaching.interface.getHarnessTurnEffect, {
-    generalConversationId, clientTurnId, requestFingerprint,
+    actor, generalConversationId, clientTurnId, requestFingerprint,
   });
 }
 
@@ -143,7 +147,7 @@ function assentTarget(history: Doc<"chatMessages">[], learnerMessage: string) {
 export function buildHarnessTools(context: HarnessContext): ConversationTool[] {
   const { ctx, turn, learningProfile } = context;
   const learningProfileId = learningProfile._id;
-  const actor: L2Actor = { kind: "l2", learningProfileId, runId: `turn:${turn.generalConversationId}:${turn.clientTurnId}` };
+  const actor = l2TurnActor(learningProfileId, turn);
   const candidates = new Map<string, Candidate>();
   const register = (candidate: Candidate) => {
     const key = `candidate-${candidates.size + 1}`;
@@ -264,7 +268,7 @@ export function buildHarnessTools(context: HarnessContext): ConversationTool[] {
             break;
           }
         }
-        const stored = await ctx.runMutation(internal.domains.coaching.interface.stageHarnessOffer, { ...turn, card });
+        const stored = await ctx.runMutation(internal.domains.coaching.interface.stageHarnessOffer, { actor, ...turn, card });
         if (stored.kind !== "offer") return { error: "This turn already has a card action" };
         context.onOffer(stored.card);
         return { offered: stored.card.template, title: stored.card.title };

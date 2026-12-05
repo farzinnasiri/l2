@@ -859,7 +859,6 @@ export const coachSurfaceRefValidator = v.union(
   }),
   v.object({
     kind: v.literal("home"),
-    // Installed apps still send their device clock; the server ignores it.
     localDate: v.optional(v.string()),
     timeZone: v.optional(v.string()),
     now: v.optional(v.number()),

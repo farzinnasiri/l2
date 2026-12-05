@@ -34,7 +34,7 @@ import type { CoachSurfaceContext } from "./presence/model";
 import { verifiedReadingLabSelection } from "../reading/lab_session";
 import { retrieveConversationRecall } from "./recall/retrieval";
 import { FEATURES } from "../../platform/features";
-import { buildHarnessTools, harnessCardPrompt, recoverHarnessTurn } from "./harness_tools";
+import { buildHarnessTools, harnessCardPrompt, l2TurnActor, recoverHarnessTurn } from "./harness_tools";
 import { readPackSnapshot } from "./cards";
 import { authoredOutcomeByKey } from "../learning_plan/challenges/packs";
 import { buildActiveFocusPrompt } from "./prompts/general-conversation.prompt";
@@ -81,8 +81,6 @@ const sendTurn = action({
       context: v.string(),
     })),
     surface: v.optional(coachSurfaceRefValidator),
-    // Asks for Home planning context. Installed apps still send their device
-    // date and time zone inside it; the server uses the learner day instead.
     homeContext: v.optional(v.object({ localDate: v.optional(v.string()), timeZone: v.optional(v.string()) })),
   },
   handler: async (ctx, args): Promise<CoachTurnResult> => {
@@ -387,7 +385,7 @@ const sendTurn = action({
         expectedTurnCount: args.expectedTurnCount,
         requestFingerprint: createHash("sha256").update(JSON.stringify([args.expectedTurnCount, content, imageIds, args.quickAction])).digest("hex"),
       };
-      const recovered = harnessEnabled ? await recoverHarnessTurn(ctx, harnessTurn) : null;
+      const recovered = harnessEnabled ? await recoverHarnessTurn(ctx, l2TurnActor(learningProfile._id, harnessTurn), harnessTurn) : null;
       let stagedCard: ChatMessageCardV2 | undefined = recovered?.kind === "offer" ? recovered.card : undefined;
 
       let retrievedPack: PhrasePack | undefined;

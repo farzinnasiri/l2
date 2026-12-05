@@ -88,7 +88,6 @@ export async function materializeCoachEntitlement(ctx: MutationCtx, userId: Id<"
     cacheUpdatedAt: now,
     updatedAt: now,
   };
-  // Queries cache until their data changes, so rewrite the entitlement when a grant runs out.
   for (const expiresAt of new Set([accessGrantExpiresAt, allAccessGrantExpiresAt])) {
     if (expiresAt !== undefined && expiresAt > now) {
       await ctx.scheduler.runAt(expiresAt, internal.domains.coach_access.policies_interface.expireGrants, { userId });

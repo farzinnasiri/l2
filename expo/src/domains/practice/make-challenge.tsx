@@ -99,7 +99,6 @@ export function MakeChallenge({ learningProfileId, language, lockedIn }: {
   }
 
   if (draft) {
-    // A preview on the device clock; the server sets the real end date when it starts.
     const endsOn = lockInEndsOn(localDateContext().localDate, draft.days);
     const steps = [...draft.steps].sort((left, right) => left.order - right.order);
     return <Card variant="elevated" style={styles.card}>

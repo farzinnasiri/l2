@@ -48,7 +48,6 @@ function decisions(input: { unrestricted: boolean; remaining: number; policy: Co
 }
 
 const getStatus = query({
-  // Installed apps still send presentationNow; the server ignores it.
   args: { learningProfileId: v.id("learningProfiles"), presentationNow: v.optional(v.number()) },
   returns: v.object({
     state: v.literal("available"),

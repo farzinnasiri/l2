@@ -59,7 +59,6 @@ export function openActivity(router: ReturnType<typeof useRouter>, activity: Act
 
 
 /** Today's plan is prepared the first time anything shows it: Home's Up next or the Plan tab. */
-/** `localDate` is the learner day the plan was read for; undefined while loading. */
 export function useEnsureToday(learningProfileId: Id<'learningProfiles'>, plan: LearningOverview['plan'], localDate: string | undefined) {
   const ensureToday = useMutation(planApi.ensureToday);
   const [attempt, setAttempt] = useState(0);

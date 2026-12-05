@@ -115,7 +115,6 @@ const refreshEntitlements = internalMutation({
   },
 });
 
-/** A grant ran out: recompute the entitlement so subscribed queries see standard access. */
 const expireGrants = internalMutation({
   args: { userId: v.id("users") },
   returns: v.null(),

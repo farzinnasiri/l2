@@ -91,7 +91,6 @@ function ChallengeCard({ challenge, lockedIn, learningProfileId, style, onDone }
   const [error, setError] = useState('');
   const pending = useRef(false);
   const active = challenge.status === 'active';
-  // A preview on the device clock; the server sets the real end date when it starts.
   const endsOn = lockInEndsOn(localDateContext().localDate, challenge.days);
 
   async function lockIn() {

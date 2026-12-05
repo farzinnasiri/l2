@@ -154,7 +154,6 @@ async function view(
   };
 }
 
-/** The Challenges this profile can lock in to, with their current attempt. */
 async function challengeSummaries(ctx: QueryCtx, learningProfile: Doc<"learningProfiles">) {
   return await Promise.all((await lockInChallenges(ctx, learningProfile)).map(async (challenge) => {
     const enrollment = await challengeEnrollment(ctx, learningProfile._id, challenge.challengeKey);
@@ -180,7 +179,6 @@ async function challengeSummaries(ctx: QueryCtx, learningProfile: Doc<"learningP
   }));
 }
 
-/** A Challenge this profile can see, authored or made with L2, without its authoring fields. */
 async function visibleChallenge(ctx: QueryCtx, learningProfile: Doc<"learningProfiles">, challengeKey: string) {
   const challenge = await latestChallenge(ctx, learningProfile, challengeKey);
   if (!challenge) return null;
@@ -196,7 +194,6 @@ export const listChallenges = query({
   ),
 });
 
-/** L2 inside a run: the Challenges it can offer in chat. */
 export const l2ListChallenges = internalQuery({
   args: { actor: l2ActorValidator },
   returns: v.array(challengeSummary),
@@ -205,7 +202,6 @@ export const l2ListChallenges = internalQuery({
   ),
 });
 
-/** L2 inside a run: one Challenge, to put on a chat card. */
 export const l2GetChallenge = internalQuery({
   args: { actor: l2ActorValidator, challengeKey: v.string() },
   returns: v.union(customChallengeValidator, v.null()),
@@ -321,7 +317,6 @@ export const keepGoingToday = mutation({
   handler: async (ctx, args) => {
     const { userId, learningProfile } = await requireCompletedLearningProfile(ctx, args.learningProfileId);
     const { localDate, timeZone } = await advanceLearnerDay(ctx, learningProfile);
-    // Tapped on yesterday's view just after midnight: today's plan brings today's block.
     if (!await planForDate(ctx, learningProfile._id, localDate)) {
       await ensureLearningPlan(ctx, { userId, learningProfile, localDate, timeZone });
       return null;

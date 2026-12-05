@@ -2,6 +2,7 @@ import { ConvexError } from "convex/values";
 import type { Doc, Id } from "../../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../../_generated/server";
 import { requireUserId } from "../identity/interface";
+import type { L2Actor } from "../learning_profile/actor";
 
 type ReadCtx = QueryCtx | MutationCtx;
 
@@ -21,6 +22,14 @@ export async function requireOwnedGeneralConversation(
     throw new ConvexError("Coach session not found");
   }
   return { userId, learningProfile, generalConversation };
+}
+
+export async function l2GeneralConversation(ctx: ReadCtx, actor: L2Actor, generalConversationId: Id<"chatSessions">) {
+  const generalConversation = await ctx.db.get(generalConversationId);
+  if (!generalConversation || generalConversation.learningProfileId !== actor.learningProfileId) {
+    throw new ConvexError("Coach session not found");
+  }
+  return generalConversation;
 }
 
 export async function requireOwnedCoachSession(

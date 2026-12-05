@@ -74,7 +74,6 @@ export const applyCardActionArgs = {
   action: v.union(v.literal("primary"), v.literal("save_selection"), v.literal("dismiss")),
   itemKeys: v.optional(v.array(v.string())),
   submissionId: v.string(),
-  /** Installed apps still send their device time zone; the server uses the learner day. */
   timeZone: v.optional(v.string()),
 };
 

@@ -39,7 +39,6 @@ const reviewSchema = z.object({
 });
 
 export const startExamination = action({
-  // Installed apps still send their device time zone; the exam uses the learner's.
   args: { timeZone: v.optional(v.string()) },
   handler: async (ctx): Promise<Id<"examinations">> => {
     const profile = await requireAiAccess(ctx, "examination_start", 30);

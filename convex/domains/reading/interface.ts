@@ -89,7 +89,6 @@ const unreadCount = query({
 });
 
 const navigationStatus = query({
-  // Installed apps still send localDate; the server uses the learner day.
   args: { learningProfileId: v.id("learningProfiles"), localDate: v.optional(v.string()) },
   handler: async (ctx, args) => {
     const { learningProfile } = await requireOwnedLearningProfile(ctx, args.learningProfileId);

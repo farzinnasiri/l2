@@ -9,7 +9,7 @@ import { authoredChallengeByKey } from "../learning_plan/challenges/packs";
 import type { ChatMessageCardV2, PhrasePack } from "../vocabulary/phrase_pack";
 import type { AuthoredChallenge } from "../learning_plan/challenges/model";
 import { buildChallengeCard, buildPhrasePackCard, buildSessionLaunchCard } from "./cards";
-import { buildHarnessTools, recoverHarnessTurn } from "./harness_tools";
+import { buildHarnessTools, l2TurnActor, recoverHarnessTurn } from "./harness_tools";
 import { generateCoachReply } from "./reply";
 
 const modules = import.meta.glob("/convex/**/*.*s");
@@ -180,13 +180,13 @@ test("inspect has no durable effect and the single offer survives retry before t
   expect(inspected).toMatchObject({ candidates: expect.arrayContaining([expect.objectContaining({ challengeKey: challenge.challengeKey })]) });
   await inspect.execute({ view: "plan" });
   expect(await inspect.execute({ view: "focus" })).toEqual({ error: "Inspection limit reached" });
-  expect(await recoverHarnessTurn(ctx, turn)).toBeNull();
+  expect(await recoverHarnessTurn(ctx, l2TurnActor(learningProfileId, turn), turn)).toBeNull();
   expect(onOffer).not.toHaveBeenCalled();
   expect(await apply.execute({ cardMessageId: "invented", choice: "primary" })).toHaveProperty("error");
   expect(await offer.execute({ kind: "challenge", key: challenge.challengeKey })).toMatchObject({ offered: "challenge_card" });
   expect(await offer.execute({ kind: "activity", candidate: "practice" })).toHaveProperty("error");
   expect(onOffer).toHaveBeenCalledTimes(1);
-  const recovered = await recoverHarnessTurn(ctx, turn);
+  const recovered = await recoverHarnessTurn(ctx, l2TurnActor(learningProfileId, turn), turn);
   expect(recovered).toMatchObject({ kind: "offer", card: { phase: "offered" } });
   expect(await makeTools(recovered)[1].execute({ kind: "challenge", key: challenge.challengeKey })).toHaveProperty("error");
   if (recovered?.kind !== "offer") throw new Error("Expected a recovered offer");
@@ -219,7 +219,7 @@ test("conversational apply rejects uncertain or ambiguous assent and recovers an
   expect(result).toMatchObject({ status: "applied" });
   expect(await offer.execute({ kind: "activity", candidate: "practice" })).toHaveProperty("error");
   expect(await learner.query(internal.domains.coaching.interface.getHarnessTurnEffect, {
-    generalConversationId, clientTurnId: turn.clientTurnId, requestFingerprint: turn.requestFingerprint,
+    actor: l2TurnActor(learningProfileId, turn), generalConversationId, clientTurnId: turn.clientTurnId, requestFingerprint: turn.requestFingerprint,
   })).toEqual({ kind: "apply", result });
 });
 
@@ -270,7 +270,7 @@ test("OpenRouter inspect then parallel respond and offer stages one Challenge ma
     expect(fetch).toHaveBeenCalledTimes(2);
     expect(draftChallenge).toHaveBeenCalledWith({ goal: "A job interview in Italian", days: 5, depth: "full" });
     expect(onOffer).toHaveBeenCalledTimes(1);
-    expect(await recoverHarnessTurn(ctx, turn)).toMatchObject({ kind: "offer", card: { template: "challenge_card", phase: "offered" } });
+    expect(await recoverHarnessTurn(ctx, l2TurnActor(learningProfileId, turn), turn)).toMatchObject({ kind: "offer", card: { template: "challenge_card", phase: "offered" } });
     expect(await t.run((db) => db.db.query("challengeEnrollments").collect())).toEqual([]);
     const body = JSON.parse(String(fetch.mock.calls[0][1]?.body));
     const system = body.messages.filter((message: { role: string }) => message.role === "system")

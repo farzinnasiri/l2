@@ -10,10 +10,6 @@ import { advanceLearnerDay } from "./domains/learning_profile/clock";
 export const migrations = new Migrations(components.migrations, { schema });
 export const run = migrations.runner();
 
-/**
- * Gives every profile a time zone and a stored learner day. A profile without
- * a zone takes the one its latest Learning Plan was made in, else UTC.
- */
 export const backfillLearnerClock = migrations.define({
   table: "learningProfiles",
   migrateOne: async (ctx, profile) => {
