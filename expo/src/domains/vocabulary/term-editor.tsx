@@ -5,7 +5,7 @@ import { ArrowLeft, MessageCircle, Star, Trash2, Wand2 } from "lucide-react-nati
 import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
 import { api } from "@backend/_generated/api";
 import type { Doc, Id } from "@backend/_generated/dataModel";
-import { FEATURES } from "@shared//features";
+import { FEATURES } from "@shared/features";
 import type { Meaning } from "@shared/vocabulary/model";
 import { Sheet } from "@/components/sheet";
 import { Button, Card, Field, Label, useColors } from "@/components/ui";

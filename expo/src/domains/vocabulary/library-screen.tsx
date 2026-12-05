@@ -6,7 +6,7 @@ import { Redirect, useIsFocused, useLocalSearchParams, useRouter } from "expo-ro
 import { useConvexAuth, useMutation, usePaginatedQuery, useQuery } from "convex/react";
 import { api } from "@backend/_generated/api";
 import type { Doc, Id } from "@backend/_generated/dataModel";
-import { FEATURES } from "@shared//features";
+import { FEATURES } from "@shared/features";
 import { resolveAdaptivePhrase, type AdaptiveCopyId } from "@/domains/learning-profile/adaptive-copy";
 import type { OmnipresentCoachPrompt } from "@backend/domains/coaching/presence/model";
 import { captureEverydayJourneyInteraction } from "@/domains/vocabulary/everyday-journey-observability";

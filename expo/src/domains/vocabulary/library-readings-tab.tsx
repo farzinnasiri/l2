@@ -5,7 +5,7 @@ import { BookOpen, Bookmark, ChevronRight } from 'lucide-react-native';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { api } from '@backend/_generated/api';
 import type { Id } from '@backend/_generated/dataModel';
-import { FEATURES } from '@shared//features';
+import { FEATURES } from '@shared/features';
 import { Button, Label, useColors } from '@/components/ui';
 import { ReadingImport } from '@/domains/reading/reading-import';
 

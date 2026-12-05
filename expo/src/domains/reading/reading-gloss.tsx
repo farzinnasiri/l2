@@ -6,7 +6,7 @@ import { api } from "@backend/_generated/api";
 import type { Id } from "@backend/_generated/dataModel";
 import type { LanguageCode } from "@shared/learning-profile/languages";
 import type { ContextAwareMeaning } from "@backend/domains/reading/model";
-import { FEATURES } from "@shared//features";
+import { FEATURES } from "@shared/features";
 import { Button, Card, Label, useColors } from "@/components/ui";
 import { Sheet, type SheetAnchor } from "@/components/sheet";
 import { PronunciationButton } from "@/domains/vocabulary/pronunciation-button";

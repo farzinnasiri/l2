@@ -3,7 +3,7 @@ import { Platform, StyleSheet, TextInput, View, useWindowDimensions } from "reac
 import Animated, { FadeIn, ReduceMotion, useReducedMotion } from "react-native-reanimated";
 import { ArrowLeft, ArrowRight, Check, Eye, MoveHorizontal, RotateCcw } from "lucide-react-native";
 import type { Id } from "@backend/_generated/dataModel";
-import { FEATURES } from "@shared//features";
+import { FEATURES } from "@shared/features";
 import { L2_SURFACE_LIMITS, type OmnipresentCoachPrompt } from "@backend/domains/coaching/presence/model";
 import { matchPracticeAnswer, type AnswerMatch } from "@/domains/practice/answer-matching";
 import type { PracticeTask, PracticeTaskEvidence } from "@shared/practice/logic";

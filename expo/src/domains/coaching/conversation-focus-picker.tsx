@@ -8,7 +8,7 @@ import { Sheet } from '@/components/sheet';
 import { Button, Field, Label, useColors } from '@/components/ui';
 import type { ConversationFocusPreview, ConversationFocusRequest } from '@backend/domains/coaching/model_focus';
 import { CONVERSATION_FOCUS_LIMITS } from '@shared/coaching/policy';
-import { FEATURES } from '@shared//features';
+import { FEATURES } from '@shared/features';
 import { TermEditor } from '@/domains/vocabulary/term-editor';
 
 const pageSize = 10;

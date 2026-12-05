@@ -10,7 +10,7 @@ import { Button, Card, Label, Waiting, useColors } from '@/components/ui';
 import { useInteractionSound } from '@/platform/audio/interaction-sound';
 import { useL2 } from '@/shell/l2-provider';
 import { uiLayout } from '@/theme/layout';
-import { FEATURES } from '@shared//features';
+import { FEATURES } from '@shared/features';
 import type { GuidedLearningAssistance } from '@shared/guided-learning/topic';
 import { LANGUAGES } from '@shared/learning-profile/languages';
 import { CoachComposer, type ComposerHandle, type ComposerTemplate } from './coach-composer';

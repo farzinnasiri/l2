@@ -18,7 +18,7 @@ import type { FunctionReturnType } from 'convex/server';
 import type { ReactNode } from 'react';
 import type { TurnInput } from './use-coach-conversation';
 import type { Id } from '@backend/_generated/dataModel';
-import { FEATURES } from '@shared//features';
+import { FEATURES } from '@shared/features';
 import { invitationEvent, ProactiveInvitationCard, useCoachHomeInvitation } from './proactive-invitation';
 import { activityIcons, nextPlannedActivity, openActivity, useEnsureToday } from '@/domains/learning-plan/today-activities';
 import { Sheet } from '@/components/sheet';

@@ -14,7 +14,7 @@ import type { FunctionArgs, FunctionReturnType } from 'convex/server';
 import { Button, IconButton, Label, Waiting, useColors } from '@/components/ui';
 import { useL2 } from '@/shell/l2-provider';
 import { LANGUAGES } from '@shared/learning-profile/languages';
-import { FEATURES } from '@shared//features';
+import { FEATURES } from '@shared/features';
 import { FOCUS_QUICK_ACTION_MESSAGES, GENERAL_CONVERSATION_QUICK_ACTIONS, GENERAL_CONVERSATION_QUICK_ACTION_MESSAGES, READING_QUICK_ACTIONS } from '@/domains/coaching/quick-actions';
 import { Sheet, type SheetAnchor } from '@/components/sheet';
 import { useInteractionSound } from '@/platform/audio/interaction-sound';

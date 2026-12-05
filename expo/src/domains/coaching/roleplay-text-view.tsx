@@ -5,7 +5,7 @@ import { ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-n
 import { api } from '@backend/_generated/api';
 import type { Doc } from '@backend/_generated/dataModel';
 import { Button, IconButton, Label, useColors } from '@/components/ui';
-import { FEATURES } from '@shared//features';
+import { FEATURES } from '@shared/features';
 import { useRoleplayAudio } from './roleplay-call-view';
 import { useStructuredOperation } from './structured-session-state';
 import { RoleplayComposer, RoleplayGoals, StructuredError, roleplayContact, roleplayRepair, styles, type RoleplayChannelProps } from './structured-ui';

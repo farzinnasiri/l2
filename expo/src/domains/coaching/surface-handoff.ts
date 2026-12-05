@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import type { Id } from '@backend/_generated/dataModel';
-import { FEATURES } from '@shared//features';
+import { FEATURES } from '@shared/features';
 import type { OpenL2CoachRequest } from '@backend/domains/coaching/presence/model';
 
 export type SurfaceRequest = Omit<OpenL2CoachRequest, 'surface'> & {

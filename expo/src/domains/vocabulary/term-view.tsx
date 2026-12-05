@@ -5,7 +5,7 @@ import { useRef, useState } from "react";
 import { Platform, ScrollView, StyleSheet, Text, View } from "react-native";
 import { api } from "@backend/_generated/api";
 import type { Doc, Id } from "@backend/_generated/dataModel";
-import { FEATURES } from "@shared//features";
+import { FEATURES } from "@shared/features";
 import { ActionMenu } from "@/components/action-menu";
 import { Button, Card, HeaderButton, Label, useColors } from "@/components/ui";
 import { openCoachSurface } from "@/domains/coaching/surface-handoff";

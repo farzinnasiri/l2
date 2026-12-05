@@ -1,4 +1,4 @@
-import { FEATURES } from "@shared//features";
+import { FEATURES } from "@shared/features";
 
 export const PROFILE_EDIT_SECTIONS = [
     "name",

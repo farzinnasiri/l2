@@ -22,7 +22,7 @@ import { ReadingText } from '@/domains/reading/reading-text';
 import { paragraphSentences } from '@/domains/reading/reading-position';
 import { ReadingNarrationControls, useReadingNarration } from '@/domains/reading/reading-narration';
 import { ReadingReflection } from '@/domains/reading/reading-reflection';
-import { FEATURES } from '@shared//features';
+import { FEATURES } from '@shared/features';
 import { CoachFace } from './coach-face';
 import { LatestCoachTurn, useCoachTranscript } from './coach-transcript';
 import { useStructuredOperation } from './structured-session-state';

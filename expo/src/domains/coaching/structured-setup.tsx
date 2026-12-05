@@ -17,7 +17,7 @@ import { guidedLearningTopicRequiresAudio, type GuidedLearningSelectionInput } f
 import { LANGUAGES } from '@shared/learning-profile/languages';
 import { PROFICIENCY_LEVELS, learningContentLevel } from '@shared/learning-profile/proficiency';
 import type { RoleplayCastMode, RoleplayDifficulty } from '@shared/roleplay/model';
-import { FEATURES } from '@shared//features';
+import { FEATURES } from '@shared/features';
 import { roleplaySituations, type RoleplayChannel, type RoleplayExerciseRef } from './structured-roleplay-situations';
 import { pickSituationVariation } from '@shared/roleplay/surprise_situations';
 import type { SceneDescriptionComplexity, SceneDescriptionDifficulty } from '@backend/domains/scene_description/model';

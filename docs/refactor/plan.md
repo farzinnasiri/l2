@@ -136,12 +136,9 @@ Done:
 
 Left in stop 1: the headless scenario against dev (it needs a Clerk token for the test account); speaking still takes `refreshMinute` because its budget counts seconds; the Home greeting and the Challenge end-date preview still use the device clock (client decisions below).
 
-## Production rollout
+## Live data
 
-Production has not run the stop 0 or stop 1 migrations, and `main` no longer has the stop 0 ones. Deploy in two steps:
-
-1. Deploy `372d9298` and run `backfillLearnerTimeZone`, then the five `clear*Appointments` migrations. Without this, deploying `main` fails schema validation on the removed appointment fields.
-2. Deploy `main` and run `backfillLearnerClock`. Then empty the dropped tables (Coach Schedule, appointments, reminders, `coachBriefs`, `digestLogs`, `commitmentNarrationAssets`, `learningPlanReminderDeliveries`) and remove the RESEND and VAPID environment variables.
+The live backend is the Convex development deployment `impressive-jay-592` (myl2.app and the iOS builds use it); `aware-salamander-508` is unused. Every migration in this plan runs there, on Farzin's and Soroush's data, after a `convex export` into `backups/`.
 
 ## Decisions still in the wrong place
 

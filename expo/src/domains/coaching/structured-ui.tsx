@@ -9,7 +9,7 @@ import { uiLayout } from '@/theme/layout';
 import { Button, Card, Label, useColors, Waiting } from '@/components/ui';
 import { useInteractionSound } from '@/platform/audio/interaction-sound';
 import { useL2 } from '@/shell/l2-provider';
-import { FEATURES } from '@shared//features';
+import { FEATURES } from '@shared/features';
 import type { ProductionAssistanceSurface } from '@shared/coaching/production_assistance';
 import { CoachComposer, type ComposerHandle, type ComposerTemplate } from './coach-composer';
 import { LatestCoachTurn, coachLayout } from './coach-transcript';
