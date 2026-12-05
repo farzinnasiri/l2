@@ -1,7 +1,6 @@
 import { useQuery } from 'convex/react';
 import { useRouter } from 'expo-router';
 import { BookOpen, BrainCircuit, Brain, ChevronRight, Footprints, Images, MessageSquareText } from 'lucide-react-native';
-import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View, type ViewStyle } from 'react-native';
 import { api } from '@backend/_generated/api';
 import { CollectionHeader, CollectionPaper } from '@/components/collection-header';
@@ -14,7 +13,6 @@ import { radius, space, useLayoutClass } from '@/theme/tokens';
 import { FEATURES } from '@backend/platform/features';
 import { resolveAdaptivePhrase } from '@/domains/learning-profile/adaptive-copy';
 import { EverydayJourneyCard } from '@/domains/vocabulary/everyday-journey-card';
-import { useLearningDate } from '@/domains/learning-plan/use-learning-clock';
 
 /** Each mode keeps the colour it has everywhere else in L2. */
 const MODES = [
@@ -30,9 +28,8 @@ const MODES = [
  */
 export function PracticeTab() {
   const { profile, learningProfileId } = useL2();
-  const [now] = useState(Date.now);
   const availability = useQuery(api.domains.coach_access.availability_interface.getStatus,
-    learningProfileId ? { learningProfileId, presentationNow: now } : 'skip');
+    learningProfileId ? { learningProfileId } : 'skip');
   if (!profile || !learningProfileId) return <Waiting label="Opening Practice…" />;
   return <View style={styles.screen}>
     <CollectionPaper />
@@ -50,8 +47,7 @@ export function PracticeTab() {
 }
 
 function EverydayJourney({ learningProfileId }: { learningProfileId: NonNullable<ReturnType<typeof useL2>['learningProfileId']> }) {
-  const { localDate } = useLearningDate();
-  const journey = useQuery(api.domains.vocabulary.everyday_journey.get, { learningProfileId, localDate });
+  const journey = useQuery(api.domains.vocabulary.everyday_journey.get, { learningProfileId });
   return <EverydayJourneyCard journey={journey} learningProfileId={learningProfileId} style={styles.wordsCard} />;
 }
 

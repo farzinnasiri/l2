@@ -7,7 +7,7 @@ import { Pressable, ScrollView, StyleSheet, View, type StyleProp, type ViewStyle
 import { api } from '@backend/_generated/api';
 import type { Id } from '@backend/_generated/dataModel';
 import { Button, Card, Label, useColors } from '@/components/ui';
-import { useLearningDate } from '@/domains/learning-plan/use-learning-clock';
+import { localDateContext } from '@/platform/local-date';
 import { useInteractionSound } from '@/platform/audio/interaction-sound';
 import { goToTab } from '@/shell/navigation';
 import { useL2 } from '@/shell/l2-provider';
@@ -29,10 +29,9 @@ export function ChallengeList({ learningProfileId, limit, onSeeAll, onDone }: {
   learningProfileId: Id<'learningProfiles'>; limit?: number; onSeeAll?: () => void; onDone?: () => void;
 }) {
   const colors = useColors();
-  const date = useLearningDate();
   const { profile } = useL2();
   const language = profile ? LANGUAGES[profile.learningLanguage].label : 'your language';
-  const catalog = useQuery(challengesApi.listChallenges, { learningProfileId, ...date });
+  const catalog = useQuery(challengesApi.listChallenges, { learningProfileId });
   const [category, setCategory] = useState<ChallengeCategory>();
   const [expanded, setExpanded] = useState(false);
   const cardStyle = [styles.card, {
@@ -85,7 +84,6 @@ function ChallengeCard({ challenge, lockedIn, learningProfileId, style, onDone }
 }) {
   const colors = useColors();
   const play = useInteractionSound();
-  const date = useLearningDate();
   const start = useMutation(challengesApi.start);
   const remove = useMutation(challengesApi.removeCustom);
   const [confirming, setConfirming] = useState<'start' | 'remove'>();
@@ -93,7 +91,8 @@ function ChallengeCard({ challenge, lockedIn, learningProfileId, style, onDone }
   const [error, setError] = useState('');
   const pending = useRef(false);
   const active = challenge.status === 'active';
-  const endsOn = lockInEndsOn(date.localDate, challenge.days);
+  // A preview on the device clock; the server sets the real end date when it starts.
+  const endsOn = lockInEndsOn(localDateContext().localDate, challenge.days);
 
   async function lockIn() {
     if (pending.current) return;
@@ -101,7 +100,7 @@ function ChallengeCard({ challenge, lockedIn, learningProfileId, style, onDone }
     setBusy(true);
     setError('');
     try {
-      await start({ learningProfileId, ...date, challengeKey: challenge.challengeKey });
+      await start({ learningProfileId, challengeKey: challenge.challengeKey });
       play('notification.success');
       if (onDone) onDone();
       else goToTab('/plan');

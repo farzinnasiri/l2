@@ -8,6 +8,7 @@ import { requireCompletedLearningProfile, requireOwnedLearningProfile } from "..
 import { completeReadingLearningActivity } from "../learning_plan/evidence";
 import { emitSuccess } from "../../platform/observability/wide_events";
 import { readingProgressChange } from "./progress";
+import { learnerDay } from "../learning_profile/clock";
 import {
   READING_LIST_LIMIT,
   requireOwnedReading,
@@ -88,16 +89,18 @@ const unreadCount = query({
 });
 
 const navigationStatus = query({
-  args: { learningProfileId: v.id("learningProfiles"), localDate: v.string() },
+  // Installed apps still send localDate; the server uses the learner day.
+  args: { learningProfileId: v.id("learningProfiles"), localDate: v.optional(v.string()) },
   handler: async (ctx, args) => {
     const { learningProfile } = await requireOwnedLearningProfile(ctx, args.learningProfileId);
     if (learningProfile.setupStatus !== "completed") {
       return { unreadCount: 0, hasStale: false };
     }
     const unread = await unreadReadings(ctx, learningProfile._id);
+    const { localDate } = learnerDay(learningProfile);
     return {
       unreadCount: unread.length,
-      hasStale: unread.some((item) => item.generatedForDate < args.localDate),
+      hasStale: unread.some((item) => item.generatedForDate < localDate),
     };
   },
 });

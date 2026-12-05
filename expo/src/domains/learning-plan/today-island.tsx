@@ -10,7 +10,6 @@ import { goToTab } from '@/shell/navigation';
 import { radius, space } from '@/theme/tokens';
 import { TodaySummary } from './plan-tab';
 import { TodayActivities } from './today-activities';
-import { useLearningDate } from './use-learning-clock';
 
 /**
  * Home's Today pill opened in place: the day's count over its landscape and
@@ -23,8 +22,7 @@ export function TodayIsland({ open, learningProfileId, trigger, onClose }: {
   onClose: () => void;
 }) {
   const colors = useColors();
-  const date = useLearningDate();
-  const overview = useQuery(api.domains.learning_plan.interface.getOverview, { learningProfileId, ...date });
+  const overview = useQuery(api.domains.learning_plan.interface.getOverview, { learningProfileId });
   const after = useRef<(() => void) | null>(null);
   const then = (action: () => void) => { after.current = action; onClose(); };
   return <HomeHeaderOverlay kind="today" trigger={trigger} open={open} title="Today" onClose={onClose}

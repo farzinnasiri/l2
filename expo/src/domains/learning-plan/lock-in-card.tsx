@@ -13,14 +13,12 @@ import { radius, space } from '@/theme/tokens';
 import { formatLockInDate, LOCK_IN_EXTENSION_DAYS } from '@backend/domains/learning_plan/challenges/lock_in';
 import { DAILY_MOODS, type DailyMood } from '@backend/domains/learner_state/mood';
 import { createWideEvent } from '@shared/observability/wide-events';
-import { useLearningDate } from './use-learning-clock';
 
 const challengesApi = api.domains.learning_plan.challenges_interface;
 export type LockIn = NonNullable<FunctionReturnType<typeof challengesApi.getLockIn>>;
 
 export function useLockIn(learningProfileId: Id<'learningProfiles'> | undefined) {
-  const date = useLearningDate();
-  return useQuery(challengesApi.getLockIn, learningProfileId ? { learningProfileId, ...date } : 'skip');
+  return useQuery(challengesApi.getLockIn, learningProfileId ? { learningProfileId } : 'skip');
 }
 
 /** "Day 3 of 7", for the Today pill and the card. */
@@ -44,7 +42,6 @@ export function LockInCard({ learningProfileId, lockIn, onChooseChallenge, compa
 }) {
   const colors = useColors();
   const play = useInteractionSound();
-  const date = useLearningDate();
   const start = useMutation(challengesApi.start);
   const extend = useMutation(challengesApi.extend);
   const stop = useMutation(challengesApi.stop);
@@ -60,7 +57,7 @@ export function LockInCard({ learningProfileId, lockIn, onChooseChallenge, compa
   const current = lockIn.steps.find(step => step.current);
   // A finished challenge has nothing else to show; fold only a running one.
   const folded = compact && active && !expanded && !confirmStop;
-  const args = { learningProfileId, ...date };
+  const args = { learningProfileId };
 
   async function act(action: string, run: () => Promise<unknown>) {
     if (lock.current) return;

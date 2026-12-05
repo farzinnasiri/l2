@@ -20,7 +20,7 @@ import {
   completeEverydayJourneySession,
   readEverydayPracticeCandidates,
 } from "../vocabulary/everyday_journey";
-import { validatedLocalDate } from "../../platform/time/local_calendar";
+import { advanceLearnerDay, legacyClientClockArgs } from "../learning_profile/clock";
 import { everydayJourneyActivityForDate } from "../learning_plan/everyday_activity";
 type TermDoc = Doc<"terms">;
 
@@ -104,8 +104,7 @@ const startSession = mutation({
     sessionSize: practiceSizeValidator,
     mode: practiceModeValidator,
     scope: v.optional(practiceScopeValidator),
-    localDate: v.optional(v.string()),
-    timeZone: v.optional(v.string()),
+    ...legacyClientClockArgs,
     learningActivityId: v.optional(v.id("masteryMissions")),
     termIds: v.optional(v.array(v.id("terms"))),
   },
@@ -171,7 +170,7 @@ const startSession = mutation({
       return { sessionId: null, terms, hasTerms };
     }
     const localDate = scope === "everyday_1000"
-      ? validatedLocalDate(args.localDate ?? "", args.timeZone ?? "UTC", Date.now())
+      ? (await advanceLearnerDay(ctx, learningProfile)).localDate
       : undefined;
     const journeyActivity = !args.learningActivityId && localDate && sessionSize === 10
       ? await everydayJourneyActivityForDate(ctx, learningProfile._id, localDate)

@@ -5,9 +5,17 @@ import type { Doc } from "./_generated/dataModel";
 import { internalMutation } from "./_generated/server";
 import schema from "./schema";
 import { ensureCoachEntitlement } from "./domains/coach_access/policy";
+import { advanceLearnerDay } from "./domains/learning_profile/clock";
 
 export const migrations = new Migrations(components.migrations, { schema });
 export const run = migrations.runner();
+
+export const backfillLearnerDay = migrations.define({
+  table: "learningProfiles",
+  migrateOne: async (ctx, profile) => {
+    if (profile.learnerDay === undefined) await advanceLearnerDay(ctx, profile);
+  },
+});
 
 export const backfillUserCoachAccess = migrations.define({
   table: "users",

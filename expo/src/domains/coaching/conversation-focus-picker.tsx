@@ -8,7 +8,6 @@ import { Sheet } from '@/components/sheet';
 import { Button, Field, Label, useColors } from '@/components/ui';
 import type { ConversationFocusPreview, ConversationFocusRequest } from '@backend/domains/coaching/model_focus';
 import { CONVERSATION_FOCUS_LIMITS } from '@backend/domains/coaching/policy';
-import { localDateContext } from '@/platform/local-date';
 import { FEATURES } from '@backend/platform/features';
 import { TermEditor } from '@/domains/vocabulary/term-editor';
 
@@ -58,9 +57,8 @@ function FocusChoices({ open, profileId, sessionId, focus, onClose, onCreated, o
   const setFocus = useMutation(api.domains.coaching.interface.setConversationFocus);
   const terms = useQuery(api.domains.vocabulary.interface.list, kind === 'terms'
     ? { learningProfileId: profileId, sortBy: 'createdAt', sortDir: 'desc' } : 'skip');
-  const [{ localDate }] = useState(localDateContext);
   const journey = useQuery(api.domains.vocabulary.everyday_journey.get,
-    FEATURES.EVERYDAY_1000_ENABLED && kind === 'terms' ? { learningProfileId: profileId, localDate } : 'skip');
+    FEATURES.EVERYDAY_1000_ENABLED && kind === 'terms' ? { learningProfileId: profileId } : 'skip');
   const readings = useQuery(api.domains.reading.interface.list, kind === 'reading' ? { learningProfileId: profileId, filter: readingStatus } : 'skip');
   const query = search.trim().toLocaleLowerCase();
   const labels = Array.from(new Set(terms?.flatMap(term => term.labels ?? []))).sort((left, right) => left.localeCompare(right));

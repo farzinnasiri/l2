@@ -9,7 +9,7 @@ export type LifeEngagement = {
   batteryGainEstimate: number;
 };
 
-type WorldRequest = { learningProfileId: Id<'learningProfiles'>; packId: string; localDate: string; timeZone: string };
+type WorldRequest = { learningProfileId: Id<'learningProfiles'>; packId: string };
 type Save = { stateJson: string; version: number };
 
 export const lifeApi = {
@@ -31,10 +31,4 @@ export const lifeApi = {
     { termId: Id<'terms'>; created: boolean }>('domains/life_episode/interface:savePhrase'),
 };
 
-export function localLifeDate() {
-  const now = new Date();
-  return {
-    localDate: [now.getFullYear(), now.getMonth() + 1, now.getDate()].map(part => String(part).padStart(2, '0')).join('-'),
-    timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
-  };
-}
+

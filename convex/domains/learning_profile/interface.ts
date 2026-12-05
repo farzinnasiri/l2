@@ -19,6 +19,7 @@ import {
   requireOwnedLearningProfile,
 } from "./ownership";
 import { learningProfileView } from "./projection";
+import { advanceLearnerDay } from "./clock";
 import { selectLearningProfilePreparation } from "./preparation";
 import { validatedDesiredLanguageSelf } from "./desired_language_self";
 import { validatedLanguageArchetype } from "./language_archetype";
@@ -182,6 +183,7 @@ const completeSetup = mutation({
     });
     const completed = await ctx.db.get(learningProfile._id);
     if (completed) {
+      await advanceLearnerDay(ctx, completed);
       await selectLearningProfilePreparation(ctx, completed);
     }
     await emitSuccess(ctx, "learning_profile_setup_completed", String(userId), {

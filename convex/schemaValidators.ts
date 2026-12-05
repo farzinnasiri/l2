@@ -643,19 +643,6 @@ export const coachPolicySettingsValidator = v.object({
   notificationsEnabled: v.boolean(),
 });
 
-export const coachExceptionStatusValidator = v.union(
-  v.literal("active"),
-  v.literal("reverted"),
-  v.literal("superseded"),
-);
-
-export const coachRelationshipStanceValidator = v.union(
-  v.literal("steady"),
-  v.literal("gentle_check_in"),
-  v.literal("schedule_mismatch"),
-  v.literal("direct_reset"),
-);
-
 export const coachProfileValidator = v.object({
   _id: v.id("users"),
   _creationTime: v.number(),
@@ -872,9 +859,10 @@ export const coachSurfaceRefValidator = v.union(
   }),
   v.object({
     kind: v.literal("home"),
-    localDate: v.string(),
-    timeZone: v.string(),
-    now: v.number(),
+    // Installed apps still send their device clock; the server ignores it.
+    localDate: v.optional(v.string()),
+    timeZone: v.optional(v.string()),
+    now: v.optional(v.number()),
   }),
   v.object({
     kind: v.literal("reading_list"),

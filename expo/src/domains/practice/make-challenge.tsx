@@ -8,7 +8,7 @@ import { api } from '@backend/_generated/api';
 import type { Id } from '@backend/_generated/dataModel';
 import { Segmented } from '@/components/segmented';
 import { Button, Card, Field, Label, useColors } from '@/components/ui';
-import { useLearningDate } from '@/domains/learning-plan/use-learning-clock';
+import { localDateContext } from '@/platform/local-date';
 import { useInteractionSound } from '@/platform/audio/interaction-sound';
 import { goToTab } from '@/shell/navigation';
 import { formatLockInDate, lockInEndsOn } from '@backend/domains/learning_plan/challenges/lock_in';
@@ -41,7 +41,6 @@ export function MakeChallenge({ learningProfileId, language, lockedIn }: {
 }) {
   const colors = useColors();
   const play = useInteractionSound();
-  const date = useLearningDate();
   const make = useAction(builderApi.make);
   const start = useMutation(challengesApi.start);
   const remove = useMutation(challengesApi.removeCustom);
@@ -76,7 +75,7 @@ export function MakeChallenge({ learningProfileId, language, lockedIn }: {
     setDraft(made);
   });
   const lockIn = (made: Draft) => run('start', async () => {
-    await start({ learningProfileId, ...date, challengeKey: made.challengeKey });
+    await start({ learningProfileId, challengeKey: made.challengeKey });
     play('notification.success');
     setDraft(undefined);
     setGoal('');
@@ -100,7 +99,8 @@ export function MakeChallenge({ learningProfileId, language, lockedIn }: {
   }
 
   if (draft) {
-    const endsOn = lockInEndsOn(date.localDate, draft.days);
+    // A preview on the device clock; the server sets the real end date when it starts.
+    const endsOn = lockInEndsOn(localDateContext().localDate, draft.days);
     const steps = [...draft.steps].sort((left, right) => left.order - right.order);
     return <Card variant="elevated" style={styles.card}>
       <Label variant="caption" color={colors.accent} style={styles.kicker}>Made with L2 · not started</Label>

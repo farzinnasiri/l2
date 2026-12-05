@@ -2,9 +2,8 @@ import { v } from "convex/values";
 import { query } from "../../_generated/server";
 import { coachPolicySettingsValidator } from "../../schemaValidators";
 import { requireCompletedLearningProfile } from "../learning_profile/interface";
-import { learnerTimeZone } from "../learning_profile/clock";
+import { learnerDay } from "../learning_profile/clock";
 import { resolveCoachEntitlement } from "./policy";
-import { localDateAt, nextLocalMidnight } from "../../platform/time/local_calendar";
 import type { CoachCapability, CoachPolicySettings } from "./model";
 import { COACH_CAPABILITIES, coachCapabilityDefinition } from "./capabilities";
 
@@ -49,7 +48,8 @@ function decisions(input: { unrestricted: boolean; remaining: number; policy: Co
 }
 
 const getStatus = query({
-  args: { learningProfileId: v.id("learningProfiles"), presentationNow: v.number() },
+  // Installed apps still send presentationNow; the server ignores it.
+  args: { learningProfileId: v.id("learningProfiles"), presentationNow: v.optional(v.number()) },
   returns: v.object({
     state: v.literal("available"),
     accessMode: v.union(v.literal("available"), v.literal("unrestricted")),
@@ -68,9 +68,8 @@ const getStatus = query({
   handler: async (ctx, args) => {
     const { userId, learningProfile } = await requireCompletedLearningProfile(ctx, args.learningProfileId);
     const entitlement = await resolveCoachEntitlement(ctx, userId);
-    const timeZone = learnerTimeZone(learningProfile);
-    const resetsAt = nextLocalMidnight(args.presentationNow, timeZone);
-    const localDate = localDateAt(args.presentationNow, timeZone);
+    const now = Date.now();
+    const { localDate, timeZone, endsAt: resetsAt } = learnerDay(learningProfile, now);
     const usage = await ctx.db.query("coachUsageDays")
       .withIndex("by_learningProfileId_and_localDate", (q) => q.eq("learningProfileId", args.learningProfileId).eq("localDate", localDate))
       .unique();
@@ -80,7 +79,7 @@ const getStatus = query({
     const remaining = unrestricted ? entitlement.settings.limitedGeneralTurnsPerLocalDay : Math.max(0, entitlement.settings.limitedGeneralTurnsPerLocalDay - used - reserved);
     const sessionsUsed = usage?.limitedSessionsUsed ?? 0;
     const nextTransitionAt = [entitlement.accessGrantExpiresAt, resetsAt]
-      .filter((value): value is number => value !== undefined && value > args.presentationNow)
+      .filter((value): value is number => value !== undefined && value > now)
       .sort((a, b) => a - b)[0] ?? null;
     const capabilities = decisions({ unrestricted, remaining, policy: entitlement.settings, resetsAt });
     if (!unrestricted) {
@@ -107,7 +106,7 @@ const getStatus = query({
       scheduleRequired: false as const,
       schedule: null,
       timeZone,
-      presentationNow: args.presentationNow,
+      presentationNow: now,
       nextTransitionAt,
       activeAppointment: null,
       nextAppointment: null,

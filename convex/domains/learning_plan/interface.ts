@@ -7,7 +7,7 @@ import { collectLearningPlanState } from "./evidence";
 import { activityMinutes, learningPlanOverview } from "./overview";
 import { LEARNING_PLAN_MAX_PLANNED_ACTIVITIES, LEARNING_PLAN_POLICY_VERSION } from "./policy";
 import { planDailyActivities, type PlannedActivity } from "./planner";
-import { localDateAt, validatedLocalDate } from "../../platform/time/local_calendar";
+
 import { emitSuccess } from "../../platform/observability/wide_events";
 import { resolveCoachEntitlement } from "../coach_access/policy";
 import type { LearningActivityLaunch } from "./model";
@@ -25,7 +25,7 @@ import { UNIFIED_READING_BASIS_VERSION } from "./level_readiness";
 import { speakingAvailability } from "../speaking/sessions";
 import { reconcileLearningPlanStatus } from "./plan_status";
 import { activeLockIn, ensureLockInDay } from "./lock_in";
-import { learnerTimeZone } from "../learning_profile/clock";
+import { advanceLearnerDay, learnerDay, legacyClientClockArgs } from "../learning_profile/clock";
 
 /** Between lock-ins the day is maintenance: about half an hour, Everyday 1000 included. */
 export const MAINTENANCE_MINUTES = 30;
@@ -63,7 +63,6 @@ async function onDemandActivityDenial(
   ctx: QueryCtx | MutationCtx,
   learningProfileId: Id<"learningProfiles">,
   kind: Doc<"masteryMissions">["launch"]["kind"],
-  now: number,
 ): Promise<{ code: string; availableAt?: number } | null> {
   if (kind === "speaking") {
     const available = await speakingAvailability(ctx, learningProfileId);
@@ -73,7 +72,6 @@ async function onDemandActivityDenial(
   if (kind === "reading_lab" || kind === "roleplay" || kind === "guided_learning" || kind === "scene_description") {
     const { capabilities } = await ctx.runQuery(api.domains.coach_access.availability_interface.getStatus, {
       learningProfileId,
-      presentationNow: now,
     });
     const decision = capabilities[activityStartCapabilities[kind]];
     if (!decision.allowed) {
@@ -88,8 +86,7 @@ async function onDemandActivityDenial(
 
 const dateArgs = {
   learningProfileId: v.id("learningProfiles"),
-  localDate: v.string(),
-  timeZone: v.string(),
+  ...legacyClientClockArgs,
 };
 
 /** Unstarted daily readings, a retired feature. */
@@ -333,13 +330,12 @@ export async function todayLearningPlanOverview(
   const plan = overview.plan;
   if (!plan) return overview;
 
-  const now = input.now ?? Date.now();
   const visible = plan.activities.filter((activity) => !retiredReadingSuggestion(activity));
   const activities = await Promise.all(visible.map(async (activity) => {
     if (activity.availability !== "coach_window"
       || activity.status === "completed") return activity;
     const denial = await onDemandActivityDenial(ctx, input.learningProfileId,
-      activity.launchKind === "reading" ? "digest" : activity.launchKind, now);
+      activity.launchKind === "reading" ? "digest" : activity.launchKind);
     return {
       ...activity,
       availability: "anytime" as const,
@@ -362,8 +358,9 @@ export async function todayLearningPlanOverview(
 const getOverview = query({
   args: dateArgs,
   handler: async (ctx, args) => {
-    const { userId } = await requireCompletedLearningProfile(ctx, args.learningProfileId);
-    return await todayLearningPlanOverview(ctx, { userId, ...args });
+    const { userId, learningProfile } = await requireCompletedLearningProfile(ctx, args.learningProfileId);
+    const { localDate, timeZone } = learnerDay(learningProfile);
+    return await todayLearningPlanOverview(ctx, { userId, learningProfileId: learningProfile._id, localDate, timeZone });
   },
 });
 
@@ -372,12 +369,12 @@ const ensureToday = mutation({
   handler: async (ctx, args) => {
     const { userId, learningProfile } = await requireCompletedLearningProfile(ctx, args.learningProfileId);
     const now = Date.now();
-    const localDate = validatedLocalDate(args.localDate, args.timeZone, now);
+    const { localDate, timeZone } = await advanceLearnerDay(ctx, learningProfile, now);
     const planId = await ensureLearningPlan(ctx, {
       userId,
       learningProfile,
       localDate,
-      timeZone: args.timeZone,
+      timeZone,
     });
     const plan = await ctx.db.get(planId);
     if (plan && plan.publishedAt === undefined) {
@@ -401,11 +398,11 @@ const ensureForPreparation = internalMutation({
         q.eq("learningProfileId", learningProfile._id),
       )
       .unique();
-    const timeZone = learnerTimeZone(learningProfile);
+    const { localDate, timeZone } = await advanceLearnerDay(ctx, learningProfile);
     return await ensureLearningPlan(ctx, {
       userId: user._id,
       learningProfile,
-      localDate: localDateAt(Date.now(), timeZone),
+      localDate,
       timeZone,
       refreshExistingBefore: preparation?.updatedAt,
     });
@@ -429,7 +426,7 @@ const openActivity = mutation({
     }
     const now = Date.now();
     if (onDemand) {
-      const denial = await onDemandActivityDenial(ctx, learningProfile._id, activity.launch.kind, now);
+      const denial = await onDemandActivityDenial(ctx, learningProfile._id, activity.launch.kind);
       if (denial) throw new ConvexError(denial);
     }
     const starting = activity.status === "pending" || activity.status === "blocked";

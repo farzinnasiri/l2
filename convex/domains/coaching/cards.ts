@@ -10,9 +10,8 @@ import type {
   ChatMessageCardV2,
   PhrasePack,
 } from "../vocabulary/phrase_pack";
-import { assertTimeZone, localDateAt } from "../../platform/time/local_calendar";
 import { latestChallenge, startLockIn } from "../learning_plan/lock_in";
-import { learnerTimeZone } from "../learning_profile/clock";
+import { advanceLearnerDay } from "../learning_profile/clock";
 
 type CardFields = Pick<ChatMessageCardV2, "template" | "title" | "subtitle" | "expectedOwnerRevision">;
 
@@ -75,7 +74,7 @@ export const applyCardActionArgs = {
   action: v.union(v.literal("primary"), v.literal("save_selection"), v.literal("dismiss")),
   itemKeys: v.optional(v.array(v.string())),
   submissionId: v.string(),
-  /** The device's IANA time zone, so a lock-in started from chat counts days where the learner is. */
+  /** Installed apps still send their device time zone; the server uses the learner day. */
   timeZone: v.optional(v.string()),
 };
 
@@ -218,10 +217,8 @@ export async function applyCardActionImpl(
         if (definition?.edition !== edition || definition.language !== learningProfile.language) {
           return { status: "owner_changed" };
         }
-        const timeZone = args.timeZone ? assertTimeZone(args.timeZone) : learnerTimeZone(learningProfile);
-        const started = await startLockIn(ctx, {
-          learningProfile, challengeKey, localDate: localDateAt(now, timeZone), timeZone, now,
-        });
+        const { localDate, timeZone } = await advanceLearnerDay(ctx, learningProfile, now);
+        const started = await startLockIn(ctx, { learningProfile, challengeKey, localDate, timeZone, now });
         result = { enrollmentId: started.enrollmentId };
         break;
       }

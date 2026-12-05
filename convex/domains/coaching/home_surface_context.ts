@@ -1,26 +1,23 @@
 import type { Doc } from "../../_generated/dataModel";
 import type { QueryCtx } from "../../_generated/server";
-import type { CoachSurfaceContextDraft, CoachSurfaceRef } from "./presence/model";
+import type { CoachSurfaceContextDraft } from "./presence/model";
 import { collectLearningPlanState } from "../learning_plan/evidence";
 import { learningPlanActivitySummaryForDate } from "../learning_plan/overview";
-import { validatedLocalDate } from "../../platform/time/local_calendar";
+import { learnerDay } from "../learning_profile/clock";
 import { deriveLearningMeasures } from "../learner_state/snapshot";
-
-type HomeSurfaceRef = Extract<CoachSurfaceRef, { kind: "home" }>;
 
 export async function resolveChatHomeCoachContext(
   ctx: QueryCtx,
   learningProfile: Doc<"learningProfiles">,
-  surface: HomeSurfaceRef,
 ): Promise<CoachSurfaceContextDraft> {
-  const localDate = validatedLocalDate(surface.localDate, surface.timeZone, surface.now);
+  const { localDate, timeZone } = learnerDay(learningProfile);
   const [state, activities] = await Promise.all([
     collectLearningPlanState(ctx, {
       userId: learningProfile.userId,
       learningProfileId: learningProfile._id,
       localDate,
-      timeZone: surface.timeZone,
-      now: surface.now,
+      timeZone,
+      now: Date.now(),
     }),
     learningPlanActivitySummaryForDate(ctx, learningProfile._id, localDate),
   ]);

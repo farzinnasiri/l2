@@ -43,8 +43,6 @@ const prepare = internalQuery({
 const homeContext = internalQuery({
   args: {
     coachSessionId: v.id("coachSessions"),
-    localDate: v.string(),
-    timeZone: v.string(),
   },
   handler: async (ctx, args) => {
     const { coachSession, learningProfile, generalConversation } = await requireOwnedCoachSession(ctx, args.coachSessionId);
@@ -52,7 +50,7 @@ const homeContext = internalQuery({
       throw new ConvexError("Planning context requires an ordinary General Conversation");
     }
     return resolveCoachSurfaceContext(ctx, learningProfile, {
-      kind: "home", localDate: args.localDate, timeZone: args.timeZone, now: Date.now(),
+      kind: "home",
     });
   },
 });

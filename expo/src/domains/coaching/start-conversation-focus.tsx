@@ -15,9 +15,8 @@ export function StartConversationFocus({ profileId, focus, disabled }: {
 }) {
   const colors = useColors();
   const create = useMutation(createFocus);
-  const [now] = useState(Date.now);
   const access = useQuery(api.domains.coach_access.availability_interface.getStatus,
-    FEATURES.CONVERSATION_FOCUS_ENABLED ? { learningProfileId: profileId, presentationNow: now } : 'skip');
+    FEATURES.CONVERSATION_FOCUS_ENABLED ? { learningProfileId: profileId } : 'skip');
   const [working, setWorking] = useState(false);
   const [error, setError] = useState(false);
   const lock = useRef(false);

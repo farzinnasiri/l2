@@ -81,7 +81,9 @@ const sendTurn = action({
       context: v.string(),
     })),
     surface: v.optional(coachSurfaceRefValidator),
-    homeContext: v.optional(v.object({ localDate: v.string(), timeZone: v.string() })),
+    // Asks for Home planning context. Installed apps still send their device
+    // date and time zone inside it; the server uses the learner day instead.
+    homeContext: v.optional(v.object({ localDate: v.optional(v.string()), timeZone: v.optional(v.string()) })),
   },
   handler: async (ctx, args): Promise<CoachTurnResult> => {
     const surfacePreparationStartedAt = Date.now();
@@ -189,7 +191,6 @@ const sendTurn = action({
     const surfaceContext: CoachSurfaceContext | undefined = args.homeContext
       ? await ctx.runQuery(internal.domains.coaching.surface_turn_prep_interface.homeContext, {
           coachSessionId: args.coachSessionId,
-          ...args.homeContext,
         })
       : surfacePreparation?.surfaceContext as CoachSurfaceContext | undefined;
     const surfaceContextCharacters = surfaceContext?.diagnostics.characters ?? 0;

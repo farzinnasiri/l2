@@ -28,7 +28,7 @@ export async function resolveCoachSurfaceContext(
       draft = await resolveLifeCoachContext(ctx, learningProfile, surface);
       break;
     case "home":
-      draft = await resolveChatHomeCoachContext(ctx, learningProfile, surface);
+      draft = await resolveChatHomeCoachContext(ctx, learningProfile);
       break;
     case "reading_list":
       draft = await resolveReadingListCoachContext(ctx, learningProfile, surface);

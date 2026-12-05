@@ -3,7 +3,6 @@ import {
   CalendarDateTime,
 } from "@internationalized/date";
 
-const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 function padded(value: number) {
   return String(value).padStart(2, "0");
@@ -89,17 +88,6 @@ export function isoWeekday(localDate: string) {
 export function localDateRange(startLocalDate: string, days: number) {
   return Array.from({ length: days }, (_, index) =>
     addLocalDays(startLocalDate, index));
-}
-
-export function validatedLocalDate(
-  requested: string,
-  timeZone: string,
-  now: number,
-) {
-  const serverDate = localDateAt(now, timeZone);
-  return DATE_RE.test(requested) && requested === serverDate
-    ? requested
-    : serverDate;
 }
 
 export function recentLocalDates(now: number, timeZone: string, count: number) {

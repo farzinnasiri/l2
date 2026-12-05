@@ -10,4 +10,11 @@ crons.interval(
   {},
 );
 
+crons.interval(
+  "advance learner days",
+  { minutes: 1 },
+  internal.domains.learning_profile.clock_interface.advanceEndedDays,
+  {},
+);
+
 export default crons;

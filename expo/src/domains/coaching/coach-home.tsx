@@ -53,11 +53,7 @@ export function useCoachHomeData(learningProfileId: Profile['learningProfileId']
   const key = `l2.home-summary:${learningProfileId}`;
   const scope = `${key}:${context.localDate}:${context.timeZone}`;
   const [held, setHeld] = useState<{ scope: string; data: HomeData }>();
-  const live = useQuery(api.domains.coaching.chat_home_interface.get, enabled ? {
-    learningProfileId, ...context,
-    now: Math.floor(now / 3_600_000) * 3_600_000,
-    timezoneOffsetMinutes: date.getTimezoneOffset(),
-  } : 'skip');
+  const live = useQuery(api.domains.coaching.chat_home_interface.get, enabled ? { learningProfileId } : 'skip');
   const cached = useMemo(() => {
     if (!enabled) return;
     try {
@@ -322,7 +318,7 @@ function UpNext({ learningProfileId, data, availability }: {
   const colors = useColors();
   const nav = useRouter();
   const plan = data?.learningPlan.plan;
-  const { failed } = useEnsureToday(learningProfileId, plan ?? null, data !== undefined);
+  const { failed } = useEnsureToday(learningProfileId, plan ?? null, data?.learningPlan.localDate);
   const ready = Boolean(plan && !plan.needsPublish);
   const done = plan?.completedCount ?? 0;
   const total = plan?.totalCount ?? 0;

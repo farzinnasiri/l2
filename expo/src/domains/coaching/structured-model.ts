@@ -48,7 +48,7 @@ export function turnAllowed(mode: TextMode, access: Availability | undefined, se
   if (!access) return false;
   if (access.capabilities[`${mode}_turn`].allowed) return true;
   if (mode !== 'scene_description' && !access.policy.enabledStructuredFlows.includes(mode)) return false;
-  return (session.accessLeaseExpiresAt ?? 0) > access.presentationNow;
+  return (session.accessLeaseExpiresAt ?? 0) > Date.now();
 }
 
 export function structuredError(reason: unknown, fallback: string) {

@@ -89,9 +89,7 @@ import {
   userRoleValidator,
   coachAccessModeValidator,
   storedCoachCapabilityValidator,
-  coachExceptionStatusValidator,
   coachPolicySettingsValidator,
-  coachRelationshipStanceValidator,
   learningActivityAvailabilityValidator,
   learningActivitySlotKindValidator,
   learningProfilePreparationStatusValidator,
@@ -172,12 +170,14 @@ export default defineSchema({
     voice: v.optional(v.string()),
     speed: v.optional(v.string()),
     budgetTimeZone: v.optional(v.string()),
+    learnerDay: v.optional(v.object({ localDate: v.string(), endsAt: v.number() })),
     readinessBasisVersion: v.optional(v.number()),
     createdAt: v.number(),
     updatedAt: v.number(),
   })
     .index("by_userId_and_language", ["userId", "language"])
-    .index("by_userId_and_updatedAt", ["userId", "updatedAt"]),
+    .index("by_userId_and_updatedAt", ["userId", "updatedAt"])
+    .index("by_learnerDay_endsAt", ["learnerDay.endsAt"]),
 
   examinations: defineTable({
     learningProfileId: v.id("learningProfiles"),

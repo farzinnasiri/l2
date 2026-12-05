@@ -2,7 +2,7 @@ import { ConvexError } from "convex/values";
 import { z } from "zod";
 import type { Doc, Id } from "../../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../../_generated/server";
-import { addLocalDays, assertTimeZone, validatedLocalDate } from "../../platform/time/local_calendar";
+import { addLocalDays } from "../../platform/time/local_calendar";
 import { collectActivityHistory } from "../learning_plan/activity_history";
 import { emitSuccess } from "../../platform/observability/wide_events";
 import { calculateLanguageBattery } from "../learner_state/battery";
@@ -78,10 +78,7 @@ export function requireVersion(save: Doc<"lifeSaves">, version: number) {
   if (version !== save.version) throw new ConvexError({ code: "LIFE_VERSION_CONFLICT", version: save.version });
 }
 
-export function engagementDate(args: { localDate: string; timeZone: string }, now: number) {
-  const timeZone = assertTimeZone(args.timeZone);
-  return { timeZone, localDate: validatedLocalDate(args.localDate, timeZone, now) };
-}
+export type EngagementDate = { localDate: string; timeZone: string };
 
 export function creditedCheckpointSeconds(save: Doc<"lifeSaves">, before: LifeGameState, after: LifeGameState, now: number) {
   // Client ticks drive the game clock. Battery time also needs elapsed server time.
@@ -110,14 +107,14 @@ export async function todayEngagement(ctx: ReadCtx, learningProfileId: Id<"learn
   return engagementView(await findEngagement(ctx, learningProfileId, packId, localDate));
 }
 
-export async function lifeLanguageBattery(ctx: ReadCtx, learningProfileId: Id<"learningProfiles">, date: ReturnType<typeof engagementDate>, now: number) {
+export async function lifeLanguageBattery(ctx: ReadCtx, learningProfileId: Id<"learningProfiles">, date: EngagementDate, now: number) {
   return (await collectActivityHistory(ctx, { learningProfileId, ...date, now })).battery.languageBattery;
 }
 
 export async function recordEngagement(ctx: MutationCtx, input: {
   profile: Doc<"learningProfiles">;
   packId: string;
-  date: ReturnType<typeof engagementDate>;
+  date: EngagementDate;
   now: number;
   activeSeconds: number;
   missionCompleted: boolean;
@@ -148,7 +145,7 @@ export async function recordEngagement(ctx: MutationCtx, input: {
       await ctx.db.patch(evidence._id, { credits: batteryCreditsAwarded, occurredAt: now });
     } else {
       await ctx.db.insert("activityEvidence", {
-        learningProfileId: profile._id, language: profile.language, ...date,
+        learningProfileId: profile._id, language: profile.language, localDate: date.localDate, timeZone: date.timeZone,
         sourceKind: "life_session", sourceId, launchKind: "life", family: "production",
         credits: batteryCreditsAwarded, occurredAt: now, createdAt: now, attribution: "unplanned",
       });

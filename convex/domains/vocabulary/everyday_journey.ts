@@ -3,7 +3,7 @@ import type { Doc, Id } from "../../_generated/dataModel";
 import { mutation, query, type MutationCtx, type QueryCtx } from "../../_generated/server";
 import { requireCompletedLearningProfile } from "../learning_profile/interface";
 import { emitSuccess } from "../../platform/observability/wide_events";
-import { validatedLocalDate } from "../../platform/time/local_calendar";
+import { advanceLearnerDay, learnerDay, legacyClientClockArgs } from "../learning_profile/clock";
 import { catalogMeanings } from "./meanings";
 import {
   completeCurrentEverydayJourneyActivity,
@@ -355,14 +355,14 @@ export async function completeEverydayJourneySession(
 const get = query({
   args: {
     learningProfileId: v.id("learningProfiles"),
-    localDate: v.string(),
+    ...legacyClientClockArgs,
   },
   handler: async (ctx, args) => {
-    await requireCompletedLearningProfile(ctx, args.learningProfileId);
+    const { learningProfile } = await requireCompletedLearningProfile(ctx, args.learningProfileId);
     return await everydayJourneyProjectionForProfile(
       ctx,
       args.learningProfileId,
-      args.localDate,
+      learnerDay(learningProfile).localDate,
     );
   },
 });
@@ -370,15 +370,12 @@ const get = query({
 const activate = mutation({
   args: {
     learningProfileId: v.id("learningProfiles"),
-    localDate: v.optional(v.string()),
-    timeZone: v.optional(v.string()),
+    ...legacyClientClockArgs,
   },
   handler: async (ctx, args) => {
     const { userId, learningProfile } = await requireCompletedLearningProfile(ctx, args.learningProfileId);
     const existing = await journeyForProfile(ctx, learningProfile._id);
-    const localDate = args.localDate
-      ? validatedLocalDate(args.localDate, args.timeZone ?? "UTC", Date.now())
-      : null;
+    const { localDate } = await advanceLearnerDay(ctx, learningProfile);
     if (existing) {
       if (localDate) {
         await ensureEverydayJourneyActivityForDate(ctx, learningProfile._id, localDate);

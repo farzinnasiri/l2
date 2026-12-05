@@ -10,7 +10,7 @@ import {
   lockInDaysLeft,
   orderedChallengeSteps,
 } from "./challenges/lock_in";
-import { assertTimeZone, validatedLocalDate } from "../../platform/time/local_calendar";
+import { advanceLearnerDay, learnerDay, legacyClientClockArgs } from "../learning_profile/clock";
 import { emitSuccess } from "../../platform/observability/wide_events";
 import { requireCompletedLearningProfile } from "../learning_profile/interface";
 import { liveLearningPlanActivities } from "./activities";
@@ -32,8 +32,7 @@ import {
 
 const dateArgs = {
   learningProfileId: v.id("learningProfiles"),
-  localDate: v.string(),
-  timeZone: v.string(),
+  ...legacyClientClockArgs,
 };
 const status = v.union(v.literal("active"), v.literal("completed"), v.literal("expired"), v.literal("stopped"));
 
@@ -158,7 +157,6 @@ export const listChallenges = query({
   returns: v.array(challengeSummary),
   handler: async (ctx, args) => {
     const { learningProfile } = await requireCompletedLearningProfile(ctx, args.learningProfileId);
-    validatedLocalDate(args.localDate, assertTimeZone(args.timeZone), Date.now());
     return await Promise.all((await lockInChallenges(ctx, learningProfile)).map(async (challenge) => {
       const enrollment = await challengeEnrollment(ctx, learningProfile._id, challenge.challengeKey);
       const owned = enrollment && await enrollmentChallenge(ctx, enrollment);
@@ -189,7 +187,7 @@ export const getLockIn = query({
   returns: v.union(lockInView, v.null()),
   handler: async (ctx, args) => {
     const { learningProfile } = await requireCompletedLearningProfile(ctx, args.learningProfileId);
-    const localDate = validatedLocalDate(args.localDate, assertTimeZone(args.timeZone), Date.now());
+    const { localDate } = learnerDay(learningProfile);
     const recent = await ctx.db.query("challengeEnrollments")
       .withIndex("by_learningProfileId_and_status", (q) => q.eq("learningProfileId", learningProfile._id).eq("status", "active"))
       .take(4);
@@ -217,9 +215,8 @@ export const start = mutation({
   returns: v.object({ endsOn: v.string() }),
   handler: async (ctx, args) => {
     const { userId, learningProfile } = await requireCompletedLearningProfile(ctx, args.learningProfileId);
-    const timeZone = assertTimeZone(args.timeZone);
     const now = Date.now();
-    const localDate = validatedLocalDate(args.localDate, timeZone, now);
+    const { localDate, timeZone } = await advanceLearnerDay(ctx, learningProfile, now);
     const started = await startLockIn(ctx, { learningProfile, challengeKey: args.challengeKey, localDate, timeZone, now });
     await emitSuccess(ctx, "lock_in_start", String(userId), {
       "learning_profile.id": String(learningProfile._id),
@@ -237,7 +234,6 @@ export const extend = mutation({
   returns: v.object({ endsOn: v.string() }),
   handler: async (ctx, args) => {
     const { userId, learningProfile } = await requireCompletedLearningProfile(ctx, args.learningProfileId);
-    validatedLocalDate(args.localDate, assertTimeZone(args.timeZone), Date.now());
     const enrollment = await challengeEnrollment(ctx, learningProfile._id, args.challengeKey);
     if (!enrollment || enrollmentStatus(enrollment) !== "active") throw new ConvexError("This challenge isn't running");
     if (enrollment.extendedAt !== undefined) throw new ConvexError("This challenge was already extended");
@@ -257,7 +253,7 @@ export const stop = mutation({
   returns: v.null(),
   handler: async (ctx, args) => {
     const { userId, learningProfile } = await requireCompletedLearningProfile(ctx, args.learningProfileId);
-    const localDate = validatedLocalDate(args.localDate, assertTimeZone(args.timeZone), Date.now());
+    const { localDate } = await advanceLearnerDay(ctx, learningProfile);
     const enrollment = await challengeEnrollment(ctx, learningProfile._id, args.challengeKey);
     if (!enrollment || enrollment.status !== "active") return null;
     const now = Date.now();
@@ -291,7 +287,7 @@ export const keepGoingToday = mutation({
   returns: v.null(),
   handler: async (ctx, args) => {
     const { userId, learningProfile } = await requireCompletedLearningProfile(ctx, args.learningProfileId);
-    const localDate = validatedLocalDate(args.localDate, assertTimeZone(args.timeZone), Date.now());
+    const { localDate } = await advanceLearnerDay(ctx, learningProfile);
     await keepGoing(ctx, learningProfile._id, localDate);
     await emitSuccess(ctx, "lock_in_keep_going", String(userId), { "learning_profile.id": String(learningProfile._id) });
     return null;
@@ -305,7 +301,6 @@ export const setFinaleDone = mutation({
   returns: v.null(),
   handler: async (ctx, args) => {
     const { userId, learningProfile } = await requireCompletedLearningProfile(ctx, args.learningProfileId);
-    validatedLocalDate(args.localDate, assertTimeZone(args.timeZone), Date.now());
     const enrollment = await challengeEnrollment(ctx, learningProfile._id, args.challengeKey);
     const challenge = enrollment && await enrollmentChallenge(ctx, enrollment);
     if (!enrollment || !challenge?.finale) throw new ConvexError("This challenge has no finale");

@@ -5,7 +5,6 @@ import {
   type ActivityEvidenceSnapshot,
 } from "./evidence";
 import { calculateLevelReadiness } from "./level_readiness";
-import { validatedLocalDate } from "../../platform/time/local_calendar";
 import { liveLearningPlanActivities } from "./activities";
 import { isLockInActivity } from "./challenges/lock_in";
 import { EVERYDAY_1000_ACTIVITY_ID } from "./everyday_activity";
@@ -174,7 +173,7 @@ export async function learningPlanOverview(
   },
 ) {
   const now = input.now ?? Date.now();
-  const localDate = validatedLocalDate(input.localDate, input.timeZone, now);
+  const localDate = input.localDate;
   const [state, plan, activityEvidence] =
     await Promise.all([
       collectLearningPlanState(ctx, { ...input, localDate, now }),

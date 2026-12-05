@@ -10,14 +10,15 @@ import { FEATURES } from "../../platform/features";
 import { createLifeGame, learnerDaySeed, lifeGameReducer, missionPermissionsFor } from "./game_engine";
 import type { LifeDialogueSession, LifeGameState, LifeTurnResult } from "./game_model";
 import {
-  checkpointEvents, creditedCheckpointSeconds, engagementDate, findSave, lifeLanguageBattery, readSave,
+  checkpointEvents, creditedCheckpointSeconds, findSave, lifeLanguageBattery, readSave,
   recordEngagement, replayCheckpoint, requireLifePack, requireVersion, todayEngagement,
 } from "./commands";
 import { endRun, findMemory, recordMeeting } from "./memory";
 import { familiarityValidator, lineValidator, noteValidator, talkArgs, talkResultValidator } from "./tables";
+import { advanceLearnerDay, learnerDay, legacyClientClockArgs } from "../learning_profile/clock";
 
 const saveArgs = { learningProfileId: v.id("learningProfiles"), packId: v.string() };
-const dateArgs = { localDate: v.string(), timeZone: v.string() };
+const dateArgs = legacyClientClockArgs;
 const saveFields = { stateJson: v.string(), version: v.number() };
 const engagementValidator = v.object({
   activeSeconds: v.number(), missionsCompleted: v.number(), freeTalkTurns: v.number(), batteryGainEstimate: v.number(),
@@ -96,16 +97,17 @@ export const loadState = query({
   args: { ...saveArgs, ...dateArgs },
   returns: loadStateReturnValidator,
   handler: async (ctx, args): Promise<Infer<typeof loadStateReturnValidator>> => {
-    const { pack } = await ownedPack(ctx, args);
+    const { profile, pack } = await ownedPack(ctx, args);
     const now = Date.now();
-    const date = engagementDate(args, now);
+    const { localDate, timeZone } = learnerDay(profile);
+    const date = { localDate, timeZone };
     const [save, memories, today, availability, languageBattery] = await Promise.all([
       findSave(ctx, args.learningProfileId, pack.id),
       ctx.db.query("lifeCharacterMemories").withIndex("by_profile_pack_character", q => q
         .eq("learningProfileId", args.learningProfileId).eq("packId", pack.id)).take(pack.characters.length),
       todayEngagement(ctx, args.learningProfileId, pack.id, date.localDate),
       ctx.runQuery(api.domains.coach_access.availability_interface.getStatus, {
-        learningProfileId: args.learningProfileId, presentationNow: now,
+        learningProfileId: args.learningProfileId,
       }) as Promise<{ capabilities: { life_episode_turn: { allowed: boolean } } }>,
       lifeLanguageBattery(ctx, args.learningProfileId, date, now),
     ]);
@@ -128,7 +130,6 @@ export const initGame = mutation({
     const existing = await findSave(ctx, profile._id, pack.id);
     if (existing) return saveView(existing);
     const now = Date.now();
-    engagementDate(args, now);
     const name = boundedText(args.name, "Name", 32);
     const initial = createLifeGame(pack, learnerDaySeed(profile._id, pack.id, 1), profile.proficiency);
     const avatar = lifeGameReducer(pack, initial, { type: "set_avatar", avatar: args.avatar });
@@ -163,7 +164,7 @@ export const syncCheckpoint = mutation({
     const result = after === before ? saveView(save) : { stateJson: JSON.stringify(after), version: save.version + 1 };
     if (after !== before) await ctx.db.patch(save._id, { ...result, updatedAt: now });
     const today = await recordEngagement(ctx, {
-      profile, packId: pack.id, date: engagementDate(args, now), now, missionCompleted: false, freeTalk: false,
+      profile, packId: pack.id, date: await advanceLearnerDay(ctx, profile, now), now, missionCompleted: false, freeTalk: false,
       activeSeconds: creditedCheckpointSeconds(save, before, after, now),
     });
     return { ...result, todayEngagement: today };
@@ -232,7 +233,6 @@ export const prepareTurn = internalMutation({
       (args.greeting && dialogue.greeted)) throw new ConvexError("This Life dialogue is no longer ready for that turn");
     if (run.receipts.length >= MAX_RUN_TURNS) throw new ConvexError("Close this conversation before starting another");
     const now = Date.now();
-    engagementDate(args, now);
     await unlockExpiredTurn(ctx, save, state, now);
     const reservation = await ctx.runMutation(internal.domains.coach_access.interface.reserve, {
       learningProfileId: profile._id, capability: "life_episode_turn", accessKey: accessKey(save, dialogue.id, args.turnId),
@@ -343,7 +343,7 @@ export const commitTurn = internalMutation({
       }
     }
     await recordEngagement(ctx, {
-      profile, packId: pack.id, date: engagementDate(args, now), now, activeSeconds: 0,
+      profile, packId: pack.id, date: await advanceLearnerDay(ctx, profile, now), now, activeSeconds: 0,
       missionCompleted: completed, freeTalk: !args.greeting && dialogue.mode === "free_talk",
     });
     const updatedSave = { stateJson: JSON.stringify(after), version: save.version + 1 };

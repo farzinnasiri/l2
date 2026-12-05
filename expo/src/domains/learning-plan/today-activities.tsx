@@ -4,7 +4,7 @@ import { ConvexError } from 'convex/values';
 import type { FunctionReturnType } from 'convex/server';
 import { useIsFocused, useRouter } from 'expo-router';
 import { ArrowRight, BookOpenText, Brain, Check, ChevronRight, Circle, Headphones, Image, LibraryBig, LoaderCircle, LockKeyhole, MessageCircle, Mic, Plus, RotateCcw, ScanText, Sparkles, GraduationCap } from 'lucide-react-native';
-import { useCallback, useEffect, useEffectEvent, useRef, useState, type ComponentRef, type Ref } from 'react';
+import { useEffect, useEffectEvent, useRef, useState, type ComponentRef, type Ref } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, { FadeIn, FadeInUp, FadeOut, ReduceMotion, useReducedMotion } from 'react-native-reanimated';
 import Svg, { Circle as Ring } from 'react-native-svg';
@@ -20,7 +20,6 @@ import { LANGUAGES } from '@shared/learning-profile/languages';
 import { resolveAdaptivePhrase } from '@/domains/learning-profile/adaptive-copy';
 import { type LearningOverview } from './learning-progress';
 import { goToTab } from '@/shell/navigation';
-import { useLearningDate, useServerBoundary } from './use-learning-clock';
 
 const planApi = api.domains.learning_plan.interface;
 type DayPlan = NonNullable<LearningOverview['plan']>;
@@ -60,22 +59,22 @@ export function openActivity(router: ReturnType<typeof useRouter>, activity: Act
 
 
 /** Today's plan is prepared the first time anything shows it: Home's Up next or the Plan tab. */
-export function useEnsureToday(learningProfileId: Id<'learningProfiles'>, plan: LearningOverview['plan'], loaded = true) {
-  const date = useLearningDate();
+/** `localDate` is the learner day the plan was read for; undefined while loading. */
+export function useEnsureToday(learningProfileId: Id<'learningProfiles'>, plan: LearningOverview['plan'], localDate: string | undefined) {
   const ensureToday = useMutation(planApi.ensureToday);
   const [attempt, setAttempt] = useState(0);
   const [failed, setFailed] = useState(false);
   const prepared = useRef<string | null>(null);
   const shouldEnsure = !plan || plan.needsPublish;
   useEffect(() => {
-    if (!loaded || !shouldEnsure) return;
-    const key = `${learningProfileId}:${date.localDate}:${date.timeZone}:${attempt}`;
+    if (localDate === undefined || !shouldEnsure) return;
+    const key = `${learningProfileId}:${localDate}:${attempt}`;
     if (prepared.current === key) return;
     prepared.current = key;
-    void ensureToday({ learningProfileId, ...date }).catch(() => {
+    void ensureToday({ learningProfileId }).catch(() => {
       if (prepared.current === key) setFailed(true);
     });
-  }, [attempt, date, ensureToday, learningProfileId, loaded, shouldEnsure]);
+  }, [attempt, ensureToday, learningProfileId, localDate, shouldEnsure]);
   return { shouldEnsure, failed, retry: () => { setFailed(false); setAttempt(value => value + 1); } };
 }
 
@@ -96,10 +95,7 @@ export function TodayActivities({ learningProfileId, overview, presentation = 'i
   const { plan } = overview;
   const swapActivity = useMutation(planApi.swapActivity);
   const addMore = useMutation(planApi.addMore);
-  const [presentationNow, setPresentationNow] = useState(Date.now);
-  const availability = useQuery(api.domains.coach_access.availability_interface.getStatus, { learningProfileId, presentationNow });
-  const refreshAvailability = useCallback(() => setPresentationNow(Date.now()), []);
-  useServerBoundary(availability?.nextTransitionAt, refreshAvailability);
+  const availability = useQuery(api.domains.coach_access.availability_interface.getStatus, { learningProfileId });
 
   const [error, setError] = useState('');
   const [busyId, setBusyId] = useState<string>();
@@ -109,7 +105,7 @@ export function TodayActivities({ learningProfileId, overview, presentation = 'i
   const reducedMotion = useReducedMotion();
   const [celebration, setCelebration] = useState<{ ids: string[]; finishesDay: boolean }>();
   const [dayComplete, setDayComplete] = useState(false);
-  const { shouldEnsure, failed: preparationFailed, retry: retryPreparation } = useEnsureToday(learningProfileId, plan);
+  const { shouldEnsure, failed: preparationFailed, retry: retryPreparation } = useEnsureToday(learningProfileId, plan, overview.localDate);
 
   useEffect(() => {
     if (!focused || !plan || plan.needsPublish) return;

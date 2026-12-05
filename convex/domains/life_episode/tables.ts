@@ -1,5 +1,6 @@
 import { defineTable } from "convex/server";
 import { v } from "convex/values";
+import { legacyClientClockArgs } from "../learning_profile/clock";
 
 export const familiarityValidator = v.union(
   v.literal("stranger"), v.literal("recognized"), v.literal("regular"), v.literal("friend"),
@@ -102,7 +103,7 @@ export const lifeTables = {
 export const talkArgs = {
   learningProfileId: v.id("learningProfiles"), packId: v.string(), version: v.number(),
   turnId: v.string(), dialogueId: v.string(), utterance: v.string(), greeting: v.boolean(),
-  localDate: v.string(), timeZone: v.string(),
+  ...legacyClientClockArgs,
 };
 export const talkResultValidator = v.object({
   stateJson: v.string(), version: v.number(), resultJson: v.string(), latencyMs: v.number(),

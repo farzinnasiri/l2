@@ -11,7 +11,6 @@ import { FEATURES } from '@backend/platform/features';
 import { resolveAdaptivePhrase, type AdaptiveCopyId } from '@/domains/learning-profile/adaptive-copy';
 import { proficiencyBand } from '@shared/learning-profile/proficiency';
 import { PROFICIENCY_LEVELS } from '@backend/domains/learning_profile/profile_options';
-import { useLearningDate } from './use-learning-clock';
 
 export type LearningOverview = FunctionReturnType<typeof api.domains.learning_plan.interface.getOverview>;
 
@@ -25,8 +24,7 @@ export function ProgressMeter({ label, value, color, height = 8 }: { label: stri
 }
 
 export function useLearningOverview(learningProfileId: Id<'learningProfiles'>) {
-  const date = useLearningDate();
-  return useQuery(api.domains.learning_plan.interface.getOverview, { learningProfileId, ...date });
+  return useQuery(api.domains.learning_plan.interface.getOverview, { learningProfileId });
 }
 
 function batteryPercentage(value: number) {

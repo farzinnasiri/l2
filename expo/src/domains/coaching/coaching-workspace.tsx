@@ -88,7 +88,6 @@ export function CoachingWorkspace() {
 }
 
 export function CoachingError({ retry }: ErrorBoundaryProps) {
-  const router = useRouter();
   const colors = useColors();
   return (
     <View style={[styles.empty, { backgroundColor: colors.background }]}>
@@ -145,9 +144,7 @@ function ProfileWorkspace({ profile, name }: { profile: Profile; name?: string }
     else router.setParams({ coachSessionId: localSession });
   }, [focused, localSession, requestedSessionId, router]);
   const { session, messages, pending, busy, turns } = conversation;
-  const availability = useQuery(api.domains.coach_access.availability_interface.getStatus, {
-    learningProfileId, presentationNow: now,
-  });
+  const availability = useQuery(api.domains.coach_access.availability_interface.getStatus, { learningProfileId });
   const speakingAvailability = useQuery(api.domains.speaking.interface.availability,
     structuredEnabled('speaking', profile) ? { learningProfileId, refreshMinute: Math.floor(now / 60_000) } : 'skip');
   const article = useQuery(api.domains.reading.lab_interface.getForConversation,

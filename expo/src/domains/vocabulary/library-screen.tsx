@@ -10,7 +10,6 @@ import { FEATURES } from "@backend/platform/features";
 import { resolveAdaptivePhrase, type AdaptiveCopyId } from "@/domains/learning-profile/adaptive-copy";
 import type { OmnipresentCoachPrompt } from "@backend/domains/coaching/presence/model";
 import { captureEverydayJourneyInteraction } from "@/domains/vocabulary/everyday-journey-observability";
-import { localDateContext } from "@/platform/local-date";
 import { Card, HeaderButton, IconButton, Label, Screen, useColors } from "@/components/ui";
 import { ActionMenu } from "@/components/action-menu";
 import { CollectionHeader, CollectionPaper } from "@/components/collection-header";
@@ -190,9 +189,8 @@ function TermLibrary({ learningProfileId }: { learningProfileId: Id<"learningPro
   }).current;
   const searchField = useRef<ComponentRef<typeof TextInput>>(null);
   const inFlight = useRef(new Set<Id<"terms">>());
-  const [today] = useState(localDateContext);
   const journey = useQuery(api.domains.vocabulary.everyday_journey.get,
-    FEATURES.EVERYDAY_1000_ENABLED ? { learningProfileId, localDate: today.localDate } : "skip");
+    FEATURES.EVERYDAY_1000_ENABLED ? { learningProfileId } : "skip");
   const everydayEnabled = FEATURES.EVERYDAY_1000_ENABLED && !!journey;
   const activeTab = tab === "everyday" && !everydayEnabled ? "all" : tab;
   const visibleTabs = everydayEnabled ? TABS : TABS.slice(0, 2);

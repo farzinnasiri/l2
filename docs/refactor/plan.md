@@ -117,10 +117,19 @@ Done:
 
 - `src/` is gone; every live module lives in `convex/`, `expo/` or `shared/`, and `make check` runs the boundary lint.
 - Practice partners are gone, code and dev data.
-- One learner clock on the server: every backend reader takes the Learning Profile's time zone (`learnerTimeZone`, stored as `budgetTimeZone`). Profiles without one were backfilled from their Coach Schedule or latest plan. Today and Home still pass the device's local date; removing client-supplied time is stop 1.
+- One learner clock on the server: every backend reader takes the Learning Profile's time zone (`learnerTimeZone`, stored as `budgetTimeZone`). Profiles without one were backfilled from their Coach Schedule or latest plan. Client-supplied dates were removed in stop 1.
 - Daily Delivery, calendar-gated access, Coach Schedule, appointments and their reminders, `coachBriefs` and the idle crons are deleted, with their tables, fields and flags. `coachAccess.getStatus` keeps its shape for one release and returns nulls for the schedule fields.
 
-Left for later stops: client-supplied dates (stop 1), the comment sweep (its own change), and the coach policy settings that still carry schedule-era knobs (`appointmentMissionCounts`, slot and reminder limits) because they are stored in `coachPolicyDefinitions`.
+Left for later stops: the comment sweep (its own change), and the coach policy settings that still carry schedule-era knobs (`appointmentMissionCounts`, slot and reminder limits) because they are stored in `coachPolicyDefinitions`.
+
+## Stop 1 status
+
+Done:
+
+- The learner day is server state. Each Learning Profile stores `learnerDay` (local date and when it ends); a one-minute cron advances ended days, and writes advance it first. Queries read it, so Today, Home, Plan, Challenges, mood, exposure, Life and Coach Access roll over at the learner's midnight without the app sending a date.
+- Public functions no longer read a client date, time zone or `presentationNow`. They still accept them, ignored, for one release (`legacyClientClockArgs`); drop them after that.
+
+Left in stop 1: speaking still takes `refreshMinute` because its budget counts seconds; the Home greeting and the Challenge end-date preview still use the device clock (client decisions below).
 
 ## Decisions still in the wrong place
 

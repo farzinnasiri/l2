@@ -3,7 +3,7 @@ import type { Id } from "../../_generated/dataModel";
 import { mutation, type MutationCtx } from "../../_generated/server";
 import { requireCompletedLearningProfile } from "../learning_profile/interface";
 import { collectLearningPlanState } from "./evidence";
-import { validatedLocalDate } from "../../platform/time/local_calendar";
+import { advanceLearnerDay, legacyClientClockArgs } from "../learning_profile/clock";
 import { emitSuccess } from "../../platform/observability/wide_events";
 import {
   comprehensionLevelValidator,
@@ -68,8 +68,7 @@ async function recalculateExposureEvidenceCredits(
 const log = mutation({
   args: {
     learningProfileId: v.id("learningProfiles"),
-    localDate: v.string(),
-    timeZone: v.string(),
+    ...legacyClientClockArgs,
     durationMinutes: v.number(),
     comprehensionLevel: v.optional(comprehensionLevelValidator),
     attentionMode: v.optional(exposureAttentionModeValidator),
@@ -91,7 +90,7 @@ const log = mutation({
     }
 
     const now = Date.now();
-    const localDate = validatedLocalDate(args.localDate, args.timeZone, now);
+    const { localDate, timeZone } = await advanceLearnerDay(ctx, learningProfile, now);
     const existing = await ctx.db.query("exposureEntries")
       .withIndex("by_learningProfileId_and_localDate", (q) =>
         q.eq("learningProfileId", learningProfile._id).eq("localDate", localDate),
@@ -103,7 +102,7 @@ const log = mutation({
         userId,
         learningProfileId: learningProfile._id,
         localDate,
-        timeZone: args.timeZone,
+        timeZone,
         now,
       });
       targetEffectiveMinutes = dailyExposureTarget(state).targetEffectiveMinutes;
@@ -113,7 +112,7 @@ const log = mutation({
       learningProfileId: learningProfile._id,
       language: learningProfile.language,
       localDate,
-      timeZone: args.timeZone,
+      timeZone,
       durationMinutes: args.durationMinutes,
       comprehensionLevel: args.comprehensionLevel,
       attentionMode: args.attentionMode,

@@ -16,7 +16,6 @@ import {
   effectiveExposureMinutes, formatExposureDuration, type ComprehensionLevel, type ExposureAttentionMode, type ExposureSource, type ExposureSubtitleMode,
 } from '@backend/domains/learning_plan/exposure';
 import { durationIndexForMinutes, durationMinutesAtIndex } from '@/domains/learning-plan/duration-options';
-import { localDateContext } from '@/platform/local-date';
 import type { LearningOverview } from './learning-progress';
 import { ProgressMeter } from './learning-progress';
 import { ExposureDuration } from './exposure-duration';
@@ -103,7 +102,7 @@ export function ExposureForm({ learningProfileId, summary, onSaved, onSavingChan
     try {
       onSavingChange?.(true);
       const id = await log({
-        learningProfileId, ...localDateContext(), durationMinutes, comprehensionLevel, attentionMode, source,
+        learningProfileId, durationMinutes, comprehensionLevel, attentionMode, source,
         subtitleMode: source === 'film_tv' ? subtitleMode : undefined, topics, note: note.trim() || undefined,
       });
       play('notification.success');

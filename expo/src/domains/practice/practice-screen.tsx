@@ -15,7 +15,6 @@ import { coachSurfaceScopeKey, type CoachSurfaceRef, type OmnipresentCoachPrompt
 import type { LanguageCode } from "@shared/learning-profile/languages";
 import { createWideEvent } from "@shared/observability/wide-events";
 import type { L2Expression } from "@shared/sensory/model";
-import { localDateContext } from "@/platform/local-date";
 import { Button, Card, HeaderButton, Label, Screen, useColors } from "@/components/ui";
 import { CollectionPaper } from "@/components/collection-header";
 import { Sheet } from "@/components/sheet";
@@ -103,7 +102,6 @@ function PracticeSession({ profileId, language, proficiency, params }: {
   const openActivity = useMutation(api.domains.learning_plan.interface.openActivity);
   const record = useMutation(api.domains.practice.interface.recordResult);
   const generateTasks = useAction(api.domains.practice.actions_interface.generatePracticeTasks);
-  const { localDate } = localDateContext();
   const entry = launchKey(params);
   const mode = Object.values(PRACTICE_MODES).find((option) => option === params.mode);
   const hasExplicitTerms = !!params.terms?.split(",").some((id) => id.trim());
@@ -111,7 +109,7 @@ function PracticeSession({ profileId, language, proficiency, params }: {
   const [launchConfirmed, setLaunchConfirmed] = useState(false);
   const journey = useQuery(
     api.domains.vocabulary.everyday_journey.get,
-    FEATURES.EVERYDAY_1000_ENABLED ? { learningProfileId: profileId, localDate } : "skip",
+    FEATURES.EVERYDAY_1000_ENABLED ? { learningProfileId: profileId } : "skip",
   );
   const [run, setRun] = useState<Run>({ phase: "choose" });
   const [saved, setSaved] = useState(() => {
@@ -231,7 +229,6 @@ function PracticeSession({ profileId, language, proficiency, params }: {
         scope: activity?.scope ?? options.scope,
         learningActivityId: options.activityId,
         termIds: options.termIds,
-        ...localDateContext(),
       });
       if (!isCurrentRequest(version)) return;
       if (!selection.sessionId) {

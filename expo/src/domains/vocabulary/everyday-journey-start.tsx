@@ -10,7 +10,6 @@ import type { Id } from '@backend/_generated/dataModel';
 import { LANGUAGES } from '@shared/learning-profile/languages';
 import { EVERYDAY_BANDS, EVERYDAY_JOURNEY_POLICY } from '@backend/domains/vocabulary/everyday_bands';
 import { captureEverydayJourneyFailure, captureEverydayJourneyInteraction } from '@/domains/vocabulary/everyday-journey-observability';
-import { localDateContext } from '@/platform/local-date';
 import { Sheet } from '@/components/sheet';
 import { Button, Label, useColors } from '@/components/ui';
 import { CoachFace } from '@/domains/coaching/coach-face';
@@ -65,7 +64,7 @@ export function EverydayJourneyStart({ learningProfileId, open, onClose }: {
     captureEverydayJourneyInteraction(String(learningProfileId), 'activation_started', source);
     try {
       await Promise.all([
-        activate({ learningProfileId, ...localDateContext() }),
+        activate({ learningProfileId }),
         new Promise(resolve => setTimeout(resolve, reduceMotion ? 1200 : 1850)),
       ]);
       setStep(3);

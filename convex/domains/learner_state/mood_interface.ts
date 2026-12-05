@@ -2,11 +2,8 @@ import { v } from "convex/values";
 import { internalQuery, mutation, query } from "../../_generated/server";
 import { dailyMoodResponseValidator } from "../../schemaValidators";
 import { requireCompletedLearningProfile } from "../learning_profile/ownership";
-import {
-  assertTimeZone,
-  localDateAt,
-  validatedLocalDate,
-} from "../../platform/time/local_calendar";
+import { localDateAt } from "../../platform/time/local_calendar";
+import { advanceLearnerDay, learnerDay, legacyClientClockArgs } from "../learning_profile/clock";
 import { emitSuccess } from "../../platform/observability/wide_events";
 import { LOCK_IN_LIGHT_DAY_MOODS } from "../learning_plan/challenges/lock_in";
 import { lightenLockInDay } from "../learning_plan/lock_in";
@@ -14,13 +11,11 @@ import { lightenLockInDay } from "../learning_plan/lock_in";
 const getForToday = query({
   args: {
     learningProfileId: v.id("learningProfiles"),
-    localDate: v.string(),
-    timeZone: v.string(),
+    ...legacyClientClockArgs,
   },
   handler: async (ctx, args) => {
-    await requireCompletedLearningProfile(ctx, args.learningProfileId);
-    const timeZone = assertTimeZone(args.timeZone);
-    const localDate = validatedLocalDate(args.localDate, timeZone, Date.now());
+    const { learningProfile } = await requireCompletedLearningProfile(ctx, args.learningProfileId);
+    const { localDate } = learnerDay(learningProfile);
     const checkIn = await ctx.db.query("dailyMoodCheckIns")
       .withIndex("by_learningProfileId_and_localDate", (q) => q
         .eq("learningProfileId", args.learningProfileId)
@@ -35,15 +30,13 @@ const getForToday = query({
 const respond = mutation({
   args: {
     learningProfileId: v.id("learningProfiles"),
-    localDate: v.string(),
-    timeZone: v.string(),
+    ...legacyClientClockArgs,
     response: dailyMoodResponseValidator,
   },
   handler: async (ctx, args) => {
-    const { userId } = await requireCompletedLearningProfile(ctx, args.learningProfileId);
+    const { userId, learningProfile } = await requireCompletedLearningProfile(ctx, args.learningProfileId);
     const now = Date.now();
-    const timeZone = assertTimeZone(args.timeZone);
-    const localDate = validatedLocalDate(args.localDate, timeZone, now);
+    const { localDate, timeZone } = await advanceLearnerDay(ctx, learningProfile, now);
     const existing = await ctx.db.query("dailyMoodCheckIns")
       .withIndex("by_learningProfileId_and_localDate", (q) => q
         .eq("learningProfileId", args.learningProfileId)

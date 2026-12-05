@@ -8,7 +8,6 @@ import type { Id } from '@backend/_generated/dataModel';
 import type { CardLaunch } from '@backend/domains/coaching/cards';
 import { Button, Card, Label, useColors } from '@/components/ui';
 import { useInteractionSound } from '@/platform/audio/interaction-sound';
-import { useLearningDate } from '@/domains/learning-plan/use-learning-clock';
 import type { ChatMessageCardV2, PhrasePackItem } from '@backend/domains/vocabulary/phrase_pack';
 
 type ActivityLaunch = FunctionReturnType<typeof api.domains.learning_plan.interface.openActivity>;
@@ -88,9 +87,8 @@ export function ChatCardRenderer({ card, messageId, learningProfileId, onCardLau
   const canApply = active && !busy && (!notice || !!notice.retry);
 
   const challenge = card.template === 'challenge_card' ? readCardJson<ChallengeSnapshot>(card.snapshotJson) : undefined;
-  const date = useLearningDate();
   const catalog = useQuery(api.domains.learning_plan.challenges_interface.listChallenges,
-    challenge ? { learningProfileId, ...date } : 'skip');
+    challenge ? { learningProfileId } : 'skip');
   const progress = catalog?.find(item => item.challengeKey === challenge?.challengeKey);
 
   function launch(result: CardLaunchReceipt) {
@@ -113,7 +111,6 @@ export function ChatCardRenderer({ card, messageId, learningProfileId, onCardLau
         learningProfileId, messageId, expectedCardRevision: revision,
         action: action.action, itemKeys,
         submissionId: ['card', messageId, revision, action.action, ...(itemKeys ?? [])].join(':'),
-        timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
       });
     } catch {
       setIssue({ revision, message: 'Couldn’t confirm this action. Try again.', retry: action });

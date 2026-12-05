@@ -12,7 +12,7 @@ import type { LifeText, LifeWorldPack } from '@backend/domains/life_episode/worl
 import { createWideEvent } from '@shared/observability/wide-events';
 import { useInteractionSound } from '@/platform/audio/interaction-sound';
 import { useL2 } from '@/shell/l2-provider';
-import { lifeApi, localLifeDate, type LifeEngagement } from './life-api';
+import { lifeApi, type LifeEngagement } from './life-api';
 import { isLifeForeground, useLifeRecording, useLifeSpeech } from './use-expo-life-episode';
 
 type Turn = { id: string; dialogueId: string; utterance: string; greeting: boolean };
@@ -32,8 +32,7 @@ function capture(profileId: string, action: string, success: boolean, latency?: 
 export function useLifeGame(learningProfileId: Id<'learningProfiles'>, pack: LifeWorldPack) {
   const { settings, profile } = useL2();
   const playSound = useInteractionSound();
-  const [date, setDate] = useState(localLifeDate);
-  const request = { learningProfileId, packId: pack.id, ...date };
+  const request = { learningProfileId, packId: pack.id };
   const saved = useQuery(lifeApi.loadState, request);
   const convex = useConvex();
   const initGame = useMutation(lifeApi.initGame);
@@ -49,7 +48,7 @@ export function useLifeGame(learningProfileId: Id<'learningProfiles'>, pack: Lif
   const soundEnabled = useRef(sound);
   useEffect(() => { soundEnabled.current = sound; }, [sound]);
   const [state, setState] = useState<LifeGameState | null>(null);
-  const [checkpointEngagement, setEngagement] = useState<{ date: string; value: LifeEngagement }>();
+  const [checkpointEngagement, setEngagement] = useState<LifeEngagement>();
   const [syncError, setSyncError] = useState('');
   const [turnError, setTurnError] = useState('');
   const [initError, setInitError] = useState('');
@@ -105,17 +104,16 @@ export function useLifeGame(learningProfileId: Id<'learningProfiles'>, pack: Lif
     if (write.current) return write.current;
     if (queue.current.length === 0 || version.current < 0) return;
     const batch = queue.current.splice(0, 60);
-    const calendar = localLifeDate();
     const operation = syncCheckpoint({
-      learningProfileId, packId: pack.id, ...calendar, version: version.current, eventsJson: JSON.stringify(batch),
+      learningProfileId, packId: pack.id, version: version.current, eventsJson: JSON.stringify(batch),
     }).then(result => {
       applySave(result);
       lastCheckpoint.current = Date.now();
-      setEngagement({ date: calendar.localDate, value: result.todayEngagement });
+      setEngagement(result.todayEngagement);
       setSyncError('');
     }).catch(async error => {
       if (error instanceof ConvexError && error.data?.code === 'LIFE_VERSION_CONFLICT') {
-        const latest = await convex.query(lifeApi.loadState, { learningProfileId, packId: pack.id, ...calendar }).catch(() => null);
+        const latest = await convex.query(lifeApi.loadState, { learningProfileId, packId: pack.id }).catch(() => null);
         if (latest?.save && latest.save.version > version.current) {
           // Replaying purchases or a new day over another client's save can apply them twice.
           queue.current = [];
@@ -152,17 +150,11 @@ export function useLifeGame(learningProfileId: Id<'learningProfiles'>, pack: Lif
 
   useFocusEffect(useCallback(() => {
     let previous = Date.now();
-    const updateDate = () => {
-      const next = localLifeDate();
-      setDate(value => value.localDate === next.localDate && value.timeZone === next.timeZone ? value : next);
-    };
-    updateDate();
     const timer = setInterval(() => {
       const now = Date.now();
       const ms = Math.min(1_000, now - previous);
       previous = now;
       if (!isLifeForeground()) return;
-      updateDate();
       const phase = current.current?.phase;
       if (phase === 'exploring' || phase === 'dialogue' || phase === 'ringing') event({ type: 'tick', ms });
       if (now - lastCheckpoint.current >= CHECKPOINT_INTERVAL) {
@@ -204,7 +196,7 @@ export function useLifeGame(learningProfileId: Id<'learningProfiles'>, pack: Lif
     setStarting(true);
     setInitError('');
     try {
-      applySave(await initGame({ ...request, ...localLifeDate(), name: name.trim(), avatar }));
+      applySave(await initGame({ ...request, name: name.trim(), avatar }));
       capture(learningProfileId, 'start', true);
     } catch {
       capture(learningProfileId, 'start', false);
@@ -227,7 +219,7 @@ export function useLifeGame(learningProfileId: Id<'learningProfiles'>, pack: Lif
         throw new Error('Dialogue changed before reply');
       }
       const result = await talkTurn({
-        ...request, ...localLifeDate(), version: version.current, turnId: input.id,
+        ...request, version: version.current, turnId: input.id,
         dialogueId: input.dialogueId, utterance: input.utterance, greeting: input.greeting,
       });
       const accepted = applySave(result);
@@ -308,7 +300,7 @@ export function useLifeGame(learningProfileId: Id<'learningProfiles'>, pack: Lif
     });
   }
 
-  const engagement = saved?.todayEngagement ?? (checkpointEngagement?.date === date.localDate ? checkpointEngagement.value : undefined);
+  const engagement = saved?.todayEngagement ?? checkpointEngagement;
 
   async function retryTurn() {
     const input = failedTurn.current;
