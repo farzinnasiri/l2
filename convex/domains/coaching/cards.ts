@@ -4,8 +4,8 @@ import type { Doc, Id } from "../../_generated/dataModel";
 import type { MutationCtx } from "../../_generated/server";
 import { requireCompletedLearningProfile } from "../learning_profile/ownership";
 import { savePhrasePackTerms } from "../vocabulary/interface";
-import { FEATURES } from "../../platform/features";
-import type { AuthoredChallenge } from "../learning_plan/challenges/model";
+import { FEATURES } from "../../../shared/features";
+import type { AuthoredChallenge } from "../../../shared/challenges/model";
 import type {
   ChatMessageCardV2,
   PhrasePack,

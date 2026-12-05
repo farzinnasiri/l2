@@ -2,7 +2,7 @@
 
 import { type CSSProperties, type KeyboardEvent } from "react";
 import { Minus, Plus } from "lucide-react";
-import { formatExposureDuration } from "@backend/domains/learning_plan/exposure";
+import { formatExposureDuration } from "@shared/learning-plan/exposure";
 import {
   DURATION_OPTIONS,
   MAX_DURATION_MINUTES,

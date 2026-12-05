@@ -2,7 +2,7 @@ import { ConvexError, v } from "convex/values";
 import type { Doc } from "../../_generated/dataModel";
 import { internalQuery, mutation, type MutationCtx } from "../../_generated/server";
 import { isLanguageCode, LANGUAGES } from "../../../shared/learning-profile/languages";
-import { orderedChallengeSteps } from "./challenges/lock_in";
+import { orderedChallengeSteps } from "../../../shared/challenges/lock_in";
 import { requireCompletedLearningProfile } from "../learning_profile/interface";
 import { createGeneralCoachSession } from "../coaching/sessions";
 import { emitSuccess } from "../../platform/observability/wide_events";

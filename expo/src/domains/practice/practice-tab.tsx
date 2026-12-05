@@ -10,7 +10,7 @@ import { useInteractionSound } from '@/platform/audio/interaction-sound';
 import { useL2 } from '@/shell/l2-provider';
 import { uiLayout } from '@/theme/layout';
 import { radius, space, useLayoutClass } from '@/theme/tokens';
-import { FEATURES } from '@backend/platform/features';
+import { FEATURES } from '@shared//features';
 import { resolveAdaptivePhrase } from '@/domains/learning-profile/adaptive-copy';
 import { EverydayJourneyCard } from '@/domains/vocabulary/everyday-journey-card';
 

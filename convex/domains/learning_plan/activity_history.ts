@@ -4,7 +4,7 @@ import type { ActivityFamily } from "./model";
 import {
   dailyExposureCredits,
   effectiveExposureMinutes,
-} from "./exposure";
+} from "../../../shared/learning-plan/exposure";
 import {
   calculateLanguageBattery,
   type ActivityCredit,

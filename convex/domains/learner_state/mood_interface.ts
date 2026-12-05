@@ -5,7 +5,7 @@ import { requireCompletedLearningProfile } from "../learning_profile/ownership";
 import { localDateAt } from "../../platform/time/local_calendar";
 import { advanceLearnerDay, learnerDay, legacyClientClockArgs } from "../learning_profile/clock";
 import { emitSuccess } from "../../platform/observability/wide_events";
-import { LOCK_IN_LIGHT_DAY_MOODS } from "../learning_plan/challenges/lock_in";
+import { LOCK_IN_LIGHT_DAY_MOODS } from "../../../shared/challenges/lock_in";
 import { lightenLockInDay } from "../learning_plan/lock_in";
 
 const getForToday = query({

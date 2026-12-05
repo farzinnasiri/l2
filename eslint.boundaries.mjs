@@ -8,15 +8,9 @@ const expoBackendImportsToRemove = new Set([
   "@backend/domains/coaching/model_focus",
   "@backend/domains/coaching/presence/model",
   "@backend/domains/coaching/presence/proactive_invitations",
-  "@backend/domains/learning_plan/challenges/lock_in",
-  "@backend/domains/learning_plan/challenges/make_challenge",
-  "@backend/domains/learning_plan/challenges/model",
-  "@backend/domains/learning_plan/challenges/packs",
-  "@backend/domains/learning_plan/exposure",
   "@backend/domains/learning_plan/model",
   "@backend/domains/reading/model",
   "@backend/domains/scene_description/model",
-  "@backend/platform/features",
 ]);
 
 const rootBoundaries = {

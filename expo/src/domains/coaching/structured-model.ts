@@ -1,7 +1,7 @@
 import type { FunctionReturnType } from 'convex/server';
 import { api } from '@backend/_generated/api';
 import type { Id } from '@backend/_generated/dataModel';
-import { FEATURES } from '@backend/platform/features';
+import { FEATURES } from '@shared//features';
 import type { CoachLearningActivityLaunch } from '@/domains/coaching/learning-activity-entry';
 import type { LearningTarget } from '@shared/guided-learning/learning_target';
 

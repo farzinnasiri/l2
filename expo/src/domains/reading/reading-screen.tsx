@@ -5,7 +5,7 @@ import { useMutation, useQuery } from "convex/react";
 import { AlignLeft, ArrowLeft, Bookmark, BookmarkCheck, Check, ChevronLeft, ChevronRight, ExternalLink, FileText, Headphones, Languages, LayoutList, MessageCircle } from "lucide-react-native";
 import Animated, { FadeIn, FadeInDown, FadeInLeft, FadeInRight, FadeOut, ReduceMotion, useReducedMotion } from "react-native-reanimated";
 import { api } from "@backend/_generated/api";
-import { FEATURES } from "@backend/platform/features";
+import { FEATURES } from "@shared//features";
 import type { Doc, Id } from "@backend/_generated/dataModel";
 import { readingFromDoc } from "@/domains/reading/projections";
 import type { Reading, ReadingMode } from "@backend/domains/reading/model";

@@ -8,7 +8,7 @@ import { api } from "@backend/_generated/api";
 import type { Id } from "@backend/_generated/dataModel";
 import { EXAM_SECTIONS, type ExamResponse } from "@shared/assessment/model";
 import { proficiencyDefinition } from "@shared/learning-profile/proficiency";
-import { FEATURES } from "@backend/platform/features";
+import { FEATURES } from "@shared//features";
 import { Button, Label, Screen, Waiting, useColors } from "@/components/ui";
 import { Sheet } from "@/components/sheet";
 import { useL2 } from "@/shell/l2-provider";

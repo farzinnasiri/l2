@@ -14,7 +14,7 @@ import { LANGUAGES } from '@shared/learning-profile/languages';
 import {
   COMPREHENSION_LEVELS, EXPOSURE_ATTENTION_MODES, EXPOSURE_SOURCES, EXPOSURE_SUBTITLE_MODES, EXPOSURE_TOPICS,
   effectiveExposureMinutes, formatExposureDuration, type ComprehensionLevel, type ExposureAttentionMode, type ExposureSource, type ExposureSubtitleMode,
-} from '@backend/domains/learning_plan/exposure';
+} from '@shared/learning-plan/exposure';
 import { durationIndexForMinutes, durationMinutesAtIndex } from '@/domains/learning-plan/duration-options';
 import type { LearningOverview } from './learning-progress';
 import { ProgressMeter } from './learning-progress';

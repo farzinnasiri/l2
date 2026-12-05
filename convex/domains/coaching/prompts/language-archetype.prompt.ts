@@ -1,4 +1,4 @@
-import { FEATURES } from "../../../platform/features";
+import { FEATURES } from "../../../../shared/features";
 import { languageArchetypeFor, type LanguageArchetypeId } from "../../../../shared/learning-profile/language_archetypes";
 
 export const LANGUAGE_ARCHETYPE_GUIDANCE: Record<LanguageArchetypeId, string> = {

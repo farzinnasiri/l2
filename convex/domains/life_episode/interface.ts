@@ -6,7 +6,7 @@ import { boundedText } from "../../platform/ai/access";
 import { requireCompletedLearningProfile } from "../learning_profile/ownership";
 import { recordLearnerOutcome } from "../learner_state/outcomes";
 import { recordActivityEvidence } from "../learning_plan/activity_evidence";
-import { FEATURES } from "../../platform/features";
+import { FEATURES } from "../../../shared/features";
 import { createLifeGame, learnerDaySeed, lifeGameReducer, missionPermissionsFor } from "../../../shared/life-episode/game_engine";
 import type { LifeDialogueSession, LifeGameState, LifeTurnResult } from "../../../shared/life-episode/game_model";
 import {

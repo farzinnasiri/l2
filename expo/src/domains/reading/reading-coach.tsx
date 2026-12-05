@@ -7,7 +7,7 @@ import { X } from "lucide-react-native";
 import { Label, useColors } from "@/components/ui";
 import { ContextualCompanionFace } from "@/domains/coaching/contextual-companion-face";
 import { ContextualCoachPanel } from "@/domains/coaching/surface-coach";
-import { FEATURES } from "@backend/platform/features";
+import { FEATURES } from "@shared//features";
 import { openCoachSurface, type SurfaceRequest } from "@/domains/coaching/surface-handoff";
 import { ReadingIcon } from "./reading-tile";
 

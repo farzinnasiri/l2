@@ -6,7 +6,7 @@ import { useRef, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Pencil } from 'lucide-react-native';
 import { api } from '@backend/_generated/api';
-import { FEATURES } from '@backend/platform/features';
+import { FEATURES } from '@shared//features';
 import { LANGUAGES, type LanguageCode } from '@shared/learning-profile/languages';
 import { PROFILE_EDIT_LABELS, type ProfileEditSection } from '@/domains/learning-profile/onboarding-flow';
 import { proficiencyDefinition, type ProficiencyLevelId } from '@shared/learning-profile/proficiency';

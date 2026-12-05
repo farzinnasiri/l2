@@ -33,10 +33,10 @@ import { coachQuickActionValidator, coachSurfaceRefValidator } from "../../schem
 import type { CoachSurfaceContext } from "./presence/model";
 import { verifiedReadingLabSelection } from "../reading/lab_session";
 import { retrieveConversationRecall } from "./recall/retrieval";
-import { FEATURES } from "../../platform/features";
+import { FEATURES } from "../../../shared/features";
 import { buildHarnessTools, harnessCardPrompt, l2TurnActor, recoverHarnessTurn } from "./harness_tools";
 import { readPackSnapshot } from "./cards";
-import { authoredOutcomeByKey } from "../learning_plan/challenges/packs";
+import { authoredOutcomeByKey } from "../../../shared/challenges/packs";
 import { buildActiveFocusPrompt } from "./prompts/general-conversation.prompt";
 import { buildActiveFocusRepetitionPrompt } from "./prompts/natural-speech.prompt";
 import { draftCustomChallenge } from "../learning_plan/challenge_builder";

@@ -5,7 +5,7 @@ import type {
   TrainingRhythm,
 } from "../learning_profile/model";
 import type { ActivityFamily } from "./model";
-import { dailyExposureTarget } from "./exposure";
+import { dailyExposureTarget } from "../../../shared/learning-plan/exposure";
 import { recordActivityEvidence } from "./activity_evidence";
 import {
   collectActivityHistory,

@@ -1,5 +1,5 @@
-import { COMMUNICATION_FAMILIES } from "../../../../shared/guided-learning/communication_catalog";
-import { normalizeTermLabel } from "../../../../shared/vocabulary/labels";
+import { COMMUNICATION_FAMILIES } from "../guided-learning/communication_catalog";
+import { normalizeTermLabel } from "../vocabulary/labels";
 import { isFinalStep, isRoleplayStep, type AuthoredChallenge } from "./model";
 import { lockInPartMinutes, lockInStepParts, orderedChallengeSteps } from "./lock_in";
 

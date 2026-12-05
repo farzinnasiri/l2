@@ -3,7 +3,7 @@ import { mutation, query, type QueryCtx } from "../../_generated/server";
 import type { Id } from "../../_generated/dataModel";
 import { requireCompletedLearningProfile } from "../learning_profile/interface";
 import { journeyForProfile } from "../vocabulary/everyday_journey";
-import { FEATURES } from "../../platform/features";
+import { FEATURES } from "../../../shared/features";
 import { emitSuccess } from "../../platform/observability/wide_events";
 
 const DAY = 86_400_000;

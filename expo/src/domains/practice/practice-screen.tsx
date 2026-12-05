@@ -8,7 +8,7 @@ import Animated, { FadeIn, FadeInRight, ReduceMotion, useReducedMotion } from "r
 import { ArrowLeft, ChevronLeft } from "lucide-react-native";
 import { api } from "@backend/_generated/api";
 import type { Id } from "@backend/_generated/dataModel";
-import { FEATURES } from "@backend/platform/features";
+import { FEATURES } from "@shared//features";
 import { PRACTICE_MODES, type PracticeMode, type PracticeScope } from "@/domains/practice/config";
 import { practiceTaskVariation, type PracticeTaskEvidence } from "@shared/practice/logic";
 import { coachSurfaceScopeKey, type CoachSurfaceRef, type OmnipresentCoachPrompt } from "@backend/domains/coaching/presence/model";

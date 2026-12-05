@@ -16,7 +16,7 @@ import { createConvexWideEvent, scheduleWideEvent } from "../../platform/observa
 import { withL2AiTrace } from "../../platform/observability/ai_telemetry";
 import { LANGUAGES } from "../../../shared/learning-profile/languages";
 
-import { FEATURES } from "../../platform/features";
+import { FEATURES } from "../../../shared/features";
 import { getNewsEvidence, type GroundedNewsEvidence } from "./news_actions_interface";
 
 const NEWS_REGION_BY_LANGUAGE = { it: "Italy", de: "Germany", es: "Spain", fr: "France" };

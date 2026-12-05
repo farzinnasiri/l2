@@ -6,7 +6,7 @@ import {
 } from "./evidence";
 import { calculateLevelReadiness } from "./level_readiness";
 import { liveLearningPlanActivities } from "./activities";
-import { isLockInActivity } from "./challenges/lock_in";
+import { isLockInActivity } from "../../../shared/challenges/lock_in";
 import { EVERYDAY_1000_ACTIVITY_ID } from "./everyday_activity";
 import { learningActivityAvailability } from "./availability";
 import { learningActivityLabel } from "./activity_identity";

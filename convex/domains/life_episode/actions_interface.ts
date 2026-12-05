@@ -8,7 +8,7 @@ import { boundedText } from "../../platform/ai/access";
 import { structuredOutput } from "../../platform/ai/service";
 import { withL2AiTrace } from "../../platform/observability/ai_telemetry";
 import { encounterTurnPrompt, encounterTurnSchema } from "./prompts/encounter-turn.prompt";
-import { FEATURES } from "../../platform/features";
+import { FEATURES } from "../../../shared/features";
 import { turnPermissions } from "./content";
 import type { TurnResult } from "./model";
 import type { LifeGameState } from "../../../shared/life-episode/game_model";

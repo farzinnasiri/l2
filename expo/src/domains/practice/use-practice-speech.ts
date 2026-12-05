@@ -5,7 +5,7 @@ import { File, Paths } from "expo-file-system";
 import { useFocusEffect } from "expo-router";
 import { Platform } from "react-native";
 import { api } from "@backend/_generated/api";
-import { FEATURES } from "@backend/platform/features";
+import { FEATURES } from "@shared//features";
 import { LANGUAGES, type LanguageCode } from "@shared/learning-profile/languages";
 import { DEFAULT_VOICE } from "@/platform/audio/tts-config";
 import { loadSpeech, speechWav } from "@/domains/vocabulary/speech-wav";

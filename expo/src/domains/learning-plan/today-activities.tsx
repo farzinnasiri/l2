@@ -10,7 +10,7 @@ import Animated, { FadeIn, FadeInUp, FadeOut, ReduceMotion, useReducedMotion } f
 import Svg, { Circle as Ring } from 'react-native-svg';
 import { useInteractionSound } from '@/platform/audio/interaction-sound';
 import { localValue } from '@/platform/storage/local-value';
-import { formatExposureDuration } from '@backend/domains/learning_plan/exposure';
+import { formatExposureDuration } from '@shared/learning-plan/exposure';
 import { createWideEvent } from '@shared/observability/wide-events';
 import { api } from '@backend/_generated/api';
 import type { Id } from '@backend/_generated/dataModel';

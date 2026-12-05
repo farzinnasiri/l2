@@ -3,7 +3,7 @@ import { Footprints, MessageCircle } from 'lucide-react-native';
 import { useMemo, useRef, useState, type ComponentRef, type ComponentType } from 'react';
 import { Platform, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { KeyboardAvoidingView } from '@/platform/keyboard/keyboard';
-import { FEATURES } from '@backend/platform/features';
+import { FEATURES } from '@shared//features';
 import { characterVenueAtTime, formatGameClock, timeSlotForMinutes } from '@shared/life-episode/clock';
 import type { LifeGameState } from '@shared/life-episode/game_model';
 import { createWorldNavigation, findVenueApproachPoint, type LifeWorldNavigation } from '@shared/life-episode/navigation';

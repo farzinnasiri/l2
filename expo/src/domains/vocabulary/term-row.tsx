@@ -6,7 +6,7 @@ import { GestureDetector, usePanGesture } from "react-native-gesture-handler";
 import Animated, { cancelAnimation, FadeIn, FadeOut, useAnimatedStyle, useReducedMotion, useSharedValue, withSpring } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 import type { Doc } from "@backend/_generated/dataModel";
-import { FEATURES } from "@backend/platform/features";
+import { FEATURES } from "@shared//features";
 import { everydayBand } from "@shared/vocabulary/everyday_bands";
 import { Card, Label, useColors } from "@/components/ui";
 import { motionTiming, project, rubberband, spring } from "@/theme/motion";

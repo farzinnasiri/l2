@@ -1,4 +1,4 @@
-import type { TrainingRhythm } from "../learning_profile/model";
+import type { TrainingRhythm } from "../learning-profile/profile_options";
 
 export const EXPOSURE_POLICY_VERSION = "outside_l2_v2";
 

@@ -12,7 +12,7 @@ import {
 import { localDateAt } from "../../platform/time/local_calendar";
 import { reconcileLearningPlanStatus } from "./plan_status";
 import { recordPreferenceSignal } from "./preferences";
-import { isLockInActivity } from "./challenges/lock_in";
+import { isLockInActivity } from "../../../shared/challenges/lock_in";
 import { recordLockInPartDone } from "./lock_in";
 import { learnerTimeZone } from "../learning_profile/clock";
 

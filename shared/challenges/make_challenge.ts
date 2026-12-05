@@ -1,6 +1,6 @@
 import { z } from "zod";
-import { COMMUNICATION_FAMILIES } from "../../../../shared/guided-learning/communication_catalog";
-import { normalizeTermLabel } from "../../../../shared/vocabulary/labels";
+import { COMMUNICATION_FAMILIES } from "../guided-learning/communication_catalog";
+import { normalizeTermLabel } from "../vocabulary/labels";
 import { LOCK_IN_PART_MINUTES } from "./lock_in";
 import type { AuthoredChallenge, AuthoredChallengeStep } from "./model";
 import { CHALLENGE_LIMITS, challengeProblems, learnTargetExists } from "./validate";

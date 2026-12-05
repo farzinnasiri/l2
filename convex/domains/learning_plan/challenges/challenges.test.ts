@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { effectiveLockInStatus, lockInDay, lockInDaysLeft, lockInEndsOn, lockInStepParts, orderedChallengeSteps } from "./lock_in";
-import { ALL_AUTHORED_CHALLENGES } from "./packs";
-import { challengeProblems } from "./validate";
+import { effectiveLockInStatus, lockInDay, lockInDaysLeft, lockInEndsOn, lockInStepParts, orderedChallengeSteps } from "../../../../shared/challenges/lock_in";
+import { ALL_AUTHORED_CHALLENGES } from "../../../../shared/challenges/packs";
+import { challengeProblems } from "../../../../shared/challenges/validate";
 import { normalizeTermLabel } from "../../../../shared/vocabulary/labels";
 import { findLanguageEssentialTopic } from "../../guided_learning/essentials_catalog";
-import { isFinalStep, isRoleplayStep } from "./model";
+import { isFinalStep, isRoleplayStep } from "../../../../shared/challenges/model";
 
 describe("authored Challenges", () => {
   it("gives each challenge, step, and outcome a unique key", () => {

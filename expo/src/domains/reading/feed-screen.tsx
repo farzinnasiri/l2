@@ -10,7 +10,7 @@ import type { Id } from "@backend/_generated/dataModel";
 import { READING_CONFIG } from "@shared/reading/config";
 import { readingFromDoc } from "@/domains/reading/projections";
 import { resolveAdaptivePhrase, type AdaptiveCopyId } from "@/domains/learning-profile/adaptive-copy";
-import { FEATURES } from "@backend/platform/features";
+import { FEATURES } from "@shared//features";
 
 import { Button, Card, HeaderButton, Label, Screen, useColors } from "@/components/ui";
 import { CollectionPaper } from "@/components/collection-header";

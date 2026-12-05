@@ -11,9 +11,9 @@ import { localDateContext } from '@/platform/local-date';
 import { useInteractionSound } from '@/platform/audio/interaction-sound';
 import { goToTab } from '@/shell/navigation';
 import { useL2 } from '@/shell/l2-provider';
-import { formatLockInDate, LOCK_IN_EXTENSION_DAYS, lockInEndsOn } from '@backend/domains/learning_plan/challenges/lock_in';
+import { formatLockInDate, LOCK_IN_EXTENSION_DAYS, lockInEndsOn } from '@shared/challenges/lock_in';
 import { LANGUAGES } from '@shared/learning-profile/languages';
-import { CHALLENGE_CATEGORIES, type ChallengeCategory } from '@backend/domains/learning_plan/challenges/model';
+import { CHALLENGE_CATEGORIES, type ChallengeCategory } from '@shared/challenges/model';
 import { MakeChallenge } from './make-challenge';
 
 const challengesApi = api.domains.learning_plan.challenges_interface;

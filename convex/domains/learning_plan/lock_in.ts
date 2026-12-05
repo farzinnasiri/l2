@@ -1,15 +1,15 @@
 import { ConvexError } from "convex/values";
 import type { Doc, Id } from "../../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../../_generated/server";
-import { FEATURES } from "../../platform/features";
+import { FEATURES } from "../../../shared/features";
 import {
   isFinalStep,
   isRoleplayStep,
   type AuthoredChallenge,
   type AuthoredChallengeStep,
   type PrepChallengeStep,
-} from "./challenges/model";
-import { authoredChallengeByKey, authoredChallengesForLanguage } from "./challenges/packs";
+} from "../../../shared/challenges/model";
+import { authoredChallengeByKey, authoredChallengesForLanguage } from "../../../shared/challenges/packs";
 import {
   effectiveLockInStatus,
   isLockInActivity,
@@ -22,7 +22,7 @@ import {
   parseLockInActivityId,
   type LockInPart,
   type LockInStatus,
-} from "./challenges/lock_in";
+} from "../../../shared/challenges/lock_in";
 import { COMMUNICATION_FAMILIES } from "../../../shared/guided-learning/communication_catalog";
 import { findLanguageEssentialTopic } from "../guided_learning/essentials_catalog";
 import { learningContentLevel } from "../../../shared/learning-profile/proficiency";

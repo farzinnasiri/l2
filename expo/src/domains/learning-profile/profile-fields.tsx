@@ -21,7 +21,7 @@ import {
 import type { ExposureChannel, TrainingRhythm } from '@shared/learning-profile/profile_options';
 import { DEFAULT_VOICE, VOICES } from '@/platform/audio/tts-config';
 
-import { FEATURES } from '@backend/platform/features';
+import { FEATURES } from '@shared//features';
 
 export type CoachStyle = 1 | 2 | 3 | 4 | 5;
 export type SpeechSpeed = 'slow' | 'normal' | 'fast';
