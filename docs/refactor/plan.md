@@ -160,6 +160,28 @@ Decided in stop 2:
 - Everyday 1000 stays its own journey for now. Making it a Plan Agreement template would make it exclusive with a running Challenge, which changes the product; that waits for a product decision.
 - `customChallenges` stays as the store of Challenges made with L2: they are templates, not plans.
 
+After review (two Codex passes):
+
+- L2's Challenge proposal is written when the turn that shows its card commits, not when the model stages it, so a failed or losing turn leaves the card already on screen working. A recovered offer whose proposal is no longer open is proposed again when it publishes.
+- A Challenge roleplay is bound to the running agreement when its session is created; the server ignores any agreement the client names. A verdict that arrives after a restart counts for nothing. Roleplays from before this change fall back to "the agreement started before the roleplay".
+- A proposal is judged against the running agreement by the agreement's own clock, so it doesn't matter whether an expiry was already recorded.
+- Plan shows a finished attempt only while it is that Challenge's latest.
+- Challenge cards from before proposals answer "this changed" and ask for a fresh offer.
+- Home's conversation starters walk a per-learner order one step a day, so none repeats the next day.
+
+## Clean-up done on 2026-12-05
+
+Each schema change was migrated on the live deployment after a `convex export` into `backups/`, then the schema was narrowed.
+
+- The permanently-on feature flags and `shared/features.ts` are gone.
+- The coach policy holds only the seven settings something reads: the chat and session allowances, the flow grace, `coachActivityCounts` per training rhythm (was `appointmentMissionCounts`), the structured flows and the AI limits. The fifteen appointment-era settings, and the one-off "late night" policy migration, are gone.
+- Tables dropped: `checkInPreferences`, `checkInDeliveries` (empty; stop 4 defines what it needs), `journeyInvitations`. The Everyday 1000 invitation had no reader; its functions answer "nothing to show" for one release.
+- Fields and values dropped: `users.introWalkthroughStatus` and `users.timezoneOffsetMinutes`, the old neighborhood fields on Life runs, the Catch-up Activity and evidence kinds, retired roleplay coach tools, the `legacy_domain` reading source, the `legacy_turn_limit` reason and the old review enrichment. `ensureCurrentUser` still accepts the offset for one release.
+
+## Order of the remaining stops
+
+Decided 2026-12-05, working unattended: quality before new surfaces. QA and audits of the current product come first, then their fixes, then the comment sweep. Stops 3 to 5 add visible parts (reactions, change notes with Undo, proposal cards, check-ins, "What L2 knows") and start after Farzin has seen the current product.
+
 ## Live data
 
 The live backend is the Convex development deployment `impressive-jay-592` (myl2.app and the iOS builds use it); `aware-salamander-508` is unused. Every migration in this plan runs there, on Farzin's and Soroush's data, after a `convex export` into `backups/`.
