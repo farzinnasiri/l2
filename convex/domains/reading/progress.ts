@@ -29,9 +29,11 @@ export function readingProgressChange(
   command: ReadingProgressCommand,
   now: number,
 ): ReadingProgressChange {
-  const status = command.progress >= 100 ? "complete" : "in_progress";
+  const alreadyComplete = current.status === "complete";
+  const status = alreadyComplete || command.progress >= 100 ? "complete" : "in_progress";
+  const readProgress = alreadyComplete ? Math.max(current.readProgress, command.progress) : command.progress;
   if (
-    current.readProgress === command.progress
+    current.readProgress === readProgress
     && current.currentSentenceIndex === command.currentSentenceIndex
     && current.status === status
   ) {
@@ -42,11 +44,11 @@ export function readingProgressChange(
     kind: "update",
     completedNow: status === "complete" && current.status !== "complete",
     patch: {
-      readProgress: command.progress,
+      readProgress,
       currentSentenceIndex: command.currentSentenceIndex,
       lastReadAt: now,
       status,
-      completedAt: status === "complete" ? now : current.completedAt,
+      completedAt: status === "complete" && !alreadyComplete ? now : current.completedAt,
     },
   };
 }
