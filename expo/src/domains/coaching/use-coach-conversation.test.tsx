@@ -86,3 +86,14 @@ it('restores nothing when the reply landed while the page was away', async () =>
   expect(reloaded.result.current.pending).toBeNull();
   expect(store.size).toBe(0);
 });
+
+it('leaves a newer turn from another tab saved when an older send finishes', async () => {
+  let finish: (value: unknown) => void = () => {};
+  live.sendTurn.mockReturnValue(new Promise((resolve) => { finish = resolve; }));
+  const tab = open();
+  await act(async () => { tab.result.current.submit({ content: 'Prima' }); });
+  const newer = JSON.stringify({ turn: { content: 'Seconda', clientTurnId: 'other-tab', coachSessionId, expectedTurnCount: 4 }, sentAt: Date.now() });
+  store.set(`l2:in-flight-turn:${coachSessionId}`, newer);
+  await act(async () => { finish({ turnCount: 4 }); });
+  expect(store.get(`l2:in-flight-turn:${coachSessionId}`)).toBe(newer);
+});

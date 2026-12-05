@@ -42,9 +42,10 @@ function rememberInFlightTurn(turn: PendingTurn) {
   try { localValue.set(inFlightTurnKey(turn.coachSessionId), JSON.stringify({ turn: saved, sentAt: Date.now() })); } catch {}
 }
 
-function forgetInFlightTurn(coachSessionId: Id<'coachSessions'> | null) {
-  if (!coachSessionId) return;
-  try { localValue.remove(inFlightTurnKey(coachSessionId)); } catch {}
+function forgetInFlightTurn(turn: Pick<PendingTurn, 'coachSessionId' | 'clientTurnId'>) {
+  if (!turn.coachSessionId) return;
+  if (inFlightTurnSurvivingReload(turn.coachSessionId)?.turn.clientTurnId !== turn.clientTurnId) return;
+  try { localValue.remove(inFlightTurnKey(turn.coachSessionId)); } catch {}
 }
 
 function inFlightTurnSurvivingReload(coachSessionId: Id<'coachSessions'>) {
@@ -97,7 +98,7 @@ export function useCoachConversation({
     const restored = inFlightTurnSurvivingReload(coachSessionId);
     if (!restored) return;
     if (turns.some((message) => message.role === 'assistant' && message.clientTurnId === restored.turn.clientTurnId)) {
-      forgetInFlightTurn(coachSessionId);
+      forgetInFlightTurn(restored.turn);
       return;
     }
     const givenUp = Date.now() >= restored.sentAt + IN_FLIGHT_TURN_GIVE_UP_MS;
@@ -119,9 +120,11 @@ export function useCoachConversation({
     (message) => message.role === 'assistant' && message.clientTurnId === pending.clientTurnId,
   );
   const visiblePending = received ? null : pending;
+  const receivedSessionId = received ? pending.coachSessionId : null;
+  const receivedTurnId = received ? pending.clientTurnId : null;
   useEffect(() => {
-    if (received) forgetInFlightTurn(pending.coachSessionId);
-  }, [received, pending?.coachSessionId]);
+    if (receivedTurnId) forgetInFlightTurn({ coachSessionId: receivedSessionId, clientTurnId: receivedTurnId });
+  }, [receivedSessionId, receivedTurnId]);
   const currentResult = recentResult && (!coachSessionId || recentResult.sessionId === coachSessionId) ? recentResult.result : null;
   const turnCount = Math.max(session?.turnCount ?? 0, currentResult?.turnCount ?? 0);
   const messages: CoachMessage[] = [...(turns ?? [])];
@@ -208,7 +211,7 @@ export function useCoachConversation({
             ? 'notification.warning' : 'notification.error');
         }
       } finally {
-        forgetInFlightTurn(turn.coachSessionId);
+        forgetInFlightTurn(turn);
         sending.current = false;
         if (alive.current) setBusy(false);
       }
@@ -217,7 +220,7 @@ export function useCoachConversation({
 
   function discardFailedTurn() {
     if (!visiblePending?.failure || sending.current) return;
-    forgetInFlightTurn(visiblePending.coachSessionId);
+    forgetInFlightTurn(visiblePending);
     setPending(null);
   }
 
