@@ -127,7 +127,6 @@ async function runRefresh(
   }
 }
 
-/** Scheduled after each ordinary General Conversation turn; usually exits without work. */
 export const refresh = internalAction({
   args: { learningProfileId: v.id("learningProfiles"), currentConversationId: v.optional(v.id("chatSessions")) },
   handler: async (ctx, args) => {
@@ -136,7 +135,6 @@ export const refresh = internalAction({
   },
 });
 
-/** Folds all existing history in, in bounded batches. Run by hand for existing learners. */
 export const rebuild = internalAction({
   args: { learningProfileId: v.id("learningProfiles") },
   handler: async (ctx, args): Promise<RefreshResult[]> => {

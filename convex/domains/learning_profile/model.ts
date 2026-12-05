@@ -29,5 +29,4 @@ export interface LearningProfile {
   updatedAt: number;
 }
 
-/** Account and language-profile values edited by the setup workflow. */
 export type LearningProfileSetupDraft = Learner & LearningProfile;

@@ -170,7 +170,6 @@ export function buildActiveOutcomeFocusPrompt(
     : "without hints";
   const makeLine = (exchange: string) => `If it fits, offer ${exchange} ${guidance}.`;
   const namedLine = label ? makeLine(`a changed exchange for ${label}`) : null;
-  // One ASCII byte per character gives a conservative upper bound for byte-level tokens.
   const promptLine = namedLine && namedLine.length <= 100
     ? namedLine
     : makeLine("a changed exchange");

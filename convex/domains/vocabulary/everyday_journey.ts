@@ -161,8 +161,6 @@ async function matchingTerm(
     .take(8);
   const exact = matches.find((candidate) => candidate.term === term);
   if (exact) return exact;
-  // German capitalization can change lexical meaning (sie/Sie, ihr/Ihr).
-  // Other supported languages use the existing case-folded Term identity.
   return language === "de" ? null : matches[0] ?? null;
 }
 

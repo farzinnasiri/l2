@@ -11,7 +11,6 @@ import {
 import { learnerPortraitConversationValidator, learnerPortraitNotesValidator } from "./validators";
 import { assignedAccessPlanKey } from "../../access/plans";
 
-/** Conversations scanned per refresh, newest activity first. */
 const SESSIONS_PER_REFRESH = 8;
 
 async function portraitDoc(ctx: QueryCtx | MutationCtx, learningProfileId: Id<"learningProfiles">) {
@@ -33,11 +32,6 @@ export type PortraitSourceMessage = {
   createdAt: number;
 };
 
-/**
- * Unprocessed messages from ordinary General Conversations, oldest first.
- * Only conversations whose learner messages are recall-eligible count, which
- * keeps surface chats, roleplay and other activities out of the portrait.
- */
 async function unprocessedMessages(
   ctx: QueryCtx | MutationCtx,
   learningProfileId: Id<"learningProfiles">,
@@ -65,7 +59,6 @@ async function unprocessedMessages(
   messages.sort((left, right) => left.createdAt - right.createdAt);
   let selected = messages.slice(0, LEARNER_PORTRAIT_LIMITS.messagesPerRefresh);
   const cutoff = messages[selected.length];
-  // A learner message and its reply share createdAt; never split them across runs.
   if (cutoff) selected = selected.filter((message) => message.createdAt < cutoff.createdAt);
   return selected;
 }

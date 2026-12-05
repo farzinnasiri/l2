@@ -22,10 +22,6 @@ import { CUSTOM_CHALLENGE_PREFIX } from "./lock_in";
 export const MAKE_CHALLENGE_DAILY_LIMIT = 12;
 const MAX_GOAL_CHARACTERS = 600;
 
-/**
- * L2 writes a Challenge for the learner's goal and keeps it as a draft. Shared
- * by the Make a Challenge screen and Main Chat.
- */
 export async function draftCustomChallenge(ctx: Pick<ActionCtx, "runQuery" | "runMutation">, input: {
   learningProfileId: Id<"learningProfiles">;
   goal: string;

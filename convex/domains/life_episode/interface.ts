@@ -345,8 +345,6 @@ export const commitTurn = internalMutation({
       missionCompleted: completed, freeTalk: !args.greeting && dialogue.mode === "free_talk",
     });
     const updatedSave = { stateJson: JSON.stringify(after), version: save.version + 1 };
-    // The client queues clock ticks during generation. The next checkpoint accounts
-    // for the time since the prior checkpoint, including ticks from this interval.
     await ctx.db.patch(save._id, { ...updatedSave, pendingTurn: undefined });
     await ctx.runMutation(internal.domains.coach_access.interface.consume, { claimId: args.claimId });
     return { ...updatedSave, resultJson, latencyMs: args.latencyMs };

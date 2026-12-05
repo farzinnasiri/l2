@@ -186,8 +186,6 @@ export async function generateRoleplaySituationReading(context: RoleplayCoachCon
     name: "roleplay_situation_reading",
     model: "roleplayCoach",
     temperature: 0.35,
-    // Reasoning routes share this budget with visible output. The prompt limits
-    // answer length; a 500-token total can end before any answer is returned.
     maxTokens: 2048,
     accessPlanKey: context.profile.accessPlanKey,
   });

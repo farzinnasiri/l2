@@ -1,8 +1,3 @@
-/**
- * Scripted learner sides for the naturalness eval. The learner turns are fixed; L2's replies are
- * generated live and fed back as history, so later turns test the voice after it has warmed up.
- * Several turns invite a minimal reply ("chi??", "cosa?", one emoji) to see whether L2 ever sends one.
- */
 export type NaturalnessScenario = {
   id: string;
   language: "it" | "de" | "es" | "fr";

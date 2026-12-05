@@ -1,6 +1,5 @@
 import type { NaturalSpeechPack } from "../types";
 
-/** Spanish. Ranked from general knowledge of spoken and texted Spanish, not from a measured corpus. */
 export const SPANISH_NATURAL_SPEECH: NaturalSpeechPack = {
   language: "Spanish",
   source: "Ranked from general knowledge of spoken and texted Spanish; not measured.",

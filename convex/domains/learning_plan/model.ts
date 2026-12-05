@@ -16,7 +16,6 @@ export type PracticeActivityLaunch = {
   scope?: "all" | "everyday_1000";
   size: 5 | 10;
   sessionPurpose: string;
-  /** A lock-in's Words part practises exactly these Terms. */
   termIds?: import("../../_generated/dataModel").Id<"terms">[];
 };
 
@@ -38,7 +37,6 @@ export type ReadingActivityLaunch = {
 export type RoleplayActivityLaunch = RoleplayLaunchSpec & {
   kind: "roleplay";
   channel?: "in_person" | "text_messages" | "call";
-  /** A lock-in roleplay is scored against its Challenge step's criterion. */
   exerciseRef?: {
     challengeKey?: string;
     agreementId?: Id<"planAgreements">;

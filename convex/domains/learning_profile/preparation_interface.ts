@@ -28,8 +28,6 @@ function needsReadingRetirement(preparation: Doc<"learningProfilePreparations">)
 
 function preparationStatus(preparation: Doc<"learningProfilePreparations">) {
   if (learningProfilePreparationIsReady(preparation)) return "ready" as const;
-  // Existing clients call ensure when they see "selected". Let them restart an
-  // interrupted V1 preparation immediately after Daily Delivery is retired.
   if (needsReadingRetirement(preparation)) return "selected" as const;
   return preparation.status === "ready" ? "pending" as const : preparation.status;
 }

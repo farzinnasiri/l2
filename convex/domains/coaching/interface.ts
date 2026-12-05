@@ -389,7 +389,6 @@ const complete = mutation({
   },
 });
 
-// Deleting from Session history hides the session; its turns stay so saved words and readings keep their source.
 const removeFromHistory = mutation({
   args: { coachSessionId: v.id("coachSessions") },
   returns: v.null(),

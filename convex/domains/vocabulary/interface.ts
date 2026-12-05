@@ -213,7 +213,6 @@ export async function addOrAppendTermMeaning(
     learningProfileId: Id<"learningProfiles">;
     term: string;
     meaning: Meaning;
-    /** False when L2 adds the Term for the learner, so it isn't their capture. */
     countsAsCapture?: boolean;
   },
 ) {
@@ -367,7 +366,6 @@ const remove = mutation({
     if (!term) throw new ConvexError("Term not found");
     const { userId } = await requireOwnedLearningProfile(ctx, term.learningProfileId);
     if (term.catalogTrack === "everyday_1000") {
-      // Journey Terms retain copied catalog metadata so progress remains durable.
       await ctx.db.patch(args.id, { isArchived: true, updatedAt: Date.now() });
     } else {
       await ctx.db.delete(args.id);

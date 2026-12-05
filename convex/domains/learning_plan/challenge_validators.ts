@@ -65,7 +65,6 @@ const category = v.union(
   v.literal("speaking"), v.literal("words"), v.literal("reading"),
 );
 
-/** A Challenge made with L2 (and, for the chat harness, any Challenge). Same shape as an authored one, without example turns. */
 export const customChallengeValidator = v.object({
   challengeKey: v.string(),
   edition: v.number(),
@@ -82,7 +81,6 @@ export const customChallengeValidator = v.object({
   steps: v.array(step),
 });
 
-/** Example turns and Borgo missions stay with authored packs; clients and custom rows don't carry them. */
 export function withoutAuthoringFields(step: AuthoredChallengeStep) {
   if (!isRoleplayStep(step)) return step;
   const copy = { ...step };

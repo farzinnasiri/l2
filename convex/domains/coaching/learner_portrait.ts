@@ -1,14 +1,3 @@
-/**
- * L2's running picture of the learner as a person, kept between conversations.
- *
- * Conversation recall searches past chats with the words of the current
- * message, so it can only answer when the learner names a topic. The portrait
- * is what lets L2 bring a topic up itself: what is happening in the learner's
- * life, what is coming up, open threads, shared jokes, and what L2 wants to
- * find out next. A background writer folds new General Conversation messages
- * into it; every ordinary chat turn reads it.
- */
-
 export const LEARNER_PORTRAIT_SECTIONS = [
   { key: "now", title: "What's going on in their life now" },
   { key: "comingUp", title: "Coming up (with dates)" },
@@ -26,7 +15,6 @@ export type LearnerPortraitSectionKey = (typeof LEARNER_PORTRAIT_SECTIONS)[numbe
 export type LearnerPortraitNotes = Record<LearnerPortraitSectionKey, string[]>;
 
 export type LearnerPortraitConversation = {
-  /** Local date of the conversation, YYYY-MM-DD. */
   date: string;
   gist: string;
 };
@@ -41,11 +29,8 @@ export const LEARNER_PORTRAIT_LIMITS = {
   itemCharacters: 220,
   recentConversations: 6,
   gistCharacters: 260,
-  /** New learner messages that trigger a refresh while a conversation is going. */
   refreshAfterLearnerMessages: 4,
-  /** Messages read in one refresh. Older unprocessed messages wait for the next run. */
   messagesPerRefresh: 80,
-  /** A refresh claim older than this is treated as abandoned. */
   refreshLeaseMs: 3 * 60_000,
 } as const;
 
@@ -88,10 +73,6 @@ export function isLearnerPortraitEmpty(portrait: LearnerPortrait) {
     && LEARNER_PORTRAIT_SECTIONS.every(({ key }) => portrait.notes[key].length === 0);
 }
 
-/**
- * Refresh during a conversation every few learner messages, and catch the tail
- * of an earlier conversation when a new one begins.
- */
 export function shouldRefreshLearnerPortrait(input: {
   unprocessedLearnerMessages: number;
   currentConversationHasUnprocessedOnly: boolean;

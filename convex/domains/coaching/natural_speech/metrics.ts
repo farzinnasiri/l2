@@ -1,9 +1,7 @@
 import type { NaturalSpeechPack } from "./types";
 
-/** One L2 reply, as the bubbles it sent. */
 export type ReplyBubbles = string[];
 
-/** Words too grammatical to say anything about style. */
 const GRAMMATICAL_GLUE = new Set(["che"]);
 
 const EMOJI_ONLY = /^[\p{Extended_Pictographic}\p{Emoji_Modifier}‍️\s]+$/u;
@@ -16,7 +14,6 @@ function escape(text: string) {
   return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-/** A glue entry like "vabbè / dai / niente" is several markers; keep the shortest form of each. */
 function glueVariants(pack: NaturalSpeechPack) {
   return pack.glue.flatMap((entry) => {
     const variants = entry.word
@@ -41,10 +38,6 @@ function quantile(values: number[], q: number) {
   return sorted[Math.min(sorted.length - 1, Math.floor(q * sorted.length))] ?? 0;
 }
 
-/**
- * Surface signs of natural texting across a set of replies. These are smoke detectors, not a grade:
- * a high glue rate can still read as caricature, so the transcripts are always read too.
- */
 export function naturalnessReport(replies: ReplyBubbles[], pack: NaturalSpeechPack) {
   const bubbles = replies.flat();
   const allText = bubbles.join("\n");
@@ -70,9 +63,7 @@ export function naturalnessReport(replies: ReplyBubbles[], pack: NaturalSpeechPa
     bubbles: bubbles.length,
     bubblesPerReply: replies.length ? +(bubbles.length / replies.length).toFixed(2) : 0,
     wordsPerReply: { median: quantile(replyWords, 0.5), p90: quantile(replyWords, 0.9), max: Math.max(0, ...replyWords) },
-    /** Replies a friend could send in a breath: four words or fewer in total. */
     shortRepliesPct: percent(replyWords.filter((count) => count <= 4).length, replies.length),
-    /** Bubbles of one or two words, or only emoji: "cosa?", "chi??", "😂". */
     minimalBubblesPct: percent(bubbles.filter((bubble) => EMOJI_ONLY.test(bubble) || words(bubble).length <= 2).length, bubbles.length),
     emojiOnlyBubbles: bubbles.filter((bubble) => EMOJI_ONLY.test(bubble)).length,
     longBubblesPct: percent(bubbles.filter((bubble) => words(bubble).length > 25).length, bubbles.length),

@@ -37,7 +37,6 @@ function sameContent(left: CatalogContent, right: CatalogContent) {
     && sameMeanings(catalogMeanings(left), catalogMeanings(right));
 }
 
-// One-off reviewed content migration. Never changes Term identity or SRS state.
 export const reviseItalianExamples = internalMutation({
   args: {
     dryRun: v.boolean(),
@@ -91,8 +90,6 @@ export const reviseItalianExamples = internalMutation({
       const previous = previousByRank.get(entry.rank) ?? entry;
       const nextMeanings = catalogMeanings(next);
       if (sameMeanings(term.meanings, nextMeanings) && sameExamples(term.catalogExamples ?? [], next.examples)) continue;
-      // The original importer copied one example. Upgrade only a pristine import
-      // or an exact copy of the old catalog meanings; keep all learner edits.
       const firstOnly = [{
         translation: previous.meaning,
         examples: catalogMeanings({ ...previous, meanings: undefined })[0].examples.slice(0, 1),

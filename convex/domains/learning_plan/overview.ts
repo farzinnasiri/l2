@@ -25,7 +25,6 @@ function activityHref(activity: Doc<"masteryMissions">) {
   return `${route}?activity=${activity._id}`;
 }
 
-/** About how long an activity takes, for its row. Lock-in parts carry their own estimate. */
 export function activityMinutes(activity: Pick<Doc<"masteryMissions">, "launch" | "estimatedMinutes">) {
   if (activity.estimatedMinutes !== undefined) return activity.estimatedMinutes;
   switch (activity.launch.kind) {

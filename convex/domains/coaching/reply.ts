@@ -83,7 +83,6 @@ export async function generateCoachReply(
       ? buildRecentMovesPrompt(context.history)
       : undefined;
     const dailyMoodPrompt = buildDailyMoodPrompt(context.dailyMood, context.profile.displayName);
-    // The voice prompts rotate every few learner turns so L2 doesn't settle into one style.
     const rotation = conversationRotation(context.history, context.userMessage);
     const naturalSpeechPrompt = isOpenConversation ? buildNaturalSpeechPrompt(context.learningLanguage, rotation) : undefined;
     const learnerPortraitPrompt = isOrdinaryGeneralConversation

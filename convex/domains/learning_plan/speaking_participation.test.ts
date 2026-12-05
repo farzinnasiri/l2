@@ -35,7 +35,6 @@ describe("Speaking Activity participation", () => {
     fragments.push(fragment("l2", "a3", "Sono tre euro.", 29_500, 30_000, 6));
     expect(assess()).toMatchObject({ qualifies: true, observedInteractionMs: 30_000 });
     expect(assess(false).qualifies).toBe(false);
-    // Moving the last reply far away must not turn unattended time into engagement.
     fragments[5] = fragment("l2", "a3", "Sono tre euro.", 600_000, 601_000, 6);
     fragments[3] = fragment("l2", "a2", "Altro?", 55_000, 57_000, 4);
     fragments[4] = fragment("learner", "u3", "No grazie, quanto costa?", 60_000, 63_000, 5);

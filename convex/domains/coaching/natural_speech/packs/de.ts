@@ -1,6 +1,5 @@
 import type { NaturalSpeechPack } from "../types";
 
-/** German. Ranked from general knowledge of spoken and texted German, not from a measured corpus. */
 export const GERMAN_NATURAL_SPEECH: NaturalSpeechPack = {
   language: "German",
   source: "Ranked from general knowledge of spoken and texted German; not measured.",

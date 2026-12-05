@@ -1,10 +1,5 @@
 import type { NaturalSpeechPack } from "../types";
 
-/**
- * Italian. The glue-word frequencies come from about 235,000 words of transcribed spontaneous Italian
- * (street interviews, hosts chatting, real orders at the bar) from the Easy Italian corpus, first
- * measured for the Life game's character voices. The texting habits are general knowledge.
- */
 export const ITALIAN_NATURAL_SPEECH: NaturalSpeechPack = {
   language: "Italian",
   source: "Frequencies per 1,000 words of spontaneous spoken Italian (Easy Italian transcripts, about 235,000 words).",

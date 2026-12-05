@@ -36,17 +36,11 @@ import {
   type PlanAgreement,
 } from "./agreement";
 
-/**
- * Lock-in Challenges: one active Challenge at a time, a fixed end date, and a
- * daily block that becomes today's plan. See docs/product/lock-in-challenges.md.
- */
-
 import { LEARNING_PLAN_MAX_DAY_ROWS } from "./policy";
 
 type DbCtx = Pick<QueryCtx, "db">;
 type RoleplayExerciseRef = Infer<typeof roleplayExerciseRefValidator>;
 
-/** Challenges made with L2 have keys like `custom_…`; authored ones never do. */
 export const CUSTOM_CHALLENGE_PREFIX = "custom_";
 
 export function isCustomChallengeKey(challengeKey: string) {
@@ -68,7 +62,6 @@ function latestAuthored(language: string) {
   return latest;
 }
 
-/** Every Challenge this Learning Profile can lock in to: the authored ones, then the ones made with L2. */
 export async function lockInChallenges(ctx: DbCtx, learningProfile: Pick<Doc<"learningProfiles">, "_id" | "language">) {
   const custom = await ctx.db.query("customChallenges")
     .withIndex("by_learningProfileId_and_status", (q) => q.eq("learningProfileId", learningProfile._id).eq("status", "saved"))
@@ -80,7 +73,6 @@ export async function lockInChallenges(ctx: DbCtx, learningProfile: Pick<Doc<"le
   ];
 }
 
-/** The newest edition of a Challenge, including an unsaved draft made with L2. */
 export async function latestChallenge(
   ctx: DbCtx,
   learningProfile: Pick<Doc<"learningProfiles">, "_id" | "language">,
@@ -108,7 +100,6 @@ export async function activeLockIn(ctx: DbCtx, learningProfileId: Id<"learningPr
   return null;
 }
 
-/** Steps met during the current attempt. */
 export async function metStepKeys(ctx: DbCtx, agreement: PlanAgreement, challenge: AuthoredChallenge) {
   const results = await ctx.db.query("challengeStepResults")
     .withIndex("by_agreementId_and_completedAt", (q) => q.eq("agreementId", agreement._id))
@@ -117,7 +108,6 @@ export async function metStepKeys(ctx: DbCtx, agreement: PlanAgreement, challeng
   return new Set(results.map((result) => result.stepKey).filter((stepKey) => stepKeys.has(stepKey)));
 }
 
-/** Start a new attempt. Any other active lock-in stops: there is one at a time. */
 export async function startLockIn(ctx: MutationCtx, input: {
   learningProfile: Doc<"learningProfiles">;
   challengeKey: string;
@@ -260,7 +250,6 @@ async function partActivity(
 
 type PartActivity = Pick<Doc<"masteryMissions">, "family" | "title" | "detail" | "launch" | "availability">;
 
-/** A prep step's Practice session, launched the way the Practice tab launches it. */
 function sessionActivity(step: PrepChallengeStep): PartActivity | null {
   const session = step.session;
   switch (session?.kind) {
@@ -347,10 +336,6 @@ async function insertStepBlock(ctx: MutationCtx, plan: Doc<"masteryPlans">, inpu
   await reconcileLearningPlanStatus(ctx, plan._id, now);
 }
 
-/**
- * Make today's plan the active lock-in's block. Returns true while a lock-in
- * owns the day, so the caller leaves maintenance activities out.
- */
 export async function ensureLockInDay(ctx: MutationCtx, plan: Doc<"masteryPlans">) {
   const now = Date.now();
   let owner: { agreement: PlanAgreement; challenge: AuthoredChallenge } | null = null;
@@ -366,10 +351,8 @@ export async function ensureLockInDay(ctx: MutationCtx, plan: Doc<"masteryPlans"
   if (!owner) return false;
 
   const live = await liveLearningPlanActivities(ctx, plan._id);
-  // Parts from an earlier attempt at the same Challenge (stopped, then restarted today) don't count.
   if (live.some((activity) => activity.activityId.startsWith(lockInActivityPrefix(owner.challenge.challengeKey))
     && activity.createdAt >= owner.agreement.startedAt)) return true;
-  // Unstarted maintenance work, and another Challenge's unfinished parts, leave the day.
   for (const activity of live) {
     if (activity.status === "pending" || activity.status === "blocked"
       || (isLockInActivity(activity.activityId) && activity.status === "in_progress")) {
@@ -392,7 +375,6 @@ export function keepGoingFits(liveRows: number) {
   return liveRows + MOST_PARTS_IN_A_BLOCK <= LEARNING_PLAN_MAX_DAY_ROWS;
 }
 
-/** Add the current step's block again after today's is done: lock in harder. */
 export async function keepGoing(ctx: MutationCtx, learningProfileId: Id<"learningProfiles">, localDate: string) {
   const active = await activeLockIn(ctx, learningProfileId);
   const plan = await planForDate(ctx, learningProfileId, localDate);
@@ -407,7 +389,6 @@ export async function keepGoing(ctx: MutationCtx, learningProfileId: Id<"learnin
   await insertStepBlock(ctx, plan, { agreementId: active.agreement._id, challenge: active.challenge, step, cycle: 1, lightDay: false });
 }
 
-/** A low Daily Mood takes today's unstarted Learn part out of the block. */
 export async function lightenLockInDay(ctx: MutationCtx, learningProfileId: Id<"learningProfiles">, localDate: string) {
   const plan = await planForDate(ctx, learningProfileId, localDate);
   if (!plan) return;
@@ -435,11 +416,6 @@ export async function bindChallengeExercise(
   return agreement && agreementStatusNow(agreement) === "active" ? { ...ref, agreementId: agreement._id } : ref;
 }
 
-/**
- * A roleplay met a Challenge step's criterion. The current step advances;
- * meeting the final test completes the lock-in. Nothing counts after the
- * deadline or outside an active attempt.
- */
 export async function recordLockInStepMet(ctx: MutationCtx, input: {
   learningProfileId: Id<"learningProfiles">;
   challengeKey: string;
@@ -464,10 +440,6 @@ export async function recordLockInStepMet(ctx: MutationCtx, input: {
   await recordStepMet(ctx, { agreement, challenge, step, criterionKey: input.criterionKey, sourceAttemptKey: input.sourceAttemptKey, now: input.now });
 }
 
-/**
- * Record one met step of the current attempt. Meeting the final step (the
- * final roleplay or the exam) completes the lock-in.
- */
 export async function recordStepMet(ctx: MutationCtx, input: {
   agreement: PlanAgreement;
   challenge: AuthoredChallenge;
@@ -497,16 +469,11 @@ export async function recordStepMet(ctx: MutationCtx, input: {
     return;
   }
   if (agreement.currentStepKey !== step.stepKey) return;
-  // Steps met out of order are skipped: the next current step is the first one still unmet.
   const met = await metStepKeys(ctx, agreement, challenge);
   const next = orderedChallengeSteps(challenge).find((entry) => !met.has(entry.stepKey));
   if (next) await ctx.db.patch(agreement._id, { currentStepKey: next.stepKey, updatedAt: input.now });
 }
 
-/**
- * A part of today's block was finished. A prep step is met once every part
- * of that block is done; roleplay and exam steps are met only by their verdict.
- */
 export async function recordLockInPartDone(ctx: MutationCtx, activity: Doc<"masteryMissions">, now: number) {
   const parsed = parseLockInActivityId(activity.activityId);
   if (!parsed) return;

@@ -53,7 +53,6 @@ export async function requireOwnedReadingLabSession(
   return { session, userId };
 }
 
-/** The Reading Lab piece a General Coach conversation shows in history: its latest. */
 export async function latestReadingForConversation(
   ctx: QueryCtx | MutationCtx,
   generalConversationId: Id<"chatSessions">,

@@ -9,7 +9,6 @@ import { NATURALNESS_SCENARIOS } from "../natural_speech/eval_scenarios";
 import { naturalSpeechPack } from "../natural_speech/packs";
 import { naturalnessReport } from "../natural_speech/metrics";
 
-/** A synthetic learner: only the fields the conversation prompts read. Nothing is stored. */
 function evalProfile(proficiencyLevel: number, learningLanguage: string) {
   return {
     _id: "eval-user",
@@ -29,11 +28,6 @@ function evalProfile(proficiencyLevel: number, learningLanguage: string) {
   } as unknown as CoachProfile;
 }
 
-/**
- * Dev eval: runs the scripted naturalness scenarios through L2's real general-conversation stack
- * and returns the transcripts with surface metrics. Writes nothing. Run with
- * `node scripts/eval-l2-naturalness.mjs`.
- */
 export const run = internalAction({
   args: {
     levels: v.optional(v.array(v.number())),

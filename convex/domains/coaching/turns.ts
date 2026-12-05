@@ -50,7 +50,6 @@ export async function appendCoachTurn(
     phrasePackOffer?: PhrasePackRequest;
     suggestions?: string[];
     coachFollowUp?: string;
-    /** Further short chat bubbles of the same reply, shown after coachContent. */
     coachExtraBubbles?: string[];
     coachGatheringPlace?: string;
     accessClaimId?: Id<"coachAccessClaims">;
@@ -111,7 +110,6 @@ export async function appendCoachTurn(
     phrasePackOffer: input.phrasePackOffer,
     suggestions: extraBubbles.length ? undefined : input.suggestions,
     sequence: sequence + 1,
-    // Lets clients keep the optimistic reply's identity when this persists.
     clientTurnId: input.clientTurnId,
     createdAt: now,
   });
@@ -122,7 +120,6 @@ export async function appendCoachTurn(
       sessionId: generalConversation._id,
       role: "assistant",
       content: bubble,
-      // Suggested replies belong under the last thing L2 said.
       suggestions: index === extraBubbles.length - 1 ? input.suggestions : undefined,
       sequence: nextSequence,
       createdAt: now,

@@ -10,7 +10,6 @@ export type LearnerPortraitWriterInput = {
   todayLocal: string;
   timeZone: string;
   portrait: LearnerPortrait;
-  /** Oldest first, already formatted with local timestamps. */
   messages: Array<{ conversation: number; localTime: string; speaker: "Learner" | "L2"; content: string }>;
 };
 

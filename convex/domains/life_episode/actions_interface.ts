@@ -52,7 +52,6 @@ export const turn = action({
       learningProfileId: args.learningProfileId, capability: "life_episode_turn",
       accessKey: `life:${profile.userId}:${episodeId}:${turnId}`,
     });
-    // Ephemeral turns have no stored reply to replay. Never regenerate under a consumed claim.
     if (!reservation.acquired) throw new ConvexError("This reply was already handled. Send a new reply.");
     try {
       const result = await withL2AiTrace({

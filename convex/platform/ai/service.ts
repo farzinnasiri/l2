@@ -67,13 +67,14 @@ function isGpt6Family(model: string) {
   return /^gpt-6(?:[.-]|$)/i.test(model);
 }
 
+function langChainMayDropReasoningEffort(model: string) {
+  return isGpt6Family(model);
+}
+
 const MODEL_TIMEOUT_MS = 30_000;
-// Includes tool work: a Plan offer drafts through a separate bounded model call.
 const CONVERSATION_TIMEOUT_MS = 120_000;
 const CONVERSATION_MODEL_TIMEOUT_MS = 30_000;
 
-// OpenRouter's adapter accepts signals per invocation, not a constructor timeout.
-// Race as well as abort so a stalled response body/provider cannot hold the action open.
 async function withAiTimeout<T>(
   timeoutMs: number,
   work: (signal: AbortSignal) => Promise<T>,
@@ -98,20 +99,23 @@ async function withAiTimeout<T>(
   }
 }
 
+function geminiRequiresReasoning(model: string) {
+  return /^google\/gemini-4(?:[.-]|$)/i.test(model);
+}
+
 function openRouterReasoning(route: AiModelRoute, effort = route.reasoningEffort) {
-  // Gemini 4 requires reasoning even when a caller asks for a no-reasoning turn.
-  if (effort === "none" && /^google\/gemini-4(?:[.-]|$)/i.test(route.model)) {
+  if (effort === "none" && geminiRequiresReasoning(route.model)) {
     return { effort: "low" };
   }
   return effort === "none" ? { enabled: false } : effort ? { effort } : undefined;
 }
 
+const OPENROUTER_MIN_TOKENS_INCLUDING_HIDDEN_REASONING = 2048;
+
 function completionBudget(route: AiModelRoute, maxTokens?: number, effort = route.reasoningEffort) {
-  // OpenRouter counts hidden reasoning inside max_tokens. Small visible-reply
-  // budgets (240-500) otherwise truncate the JSON or leave no visible text.
   return maxTokens !== undefined && route.provider === "openrouter"
     && openRouterReasoning(route, effort)?.enabled !== false && effort
-    ? Math.max(maxTokens, 2048)
+    ? Math.max(maxTokens, OPENROUTER_MIN_TOKENS_INCLUDING_HIDDEN_REASONING)
     : maxTokens;
 }
 
@@ -161,8 +165,7 @@ function openAiModelOptions(
       ? { temperature }
       : {}),
     ...tokenOptions,
-    // LangChain may not recognize newly released GPT-6 variants yet.
-    ...(isGpt6Family(route.model) && effort
+    ...(langChainMayDropReasoningEffort(route.model) && effort
       ? { modelKwargs: { ...tokenOptions.modelKwargs, reasoning_effort: effort } }
       : {}),
     ...(effort ? { reasoning: { effort } } : {}),
@@ -205,7 +208,7 @@ function createModel(
     return new ChatOpenAI({
       apiKey: getOpenAIApiKey(), model: route.model, useResponsesApi: true,
       reasoning: { effort },
-      ...(isGpt6Family(route.model) && effort
+      ...(langChainMayDropReasoningEffort(route.model) && effort
         ? { modelKwargs: { reasoning: { effort } } }
         : {}),
       maxTokens: options.maxTokens,
@@ -319,8 +322,6 @@ export async function observeLangChainCall<T>(
   );
 }
 
-// Keep provider decoding structural; application validation retains every constraint.
-// Walk schema positions explicitly so a property named "minimum" is preserved.
 function geminiDecodingSchema(schema: Record<string, unknown>): Record<string, unknown> {
   const omitted = new Set([
     "minLength", "maxLength", "minItems", "maxItems", "minimum", "maximum",
@@ -404,8 +405,6 @@ export async function structuredOutput<T extends z.ZodType>(
       async () => {
         return await withAiTimeout(options.timeoutMs ?? MODEL_TIMEOUT_MS, async (signal) => {
           if (!structured) {
-            // The installed adapter rejects jsonSchema for new models absent
-            // from its capability catalogue. Send the native format directly.
             const decodingSchema = geminiDecodingSchema(toJsonSchema(schema));
             const response = await model.invoke(prompt, {
               signal,
@@ -474,7 +473,6 @@ export type ConversationTool = {
   execute: (input: unknown) => Promise<unknown>;
 };
 
-// A bounded tool exchange; writes must be idempotent because callers can retry a turn.
 export async function conversationToolOutput<T extends z.ZodType>(
   schema: T,
   prompt: BaseMessageLike[],
@@ -519,15 +517,12 @@ export async function conversationToolOutput<T extends z.ZodType>(
       const calls = response.tool_calls ?? [];
       messages.push(response);
       if (!calls.length) {
-        // A provider can return the requested JSON as content instead of a tool.
         const parsed = parseStructuredResponse(schema, response, "respond");
         if (parsed.success) return parsed.data;
         messages.push({ role: "system", content: "Finish by calling respond with your reply. Do not claim a save or lookup unless its tool succeeded." });
         continue;
       }
       let toolsSucceeded = true;
-      // Execute effects before considering respond, even if it appeared first.
-      // Keep execution sequential: inspect can register handles used by offer.
       for (const call of calls.filter((item) => item.name !== "respond")) {
         turnSignal.throwIfAborted();
         const tool = availableTools.find((item) => item.name === call.name);
@@ -679,8 +674,6 @@ async function invokeOpenRouterWebSearch(
           ...(options.maxTokens !== undefined ? { max_tokens: completionBudget(modelRoute, options.maxTokens) } : {}),
           ...(modelRoute.providerSort ? { provider: { sort: modelRoute.providerSort, require_parameters: true } } : {}),
           reasoning: openRouterReasoning(modelRoute),
-          // Pin retrieval instead of relying on the model to decide whether to
-          // search natively; news evidence must carry source annotations.
           plugins: [{
             id: "web", engine: "exa", max_results: 5,
             ...(options.searchQuery ? {
@@ -888,7 +881,6 @@ export async function webSearchWithCitations(
       },
       async () => {
         const response = await withAiTimeout(MODEL_TIMEOUT_MS, (signal) => model.invoke(prompt, { tools: [searchTool], signal }));
-        // LangChain preserves the original Responses items in response_metadata.
         const output = z.array(z.object({
           type: z.string(),
           content: z.array(z.object({
@@ -978,8 +970,6 @@ function resolveSaveableTerm(
       .trim();
   }
 
-  // A model can occasionally join fragments from adjacent sentences. Keep the
-  // first complete fragment that actually exists in the supplied context.
   const matchingFragment = cleanTerm
     .split(/[.!?;]+/)
     .map((fragment) => fragment.trim())

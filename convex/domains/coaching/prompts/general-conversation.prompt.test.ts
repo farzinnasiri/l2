@@ -14,7 +14,6 @@ describe("general conversation question cadence", () => {
       coachMessage("assistant", "Che hai fatto oggi?"),
     ])).toBe(true);
 
-    // A question, then a reaction: the learner's next news (salsa tonight!) deserves a question again.
     expect(shouldInterveneInQuestionCadence([
       coachMessage("assistant", "Come va?"),
       coachMessage("user", "Bene"),

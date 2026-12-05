@@ -130,7 +130,6 @@ async function launchFromCard(
     }
     case "roleplay":
     case "news":
-      // The destination runs the paid, authenticated owner action with this key.
       return {
         route: launch.kind === "roleplay" ? "/home?mode=roleplay" : "/home?mode=reading_lab",
         launch,
@@ -185,7 +184,6 @@ export async function applyCardActionImpl(
         q.eq("messageId", message._id).eq("cardRevision", args.expectedCardRevision).eq("action", "primary"))
       .first();
     if (applied?.status === "completed" && applied.resultJson && applied.fingerprint === fingerprint) {
-      // Bind the second device's submission ID too, so all retries have the same semantics.
       const now = Date.now();
       await ctx.db.insert("chatActionReceipts", {
         learningProfileId: learningProfile._id, conversationId: conversation._id, messageId: message._id,
@@ -234,7 +232,6 @@ export async function applyCardActionImpl(
         phase = "ready";
         break;
       }
-      // Cards from the retired planning flow stay in chat history but can't act.
       case "plan_proposal":
       case "attempt_receipt":
         return { status: "unavailable" };

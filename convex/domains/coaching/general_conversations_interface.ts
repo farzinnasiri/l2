@@ -155,7 +155,6 @@ const listMessages = internalQuery({
       .withIndex("by_sessionId_and_sequence", (q) => q.eq("sessionId", args.generalConversationId))
       .order("desc")
       .take(limit);
-    // Keep the working material available after its card leaves the recent-turn window.
     const cards = await ctx.db.query("chatMessages")
       .withIndex("by_sessionId_and_ui_kind", (q) => q.eq("sessionId", args.generalConversationId).eq("ui.kind", "phrase_pack"))
       .order("desc")

@@ -56,7 +56,6 @@ const examReplySchema = conversationReplySchema.extend({
 export type ExamVerdict = { decision: "continue" | "passed" | "not_yet"; feedback: string };
 
 export type GeneralConversationReply = {
-  /** All bubbles joined, for flows that store one message. */
   content: string;
   bubbles?: string[];
   move?: { kind: ConversationMove; note: string };
@@ -64,7 +63,6 @@ export type GeneralConversationReply = {
   phrasePack?: PhrasePackRequest;
   phrasePackOffer?: PhrasePackRequest;
   suggestions?: string[];
-  /** Set only in a Challenge exam chat. */
   examVerdict?: ExamVerdict;
 };
 
@@ -103,8 +101,6 @@ export async function runGeneralConversationTurn(
         ]
       : message.content,
   }));
-  // Responses requires a JSON object at the root. Keep each closed union under
-  // request on the wire while executors receive the original domain input.
   const providerTools = harness && tools ? tools.map((tool): ConversationTool => {
     const schema = z.strictObject({ request: tool.schema });
     return {
@@ -119,7 +115,6 @@ export async function runGeneralConversationTurn(
         name: "chat_general_turn",
         model: workload,
         temperature: 0.78,
-        // The completion budget includes reasoning as well as the short reply.
         maxTokens: workload === "generalConversation" ? 2_048 : 240,
         accessPlanKey,
         telemetryProperties: toolOptions.telemetryProperties,
@@ -144,7 +139,6 @@ export async function runGeneralConversationTurn(
   };
 }
 
-/** A Challenge exam turn: no tools or phrase cards, and a verdict every turn. */
 async function runExamTurn(messages: CoachPromptMessage[], accessPlanKey?: string): Promise<GeneralConversationReply> {
   const providerMessages: BaseMessageLike[] = messages.map((message) => ({ role: message.role, content: message.content }));
   const response = await structuredOutput(examReplySchema, providerMessages, {

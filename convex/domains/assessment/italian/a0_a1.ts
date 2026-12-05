@@ -1,6 +1,5 @@
 import type { ItalianExamTask } from "../../../../shared/assessment/model";
 
-// A0 is L2's entry-path label. These original tasks target first Pre-A1 chunks.
 export const A0_A1_BANK: ItalianExamTask[] = [
   {
     id: "it.a0.language.01",

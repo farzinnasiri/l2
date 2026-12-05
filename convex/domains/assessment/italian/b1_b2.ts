@@ -1,6 +1,5 @@
 import type { ItalianExamTask } from "../../../../shared/assessment/model";
 
-// Original formative tasks. Listening passages are playback scripts, not exam transcripts.
 export const B1_B2_BANK: ItalianExamTask[] = [
   {
     id: "it.b1.language.01",

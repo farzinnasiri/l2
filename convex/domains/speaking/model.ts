@@ -14,8 +14,6 @@ export const SPEAKING_PILOT_CONCURRENCY = 2;
 export const SPEAKING_RECONCILIATION_ATTEMPTS = 3;
 export const SPEAKING_RECONCILIATION_RETRY_MS = 15_000;
 export const SPEAKING_OBSERVATION_DRAIN_MS = 15_000;
-// Terra lists at about ten times Luna's token price. The cap keeps the same
-// amount of delegated language help before a live call closes.
 export const SPEAKING_DELEGATED_SPEND_LIMIT_USD = 0.2;
 export const SPEAKING_DELEGATED_IN_FLIGHT_ALLOWANCE_USD = 0.05;
 

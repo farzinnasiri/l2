@@ -6,7 +6,6 @@ import { createConvexWideEvent, scheduleWideEvent } from "../../platform/observa
 import { draftCustomChallenge } from "./challenge_builder";
 import { customChallengeValidator, withoutAuthoringFields } from "./challenge_validators";
 
-/** Make a Challenge with L2: write a draft from the learner's goal. Locking in saves it. */
 export const make = action({
   args: {
     learningProfileId: v.id("learningProfiles"),

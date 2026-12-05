@@ -15,7 +15,6 @@ export const LANGUAGE_ARCHETYPE_GUIDANCE: Record<LanguageArchetypeId, string> = 
   "de-outspoken": "In German, Outspoken means someone who trusts that their perspective deserves a place and can make their position understood. The learner aspires to speak with that self-possession in German, expressing what they want, think, or disagree with while respecting the other person. This confidence leaves room for tact and reconsideration; it does not require bluntness or confrontation.",
 };
 
-/** Only direct interaction with L2 includes this preference, never background generation. */
 export function languageArchetypePrompt(language: string, id?: string | null) {
   const archetype = languageArchetypeFor(language, id);
   if (!archetype) return undefined;

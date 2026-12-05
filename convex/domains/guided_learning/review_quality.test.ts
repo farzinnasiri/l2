@@ -13,7 +13,6 @@ test.each([
   { mode: "practice" as const, learnerLevelId: 1 },
   { mode: "practice" as const, learnerLevelId: 2 },
 ])("$mode review at learner level $learnerLevelId exposes the appropriate feedback language", async ({ mode, learnerLevelId }) => {
-  // The selected topic is A1; feedback follows the learner's level, not the topic.
   const topic = findLanguageEssentialTopic("it.a1.nouns-and-articles")!;
   const requirementId = topic.requirements[0].id;
   generate.mockResolvedValue({
@@ -24,7 +23,6 @@ test.each([
     }],
     transferEvidence: [], components: null,
     missingRequirementIds: [requirementId], repairRequirementIds: [requirementId],
-    // Deliberately simulate a reviewer that still returns Italian in the primary fields.
     verdict: "Serve ancora pratica.", verdictEnglish: "We need another example.",
     nextStep: "Prova con un biglietto.", nextStepEnglish: "Try asking for a ticket.",
   });

@@ -101,14 +101,12 @@ export async function importExternalSpeakingSession(
       "speaking.session_id": String(session._id),
       "speaking.result_length": input.result.length,
     });
-    // Return the rejection so its event commits without any conversation or evidence writes.
     return { error: error instanceof Error ? error.message : "Could not read this conversation." };
   }
   const fragments = conversation.turns.map((turn, index) => ({
     speaker: turn.speaker,
     eventId: `external-${index}`,
     delta: turn.text,
-    // This source supplies words, not verified audio timing.
     startMs: 0,
     endMs: 0,
     receiverSequence: index,
@@ -130,7 +128,6 @@ export async function importExternalSpeakingSession(
     return { speakingSessionId: session._id, evidenceStatus: session.evidenceStatus };
   }
   if (session.lifecycle !== "reserved") throw new ConvexError("This conversation can’t accept a result.");
-  // Keep the conversation if its original Activity has gone away, without completing a different Activity.
   const activity = await resolveSpeakingLearningActivity(ctx, session.learningProfileId, session.learningActivityId, true);
   const now = Date.now();
   await ctx.db.insert("speakingTranscriptBatches", {

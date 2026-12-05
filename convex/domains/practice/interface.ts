@@ -124,7 +124,6 @@ const startSession = mutation({
       mode = activity.launch.mode;
       scope = activity.launch.scope ?? "all";
       sessionSize = activity.launch.size;
-      // A lock-in's Words part practises exactly its phrases.
       explicitTermIds = activity.launch.termIds ?? explicitTermIds;
       if (activity.status === "pending") {
         await ctx.db.patch(activity._id, { status: "in_progress", startedAt: Date.now(), updatedAt: Date.now() });
@@ -141,7 +140,6 @@ const startSession = mutation({
       const requestedTerms = await Promise.all(requestedIds.map((termId) => ctx.db.get(termId)));
       const available = requestedTerms.filter((term): term is TermDoc =>
         term !== null && term.learningProfileId === learningProfile._id && !term.isArchived);
-      // A planned set skips phrases archived since it was planned; a hand-picked set must be whole.
       if (!args.termIds?.length ? available.length === 0 : available.length !== requestedTerms.length) {
         throw new ConvexError("Practice terms are unavailable");
       }

@@ -651,7 +651,6 @@ export default defineSchema({
     slotKey: v.optional(v.string()),
     slotKind: v.optional(learningActivitySlotKindValidator),
     selectionScore: v.number(),
-    /** About how long the activity takes, shown on its row. */
     estimatedMinutes: v.optional(v.number()),
     preferenceOpenedAt: v.optional(v.number()),
     startedAt: v.optional(v.number()),
@@ -1000,12 +999,10 @@ export default defineSchema({
     .index("by_learningProfileId_and_createdAt", ["learningProfileId", "createdAt"])
     .index("by_messageId", ["messageId"]),
 
-  // L2's running picture of the learner, folded from ordinary General Conversations.
   learnerPortraits: defineTable({
     learningProfileId: v.id("learningProfiles"),
     notes: learnerPortraitNotesValidator,
     recentConversations: v.array(learnerPortraitConversationValidator),
-    /** createdAt of the newest chat message already folded in. */
     processedThrough: v.number(),
     refreshClaimedAt: v.optional(v.number()),
     updatedAt: v.number(),
@@ -1457,7 +1454,6 @@ export default defineSchema({
       "replyToClientMessageId",
     ]),
 
-  // Unified traceable capability & transfer observation ledger owned by learner_state.
   learnerOutcomes: defineTable({
     learningProfileId: v.id("learningProfiles"),
     outcomeKey: v.string(),
@@ -1490,10 +1486,6 @@ export default defineSchema({
       "attemptedAt",
     ]),
 
-  /**
-   * Challenges a learner made with L2. A draft becomes saved when the learner
-   * locks in; saved ones stay in their list to retry.
-   */
   customChallenges: defineTable({
     learningProfileId: v.id("learningProfiles"),
     challengeKey: v.string(),
@@ -1555,7 +1547,6 @@ export default defineSchema({
       "completedAt",
     ]),
 
-  // Idempotent turn-slot & inline card action receipts for Main Chat Agent Harness v2.
   chatActionReceipts: defineTable({
     learningProfileId: v.id("learningProfiles"),
     conversationId: v.id("chatSessions"),
@@ -1585,7 +1576,6 @@ export default defineSchema({
     ]),
 
 
-  // Shared grounded news evidence bundles for Reading Lab Today's News (never stores personalized prose).
   newsEvidenceBundles: defineTable({
     cacheKey: v.string(),
     language: v.string(),

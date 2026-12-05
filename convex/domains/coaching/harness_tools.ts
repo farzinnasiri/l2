@@ -98,8 +98,6 @@ export function harnessCardPrompt(history: Doc<"chatMessages">[]) {
   })))}`;
 }
 
-// Keep consequential writes behind a direct affirmative message. The model can
-// identify the referent, but a recommendation, question or qualified yes is insufficient.
 function assentTarget(history: Doc<"chatMessages">[], learnerMessage: string) {
   const cards = visibleCards(history);
   const normalized = learnerMessage.normalize("NFKC").trim().toLowerCase();
@@ -107,14 +105,11 @@ function assentTarget(history: Doc<"chatMessages">[], learnerMessage: string) {
   if (/[?？]/u.test(canonical) || /\b(no|not|never|non|nein|pas|sinon|pero|but|ma|mais|aber|unless|maybe|forse|perhaps|quizás|later|instead|dopo|später|tardi)\b/u.test(canonical)) return null;
   const bare = /^(yes|yeah|yep|sure|ok(?:ay)?|go ahead|do it|sì|si|certo|va bene|d'accordo|sí|vale|oui|d'accord|ja|mach das|gerne)$/u.test(canonical);
   if (bare && cards.length === 1) {
-    // A bare yes must immediately follow the turn that displayed this card.
     const [card] = cards;
     const last = history.at(-1);
     if (card.sequence === undefined || !last || last.role !== "assistant" || history.some((message) =>
       message.role === "user" && (message.sequence ?? -1) > card.sequence!)) return null;
     const question = last.content.toLowerCase();
-    // A phrase card can also suggest practicing. Require the saving question to
-    // be explicit before interpreting a bare affirmative as saving the pack.
     if (card.ui.template === "phrase_pack" && !/\b(save|library|salv[ao]|libreria|guardar|enregistrer|speichern)\b/u.test(question)) return null;
     return card;
   }
@@ -207,7 +202,6 @@ export function buildHarnessTools(context: HarnessContext): ConversationTool[] {
       execute: async (input) => {
         const request = offerSchema.parse(input);
         if (effectUsed) return { error: "This turn already has a card effect" };
-        // Reserve before awaiting provider work or another tool call.
         effectUsed = true;
         let card: ChatMessageCardV2;
         switch (request.kind) {

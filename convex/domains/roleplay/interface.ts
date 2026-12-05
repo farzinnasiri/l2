@@ -689,7 +689,6 @@ async function recordRoleplayOutcome(
   const criterionFor = (turn: Doc<"roleplayMessages">) =>
     annotations.get(turn._id)?.find((annotation) => annotation.criterionKey === exercise.criterionKey);
   const evidence = turns.find((turn) => criterionFor(turn)) ?? turns[0];
-  // The ledger requires a response modality and a real learner turn.
   if (!evidence?.actualInput) return;
 
   const coachMessages = await ctx.db.query("roleplayCoachMessages")

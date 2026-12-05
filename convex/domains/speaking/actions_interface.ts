@@ -333,7 +333,6 @@ export const observeSession = internalAction({
         try {
           final = await closeProviderSession(created.providerSessionId);
         } catch {
-          // The durable watchdog still owns bounded reconciliation.
         }
         if (final?.kind === "confirmed") {
           await ctx.runMutation(internal.domains.speaking.interface._recordProviderTerminal, {

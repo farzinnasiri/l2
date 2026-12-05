@@ -423,8 +423,6 @@ export async function generateReadingLabContent(
     }, artifact);
   };
 
-  // Generate orientation speculatively beside the audit. A repaired artifact needs a
-  // fresh orientation; the attempt count makes that extra provider call observable.
   let orientationAttemptCount = 0;
   let [audit, orientationResult] = await Promise.all([
     structuredOutput(

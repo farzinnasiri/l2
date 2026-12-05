@@ -81,7 +81,6 @@ export function requireVersion(save: Doc<"lifeSaves">, version: number) {
 export type EngagementDate = { localDate: string; timeZone: string };
 
 export function creditedCheckpointSeconds(save: Doc<"lifeSaves">, before: LifeGameState, after: LifeGameState, now: number) {
-  // Client ticks drive the game clock. Battery time also needs elapsed server time.
   return Math.max(0, Math.min(MAX_CREDITED_CHECKPOINT_MS, now - save.updatedAt, after.totalActiveMs - before.totalActiveMs)) / 1000;
 }
 
@@ -137,7 +136,6 @@ export async function recordEngagement(ctx: MutationCtx, input: {
   const batteryCreditsAwarded = Math.min(DAILY_CREDITS - otherCredits,
     Math.floor(activeSeconds * DAILY_CREDITS / DAILY_ACTIVE_SECONDS) + missionsCompleted + Math.floor(freeTalkTurns / 4));
   if (batteryCreditsAwarded > previousCredits) {
-    // Life contributes cumulative daily credits outside the plan's completion and preference signals.
     const sourceId = `life:${profile._id}:${packId}:${date.localDate}`;
     const evidence = await ctx.db.query("activityEvidence").withIndex("by_sourceKind_and_sourceId", q => q
       .eq("sourceKind", "life_session").eq("sourceId", sourceId)).unique();

@@ -185,7 +185,6 @@ describe("coach sessions", () => {
     await expect(learner.action(api.domains.coaching.actions_interface.sendTurn, args)).resolves.toMatchObject({
       turnCount: 1, assistantMessage: { content: "Ciao!" },
     });
-    // An ambiguous client retry also returns the already persisted pair.
     await expect(learner.action(api.domains.coaching.actions_interface.sendTurn, args)).resolves.toMatchObject({ turnCount: 1 });
     expect(await learner.query(api.domains.coaching.interface.listTurns, { coachSessionId: session.id })).toHaveLength(2);
     expect(await claims()).toMatchObject([{ status: "consumed" }]);

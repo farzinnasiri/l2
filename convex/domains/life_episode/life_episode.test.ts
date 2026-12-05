@@ -247,7 +247,6 @@ it("credits 30 active minutes from exploration and off-mission time, with elapse
   let saved = await game.start();
   const unearned = await game.checkpoint(saved, [{ type: "tick", ms: 30_000 }]);
   expect(unearned.todayEngagement.activeSeconds).toBe(0);
-  // Rest at home to restore the world clock after the unearned tick.
   saved = await game.checkpoint(unearned, [{ type: "rest_new_day" }]);
   for (let index = 0; index < 60; index++) {
     const current = stateOf(saved);

@@ -658,7 +658,6 @@ async function generateReviewForSession(
       roleplaySessionId: args.roleplaySessionId,
     }) as Doc<"roleplayMessages">[];
     if (!roleplayMessages.some((message) => message.role === "user" && message.content.trim())) {
-      // Recheck the durable guard before charging usage or invoking a reviewer.
       const empty = await ctx.runMutation(internal.domains.roleplay.interface.beginReview, { id: session._id });
       return empty.session;
     }

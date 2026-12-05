@@ -1,25 +1,17 @@
-/** After this many learner turns L2 must decide, so an exam can't drift into open chat. */
 export const CHALLENGE_EXAM_DECIDE_BY_TURN = 10;
 
 export type ChallengeExamPromptInput = {
   challengeTitle: string;
   outcome: string;
   checks: string[];
-  /** What the learner did to prepare, step by step. */
   prepared: string[];
-  /** Phrases the Challenge taught, for checks about using them. */
   phrases: string[];
   languageName: string;
-  /** Learner turns already in this exam, before the current one. */
   learnerTurns: number;
   status: "open" | "passed" | "not_yet";
   feedback?: string;
 };
 
-/**
- * The exam that decides a prep Challenge. L2 is the authority: it passes the
- * learner only on what they show here, never on what they claim.
- */
 export function buildChallengeExamPrompt(input: ChallengeExamPromptInput) {
   if (input.status !== "open") {
     return `THIS CHAT WAS A CHALLENGE EXAM, AND IT IS OVER

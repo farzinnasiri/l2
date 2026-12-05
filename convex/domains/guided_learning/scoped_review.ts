@@ -128,8 +128,6 @@ export async function generateScopedGuidedLearningReview(input: {
     })}` },
   ], { name: "guided_learning_scoped_review", model: "guidedLearningReviewer", temperature: 0.15, accessPlanKey: input.accessPlanKey });
 
-  // English feedback is the visible default for A0–A1, even if the model puts
-  // target-language copy in the primary fields despite the review instructions.
   const review = input.learnerLevelId <= 1
     ? { ...extracted, verdict: extracted.verdictEnglish, nextStep: extracted.nextStepEnglish }
     : extracted;

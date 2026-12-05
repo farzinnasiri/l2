@@ -441,14 +441,12 @@ export const challengeExamValidator = v.object({
   stepKey: v.string(),
   planActivityId: v.id("masteryMissions"),
   status: v.union(v.literal("open"), v.literal("passed"), v.literal("not_yet")),
-  /** L2's reason, in English, once it decides. */
   feedback: v.optional(v.string()),
   startedAt: v.number(),
   decidedAt: v.optional(v.number()),
 });
 
 export const learningActivityLaunchValidator = v.union(
-  /** The talk with L2 that decides a prep Challenge. */
   v.object({ kind: v.literal("challenge_exam"), challengeKey: v.string(), edition: v.number(), stepKey: v.string() }),
   v.object({
     kind: v.literal("practice"),
@@ -456,7 +454,6 @@ export const learningActivityLaunchValidator = v.union(
     scope: v.optional(practiceScopeValidator),
     size: practiceSizeValidator,
     sessionPurpose: v.string(),
-    /** A lock-in's Words part practises exactly these Terms. */
     termIds: v.optional(v.array(v.id("terms"))),
   }),
   v.object({
@@ -479,7 +476,6 @@ export const learningActivityLaunchValidator = v.union(
     pressure: v.union(v.literal("gentle"), v.literal("realistic"), v.literal("chaotic")),
     castMode: v.union(v.literal("one"), v.literal("multi"), v.literal("moving")),
     channel: v.optional(v.union(v.literal("in_person"), v.literal("text_messages"), v.literal("call"))),
-    /** A lock-in roleplay is scored against its Challenge step's criterion. */
     exerciseRef: v.optional(roleplayExerciseRefValidator),
     briefGoals: v.optional(v.array(v.string())),
   }),

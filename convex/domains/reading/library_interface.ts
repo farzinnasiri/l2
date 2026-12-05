@@ -53,8 +53,6 @@ export const listLibraryReadings = query({
     const requestedLimit = args.limit ?? 40;
     const limit = Number.isFinite(requestedLimit) ? Math.min(100, Math.max(1, Math.floor(requestedLimit))) : 40;
 
-    // Page by Library arrival: reader items arrive at creation and Lab pieces
-    // arrive when saved. Convex appends its creation time to both indexes.
     let beforeAt = Number.MAX_VALUE;
     let beforeCreationTime = Number.MAX_VALUE;
     if (args.before) {

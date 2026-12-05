@@ -434,7 +434,6 @@ describe("roleplay", () => {
     expect(completed?.review).toBeUndefined();
     expect(structuredOutput).not.toHaveBeenCalled();
 
-    // A late/stale reviewer must not turn missing evidence into a failing grade.
     await learner.mutation(internal.domains.roleplay.interface.finalizeReview, {
       id: roleplaySessionId,
       review: { summary: "Failed", survived: false, score: 0, criteria: [], strengths: [], weakPoints: [], suggestedDrills: [] },

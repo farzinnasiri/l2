@@ -56,7 +56,6 @@ const challengeSummary = v.object({
   status: v.union(v.literal("available"), status),
   metCount: v.number(),
   endsOn: v.union(v.string(), v.null()),
-  /** Made with L2 rather than authored. */
   custom: v.boolean(),
   finale: v.union(v.string(), v.null()),
   category: v.union(
@@ -64,7 +63,6 @@ const challengeSummary = v.object({
     v.literal("speaking"), v.literal("words"), v.literal("reading"),
   ),
   level: v.union(v.literal("A1"), v.literal("A2"), v.literal("B1"), v.literal("B2"), v.null()),
-  /** Ends with an exam in chat with L2 rather than a final roleplay. */
   endsWithExam: v.boolean(),
   endsOnIfStartedToday: v.string(),
 });
@@ -88,7 +86,6 @@ const lockInView = v.object({
     stepKey: v.string(),
     title: v.string(),
     finalTest: v.boolean(),
-    /** roleplay: met by a scored roleplay; prep: by finishing the day's parts; exam: by L2's verdict. */
     kind: v.union(v.literal("roleplay"), v.literal("prep"), v.literal("exam")),
     met: v.boolean(),
     current: v.boolean(),
@@ -235,7 +232,6 @@ export const l2GetChallenge = internalQuery({
   ),
 });
 
-/** The active lock-in, or the one that most recently finished, for Plan and Home. */
 export const getLockIn = query({
   args: dateArgs,
   returns: v.union(lockInView, v.null()),
@@ -276,7 +272,6 @@ async function shownAgreement(
   return latest;
 }
 
-/** Start (or restart) a lock-in. Another active lock-in stops. */
 export const start = mutation({
   args: { ...dateArgs, challengeKey: v.string() },
   returns: v.object({ endsOn: v.string() }),
@@ -295,7 +290,6 @@ export const start = mutation({
   },
 });
 
-/** Three more days, once per attempt. */
 export const extend = mutation({
   args: { ...dateArgs, challengeKey: v.string(), agreementId: v.optional(v.id("planAgreements")) },
   returns: v.object({ endsOn: v.string() }),
@@ -311,7 +305,6 @@ export const extend = mutation({
   },
 });
 
-/** End the attempt now. Its results and Library phrases stay. */
 export const stop = mutation({
   args: { ...dateArgs, challengeKey: v.string(), agreementId: v.optional(v.id("planAgreements")) },
   returns: v.null(),
@@ -322,7 +315,6 @@ export const stop = mutation({
     if (!agreement || agreement.status !== "active") return null;
     const now = Date.now();
     await endAgreement(ctx, agreement, "ended_by_learner", now);
-    // Today goes back to maintenance: unfinished lock-in parts leave the plan.
     const plan = await ctx.db.query("masteryPlans")
       .withIndex("by_learningProfileId_and_localDate", (q) =>
         q.eq("learningProfileId", learningProfile._id).eq("localDate", localDate))
@@ -345,7 +337,6 @@ export const stop = mutation({
   },
 });
 
-/** Today's block is done; add the current step's block again. */
 export const keepGoingToday = mutation({
   args: dateArgs,
   returns: v.null(),
@@ -363,7 +354,6 @@ export const keepGoingToday = mutation({
 });
 
 
-/** The learner did the finale for real during this attempt (or takes it back). */
 export const setFinaleDone = mutation({
   args: { ...dateArgs, challengeKey: v.string(), agreementId: v.optional(v.id("planAgreements")), done: v.boolean() },
   returns: v.null(),
@@ -385,7 +375,6 @@ export const setFinaleDone = mutation({
   },
 });
 
-/** Remove a Challenge made with L2 from the list when it isn't running. Past results stay. */
 export const removeCustom = mutation({
   args: { learningProfileId: v.id("learningProfiles"), challengeKey: v.string() },
   returns: v.null(),
@@ -395,7 +384,6 @@ export const removeCustom = mutation({
     if (!row) return null;
     const agreement = await latestAgreementFor(ctx, learningProfile._id, args.challengeKey);
     if (agreement && agreementStatusNow(agreement) === "active") throw new ConvexError("Stop your current challenge first");
-    // A draft never ran, so it goes. A saved one is archived so past results can still be shown.
     if (row.status === "draft" || !agreement) await ctx.db.delete(row._id);
     else await ctx.db.patch(row._id, { status: "archived", updatedAt: Date.now() });
     return null;
@@ -404,7 +392,6 @@ export const removeCustom = mutation({
 
 const MAX_DRAFTS = 3;
 
-/** Keep a Challenge L2 just wrote as a draft until the learner locks in. Older drafts go. */
 export const saveCustomDraft = internalMutation({
   args: { learningProfileId: v.id("learningProfiles"), request: v.string(), challenge: customChallengeValidator },
   returns: v.object({ endsOnIfStartedToday: v.string() }),

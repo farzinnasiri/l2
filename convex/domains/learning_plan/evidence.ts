@@ -38,8 +38,6 @@ async function completedReadingSources(
   profileId: Id<"learningProfiles">,
   legacyCompletions: Doc<"digestItems">[],
 ) {
-  // Saving or revisiting a reading uses the same source document. Its Activity
-  // Evidence receipt is another representation of that completion.
   const sources = new Set<string>(legacyCompletions.map((item) => item._id));
   for (const status of ["complete", "in_progress", "unread"] as const) {
     const readings = ctx.db.query("digestItems")
@@ -131,8 +129,6 @@ export async function collectLearningPlanState(ctx: ReadCtx, input: {
         ...rebaseExaminationProgress(readinessEvidence, legacyCompletions.length, examinationProgress),
       };
     }
-    // Queries project the same transition until a Learning Plan or Examination
-    // mutation can persist it. Subsequent Examination baselines use this basis.
     if ("patch" in ctx.db) {
       await ctx.db.patch(profile._id, {
         examinationProgress,

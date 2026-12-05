@@ -68,7 +68,6 @@ async function lockInFixture() {
     dated,
     start: (key = challengeKey) => learner.mutation(challenges.start, { ...dated, challengeKey: key }),
     ensureToday: () => learner.mutation(planApi.ensureToday, dated),
-    // Completed maintenance work stays on the day; the block is the lock-in rows.
     todayActivities: async () => ((await learner.query(planApi.getOverview, dated)).plan?.activities ?? [])
       .filter((activity) => activity.lockIn),
     lockIn: () => learner.query(challenges.getLockIn, dated),
@@ -88,7 +87,6 @@ it("makes one lock-in's block today's plan, with its phrases in the Library", as
   const terms = await t.run((ctx) => ctx.db.query("terms").collect());
   expect(terms.filter((term) => term.labels?.includes(pack.libraryLabel))).toHaveLength(
     pack.steps.flatMap((step) => step.phrases).length);
-  // L2 provided them, so they aren't the learner's captures.
   expect(await t.run((ctx) => ctx.db.query("activityEvidence").collect()).then((rows) =>
     rows.filter((row) => row.family === "capture"))).toHaveLength(0);
   expect(await learner.mutation(planApi.openActivity, { learningProfileId: dated.learningProfileId, activityId: block[2]!.id }))
@@ -98,7 +96,6 @@ it("makes one lock-in's block today's plan, with its phrases in the Library", as
     today: { minutes: 45, minutesLeft: 45, parts: 3, partsDone: 0, canKeepGoing: false },
   });
 
-  // Starting another Challenge stops this one and replaces its unstarted parts.
   await start("it_everyday_states");
   const catalog = await learner.query(challenges.listChallenges, dated);
   expect(catalog.find((item) => item.challengeKey === challengeKey)?.status).toBe("stopped");
@@ -124,7 +121,6 @@ it("advances on a met step, completes on the final test, and ignores results aft
   expect(await lockIn()).toMatchObject({ metCount: 2 });
   expect((await lockIn())?.steps.find((step) => step.current)?.stepKey).toBe(steps[2]!.stepKey);
 
-  // After the last day the attempt expires; nothing more counts and the day returns to maintenance.
   vi.setSystemTime(Date.parse("2026-12-07T12:00:00Z"));
   const later = { learningProfileId, localDate: "2026-12-07", timeZone: "UTC" };
   await meet(2);
@@ -134,7 +130,6 @@ it("advances on a met step, completes on the final test, and ignores results aft
   const agreement = await t.run((ctx) => ctx.db.query("planAgreements").unique());
   expect(agreement?.status).toBe("deadline_passed");
 
-  // Trying again starts a fresh attempt; the final test completes it.
   vi.setSystemTime(now + 3_600_000);
   await start();
   expect(await lockIn()).toMatchObject({ status: "active", metCount: 0 });
@@ -332,7 +327,6 @@ it("counts each consumed reading source once and rebases an existing examination
     await ctx.db.patch(labId, { savedAt: now });
     await ctx.db.patch(importedId, { isBookmarked: true, status: "in_progress" });
   });
-  // Reopening the imported reading retains the first completion timestamp.
   expect((await overview()).stats.completedReadingCount).toBe(2);
   await t.run((ctx) => ctx.db.patch(importedId, { status: "complete" }));
   expect((await overview()).level).toMatchObject({ readiness: 61, assessmentReady: true });
@@ -414,7 +408,6 @@ it("gives a Challenge restarted the same day a fresh block, and archives a remov
   const { t, learner, dated, start, ensureToday, lockIn } = await lockInFixture();
   await ensureToday();
   await start();
-  // Finish one part of the first attempt, then stop and start again an hour later.
   await t.run(async (ctx) => {
     const part = (await ctx.db.query("masteryMissions").collect()).find((row) => row.activityId.startsWith("lock_in:"));
     await ctx.db.patch(part!._id, { status: "completed" });
@@ -424,7 +417,6 @@ it("gives a Challenge restarted the same day a fresh block, and archives a remov
   await start();
   expect((await lockIn())?.today).toMatchObject({ parts: 3, partsDone: 0, canKeepGoing: false });
 
-  // A custom Challenge that ran is archived, not deleted, so its result can still be shown.
   const custom = { ...pack, challengeKey: "custom_restart", finale: undefined };
   await t.run((ctx) => ctx.db.insert("customChallenges", {
     learningProfileId: dated.learningProfileId, challengeKey: custom.challengeKey, status: "draft", request: "test",
@@ -453,7 +445,6 @@ it("counts a prep step when its parts are done, and lets L2's exam verdict decid
   expect(await learner.mutation(planApi.openActivity, { learningProfileId, activityId: block[1]!.id }))
     .toMatchObject({ kind: "guided_learning", selection: { mode: "lesson", topicId: "it.a1.nouns-and-articles" } });
 
-  // Finishing the sessions is what meets a prep step; one part alone doesn't.
   const finish = (activity: (typeof block)[number], sourceKind: "practice_session" | "guided_learning_session") =>
     t.run(async (ctx) => {
       const row = (await ctx.db.get(activity.id))!;
@@ -469,7 +460,6 @@ it("counts a prep step when its parts are done, and lets L2's exam verdict decid
   expect(await lockIn()).toMatchObject({ metCount: 1, today: { parts: 2, partsDone: 2, canKeepGoing: true } });
   expect((await lockIn())?.steps.find((step) => step.current)?.stepKey).toBe("grammar_basics_plurals");
 
-  // Skip to exam day: one part, the talk with L2.
   const agreement = (await t.run((ctx) => ctx.db.query("planAgreements").unique()))!;
   await t.run((ctx) => ctx.db.patch(agreement._id, { currentStepKey: "grammar_basics_exam" }));
   vi.setSystemTime(Date.parse("2026-12-01T12:00:00Z"));
@@ -482,7 +472,6 @@ it("counts a prep step when its parts are done, and lets L2's exam verdict decid
     exam: typeof import("./challenge_exam");
   }>["exam"];
   const coachSessionId = await learner.mutation(examApi.startExam, { learningProfileId, activityId: examDay[0]!.id });
-  // Opening it again resumes the same exam.
   expect(await learner.mutation(examApi.startExam, { learningProfileId, activityId: examDay[0]!.id })).toBe(coachSessionId);
   const conversation = (await t.run(async (ctx) => (await ctx.db.query("chatSessions").collect())
     .find((row) => row.challengeExam)))!;
@@ -492,17 +481,14 @@ it("counts a prep step when its parts are done, and lets L2's exam verdict decid
   expect(brief?.prompt).toContain("THIS CHAT IS A CHALLENGE EXAM");
   expect(brief?.prompt).toContain("essere, avere and c'è");
 
-  // "Not yet" finishes today's exam part but not the Challenge.
   await t.run(async (ctx) => recordExamVerdict(ctx, (await ctx.db.get(conversation._id))!, { decision: "not_yet", feedback: "Plurals are missing." }));
   expect(await lockIn()).not.toBeNull();
   const afterMiss = await learner.query(challenges.getLockIn, { learningProfileId, localDate: "2026-12-01", timeZone: "UTC" });
   expect(afterMiss).toMatchObject({ status: "active", today: { partsDone: 1, canKeepGoing: true } });
   await expect(learner.mutation(examApi.startExam, { learningProfileId, activityId: examDay[0]!.id })).rejects.toThrow("finished");
-  // A decided exam can't be decided again.
   await t.run(async (ctx) => recordExamVerdict(ctx, (await ctx.db.get(conversation._id))!, { decision: "passed", feedback: "" }));
   expect(await t.run((ctx) => ctx.db.get(agreement._id))).toMatchObject({ status: "active" });
 
-  // Keep going adds another exam; a pass there completes the Challenge.
   await learner.mutation(challenges.keepGoingToday, { learningProfileId, localDate: "2026-12-01", timeZone: "UTC" });
   const retry = ((await learner.query(planApi.getOverview, tomorrow)).plan?.activities ?? [])
     .filter((item) => item.lockIn && item.status !== "completed");

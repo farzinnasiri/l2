@@ -3,8 +3,6 @@ import { z } from "zod";
 import { structuredOutput, textOutput, conversationToolOutput } from "./service";
 import { runGeneralConversationTurn } from "./general_conversation";
 
-// Exercise LangChain's serialization too: its model detection can silently drop
-// reasoning settings for newly released models.
 afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); vi.useRealTimers(); });
 
 it("sends Gemini 4 Neon reasoning and structured output through OpenRouter", async () => {
@@ -60,8 +58,6 @@ it("sends Gemini 4 Neon reasoning and structured output through OpenRouter", asy
   });
 });
 
-// Keep the real adapter in these tests: mocks of invoke would miss wire-format
-// regressions, missing AbortSignals, and the adapter's model capability gate.
 const replySchema = z.object({ message: z.string().min(1), expression: z.string().nullable() });
 const reply = { message: "Parlami della foto.", expression: null };
 function completion(message: Record<string, unknown>, model = "google/gemini-4-neon") {

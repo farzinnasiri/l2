@@ -46,7 +46,6 @@ export type AiModelRoute = {
   provider: AiProvider;
   model: string;
   reasoningEffort?: AiReasoningEffort;
-  /** OpenRouter only: rank the model's hosting providers by first-token latency or tokens per second. */
   providerSort?: "latency" | "throughput";
 };
 
@@ -58,8 +57,6 @@ export type AiModelPolicy = {
   imageWorkloads: Record<AiImageWorkload, AiModelRoute>;
 };
 
-// Gemini 4 Neon (low) is our primary conversational/pedagogical model on OpenRouter:
-// strong tool calling, persona fidelity, and nuanced language coaching.
 const GEMINI_4_NEON_LOW = {
   provider: "openrouter",
   model: "google/gemini-4-neon",
@@ -72,8 +69,6 @@ const GEMINI_4_NEON_MEDIUM = {
   reasoningEffort: "medium",
 } as const satisfies AiModelRoute;
 
-// Practice Call replies are 1-2 short spoken sentences where latency matters most,
-// while still needing solid in-character quality (stronger than no-reasoning DeepSeek).
 const GEMINI_4_HYDROGEN_LOW = {
   provider: "openrouter",
   model: "google/gemini-4-hydrogen",
@@ -81,7 +76,6 @@ const GEMINI_4_HYDROGEN_LOW = {
   providerSort: "latency",
 } as const satisfies AiModelRoute;
 
-// Keep DeepSeek on simple utility and background workloads.
 const DEEPSEEK_FLASH_LOW = {
   provider: "openrouter",
   model: "deepseek/deepseek-v4.1-flash",
@@ -89,8 +83,6 @@ const DEEPSEEK_FLASH_LOW = {
   providerSort: "latency",
 } as const satisfies AiModelRoute;
 
-// Translation is short and latency-bound. Measured on 18 Nov 2026: reasoning on costs 60-200 hidden
-// tokens and about 2 s; off, a chat bubble translates in about 0.3 s on the lowest-latency host.
 const DEEPSEEK_FLASH_FAST = {
   provider: "openrouter",
   model: "deepseek/deepseek-v4.1-flash",
@@ -131,7 +123,6 @@ export const STANDARD_AI_MODEL_POLICY = {
     readingReviewer: GEMINI_4_NEON_MEDIUM,
     readingStructurer: GEMINI_4_HYDROGEN_LOW,
     readingOrientation: DEEPSEEK_FLASH_LOW,
-    // PDF import currently depends on OpenRouter's file-parser plugin.
     readingImport: {
       provider: "openrouter",
       model: "google/gemini-3.1-flash-lite",
@@ -159,8 +150,6 @@ const AI_MODEL_POLICIES = {
 
 export type AiModelPolicyKey = keyof typeof AI_MODEL_POLICIES;
 
-// Access Plans own policy selection. All plans intentionally share the same
-// policy today; adding a plan-specific binding is a one-line change here.
 const AI_MODEL_POLICY_BY_ACCESS_PLAN: Readonly<Record<string, AiModelPolicyKey>> = {
   base: "standard",
 };

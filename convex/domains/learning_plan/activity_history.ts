@@ -73,9 +73,6 @@ export async function collectActivityHistory(ctx: ReadCtx, input: {
   now: number;
   evidence?: ActivityEvidenceSnapshot;
 }) {
-  // Activity History is a Learning Plan projection. The direct reads below are
-  // legacy-source adapters used until every completion source emits Activity
-  // Evidence; the callers receive only canonical Learning Plan state.
   const [
     terms,
     deliveryReadings,

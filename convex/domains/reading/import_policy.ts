@@ -26,7 +26,6 @@ export function preservedWordRatio(
   return readingWords / sourceWords;
 }
 
-/** Rejects structurally valid AI output when it silently loses source text. */
 export function assertImportPreserved(
   sourceText: string,
   reading: CanonicalImportedReading,

@@ -27,7 +27,6 @@ import { reconcileLearningPlanStatus } from "./plan_status";
 import { activeLockIn, ensureLockInDay } from "./lock_in";
 import { advanceLearnerDay, learnerDay, legacyClientClockArgs } from "../learning_profile/clock";
 
-/** Between lock-ins the day is maintenance: about half an hour, Everyday 1000 included. */
 export const MAINTENANCE_MINUTES = 30;
 
 async function fitMaintenance(ctx: MutationCtx, learningProfileId: Id<"learningProfiles">, activities: PlannedActivity[]) {
@@ -38,7 +37,6 @@ async function fitMaintenance(ctx: MutationCtx, learningProfileId: Id<"learningP
   const kept: PlannedActivity[] = [];
   for (const activity of activities) {
     const minutes = activityMinutes({ launch: storedActivityLaunch(activity.launch) });
-    // Activities come in priority order; keep the first, then whatever still fits.
     if (kept.length && minutes > left) continue;
     kept.push(activity);
     left -= minutes;
@@ -46,7 +44,6 @@ async function fitMaintenance(ctx: MutationCtx, learningProfileId: Id<"learningP
   return kept;
 }
 
-/** A lock-in owns the day; otherwise Everyday 1000 joins L2's plan. */
 async function ensureDayCommitments(ctx: MutationCtx, plan: Doc<"masteryPlans">) {
   if (await ensureLockInDay(ctx, plan)) return;
   await ensureEverydayJourneyActivity(ctx, plan);
@@ -89,7 +86,6 @@ const dateArgs = {
   ...legacyClientClockArgs,
 };
 
-/** Unstarted daily readings, a retired feature. */
 function retiredReadingSuggestion(activity: { activityId: string; status: Doc<"masteryMissions">["status"] }) {
   return activity.activityId === "digest_unread"
     && (activity.status === "pending" || activity.status === "blocked");

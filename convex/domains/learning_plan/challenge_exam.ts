@@ -11,17 +11,11 @@ import { agreementStatusNow, latestAgreementFor } from "./agreement";
 import { reconcileLearningPlanStatus } from "./plan_status";
 import { buildChallengeExamPrompt } from "./prompts/challenge-exam.prompt";
 
-/**
- * The exam that ends a prep Challenge: a chat in which L2 examines the
- * learner and decides. See docs/product/lock-in-challenges.md.
- */
-
 export const examVerdictValidator = v.object({
   decision: v.union(v.literal("continue"), v.literal("passed"), v.literal("not_yet")),
   feedback: v.string(),
 });
 
-/** Open today's exam chat, or the one already open for this part of the plan. */
 export const startExam = mutation({
   args: { learningProfileId: v.id("learningProfiles"), activityId: v.id("masteryMissions") },
   returns: v.id("coachSessions"),
@@ -64,7 +58,6 @@ export const startExam = mutation({
         startedAt: now,
       },
     });
-    // An authored opening, so the learner isn't waiting on a model to start.
     await ctx.db.insert("chatMessages", {
       sessionId: generalConversationId,
       role: "assistant",
@@ -85,7 +78,6 @@ export const startExam = mutation({
   },
 });
 
-/** The exam brief for this chat's prompt, or null when the chat isn't an exam. */
 export const forPrompt = internalQuery({
   args: { generalConversationId: v.id("chatSessions") },
   returns: v.union(v.object({ prompt: v.string(), open: v.boolean() }), v.null()),
@@ -115,10 +107,6 @@ export const forPrompt = internalQuery({
   },
 });
 
-/**
- * L2 decided. The exam's part of today's plan is done either way; a pass
- * meets the exam step, which completes the Challenge.
- */
 export async function recordExamVerdict(
   ctx: MutationCtx,
   conversation: Doc<"chatSessions">,

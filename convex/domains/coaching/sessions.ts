@@ -146,8 +146,6 @@ export function coachSessionView(
     origin: coachSession.origin ?? "chat",
     status: coachSession.status ?? "active" as const,
     historyVisible: coachSession.historyVisible,
-    // Conversation-capable modes share one message stream. Its counter is the
-    // concurrency token; a mode-specific session counter cannot represent it.
     turnCount: usesGeneralConversationTurns(coachSession.mode)
       ? generalConversation!.turnCount
       : coachSession.turnCount,

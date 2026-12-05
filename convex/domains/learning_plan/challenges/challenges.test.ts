@@ -40,12 +40,10 @@ describe("authored Challenges", () => {
       expect(steps.filter(isFinalStep), challenge.challengeKey).toHaveLength(1);
       expect(isFinalStep(steps.at(-1)!), challenge.challengeKey).toBe(true);
       expect(challenge.days, challenge.challengeKey).toBeGreaterThanOrEqual(steps.length);
-      // Phrases are saved to the Library in one batch when the lock-in starts.
       expect(steps.flatMap((step) => step.phrases).length, challenge.challengeKey).toBeLessThanOrEqual(32);
       expect(normalizeTermLabel(challenge.libraryLabel), challenge.challengeKey).toBe(challenge.libraryLabel);
       for (const step of steps.filter((item) => !isFinalStep(item))) {
         expect(step.phrases.length, step.stepKey).toBeGreaterThan(0);
-        // Roleplay steps teach a communication target; prep steps bring their own session.
         if (isRoleplayStep(step)) expect(step.learn, step.stepKey).toBeDefined();
       }
       expect(challenge.finale?.title.trim(), challenge.challengeKey).toBeTruthy();

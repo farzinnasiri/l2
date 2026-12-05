@@ -37,7 +37,6 @@ async function fixture() {
     return { learningProfileId, generalConversationId, coachSessionId };
   });
   const learner = t.withIdentity(identity);
-  // convex-test exposes additional local-function overloads on these methods.
   const actionCtx = { runQuery: learner.query, runMutation: learner.mutation } as unknown as Pick<ActionCtx, "runQuery" | "runMutation">;
   const addCard = (card: ChatMessageCardV2) => t.run(async (ctx) => {
     const published = await proposeChallengeCard(ctx, (await ctx.db.get(learningProfileId))!, card);
@@ -305,7 +304,6 @@ test("OpenRouter inspect then parallel respond and offer stages one Challenge ma
   });
   const calls = [
     [call("inspect", { request: { view: "challenge" } })],
-    // Gemini can put respond before the consequential tool in the same step.
     [call("respond", reply), call("offer", { request: { kind: "make_challenge", goal: "A job interview in Italian", days: 5 } })],
   ];
   const fetch = vi.fn<(input: unknown, init?: RequestInit) => Promise<Response>>(async () => new Response(JSON.stringify({
@@ -338,7 +336,6 @@ test("OpenRouter inspect then parallel respond and offer stages one Challenge ma
     const body = JSON.parse(String(fetch.mock.calls[0][1]?.body));
     const system = body.messages.filter((message: { role: string }) => message.role === "system")
       .map((message: { content: string }) => message.content).join("\n");
-    // These are behavioral prompt contracts at the actual provider boundary.
     expect(system).toContain("never ask permission to create or gather it again");
     for (const template of ["phrase_pack", "session_launch", "challenge_card"]) {
       expect(system).toContain(template);

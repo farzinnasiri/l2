@@ -9,7 +9,6 @@ export const ASSESSMENT_POLICY = {
   maximumIncrease: 20,
 } as const;
 
-/** These thresholds are product choices, not certification cut scores. */
 export function buildExamReport(input: {
   id: string;
   startingLevel: number;

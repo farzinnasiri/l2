@@ -181,8 +181,6 @@ const sendTurn = action({
         );
         readingLabSelectionStatus = "verified";
       } catch {
-        // The Reading itself is still trusted context. A stale or cosmetically
-        // divergent selection should lose passage priority, not brick chat.
       }
     }
     const surfaceContext: CoachSurfaceContext | undefined = args.homeContext

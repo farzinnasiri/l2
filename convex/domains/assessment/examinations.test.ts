@@ -299,7 +299,6 @@ describe("saved Italian examinations", () => {
     const storageId = await t.run((ctx) =>
       ctx.storage.store(new Blob(["recording"], { type: "audio/webm" })),
     );
-    // convex-test stores Blob size and hash but omits the Content-Type that live storage records.
     await t.run(async (ctx) => {
       // @ts-expect-error Test-only metadata fixture for convex-test's incomplete storage implementation.
       await ctx.db.patch(storageId, { contentType: "audio/webm" });

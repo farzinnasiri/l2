@@ -7,7 +7,6 @@ function endsWithQuestion(content: string) {
   return /[?？]\s*(?:["'’”)}\]]+)?\s*$/u.test(content);
 }
 
-/** Consecutive assistant bubbles are one reply. */
 function recentCoachReplies(history: CoachMessage[], count: number) {
   const replies: string[] = [];
   let current: string[] | null = null;
@@ -24,7 +23,6 @@ function recentCoachReplies(history: CoachMessage[], count: number) {
   return replies.slice(-count);
 }
 
-/** Only a run of back-to-back questions is a pattern worth breaking; one question in three is a conversation. */
 export function shouldInterveneInQuestionCadence(history: CoachMessage[]) {
   const recent = recentCoachReplies(history, 2);
   return recent.length === 2 && recent.every(endsWithQuestion);
@@ -36,22 +34,16 @@ function opener(reply: string) {
   return reply.trim().split(/[\s,.!?…]+/u)[0]?.toLowerCase() ?? "";
 }
 
-/** The word L2 keeps opening with, when two of its last three replies began with it. */
 export function repeatedOpener(history: CoachMessage[]) {
   const openers = recentCoachReplies(history, 3).map(opener).filter(Boolean);
   return openers.find((word, index) => openers.indexOf(word) !== index);
 }
 
-/** True when each of L2's last three replies carried an emoji. */
 export function emojiEveryReply(history: CoachMessage[]) {
   const recent = recentCoachReplies(history, 3);
   return recent.length === 3 && recent.every((reply) => EMOJI.test(reply));
 }
 
-/**
- * Habits the model can't see in itself: a run of questions, the same opener, an emoji on every reply.
- * Deterministic nudges, only when the pattern is actually there.
- */
 export function buildRecentMovesPrompt(history: CoachMessage[]) {
   const notes: string[] = [];
   if (shouldInterveneInQuestionCadence(history)) {
@@ -63,7 +55,6 @@ export function buildRecentMovesPrompt(history: CoachMessage[]) {
   return notes.length ? `RECENT MOVES\n${notes.join("\n")}` : undefined;
 }
 
-/** The order of this list nudges which move the model reaches for, so it rotates (see rotation.ts). */
 const MOVES = [
   `- react: just respond to what they said. Often the whole reply is one word or one emoji. Often the best move.`,
   `- ask: one question you genuinely want answered. Specific and personal ("da quanto balli?"), never filler ("com'è andata la giornata finora?").`,
@@ -148,7 +139,6 @@ When offering a card, reference that card directly in the bubbles and suggestion
 
 export function buildActiveFocusPrompt(activeFocusLine?: string | null) {
   if (!activeFocusLine) return undefined;
-  // The source supplies a short ASCII line. Bound bytes as a conservative token ceiling.
   const bytes = new TextEncoder().encode(activeFocusLine.trim());
   const line = new TextDecoder().decode(bytes.slice(0, 100)).replace(/�$/u, "");
   return line ? `ACTIVE FOCUS
