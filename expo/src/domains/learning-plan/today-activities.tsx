@@ -34,11 +34,9 @@ export const activityIcons = {
 
 type Availability = FunctionReturnType<typeof api.domains.coach_access.availability_interface.getStatus> | undefined;
 
-/** Coach-window speaking stays locked unless the learner has unrestricted access. */
+/** Work with L2 waits until Coach Access has loaded. */
 export function activityLocked(item: Activity, availability: Availability) {
-  return item.availability === 'coach_window' && availability?.accessMode !== 'unrestricted' && (
-    item.launchKind === 'speaking' || availability?.state !== 'available'
-  );
+  return item.availability === 'coach_window' && availability === undefined;
 }
 
 /** The activity L2 would start now: the lock-in block first, then anytime work, then work with L2, skipping what is locked. */
@@ -254,8 +252,6 @@ export function TodayActivities({ learningProfileId, overview, presentation = 'i
       {groups.filter(group => group.activities.length).map(group => <View key={group.id} style={styles.section}>
         <View style={[styles.row, { justifyContent: 'space-between', flexWrap: 'wrap' }]}>
           <Label variant="caption" style={island ? styles.groupLabel : styles.strong}>{group.label}</Label>
-          {group.id === 'coach_window' && group.activities.some(item => item.status !== 'completed' && locked(item)) &&
-            <Label variant="caption">Opens during a Coach Appointment</Label>}
         </View>
         <View style={island ? [styles.activityList, { borderColor: p.border, backgroundColor: p.card }]
           : { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: p.border }}>

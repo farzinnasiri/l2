@@ -23,7 +23,6 @@ const expoBackendImportsToRemove = new Set([
   "@backend/domains/learning_plan/challenges/packs",
   "@backend/domains/learning_plan/exposure",
   "@backend/domains/learning_plan/model",
-  "@backend/domains/learning_profile/commitment_narration",
   "@backend/domains/learning_profile/desired_language_self_catalog",
   "@backend/domains/learning_profile/interest_catalog",
   "@backend/domains/learning_profile/language_archetypes",

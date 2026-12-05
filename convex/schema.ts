@@ -329,24 +329,6 @@ export default defineSchema({
     .index("by_planKey", ["planKey"])
     .index("by_policyKey_and_sourceVersion", ["policyKey", "sourceVersion"]),
 
-  commitmentNarrationAssets: defineTable({
-    beatId: v.union(
-      v.literal("honesty"),
-      v.literal("messy"),
-      v.literal("support"),
-      v.literal("real-talk"),
-      v.literal("deal"),
-      v.literal("signature"),
-    ),
-    version: v.number(),
-    storageId: v.id("_storage"),
-    contentHash: v.string(),
-    voice: v.string(),
-    model: v.string(),
-    createdAt: v.number(),
-    updatedAt: v.number(),
-  }).index("by_version_and_beatId", ["version", "beatId"]),
-
   accessAudits: defineTable({
     actorUserId: v.optional(v.id("users")),
     targetUserId: v.id("users"),
