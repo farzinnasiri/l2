@@ -1,4 +1,6 @@
+import type { Infer } from "convex/values";
 import type { Id } from "../../_generated/dataModel";
+import type { coachPolicySettingsValidator, storedCoachPolicySettingsValidator } from "../../schemaValidators";
 
 export type ActivityAvailability = "anytime" | "coach_window";
 export type EntitlementAccessMode = "standard" | "unrestricted";
@@ -34,44 +36,8 @@ export type CoachCapability =
   | "structured_resume"
   | "structured_finalize";
 
-export type CoachPolicySettings = {
-  minRecurringDays: number;
-  maxRecurringDays: number;
-  slotMinutes: number;
-  timeIncrementMinutes: number;
-  maxSlotsPerDay?: number;
-  allowAllDay?: boolean;
-  offeredStartMinutes?: number[];
-  limitedGeneralTurnsPerLocalDay: number;
-  limitedSessionsPerLocalDay: number;
-  limitedGeneralTurnsPerSession: number;
-  maxGeneralTurnsPerSession: number;
-  structuredFlowGraceMinutes: number;
-  recurringEditsPerRollingWeek: number;
-  reschedulesPerRollingWeek: number;
-  rescheduleHorizonDays: number;
-  materializationHorizonDays: number;
-  reminderOffsetsMinutes: number[];
-  appointmentMissionCounts: {
-    pulse: number;
-    flow: number;
-    immersion: number;
-  };
-  enabledStructuredFlows: Array<"reading_lab" | "roleplay" | "guided_learning">;
-  operationalAiLimits: Record<string, number>;
-  relationshipThresholds: {
-    lateChangeMinutes: number;
-    gentleMisses: number;
-    gentleLateChanges: number;
-    mismatchMisses: number;
-    mismatchRecentAppointments: number;
-    mismatchLateChanges: number;
-    directMisses: number;
-    directRecentAppointments: number;
-    directLateChanges: number;
-  };
-  notificationsEnabled: boolean;
-};
+export type CoachPolicySettings = Infer<typeof coachPolicySettingsValidator>;
+export type StoredCoachPolicySettings = Infer<typeof storedCoachPolicySettingsValidator>;
 
 export type CoachPolicy = {
   key: string;

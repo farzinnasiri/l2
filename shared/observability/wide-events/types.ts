@@ -3,7 +3,6 @@
  */
 export type WideEventType =
   | "examination"
-  | "journey_invitation_interaction"
   // Application Lifecycle
   | "application_load"
   | "route_view"

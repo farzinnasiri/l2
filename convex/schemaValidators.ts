@@ -388,21 +388,6 @@ export const learnerOutcomeBlockerValidator = v.union(
   v.literal("register"),
 );
 
-export const checkInChannelValidator = v.union(
-  v.literal("in_app"),
-  v.literal("email"),
-  v.literal("push"),
-);
-
-export const checkInDeliveryStatusValidator = v.union(
-  v.literal("pending"),
-  v.literal("sending"),
-  v.literal("sent"),
-  v.literal("skipped"),
-  v.literal("expired"),
-  v.literal("failed"),
-);
-
 export const learningPlanStatusValidator = v.union(v.literal("active"), v.literal("completed"));
 
 export const practiceModeValidator = v.union(
@@ -629,6 +614,16 @@ export const coachStructuredFlowValidator = v.union(
 );
 
 export const coachPolicySettingsValidator = v.object({
+  limitedGeneralTurnsPerLocalDay: v.number(),
+  limitedSessionsPerLocalDay: v.number(),
+  limitedGeneralTurnsPerSession: v.number(),
+  structuredFlowGraceMinutes: v.number(),
+  coachActivityCounts: v.object({ pulse: v.number(), flow: v.number(), immersion: v.number() }),
+  enabledStructuredFlows: v.array(coachStructuredFlowValidator),
+  operationalAiLimits: v.record(v.string(), v.number()),
+});
+
+export const legacyCoachPolicySettingsValidator = v.object({
   minRecurringDays: v.number(),
   maxRecurringDays: v.number(),
   slotMinutes: v.number(),
@@ -639,8 +634,6 @@ export const coachPolicySettingsValidator = v.object({
   limitedGeneralTurnsPerLocalDay: v.number(),
   limitedSessionsPerLocalDay: v.number(),
   limitedGeneralTurnsPerSession: v.number(),
-  // Legacy persisted policy field. Runtime access no longer uses a timed
-  // appointment conversation window.
   freeConversationMinutes: v.optional(v.number()),
   maxGeneralTurnsPerSession: v.number(),
   structuredFlowGraceMinutes: v.number(),
@@ -665,6 +658,8 @@ export const coachPolicySettingsValidator = v.object({
   }),
   notificationsEnabled: v.boolean(),
 });
+
+export const storedCoachPolicySettingsValidator = v.union(coachPolicySettingsValidator, legacyCoachPolicySettingsValidator);
 
 export const coachProfileValidator = v.object({
   _id: v.id("users"),

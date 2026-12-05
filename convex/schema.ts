@@ -92,7 +92,7 @@ import {
   userRoleValidator,
   coachAccessModeValidator,
   storedCoachCapabilityValidator,
-  coachPolicySettingsValidator,
+  storedCoachPolicySettingsValidator,
   learningActivityAvailabilityValidator,
   learningActivitySlotKindValidator,
   learningProfilePreparationStatusValidator,
@@ -109,8 +109,6 @@ import {
   learnerOutcomeSupportValidator,
   learnerOutcomeResultValidator,
   learnerOutcomeBlockerValidator,
-  checkInChannelValidator,
-  checkInDeliveryStatusValidator,
   roleplayChannelValidator,
   roleplayExerciseRefValidator,
   roleplayMessageInputValidator,
@@ -251,7 +249,7 @@ export default defineSchema({
       v.literal("active"),
       v.literal("retired"),
     ),
-    settings: coachPolicySettingsValidator,
+    settings: storedCoachPolicySettingsValidator,
     createdBy: v.optional(v.id("users")),
     activatedAt: v.optional(v.number()),
     createdAt: v.number(),
@@ -320,7 +318,7 @@ export default defineSchema({
     ),
     sourceDefinitionId: v.id("coachPolicyDefinitions"),
     sourceVersion: v.number(),
-    effectivePolicy: coachPolicySettingsValidator,
+    effectivePolicy: storedCoachPolicySettingsValidator,
     accessMode: v.optional(coachAccessGrantModeValidator),
     accessGrantExpiresAt: v.optional(v.number()),
     allAccessMode: v.optional(coachAccessGrantModeValidator),
@@ -1604,45 +1602,6 @@ export default defineSchema({
       "submissionId",
     ]),
 
-  // Teacher Agreement opt-in check-in preference (replaces calendar appointment schedules).
-  checkInPreferences: defineTable({
-    learningProfileId: v.id("learningProfiles"),
-    revision: v.number(),
-    enabled: v.boolean(),
-    timeZone: v.string(),
-    weeklyDaysTarget: v.optional(v.number()),
-    weekday: v.number(),
-    localMinute: v.number(),
-    channel: checkInChannelValidator,
-    nextDueAt: v.number(),
-    pausedUntil: v.optional(v.number()),
-    createdAt: v.number(),
-    updatedAt: v.number(),
-  })
-    .index("by_learningProfileId", ["learningProfileId"])
-    .index("by_enabled_and_nextDueAt", ["enabled", "nextDueAt"]),
-
-  checkInDeliveries: defineTable({
-    learningProfileId: v.id("learningProfiles"),
-    localWeekKey: v.string(),
-    channel: checkInChannelValidator,
-    prefRevision: v.number(),
-    dueAt: v.number(),
-    status: checkInDeliveryStatusValidator,
-    leaseUntil: v.optional(v.number()),
-    attempt: v.number(),
-    nextAttemptAt: v.number(),
-    providerId: v.optional(v.string()),
-    messagePreview: v.optional(v.string()),
-    createdAt: v.number(),
-    updatedAt: v.number(),
-  })
-    .index("by_learningProfileId_and_localWeekKey_and_channel", [
-      "learningProfileId",
-      "localWeekKey",
-      "channel",
-    ])
-    .index("by_status_and_nextAttemptAt", ["status", "nextAttemptAt"]),
 
   // Shared grounded news evidence bundles for Reading Lab Today's News (never stores personalized prose).
   newsEvidenceBundles: defineTable({

@@ -4,10 +4,7 @@ import type { Doc, Id } from "../../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../../_generated/server";
 import { SAFE_COACH_POLICY } from "./coach_policy";
 import { BASE_ACCESS_PLAN_KEY } from "./config";
-import type {
-  CoachEntitlement,
-  CoachPolicySettings,
-} from "./model";
+import type { CoachEntitlement } from "./model";
 import {
   activePolicy,
   normalizeCoachPolicy,
@@ -134,7 +131,7 @@ export async function resolveCoachEntitlement(
     planVersion: entitlement?.planVersion ?? 0,
     policyKey: entitlement?.policyKey ?? "safe_fallback",
     policyVersion: entitlement?.sourceVersion ?? 0,
-    settings: normalizeCoachPolicy((entitlement?.effectivePolicy ?? SAFE_COACH_POLICY) as CoachPolicySettings),
+    settings: normalizeCoachPolicy(entitlement?.effectivePolicy ?? SAFE_COACH_POLICY),
     source: entitlement?.source ?? "default" as const,
     accessMode: unrestricted ? "unrestricted" : "standard",
     allAccessMode: unrestrictedAll ? "unrestricted" : "standard",

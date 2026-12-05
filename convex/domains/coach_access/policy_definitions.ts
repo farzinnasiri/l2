@@ -6,94 +6,49 @@ import {
   COACH_POLICY_VERSION,
   SAFE_COACH_POLICY,
 } from "./coach_policy";
-import type { CoachPolicySettings } from "./model";
+import type { CoachPolicySettings, StoredCoachPolicySettings } from "./model";
 
 type ReadCtx = QueryCtx | MutationCtx;
 
-export type NormalizedCoachPolicy = CoachPolicySettings & Required<Pick<
-  CoachPolicySettings,
-  "maxSlotsPerDay" | "allowAllDay" | "offeredStartMinutes"
->>;
-
-export function normalizeCoachPolicy(settings: CoachPolicySettings): NormalizedCoachPolicy {
+export function normalizeCoachPolicy(settings: StoredCoachPolicySettings): CoachPolicySettings {
   return {
-    ...settings,
-    maxSlotsPerDay: settings.maxSlotsPerDay ?? SAFE_COACH_POLICY.maxSlotsPerDay!,
-    allowAllDay: settings.allowAllDay ?? SAFE_COACH_POLICY.allowAllDay!,
-    offeredStartMinutes: settings.offeredStartMinutes ?? SAFE_COACH_POLICY.offeredStartMinutes!,
+    limitedGeneralTurnsPerLocalDay: settings.limitedGeneralTurnsPerLocalDay,
+    limitedSessionsPerLocalDay: settings.limitedSessionsPerLocalDay,
+    limitedGeneralTurnsPerSession: settings.limitedGeneralTurnsPerSession,
+    structuredFlowGraceMinutes: settings.structuredFlowGraceMinutes,
+    coachActivityCounts: "coachActivityCounts" in settings ? settings.coachActivityCounts : settings.appointmentMissionCounts,
+    enabledStructuredFlows: settings.enabledStructuredFlows,
+    operationalAiLimits: settings.operationalAiLimits,
   };
 }
 
 export function validateCoachPolicy(settings: CoachPolicySettings) {
-  const normalized = normalizeCoachPolicy(settings);
   const integers = [
-    normalized.minRecurringDays,
-    normalized.maxRecurringDays,
-    normalized.slotMinutes,
-    normalized.timeIncrementMinutes,
-    normalized.maxSlotsPerDay,
-    normalized.limitedGeneralTurnsPerLocalDay,
-    normalized.limitedSessionsPerLocalDay,
-    normalized.limitedGeneralTurnsPerSession,
-    normalized.structuredFlowGraceMinutes,
-    normalized.materializationHorizonDays,
+    settings.limitedGeneralTurnsPerLocalDay,
+    settings.limitedSessionsPerLocalDay,
+    settings.limitedGeneralTurnsPerSession,
+    settings.structuredFlowGraceMinutes,
+    ...Object.values(settings.coachActivityCounts),
   ];
   if (integers.some((value) => !Number.isInteger(value) || value < 0)) {
     throw new ConvexError("Coach policy values must be non-negative integers");
   }
-  if (normalized.minRecurringDays < 2 || normalized.minRecurringDays > normalized.maxRecurringDays) {
-    throw new ConvexError("Coach policy recurring-day bounds are invalid");
-  }
-  if (normalized.maxRecurringDays > COACH_POLICY_HARD_LIMITS.maxRecurringDays) {
-    throw new ConvexError("Coach policy cannot provide unrestricted weekly access");
-  }
-  if (normalized.slotMinutes < 30 || normalized.slotMinutes > COACH_POLICY_HARD_LIMITS.maxSlotMinutes) {
-    throw new ConvexError("Coach policy slot duration is outside the safe range");
-  }
-  if (![15, 30, 60].includes(normalized.timeIncrementMinutes)) {
-    throw new ConvexError("Coach policy time increment is unsupported");
-  }
-  if (normalized.maxSlotsPerDay < 1 || normalized.maxSlotsPerDay > COACH_POLICY_HARD_LIMITS.maxSlotsPerDay) {
-    throw new ConvexError("Coach policy slots-per-day allowance is invalid");
-  }
-  if (normalized.offeredStartMinutes.length < 5 || normalized.offeredStartMinutes.length > 6
-    || new Set(normalized.offeredStartMinutes).size !== normalized.offeredStartMinutes.length
-    || normalized.offeredStartMinutes.some((minute) => !Number.isInteger(minute)
-      || minute < 0
-      || minute % normalized.timeIncrementMinutes !== 0
-      || minute >= 24 * 60)) {
-    throw new ConvexError("Coach policy offered times are invalid");
-  }
-  if (normalized.offeredStartMinutes.some((minute, index, starts) => (
-    index > 0 && minute !== starts[index - 1] + normalized.slotMinutes
-  ))) {
-    throw new ConvexError("Coach policy offered times must form one continuous sequence");
-  }
-  if (normalized.allowAllDay && normalized.maxSlotsPerDay < normalized.offeredStartMinutes.length) {
-    throw new ConvexError("All-day access requires every offered time to be selectable");
-  }
-  if (normalized.limitedGeneralTurnsPerLocalDay > COACH_POLICY_HARD_LIMITS.maxLimitedTurns) {
+  if (settings.limitedGeneralTurnsPerLocalDay > COACH_POLICY_HARD_LIMITS.maxLimitedTurns) {
     throw new ConvexError("Coach policy limited-chat allowance is too high");
   }
-  if (normalized.limitedSessionsPerLocalDay > COACH_POLICY_HARD_LIMITS.maxLimitedSessions) {
+  if (settings.limitedSessionsPerLocalDay > COACH_POLICY_HARD_LIMITS.maxLimitedSessions) {
     throw new ConvexError("Limited session allowance is too high");
   }
-  if (normalized.limitedGeneralTurnsPerSession > normalized.limitedGeneralTurnsPerLocalDay) {
+  if (settings.limitedGeneralTurnsPerSession > settings.limitedGeneralTurnsPerLocalDay) {
     throw new ConvexError("Per-session limited turns cannot exceed the daily allowance");
   }
-  if (normalized.structuredFlowGraceMinutes > COACH_POLICY_HARD_LIMITS.maxGraceMinutes) {
+  if (settings.structuredFlowGraceMinutes > COACH_POLICY_HARD_LIMITS.maxGraceMinutes) {
     throw new ConvexError("Coach policy flow grace is too high");
   }
-  if (normalized.materializationHorizonDays > COACH_POLICY_HARD_LIMITS.maxMaterializationDays) {
-    throw new ConvexError("Coach policy materialization horizon is too high");
-  }
-  if (new Set(normalized.enabledStructuredFlows).size !== normalized.enabledStructuredFlows.length) {
+  if (new Set(settings.enabledStructuredFlows).size !== settings.enabledStructuredFlows.length) {
     throw new ConvexError("Coach policy structured flows must be unique");
   }
-  if (normalized.reminderOffsetsMinutes.length === 0 || new Set(normalized.reminderOffsetsMinutes).size !== normalized.reminderOffsetsMinutes.length || normalized.reminderOffsetsMinutes.some((value) => !Number.isInteger(value) || value <= 0 || value > COACH_POLICY_HARD_LIMITS.maxReminderOffsetMinutes)) {
-    throw new ConvexError("Coach reminder offsets are invalid");
-  }
-  return normalized;
+  return settings;
 }
 
 async function activePolicy(ctx: ReadCtx, policyKey: string) {
@@ -123,7 +78,7 @@ export async function getOrSeedActivePolicy(ctx: MutationCtx) {
   const savedDefinition = await ctx.db.query("coachPolicyDefinitions")
     .withIndex("by_policyKey_and_version", (q) => q.eq("policyKey", COACH_POLICY_KEY).eq("version", COACH_POLICY_VERSION))
     .unique();
-  if (savedDefinition) validateCoachPolicy(savedDefinition.settings);
+  if (savedDefinition) validateCoachPolicy(normalizeCoachPolicy(savedDefinition.settings));
   const definitionId = savedDefinition?._id ?? await ctx.db.insert("coachPolicyDefinitions", {
     policyKey: COACH_POLICY_KEY,
     version: COACH_POLICY_VERSION,

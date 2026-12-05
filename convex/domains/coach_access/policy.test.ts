@@ -7,18 +7,13 @@ describe("coach policy safety bounds", () => {
     expect(validateCoachPolicy(SAFE_COACH_POLICY)).toStrictEqual(SAFE_COACH_POLICY);
   });
 
-  it("rejects policies that remove scarcity or continuity bounds", () => {
-    expect(() => validateCoachPolicy({
-      ...SAFE_COACH_POLICY,
-      maxRecurringDays: 7,
-    })).toThrow("unrestricted weekly access");
+  it("rejects policies that remove scarcity bounds", () => {
     expect(() => validateCoachPolicy({
       ...SAFE_COACH_POLICY,
       limitedGeneralTurnsPerSession: SAFE_COACH_POLICY.limitedGeneralTurnsPerLocalDay + 1,
     })).toThrow("Per-session limited turns");
-    expect(() => validateCoachPolicy({
-      ...SAFE_COACH_POLICY,
-      offeredStartMinutes: [8 * 60, 11 * 60, 15 * 60, 18 * 60, 21 * 60, 23 * 60],
-    })).toThrow("continuous sequence");
+    expect(() => validateCoachPolicy({ ...SAFE_COACH_POLICY, limitedSessionsPerLocalDay: 11 })).toThrow("Limited session allowance");
+    expect(() => validateCoachPolicy({ ...SAFE_COACH_POLICY, coachActivityCounts: { pulse: 1.5, flow: 1, immersion: 2 } }))
+      .toThrow("non-negative integers");
   });
 });

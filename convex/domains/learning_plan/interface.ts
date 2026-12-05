@@ -236,7 +236,7 @@ export async function ensureLearningPlan(ctx: MutationCtx, input: {
   const lockedIn = await activeLockIn(ctx, learningProfile._id);
   const suggested = planDailyActivities(state, {
     coachWindow: true,
-    coachActivityCount: entitlement.settings.appointmentMissionCounts[state.trainingRhythm],
+    coachActivityCount: entitlement.settings.coachActivityCounts[state.trainingRhythm],
   });
   const planned = {
     ...suggested,
@@ -482,7 +482,7 @@ const swapActivity = mutation({
       cycle: 1,
       existingActivityIds: activities.map((item) => item.activityId),
       coachWindow: true,
-      coachActivityCount: entitlement.settings.appointmentMissionCounts[state.trainingRhythm],
+      coachActivityCount: entitlement.settings.coachActivityCounts[state.trainingRhythm],
       replacementFamily: activity.family,
     }).activities;
     const replacement = candidates[0];
@@ -542,7 +542,7 @@ const addMore = mutation({
       cycle: 1,
       existingActivityIds: live.map((activity) => activity.activityId),
       coachWindow: true,
-      coachActivityCount: entitlement.settings.appointmentMissionCounts[state.trainingRhythm],
+      coachActivityCount: entitlement.settings.coachActivityCounts[state.trainingRhythm],
     }).activities.slice(0, LEARNING_PLAN_MAX_PLANNED_ACTIVITIES - plannedCount);
     if (!extra.length) throw new ConvexError("No additional learning activities are available today");
     await insertActivities(ctx, {
