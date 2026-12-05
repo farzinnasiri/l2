@@ -41,9 +41,10 @@ function publicFunctions() {
   const functions: { id: string; module: string; args: Record<string, { optional?: boolean }> }[] = [];
   for (const [path, exports] of Object.entries(modules)) {
     const module = path.replace("/convex/", "");
-    for (const [name, value] of Object.entries(exports as Record<string, Registered>)) {
-      if (typeof value !== "function" || !value.isPublic || !value.exportArgs) continue;
-      const args = JSON.parse(value.exportArgs()) as { type: string; value?: Record<string, { optional?: boolean }> };
+    for (const [name, value] of Object.entries(exports as Record<string, unknown>)) {
+      const registered = value as Registered | undefined;
+      if (typeof value !== "function" || !registered?.isPublic || !registered.exportArgs) continue;
+      const args = JSON.parse(registered.exportArgs()) as { type: string; value?: Record<string, { optional?: boolean }> };
       functions.push({ id: `${module}:${name}`, module, args: args.type === "object" ? args.value ?? {} : {} });
     }
   }
