@@ -187,7 +187,7 @@ function ProfileWorkspace({ profile, name }: { profile: Profile; name?: string }
   const readingFocused = Boolean(loadedArticle && params.readingFocus === '1');
   const readingOrientationPending = Boolean(loadedArticle?.orientation && !loadedArticle.startedReadingAt);
   const currentDiscussion = readingDiscussion?.id === loadedArticle?._id ? readingDiscussion : null;
-  const readingDiscussionOpen = currentDiscussion?.open ?? false;
+  const readingDiscussionOpen = currentDiscussion?.open ?? Boolean(pending);
   const readingPassage = currentDiscussion?.passage;
   const scroller = useRef<ComponentRef<typeof ScrollView>>(null);
   const { follow, away, unread, scrollProps } = useCoachTranscript(scroller, messages, !loadedArticle || !!loadedArticle.consumedAt, coachSessionId);
@@ -199,12 +199,6 @@ function ProfileWorkspace({ profile, name }: { profile: Profile; name?: string }
     && !isHome && !mode && !activityId && !cardSessionSetup && !readingSetup
     && (isReadingLab ? Boolean(loadedArticle && readingDiscussionOpen) : Boolean(isSupported || pending));
   useEffect(() => { if (!productionEnabled) setTemplate(null); }, [productionEnabled]);
-
-  const removeFocus = useMutation(api.domains.coaching.interface.removeConversationFocus);
-  useEffect(() => {
-    if (!coachSessionId || !activeFocus || !availability || fullCoachAccess) return;
-    void removeFocus({ coachSessionId }).catch(() => play('notification.error'));
-  }, [activeFocus, availability, coachSessionId, fullCoachAccess, play, removeFocus]);
 
   useEffect(() => {
     const refresh = () => setNow(Date.now());
