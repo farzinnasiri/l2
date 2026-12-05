@@ -5,6 +5,7 @@ import { expect, it } from "vitest";
 import schema from "../../schema";
 import { authoredChallengeByKey } from "../../../shared/challenges/packs";
 import { addDays } from "../../../shared/challenges/lock_in";
+import { agreementChallenge } from "./lock_in";
 import { isFinalStep } from "../../../shared/challenges/model";
 import {
   acceptProposal,
@@ -109,4 +110,14 @@ it("judges a proposal against the running agreement whether or not its expiry wa
     expect(accepted.status).toBe("active");
     expect((await ctx.db.get(next._id))?.status).toBe("deadline_passed");
   });
+});
+
+it("keeps running on the current edition when the agreement's edition is no longer published", async () => {
+  const { t, learningProfileId } = await fixture();
+  const resolved = await t.run(async (ctx) => {
+    const agreement = await startChallengeAgreement(ctx, { learningProfileId, challenge: bar, now, ...day });
+    await ctx.db.patch(agreement._id, { edition: bar.edition - 1 });
+    return await agreementChallenge(ctx, (await ctx.db.get(agreement._id))!);
+  });
+  expect(resolved).toMatchObject({ challengeKey: bar.challengeKey, edition: bar.edition });
 });

@@ -97,8 +97,7 @@ export async function agreementChallenge(ctx: DbCtx, agreement: PlanAgreement): 
   if (isCustomChallengeKey(agreement.challengeKey)) {
     return (await customChallengeRow(ctx, agreement.learningProfileId, agreement.challengeKey))?.challenge;
   }
-  const challenge = authoredChallengeByKey(agreement.challengeKey);
-  return challenge?.edition === agreement.edition ? challenge : undefined;
+  return authoredChallengeByKey(agreement.challengeKey, agreement.edition) ?? authoredChallengeByKey(agreement.challengeKey);
 }
 
 export async function activeLockIn(ctx: DbCtx, learningProfileId: Id<"learningProfiles">) {

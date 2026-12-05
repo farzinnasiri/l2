@@ -30,8 +30,11 @@ export function authoredChallengesForLanguage(language: string) {
   return ALL_AUTHORED_CHALLENGES.filter((challenge) => challenge.language === language);
 }
 
-export function authoredChallengeByKey(challengeKey: string) {
-  return ALL_AUTHORED_CHALLENGES.find((challenge) => challenge.challengeKey === challengeKey);
+export function authoredChallengeByKey(challengeKey: string, edition?: number) {
+  const editions = ALL_AUTHORED_CHALLENGES.filter((challenge) => challenge.challengeKey === challengeKey);
+  if (edition !== undefined) return editions.find((challenge) => challenge.edition === edition);
+  return editions.reduce<AuthoredChallenge | undefined>((latest, challenge) =>
+    !latest || challenge.edition > latest.edition ? challenge : latest, undefined);
 }
 
 export function authoredChallengeStep(challengeKey: string, stepKey: string) {

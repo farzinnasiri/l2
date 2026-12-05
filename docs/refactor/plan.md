@@ -180,10 +180,9 @@ Each schema change was migrated on the live deployment after a `convex export` i
 
 ## Open findings from the 2026-12-05 code audit
 
-Fixed the same night: stale Plan cards acting on a restarted attempt, Keep Going blocks cut at ten Activities, turn replay by position, the `general_chat` claim alias, and dead code. Still open, roughly in order of harm:
+Fixed the same night: stale Plan cards acting on a restarted attempt, Keep Going blocks cut at ten Activities, turn replay by position, the `general_chat` claim alias, dead code, and agreements whose Challenge edition is no longer published (they now run on the current edition). Still open, roughly in order of harm:
 
 - An agreement's terms have more than one authority: the Plan view and verification still read the Challenge template instead of the accepted terms, and acceptance rebuilds the terms. The accepted revision should be the only source.
-- A new edition of a Challenge can strand a running agreement; agreements should resolve their definition by key and edition.
 - The schema allows contradictory agreement states (an accepted revision without its agreement, an active agreement with an end time); tagged variants would rule them out.
 - Opening a Challenge exam is two writes from Expo, and resume scans the latest 20 conversations; it should be one backend operation with an index.
 - Expo can show a structured turn or Send as allowed when Coach Access will refuse it (AI limits, per-conversation allowance); admission should come from one rule the query and the reservation share.
@@ -191,6 +190,19 @@ Fixed the same night: stale Plan cards acting on a restarted attempt, Keep Going
 - Today counts the whole Library with an unbounded read; Vocabulary should own an indexed count.
 - Reading Library filters after the index; the filtered fields belong in the index.
 - `lockIn` is still the name on the Today API and in the glossary where it means the Plan Agreement.
+
+## Open findings from the 2026-12-05 product audit
+
+Fixed the same night: L2 now says the Challenge end date the server computes, decision chips leave once a card is decided, the phrase block says it is a mixed review, larger hit areas in Settings and on replies, and an Import button in the empty Readings list. Still open, by learner impact:
+
+- After onboarding, starter-term preparation can hold the learner on a waiting screen for 40 seconds or more. Home could open while preparation finishes in the background.
+- On phone, Plan puts the mood prompt, the date illustration and exposure logging above today's activities; only the first activity shows above the tab bar. Challenge details expand inline on phone where the UI standard asks for a sheet.
+- Reloading during a reply hides the sent message until the reply lands, which invites a duplicate send.
+- Practice's "Review your words" Start was seen opening the chooser instead of the ten-word review. Not reproduced from the code; likely a saved session waiting to resume.
+- On phone, Home shows one full conversation starter and a clipped second one.
+- The floating face covers Practice setup copy on phone.
+- "Lock in" and the separate start flow are still the Challenge language; they go with stops 3 and 4.
+- Speech generation failed with a provider credit error during QA: the speech provider account needs credit.
 
 ## Order of the remaining stops
 
