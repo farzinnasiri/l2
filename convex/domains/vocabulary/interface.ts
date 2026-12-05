@@ -4,7 +4,7 @@ import { ConvexError, v } from "convex/values";
 import { paginationOptsValidator } from "convex/server";
 import { mutation, query, internalMutation, internalQuery } from "../../_generated/server";
 import type { MutationCtx, QueryCtx } from "../../_generated/server";
-import type { Id } from "../../_generated/dataModel";
+import type { Doc, Id } from "../../_generated/dataModel";
 import {
   srsLevelValidator,
   termMeaningValidator,
@@ -75,6 +75,8 @@ const list = query({
   },
 });
 
+const LIBRARY_SEARCH_SCAN_LIMIT = 5_000;
+
 const listPaginated = query({
   args: {
     learningProfileId: v.id("learningProfiles"),
@@ -89,20 +91,22 @@ const listPaginated = query({
     const { learningProfile } = await requireCompletedLearningProfile(ctx, args.learningProfileId);
     const sortBy = args.sortBy ?? "createdAt";
     const sortDir = args.sortDir ?? "desc";
-    const terms = args.catalogOnly
+    const profileId = learningProfile._id;
+    const ordered = (args.catalogOnly
       ? sortBy === "status"
-        ? await ctx.db.query("terms").withIndex("by_learningProfileId_and_catalogTrack_and_status", (q) => q.eq("learningProfileId", learningProfile._id).eq("catalogTrack", "everyday_1000")).order(sortDir).paginate(args.paginationOpts)
+        ? ctx.db.query("terms").withIndex("by_learningProfileId_and_catalogTrack_and_status", (q) => q.eq("learningProfileId", profileId).eq("catalogTrack", "everyday_1000"))
         : sortBy === "reviewCount"
-          ? await ctx.db.query("terms").withIndex("by_learningProfileId_and_catalogTrack_and_reviewCount", (q) => q.eq("learningProfileId", learningProfile._id).eq("catalogTrack", "everyday_1000")).order(sortDir).paginate(args.paginationOpts)
-          : await ctx.db.query("terms").withIndex("by_learningProfileId_and_catalogTrack_and_createdAt", (q) => q.eq("learningProfileId", learningProfile._id).eq("catalogTrack", "everyday_1000")).order(sortDir).paginate(args.paginationOpts)
+          ? ctx.db.query("terms").withIndex("by_learningProfileId_and_catalogTrack_and_reviewCount", (q) => q.eq("learningProfileId", profileId).eq("catalogTrack", "everyday_1000"))
+          : ctx.db.query("terms").withIndex("by_learningProfileId_and_catalogTrack_and_createdAt", (q) => q.eq("learningProfileId", profileId).eq("catalogTrack", "everyday_1000"))
       : sortBy === "status"
-        ? await ctx.db.query("terms").withIndex("by_learningProfileId_and_status", (q) => q.eq("learningProfileId", learningProfile._id)).order(sortDir).paginate(args.paginationOpts)
+        ? ctx.db.query("terms").withIndex("by_learningProfileId_and_status", (q) => q.eq("learningProfileId", profileId))
         : sortBy === "reviewCount"
-          ? await ctx.db.query("terms").withIndex("by_learningProfileId_and_reviewCount", (q) => q.eq("learningProfileId", learningProfile._id)).order(sortDir).paginate(args.paginationOpts)
-          : await ctx.db.query("terms").withIndex("by_learningProfileId_and_createdAt", (q) => q.eq("learningProfileId", learningProfile._id)).order(sortDir).paginate(args.paginationOpts);
+          ? ctx.db.query("terms").withIndex("by_learningProfileId_and_reviewCount", (q) => q.eq("learningProfileId", profileId))
+          : ctx.db.query("terms").withIndex("by_learningProfileId_and_createdAt", (q) => q.eq("learningProfileId", profileId))
+    ).order(sortDir);
 
     const search = args.search?.trim().toLowerCase();
-    const filtered = terms.page.filter((term) => {
+    const listed = (term: Doc<"terms">) => {
       if (term.isArchived) return false;
       if (args.favoriteOnly && !term.favorite) return false;
       if (!search) return true;
@@ -110,9 +114,16 @@ const listPaginated = query({
         term.termLower.includes(search) ||
         term.meanings.some((m) => m.translation.toLowerCase().includes(search))
       );
-    });
+    };
 
-    return { ...terms, page: sortTerms(filtered, sortBy, sortDir) };
+    if (search) {
+      const matches = args.paginationOpts.cursor
+        ? []
+        : (await ordered.take(LIBRARY_SEARCH_SCAN_LIMIT)).filter(listed);
+      return { page: sortTerms(matches, sortBy, sortDir), isDone: true, continueCursor: "" };
+    }
+    const terms = await ordered.paginate(args.paginationOpts);
+    return { ...terms, page: sortTerms(terms.page.filter(listed), sortBy, sortDir) };
   },
 });
 
