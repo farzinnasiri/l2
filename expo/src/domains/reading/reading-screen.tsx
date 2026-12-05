@@ -8,7 +8,7 @@ import { api } from "@backend/_generated/api";
 import { FEATURES } from "@shared/features";
 import type { Doc, Id } from "@backend/_generated/dataModel";
 import { readingFromDoc } from "@/domains/reading/projections";
-import type { Reading, ReadingMode } from "@backend/domains/reading/model";
+import type { Reading, ReadingMode } from "@shared/reading/model";
 import { READING_CONFIG } from "@shared/reading/config";
 import { Button, Card, Label, Screen, useColors } from "@/components/ui";
 import { useL2 } from "@/shell/l2-provider";

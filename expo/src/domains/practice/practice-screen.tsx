@@ -11,7 +11,7 @@ import type { Id } from "@backend/_generated/dataModel";
 import { FEATURES } from "@shared/features";
 import { PRACTICE_MODES, type PracticeMode, type PracticeScope } from "@/domains/practice/config";
 import { practiceTaskVariation, type PracticeTaskEvidence } from "@shared/practice/logic";
-import { coachSurfaceScopeKey, type CoachSurfaceRef, type OmnipresentCoachPrompt } from "@backend/domains/coaching/presence/model";
+import { coachSurfaceScopeKey, type CoachSurfaceRef, type OmnipresentCoachPrompt } from "@/domains/coaching/surface";
 import type { LanguageCode } from "@shared/learning-profile/languages";
 import { createWideEvent } from "@shared/observability/wide-events";
 import type { L2Expression } from "@shared/sensory/model";

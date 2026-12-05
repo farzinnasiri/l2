@@ -20,7 +20,7 @@ import { ReadingGloss, type ReadingWord } from '@/domains/reading/reading-gloss'
 import { readableSelection, useSettledWebSelection } from '@/platform/browser/text-selection';
 import type { LanguageCode } from '@shared/learning-profile/languages';
 import { readingMarkdownToPlainText } from '@shared/reading/markdown';
-import type { ReadingParagraph } from '@backend/domains/reading/model';
+import type { ReadingParagraph } from '@shared/reading/model';
 import { readingWords } from '@/domains/reading/reader-model';
 import { extractSelectionContext } from '@/domains/reading/selection';
 import { ChatCardRenderer, type CoachCardActions } from './chat-card-renderer';

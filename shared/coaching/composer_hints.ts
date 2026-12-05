@@ -1,0 +1,12 @@
+import type { LanguageCode } from "../learning-profile/languages";
+
+const COMPOSER_HINTS: Record<LanguageCode, readonly string[]> = {
+  it: ["Chat with L2…", "Come va?", "Tell L2 about your day…", "Parliamo un po'…"],
+  de: ["Chat with L2…", "Wie geht's?", "Tell L2 about your day…", "Lass uns reden…"],
+  es: ["Chat with L2…", "¿Qué tal?", "Tell L2 about your day…", "Hablemos un rato…"],
+  fr: ["Chat with L2…", "Ça va ?", "Tell L2 about your day…", "On discute un peu…"],
+};
+
+export function homeComposerHints(language: LanguageCode): readonly string[] {
+  return COMPOSER_HINTS[language];
+}

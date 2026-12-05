@@ -1,9 +1,4 @@
 import type { LanguageCode } from "../../../../shared/learning-profile/languages";
-import type { ProactiveInvitation } from "./model";
-
-export const PROACTIVE_HOME_INVITATION_CHANCE = 0.8;
-export const PROACTIVE_HOME_INVITATION_MIN_DELAY_MS = 5_000;
-export const PROACTIVE_HOME_INVITATION_MAX_DELAY_MS = 10 * 60_000;
 
 export type ProactiveInvitationPeriod = "morning" | "afternoon" | "evening" | "late" | "anytime";
 
@@ -17,7 +12,6 @@ export type ProactiveInvitationTemplate = {
   text: string;
 };
 
-// These are written for each language, not translated from one source list.
 export const PROACTIVE_INVITATION_TEMPLATES: readonly ProactiveInvitationTemplate[] = [
   { id: "it-anytime-zero", language: "it", periods: ["anytime"], minLevel: 0, maxLevel: 0, text: "Ciao! Want to try a little Italian together?" },
   { id: "es-anytime-zero", language: "es", periods: ["anytime"], minLevel: 0, maxLevel: 0, text: "Hola! Want to try a little Spanish together?" },
@@ -68,13 +62,6 @@ export const PROACTIVE_INVITATION_TEMPLATES: readonly ProactiveInvitationTemplat
   { id: "fr-anytime-good", language: "fr", periods: ["anytime"], minLevel: 2, text: "Raconte-moi un petit truc sympa de ta journée." },
 ] as const;
 
-export function proactiveInvitationPeriod(localHour: number): ProactiveInvitationPeriod {
-  if (localHour >= 5 && localHour < 12) return "morning";
-  if (localHour >= 12 && localHour < 18) return "afternoon";
-  if (localHour >= 18 && localHour < 23) return "evening";
-  return "late";
-}
-
 export function firstNameForProactiveInvitation(displayName?: string | null) {
   const candidate = displayName?.trim().split(/\s+/)[0] ?? "";
   return candidate.replace(/[^\p{L}\p{M}'’-]/gu, "").slice(0, 40);
@@ -86,40 +73,4 @@ export function renderProactiveInvitation(template: ProactiveInvitationTemplate,
 
 export function proactiveInvitationTemplateById(templateId: string) {
   return PROACTIVE_INVITATION_TEMPLATES.find((template) => template.id === templateId);
-}
-
-export function selectProactiveInvitation(input: {
-  language: LanguageCode;
-  proficiencyLevel: number;
-  localHour: number;
-  name?: string | null;
-  random?: () => number;
-}): ProactiveInvitation {
-  const period = proactiveInvitationPeriod(input.localHour);
-  const name = firstNameForProactiveInvitation(input.name);
-  const candidates = PROACTIVE_INVITATION_TEMPLATES.filter((template) => (
-    template.language === input.language
-    && template.minLevel <= input.proficiencyLevel
-    && (template.maxLevel === undefined || input.proficiencyLevel <= template.maxLevel)
-    && (template.periods.includes(period) || template.periods.includes("anytime"))
-    && (!template.requiresName || Boolean(name))
-  ));
-  const random = input.random ?? Math.random;
-  const template = candidates[Math.floor(random() * candidates.length)] ?? candidates[0];
-  if (!template) throw new Error(`No proactive invitation templates for ${input.language}`);
-  return { templateId: template.id, text: renderProactiveInvitation(template, name) };
-}
-
-export function shouldPlanProactiveHomeInvitation(random: () => number = Math.random) {
-  return random() < PROACTIVE_HOME_INVITATION_CHANCE;
-}
-
-export function proactiveHomeInvitationDelay(random: () => number = Math.random) {
-  const timing = random();
-  const [minimum, maximum] = timing < 0.5
-    ? [PROACTIVE_HOME_INVITATION_MIN_DELAY_MS, 30_000]
-    : timing < 0.8
-      ? [30_000, 3 * 60_000]
-      : [3 * 60_000, PROACTIVE_HOME_INVITATION_MAX_DELAY_MS];
-  return Math.round(minimum + random() * (maximum - minimum));
 }

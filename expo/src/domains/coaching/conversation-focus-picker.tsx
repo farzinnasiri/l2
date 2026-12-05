@@ -6,7 +6,10 @@ import { api } from '@backend/_generated/api';
 import type { Id } from '@backend/_generated/dataModel';
 import { Sheet } from '@/components/sheet';
 import { Button, Field, Label, useColors } from '@/components/ui';
-import type { ConversationFocusPreview, ConversationFocusRequest } from '@backend/domains/coaching/model_focus';
+import type { FunctionArgs, FunctionReturnType } from 'convex/server';
+
+type ConversationFocusPreview = NonNullable<FunctionReturnType<typeof api.domains.coaching.interface.getConversationFocus>>;
+type ConversationFocusRequest = FunctionArgs<typeof api.domains.coaching.interface.setConversationFocus>['focus'];
 import { CONVERSATION_FOCUS_LIMITS } from '@shared/coaching/policy';
 import { FEATURES } from '@shared/features';
 import { TermEditor } from '@/domains/vocabulary/term-editor';

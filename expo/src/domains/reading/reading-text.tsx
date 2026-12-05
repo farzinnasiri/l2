@@ -3,7 +3,7 @@ import { Platform, Pressable, StyleSheet, Text, View, useWindowDimensions, type 
 import { Play } from "lucide-react-native";
 import Animated, { FadeIn, FadeOut } from "react-native-reanimated";
 import type { Id } from "@backend/_generated/dataModel";
-import type { ReadingMode, ReadingParagraph, ReadingSentence } from "@backend/domains/reading/model";
+import type { ReadingMode, ReadingParagraph, ReadingSentence } from "@shared/reading/model";
 import { readingMarkdownToPlainText } from "@shared/reading/markdown";
 import { extractSentenceSelectionContext } from "@/domains/reading/selection";
 import type { SheetAnchor } from "@/components/sheet";

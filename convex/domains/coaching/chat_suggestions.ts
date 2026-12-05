@@ -1,5 +1,7 @@
 import { interestById } from "../../../shared/learning-profile/interest_catalog";
 import type { LanguageCode } from "../../../shared/learning-profile/languages";
+import { seededRandom } from "../../../shared/practice/deterministic_shuffle";
+import { addLocalDays } from "../../platform/time/local_calendar";
 
 export type HomeChatSuggestionIntent = "prepare" | "explore" | "practice";
 
@@ -95,17 +97,6 @@ const CONVERSATION_OPENERS: Record<LanguageCode, readonly string[]> = {
   fr: ["Salut L2, parlons de ma journée.", "Ça va ?", "Je ne sais pas quoi dire. À toi de commencer.", "On essaie une petite conversation."],
 };
 
-const COMPOSER_HINTS: Record<LanguageCode, readonly string[]> = {
-  it: ["Chat with L2…", "Come va?", "Tell L2 about your day…", "Parliamo un po'…"],
-  de: ["Chat with L2…", "Wie geht's?", "Tell L2 about your day…", "Lass uns reden…"],
-  es: ["Chat with L2…", "¿Qué tal?", "Tell L2 about your day…", "Hablemos un rato…"],
-  fr: ["Chat with L2…", "Ça va ?", "Tell L2 about your day…", "On discute un peu…"],
-};
-
-export function homeComposerHints(language: LanguageCode): readonly string[] {
-  return COMPOSER_HINTS[language];
-}
-
 export const PHRASE_PACK_SAVE_SUGGESTIONS = [
   "Save all the phrases, without practicing yet.",
   "Let's practice these without saving.",
@@ -163,15 +154,15 @@ export function selectHomeChatSuggestions(
   ];
 }
 
-export function latestChatSuggestions(messages: ReadonlyArray<{
-  role: "user" | "ai";
-  isLoading?: boolean;
-  isError?: boolean;
-  suggestions?: string[];
-  ui?: { kind: string };
-}>) {
-  const latest = messages.at(-1);
-  if (!latest || latest.role !== "ai" || latest.isLoading || latest.isError
-    || latest.ui?.kind === "phrase_pack_gathering") return [];
-  return latest.suggestions ?? [];
+export function conversationStarters(
+  learningProfile: { _id: string; interests?: readonly string[]; language: LanguageCode; proficiency?: number },
+  localDate: string,
+): HomeChatSuggestion[] {
+  const forDay = (day: string, excludedMessages: readonly string[] = []) => selectHomeChatSuggestions(learningProfile.interests ?? [], {
+    language: learningProfile.language,
+    proficiencyLevel: learningProfile.proficiency,
+    random: seededRandom(`${learningProfile._id}:${learningProfile.proficiency ?? "unknown"}:${day}`),
+    excludedMessages,
+  });
+  return forDay(localDate, forDay(addLocalDays(localDate, -1)).map((starter) => starter.message));
 }

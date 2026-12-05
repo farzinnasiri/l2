@@ -1,19 +1,5 @@
 import type { Id } from "../../../_generated/dataModel";
-import type { CoachQuickAction } from "../model_runtime";
-import type { L2Expression } from "../../../../shared/sensory/model";
-
-export const L2_SURFACE_LIMITS = {
-  maxReadingListItems: 5,
-  maxTermListItems: 10,
-  maxMaterialChars: 12_000,
-  maxAttemptChars: 600,
-  maxContextChars: 16_000,
-  maxFacts: 32,
-  maxTransientStateItems: 12,
-  maxMaterialItems: 8,
-  maxFactChars: 1_000,
-  maxTransientStateChars: 600,
-} as const;
+export { L2_SURFACE_LIMITS } from "../../../../shared/coaching/surface_limits";
 
 export type ReadingListFilter = "all" | "unread" | "imports" | "bookmarked" | "archived";
 export type PracticeSurfacePhase = "setup" | "intro" | "active" | "summary";
@@ -106,51 +92,3 @@ export type CoachSurfaceContext = {
 };
 
 export type CoachSurfaceContextDraft = Omit<CoachSurfaceContext, "version" | "diagnostics" | "resolvedAt">;
-
-export type OmnipresentCoachPrompt = {
-  label: string;
-  message: string;
-  quickAction?: CoachQuickAction;
-};
-
-export type OmnipresentCoachExperience = {
-  scopeKey: string;
-  contextLabel: string;
-  placeholder: string;
-  prompts: readonly OmnipresentCoachPrompt[];
-  expression: L2Expression;
-  surface: CoachSurfaceRef;
-  proactiveInvitation?: ProactiveInvitation;
-};
-
-export type ProactiveInvitation = {
-  templateId: string;
-  text: string;
-};
-
-export type OpenL2CoachRequest = {
-  message?: string;
-  quickAction?: CoachQuickAction;
-  surface?: CoachSurfaceRef;
-  contextLabel?: string;
-  placeholder?: string;
-  prompts?: readonly OmnipresentCoachPrompt[];
-};
-
-export function coachSurfaceScopeKey(surface: CoachSurfaceRef) {
-  switch (surface.kind) {
-    case "home": return "home";
-    case "life": return `life:${JSON.stringify([
-      surface.packId, surface.placeId, surface.characterId, surface.missionId,
-    ])}`;
-    case "reading_list": return `reading-list:${surface.filter}`;
-    case "reading": return `reading:${surface.readingId}`;
-    case "reading_lab_list": return "reading-lab-list";
-    case "reading_lab": return `reading-lab:${surface.readingLabSessionId}`;
-    case "practice": return surface.taskId
-      ? `practice:${surface.practiceSessionId ?? "setup"}:task:${surface.taskId}`
-      : `practice:${surface.practiceSessionId ?? "setup"}:${surface.phase}`;
-    case "term_library": return `term-library:${surface.filter}`;
-    case "term": return `term:${surface.termId}`;
-  }
-}

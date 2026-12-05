@@ -10,8 +10,6 @@ import { api } from '@backend/_generated/api';
 import { Label, useColors } from '@/components/ui';
 import { selectHomeCompanionExpression, selectHomeGreeting } from '@/domains/coaching/chat-home-model';
 import { fillGreetingPlaceholders, resolveChatHomeGreeting } from '@/domains/coaching/chat-home-greeting-copy';
-import { selectHomeChatSuggestions, type HomeChatSuggestion } from '@backend/domains/coaching/chat_suggestions';
-import { homeChatSuggestionsForSession } from '@/domains/coaching/use-home-chat-suggestions';
 import { LANGUAGES } from '@shared/learning-profile/languages';
 import { localDateContext } from '@/platform/local-date';
 import type { FunctionReturnType } from 'convex/server';
@@ -19,7 +17,6 @@ import type { ReactNode } from 'react';
 import type { TurnInput } from './use-coach-conversation';
 import type { Id } from '@backend/_generated/dataModel';
 import { FEATURES } from '@shared/features';
-import { invitationEvent, ProactiveInvitationCard, useCoachHomeInvitation } from './proactive-invitation';
 import { activityIcons, nextPlannedActivity, openActivity, useEnsureToday } from '@/domains/learning-plan/today-activities';
 import { Sheet } from '@/components/sheet';
 import { ExposureForm } from '@/domains/learning-plan/exposure-form';
@@ -46,6 +43,7 @@ const VILLAGES = {
 
 export type CoachAvailability = FunctionReturnType<typeof api.domains.coach_access.availability_interface.getStatus>;
 export type HomeData = FunctionReturnType<typeof api.domains.coaching.chat_home_interface.get>;
+type HomeChatSuggestion = HomeData['conversationStarters'][number];
 type Profile = NonNullable<FunctionReturnType<typeof api.domains.learning_profile.interface.getActive>>;
 export function useCoachHomeData(learningProfileId: Profile['learningProfileId'], now: number, enabled: boolean) {
   const date = new Date(now);
@@ -93,7 +91,6 @@ const starterTones = {
     ink: '#2e1065', darkInk: '#ede9fe', border: '#ddd6fecc', darkBorder: '#4c2192', iconFill: '#ede9fe', darkIconFill: '#3b186c' },
 } as const;
 
-const nativeSuggestionSession = new Map<string, string>();
 const homeArrival = L2_EXPRESSION_SEQUENCES.home_arrival;
 const webHoverTransition = {
   transitionProperty: 'transform, background-color, border-color, box-shadow, color',
@@ -110,7 +107,7 @@ let homeArrived = false;
  * a few ways to start. Everything else to do lives in Practice, and the full
  * day lives in Plan.
  */
-export function CoachHome({ profile, data, name, now, availability, composer, compact, disabled, showStarters = true, onPrompt, onOpenSession, onFacePress }: {
+export function CoachHome({ profile, data, name, now, availability, composer, compact, disabled, showStarters = true, onPrompt, onFacePress }: {
   profile: Profile;
   data: HomeData | undefined;
   name?: string;
@@ -121,7 +118,6 @@ export function CoachHome({ profile, data, name, now, availability, composer, co
   disabled: boolean;
   showStarters?: boolean;
   onPrompt: (input: TurnInput) => void;
-  onOpenSession: (id: Id<'coachSessions'>) => void;
   onFacePress: () => void;
 }) {
   const focused = useIsFocused();
@@ -138,19 +134,10 @@ export function CoachHome({ profile, data, name, now, availability, composer, co
   const [savingTime, setSavingTime] = useState(false);
   const savingTimeRef = useRef(false);
   const [importing, setImporting] = useState(false);
-  const [dismissedInvitation, setDismissedInvitation] = useState<string | null>(null);
-  const [invitationStarting, setInvitationStarting] = useState(false);
-  const [suggestions, setSuggestions] = useState<HomeChatSuggestion[]>([]);
   const date = new Date(now);
-  const local = localDateContext(date);
   const localHour = date.getHours();
   const profileId = profile.learningProfileId;
   const firstName = name && !name.includes('@') ? name.trim().split(/[\s._-]+/)[0] || null : null;
-  const invitation = useCoachHomeInvitation({
-    profileId, language: profile.learningLanguage, level: profile.proficiencyLevel, name,
-    enabled: FEATURES.PROACTIVE_HOME_INVITATIONS_ENABLED && focused,
-  });
-  const activeInvitation = invitation?.templateId === dismissedInvitation ? null : invitation;
 
   useEffect(() => { homeArrived = true; }, []);
   useEffect(() => {
@@ -164,21 +151,7 @@ export function CoachHome({ profile, data, name, now, availability, composer, co
     const settle = setTimeout(() => setArrivalExpression(null), elapsed);
     return () => { timers.forEach(clearTimeout); clearTimeout(settle); };
   }, [animateArrival]);
-  useEffect(() => {
-    const options = { language: profile.learningLanguage, proficiencyLevel: profile.proficiencyLevel };
-    try {
-      setSuggestions(homeChatSuggestionsForSession({
-        ...options, learningProfileId: profileId, interests: profile.interests,
-        sessionStorage: Platform.OS === 'web' ? globalThis.sessionStorage : {
-          getItem: key => nativeSuggestionSession.get(key) ?? null,
-          setItem: (key, value) => { nativeSuggestionSession.set(key, value); },
-        },
-        persistentStorage: { getItem: localValue.get, setItem: localValue.set },
-      }));
-    } catch {
-      setSuggestions(selectHomeChatSuggestions(profile.interests, options));
-    }
-  }, [profile.interests, profile.learningLanguage, profile.proficiencyLevel, profileId]);
+  const suggestions = data?.conversationStarters ?? [];
 
   const language = LANGUAGES[profile.learningLanguage];
   const greeting = data ? selectHomeGreeting({
@@ -187,7 +160,7 @@ export function CoachHome({ profile, data, name, now, availability, composer, co
     battery: data.learningPlan.languageBattery,
     todayActivity: data.todayActivity,
     daysSinceActivity: data.daysSinceActivity,
-    localDateKey: local.localDate,
+    localDateKey: data.localDate,
     localDay: date.getDay(),
     localHour,
   }) : null;
@@ -205,7 +178,7 @@ export function CoachHome({ profile, data, name, now, availability, composer, co
     unreadDelivered: data.unreadDelivered,
     localHour,
   }) : 'happy';
-  const homeExpression = activeInvitation ? 'happy' : (focused && !reduceMotion ? arrivalExpression : null) ?? settledExpression;
+  const homeExpression = (focused && !reduceMotion ? arrivalExpression : null) ?? settledExpression;
   const animation = reduceMotion ? FadeIn : FadeInDown;
   const arrival = (offset: number) => animateArrival
     ? animation.duration(motionTiming('ui').duration).easing(motionTiming('ui').easing).delay(reduceMotion ? 0 : offset) : undefined;
@@ -237,7 +210,7 @@ export function CoachHome({ profile, data, name, now, availability, composer, co
       <View style={[styles.hero, !compact && styles.desktopHero]}>
         <Animated.View entering={arrival(0)} style={styles.presence}>
           <Pressable nativeID={focused ? "l2-expo-home-face" : undefined} accessibilityRole="button" accessibilityLabel="Talk with L2"
-            disabled={invitationStarting} onPress={onFacePress}
+            onPress={onFacePress}
             style={({ pressed }) => [styles.faceButton, {
               width: faceSize, height: faceSize,
               transform: pressed && !reduceMotion ? [{ scale: .97 }] : undefined,
@@ -245,22 +218,13 @@ export function CoachHome({ profile, data, name, now, availability, composer, co
             {FEATURES.COACH_FACE_ENABLED ? <HomeFace size={faceSize} expression={homeExpression} animated={focused} />
               : <Image source={FACE} style={{ width: faceSize, height: faceSize }} accessible={false} alt="" />}
           </Pressable>
-          {activeInvitation && <ProactiveInvitationCard key={activeInvitation.templateId} invitation={activeInvitation}
-            profileId={profileId} faceSize={faceSize} onBusyChange={setInvitationStarting} onOpen={id => {
-              setDismissedInvitation(activeInvitation.templateId);
-              onOpenSession(id);
-            }} onDismiss={() => {
-              invitationEvent(profileId, activeInvitation, 'dismissed').set('proactive_invitation.disposition_source', 'dismiss_button').success().emit();
-              setDismissedInvitation(activeInvitation.templateId);
-            }} />}
         </Animated.View>
-        {/* An invitation is L2's line; the greeting would be a second hello. */}
-        {!activeInvitation && <Animated.View entering={arrival(40)} style={styles.greetingWrap}>
+        <Animated.View entering={arrival(40)} style={styles.greetingWrap}>
           {phrase ? <HomeGreeting text={greetingText} english={phrase.languageTag ? fillGreetingPlaceholders(phrase.english, {
             name: firstName, lang: language.label,
           }) : undefined} language={phrase.languageTag ?? undefined} compact={compact} />
             : <Label variant="heading" style={styles.greeting}>{greetingText}</Label>}
-        </Animated.View>}
+        </Animated.View>
       </View>
       {compact ? <>
         <Animated.View entering={arrival(80)} style={styles.compactSections}>

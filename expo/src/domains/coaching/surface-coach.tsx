@@ -13,7 +13,7 @@ import { useL2 } from '@/shell/l2-provider';
 import { useBottomChrome } from '@/shell/bottom-chrome';
 import { uiLayout } from '@/theme/layout';
 import { motionTiming } from '@/theme/motion';
-import { coachSurfaceScopeKey } from '@backend/domains/coaching/presence/model';
+import { coachSurfaceScopeKey } from '@/domains/coaching/surface';
 import { CoachComposer, type ComposerHandle } from './coach-composer';
 import { CoachTurns, LatestCoachTurn, coachLayout, useCoachTranscript } from './coach-transcript';
 import { useContentInset } from '@/shell/sidebar-state';

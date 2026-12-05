@@ -2,16 +2,6 @@ import path from "node:path";
 import tseslint from "typescript-eslint";
 import reactHooks from "eslint-plugin-react-hooks";
 
-const expoBackendImportsToRemove = new Set([
-  "@backend/domains/coaching/cards",
-  "@backend/domains/coaching/chat_suggestions",
-  "@backend/domains/coaching/model_focus",
-  "@backend/domains/coaching/presence/model",
-  "@backend/domains/coaching/presence/proactive_invitations",
-  "@backend/domains/learning_plan/model",
-  "@backend/domains/reading/model",
-  "@backend/domains/scene_description/model",
-]);
 
 const rootBoundaries = {
   rules: {
@@ -21,7 +11,7 @@ const rootBoundaries = {
         const check = (node, source) => {
           if (typeof source !== "string" || !source.startsWith("@backend/")) return;
           const target = "@backend/" + path.posix.normalize(source.slice("@backend/".length));
-          if (target.startsWith("@backend/_generated/") || expoBackendImportsToRemove.has(target)) return;
+          if (target.startsWith("@backend/_generated/")) return;
           context.report({ node, message: "Expo reads the backend through @backend/_generated; move the decision behind a Convex function or the value into shared/." });
         };
         const declaration = (node) => check(node, node.source?.value);

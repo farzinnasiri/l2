@@ -5,7 +5,7 @@ import { useAction, useMutation } from "convex/react";
 import { api } from "@backend/_generated/api";
 import type { Id } from "@backend/_generated/dataModel";
 import type { LanguageCode } from "@shared/learning-profile/languages";
-import type { ContextAwareMeaning } from "@backend/domains/reading/model";
+import type { ContextAwareMeaning } from "@shared/reading/model";
 import { FEATURES } from "@shared/features";
 import { Button, Card, Label, useColors } from "@/components/ui";
 import { Sheet, type SheetAnchor } from "@/components/sheet";

@@ -7,6 +7,7 @@ import { instantForLocal } from "../../platform/time/local_calendar";
 import { learnerDay, legacyClientClockArgs } from "../learning_profile/clock";
 import { everydayJourneyProjectionForProfile } from "../vocabulary/everyday_journey";
 import { vocabularyChatHomeSummary } from "../vocabulary/chat_home_summary";
+import { conversationStarters } from "./chat_suggestions";
 
 const get = query({
   args: {
@@ -52,6 +53,8 @@ const get = query({
       inboxItems: reading.inboxItems,
       learningPlan,
       everydayJourney,
+      localDate,
+      conversationStarters: conversationStarters(learningProfile, localDate),
     };
   },
 });

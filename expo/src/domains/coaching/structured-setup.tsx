@@ -20,7 +20,7 @@ import type { RoleplayCastMode, RoleplayDifficulty } from '@shared/roleplay/mode
 import { FEATURES } from '@shared/features';
 import { roleplaySituations, type RoleplayChannel, type RoleplayExerciseRef } from './structured-roleplay-situations';
 import { pickSituationVariation } from '@shared/roleplay/surprise_situations';
-import type { SceneDescriptionComplexity, SceneDescriptionDifficulty } from '@backend/domains/scene_description/model';
+import type { SceneDescriptionComplexity, SceneDescriptionDifficulty } from '@shared/scene-description/model';
 import { sceneSubjectsForLearner } from '@/domains/scene-description/subjects';
 import { newClientTurnId } from './use-coach-conversation';
 import { startAllowed, structuredError, type ActivityEntry, type Availability, type CoachProfile, type SessionPreset, type TextMode } from './structured-model';

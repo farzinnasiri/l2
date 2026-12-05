@@ -1,4 +1,7 @@
-import type { LearningActivityLaunch } from "@backend/domains/learning_plan/model";
+import type { FunctionReturnType } from "convex/server";
+import type { api } from "@backend/_generated/api";
+
+export type LearningActivityLaunch = FunctionReturnType<typeof api.domains.learning_plan.interface.openActivity>;
 
 export type CoachLearningActivityLaunch = Extract<
   LearningActivityLaunch,

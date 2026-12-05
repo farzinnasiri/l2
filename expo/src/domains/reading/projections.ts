@@ -1,5 +1,5 @@
 import type { Doc } from "@backend/_generated/dataModel";
-import type { Reading } from "@backend/domains/reading/model";
+import type { Reading } from "@shared/reading/model";
 
 /** Isolates the legacy `digestItems` storage name from the reading domain. */
 export function readingFromDoc(doc: Doc<"digestItems">): Reading {

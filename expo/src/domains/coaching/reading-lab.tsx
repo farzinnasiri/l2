@@ -12,7 +12,9 @@ import { runWithOneTransientRetry } from '@/domains/coaching/transient-action-re
 import { ADJACENT_TOPICS } from '@shared/reading/lab/topics';
 import { INTEREST_AREA_LABELS } from '@shared/learning-profile/profile_options';
 import { readingLabPreviousStage, readingLabProgress, type ReadingLabSetupStage } from '@/domains/reading/lab/setup';
-import type { ReadingActivityLaunch } from '@backend/domains/learning_plan/model';
+import type { LearningActivityLaunch } from '@/domains/coaching/learning-activity-entry';
+
+type ReadingActivityLaunch = Extract<LearningActivityLaunch, { kind: 'reading_lab' }>;
 import { Sheet } from '@/components/sheet';
 import { captureReadingLabInteraction } from '@/domains/reading/reading-lab-observability';
 import { useInteractionSound } from '@/platform/audio/interaction-sound';

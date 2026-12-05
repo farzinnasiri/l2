@@ -1,14 +1,6 @@
-import type { Doc, Id } from "../../_generated/dataModel";
-
 export type SceneDescriptionDifficulty = "simple" | "adaptive" | "challenge";
 export type SceneDescriptionComplexity = "focused" | "layered" | "bustling";
 export type SceneDescriptionStyle = "documentary" | "cinematic" | "gouache" | "cut_paper" | "clay";
-
-export type SceneDescriptionSession = Doc<"sceneDescriptionSessions"> & {
-  imageUrl: string | null;
-};
-
-export type SceneDescriptionSessionId = Id<"sceneDescriptionSessions">;
 
 export type SceneDescriptionReviewCriterion = {
   id: "observation" | "connection" | "expression";

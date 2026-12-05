@@ -12,7 +12,7 @@ import { useL2 } from '@/shell/l2-provider';
 import { Button, Card, IconButton, Label, useColors } from '@/components/ui';
 import type { GuidedLearningReview } from '@shared/guided-learning/model';
 import type { RoleplayReview } from '@shared/roleplay/model';
-import type { SceneDescriptionReview } from '@backend/domains/scene_description/model';
+import type { SceneDescriptionReview } from '@shared/scene-description/model';
 import { useStructuredOperation } from './structured-session-state';
 import { StructuredError, styles } from './structured-ui';
 

@@ -134,6 +134,9 @@ Done:
 - The function-spec check (`convex/function_spec.test.ts`, part of `make check`) walks every public function's arguments, nested ones included, and fails on one carrying the caller's clock unless it is on the pinned legacy list, and on a screen-named public function. Its allow list names each exception and the stop that removes it. The exam now takes the learner's time zone too.
 - A timed access grant schedules a rewrite of the coach entitlement at its expiry, so Coach Access subscriptions see the change without the app re-asking.
 
+- Expo imports nothing from the backend but `@backend/_generated`; the boundary ratchet is empty and gone. Return types come from the generated API; JSON wire types (session launches, reading and scene types, surface limits, composer hints) live in `shared/`.
+- Home's conversation starters come from the Home query, chosen per learner day and never repeating yesterday's. The random Home invitation is gone; `createProactiveGeneral` stays one release for installed apps.
+
 Left in stop 1: the headless scenario against dev (it needs a Clerk token for the test account); speaking still takes `refreshMinute` because its budget counts seconds; the Home greeting and the Challenge end-date preview still use the device clock (client decisions below).
 
 ## Live data
@@ -146,7 +149,3 @@ These moved as they were and must get a backend owner in stop 1:
 
 - `learningContentLevel` in `shared/learning-profile/proficiency.ts` maps A0 to A1 and gates topic unlocks on the server.
 - `matchPracticeAnswer` in Expo grades dictation, and the screen turns that grade into practice evidence.
-
-## Stop 0 ratchet
-
-`eslint.config.mjs` lists the backend modules Expo still imports directly (`expoBackendImportsToRemove`). Each is a decision or catalog the client should get from a query or from `shared/`. Stops 1 and 2 empty the list; nothing new may join it.

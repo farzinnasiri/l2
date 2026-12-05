@@ -4,7 +4,8 @@ import Animated, { FadeIn, ReduceMotion, useReducedMotion } from "react-native-r
 import { ArrowLeft, ArrowRight, Check, Eye, MoveHorizontal, RotateCcw } from "lucide-react-native";
 import type { Id } from "@backend/_generated/dataModel";
 import { FEATURES } from "@shared/features";
-import { L2_SURFACE_LIMITS, type OmnipresentCoachPrompt } from "@backend/domains/coaching/presence/model";
+import { type OmnipresentCoachPrompt } from "@/domains/coaching/surface";
+import { L2_SURFACE_LIMITS } from "@shared/coaching/surface_limits";
 import { matchPracticeAnswer, type AnswerMatch } from "@/domains/practice/answer-matching";
 import type { PracticeTask, PracticeTaskEvidence } from "@shared/practice/logic";
 import { createRecallPrompt } from "@shared/practice/recall";

@@ -2,7 +2,7 @@ import type { RoleplayLaunchSpec } from "../../../shared/roleplay/model";
 import type {
   SceneDescriptionComplexity,
   SceneDescriptionDifficulty,
-} from "../scene_description/model";
+} from "../../../shared/scene-description/model";
 import type { GuidedLearningSelectionInput } from "../../../shared/guided-learning/topic";
 
 export type ActivityFamily = "retrieval" | "input" | "production" | "repair" | "capture";

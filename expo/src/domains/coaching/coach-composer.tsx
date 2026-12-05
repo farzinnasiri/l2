@@ -6,7 +6,7 @@ import { Button, IconButton, Label, useColors } from '@/components/ui';
 import type { SheetAnchor } from '@/components/sheet';
 import { SPECIAL_CHARACTERS } from '@/domains/learning-profile/language-characters';
 import type { LanguageCode } from '@shared/learning-profile/languages';
-import { homeComposerHints } from '@backend/domains/coaching/chat_suggestions';
+import { homeComposerHints } from '@shared/coaching/composer_hints';
 import { useComposerTypewriter } from '@/domains/coaching/use-composer-typewriter';
 import { motionTiming } from '@/theme/motion';
 import { useInteractionSound } from '@/platform/audio/interaction-sound';

@@ -1,6 +1,6 @@
 import { useIsFocused } from "expo-router";
 import type { Id } from "@backend/_generated/dataModel";
-import { coachSurfaceScopeKey, type CoachSurfaceRef, type OmnipresentCoachPrompt } from "@backend/domains/coaching/presence/model";
+import { coachSurfaceScopeKey, type CoachSurfaceRef, type OmnipresentCoachPrompt } from "@/domains/coaching/surface";
 import { useEffect, useMemo, useRef, useState, type ComponentRef } from "react";
 import { StyleSheet, View } from "react-native";
 import { X } from "lucide-react-native";

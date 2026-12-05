@@ -13,7 +13,7 @@ import { generateSceneImage } from "../../platform/ai/image_generation";
 import { withL2AiTrace } from "../../platform/observability/ai_telemetry";
 import { createConvexWideEvent, scheduleWideEvent } from "../../platform/observability/wide_events";
 import { LANGUAGES } from "../../../shared/learning-profile/languages";
-import { SCENE_DESCRIPTION_STYLES } from "./model";
+import { SCENE_DESCRIPTION_STYLES } from "../../../shared/scene-description/model";
 import { buildStableCoachContext } from "../coaching/prompts/stack";
 import { enforceSceneImagePrompt, planSceneDescription } from "./prompts/scene.prompt";
 import { generateSceneDescriptionReview } from "./prompts/review.prompt";

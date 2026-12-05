@@ -8,7 +8,11 @@ import { IconButton, Label, useColors } from '@/components/ui';
 import { createWideEvent } from '@shared/observability/wide-events';
 import type { SceneDescriptionInteraction } from '@/domains/scene-description/scene-description-observability';
 import { motionTiming } from '@/theme/motion';
-import { sceneDescriptionStyle, type SceneDescriptionSession } from '@backend/domains/scene_description/model';
+import { sceneDescriptionStyle } from '@shared/scene-description/model';
+import type { FunctionReturnType } from 'convex/server';
+import type { api } from '@backend/_generated/api';
+
+type SceneDescriptionSession = NonNullable<FunctionReturnType<typeof api.domains.scene_description.interface.get>>;
 
 const timing = motionTiming('ui');
 const lensIn = FadeIn.duration(timing.duration).easing(timing.easing).reduceMotion(ReduceMotion.System);

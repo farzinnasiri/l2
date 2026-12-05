@@ -1,4 +1,4 @@
-import type { ReadingParagraph, ReadingSentence } from "@backend/domains/reading/model";
+import type { ReadingParagraph, ReadingSentence } from "@shared/reading/model";
 
 export function paragraphSentences(paragraph: ReadingParagraph): ReadingSentence[] {
   return paragraph.sentences.length

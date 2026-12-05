@@ -5,7 +5,7 @@ import { useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import { api } from '@backend/_generated/api';
 import type { Id } from '@backend/_generated/dataModel';
-import type { CardLaunch } from '@backend/domains/coaching/cards';
+import type { SessionLaunch as CardLaunch } from '@shared/coaching/session_launch';
 import { Button, Card, Label, useColors } from '@/components/ui';
 import { useInteractionSound } from '@/platform/audio/interaction-sound';
 import type { ChatMessageCardV2, PhrasePackItem } from '@shared/vocabulary/phrase_pack';

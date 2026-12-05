@@ -6,7 +6,7 @@ import { useAudioPlayer } from "expo-audio";
 import { File, Paths } from "expo-file-system";
 import { api } from "@backend/_generated/api";
 import { LANGUAGES, type LanguageCode } from "@shared/learning-profile/languages";
-import type { ReadingSentence } from "@backend/domains/reading/model";
+import type { ReadingSentence } from "@shared/reading/model";
 import { DEFAULT_VOICE } from "@/platform/audio/tts-config";
 import { Label, useColors } from "@/components/ui";
 import { ChevronLeft, ChevronRight, Pause, Play, RotateCcw, Volume2 } from "lucide-react-native";

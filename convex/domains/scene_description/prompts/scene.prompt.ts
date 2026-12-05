@@ -6,7 +6,7 @@ import {
   type SceneDescriptionComplexity,
   type SceneDescriptionDifficulty,
   type SceneDescriptionStyle,
-} from "../model";
+} from "../../../../shared/scene-description/model";
 import { structuredOutput } from "../../../platform/ai/service";
 import {
   DESIRED_LANGUAGE_SELF_CONTEXT_BY_ID,

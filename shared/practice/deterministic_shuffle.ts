@@ -19,6 +19,10 @@ function hashString(value: string): number {
     return hash >>> 0;
 }
 
+export function seededRandom(seedValue: string) {
+    return createSeededRandom(hashString(seedValue));
+}
+
 function createSeededRandom(seed: number) {
     let value = seed;
     return () => {

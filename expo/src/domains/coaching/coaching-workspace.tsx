@@ -550,8 +550,7 @@ function ProfileWorkspace({ profile, name }: { profile: Profile; name?: string }
                 <CoachHome profile={profile} name={name} now={now} data={data} availability={availability} compact={compactHome}
                   disabled={!canSend} composer={compactHome ? null : writer} onPrompt={send}
                   showStarters={!draft.trim() && !attachments.busy && !dictating}
-                  onFacePress={() => composerRef.current?.focus()}
-                  onOpenSession={adoptSession} />
+                  onFacePress={() => composerRef.current?.focus()} />
                 {blocked && <Label variant="muted">Your time with L2 is used up for today. Your Readings and Library stay open.</Label>}
               </View>
             </ScrollView>

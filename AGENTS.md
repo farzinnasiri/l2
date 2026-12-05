@@ -28,8 +28,9 @@ backed by Convex and Clerk. There are two roots and one shared folder:
 
 Expo imports the backend through `@backend/_generated/*`, shared values
 through `@shared/*`, and itself through `@/*`. `shared/` imports from neither
-root. Lint enforces this. `expoBackendImportsToRemove` in `eslint.config.mjs`
-lists the backend modules Expo still imports directly; it only shrinks.
+root. Lint enforces this (`eslint.boundaries.mjs`). Types for what the
+backend returns come from the generated API (`FunctionReturnType`,
+`FunctionArgs`); wire types the backend stores as JSON live in `shared/`.
 
 The refactor plan, its standards and its stops are in
 `docs/refactor/plan.md`. Read it before changing structure, the L2 loop, the

@@ -4,6 +4,7 @@ import type { Doc, Id } from "../../_generated/dataModel";
 import type { MutationCtx } from "../../_generated/server";
 import { requireCompletedLearningProfile } from "../learning_profile/ownership";
 import { savePhrasePackTerms } from "../vocabulary/interface";
+import type { SessionLaunch } from "../../../shared/coaching/session_launch";
 import { FEATURES } from "../../../shared/features";
 import type { AuthoredChallenge } from "../../../shared/challenges/model";
 import type {
@@ -37,12 +38,7 @@ export function buildPhrasePackCard(pack: PhrasePack, existing = false): ChatMes
   };
 }
 
-export type CardLaunch =
-  | { kind: "activity"; activityId: Id<"masteryMissions"> }
-  | { kind: "roleplay"; channel: "in_person" | "text_messages" | "call"; situation: string; outcomeKey?: string }
-  | { kind: "news"; region: string; topic?: string }
-  | { kind: "practice" }
-  | { kind: "life" };
+export type CardLaunch = SessionLaunch<Id<"masteryMissions">>;
 
 export function buildSessionLaunchCard(title: string, launch: CardLaunch, subtitle?: string) {
   return card({ template: "session_launch", title, ...(subtitle ? { subtitle } : {}) }, launch, launch);
