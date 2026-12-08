@@ -185,6 +185,11 @@ Decided in stop 3:
 - The closed `PartKind` union with one exhaustive renderer is not built. All six parts exist on screen; rewriting `MessageBubble` around a union adds risk without a visible change. Build it when a second client (CLI, MCP) has to render messages, together with server-side plain-text forms (`planChangePlainText` is the first).
 - L2 gets one plan operation for now. Moving a Challenge day inside the terms waits until learners ask for it.
 
+After QA (2026-12-08):
+
+- A learner in a Challenge asked three times for something lighter and L2 could only say everything was locked, because every activity was a Challenge part. `change_plan` now also makes a Light Day: it drops today's pending Learn part, which the Challenge already allows on a low-mood day. It is a `planChanges` row of kind `light_day` with no replacement; Undo brings the part back. The inspect tool tells L2 which change each activity allows (`swap`, `light_day` or none).
+- "No working line" and "no reaction" were not bugs: the line shows only for named work (gathering phrases, drafting a Challenge, changing the plan), and reactions are rare by design.
+
 ## Stop 4 status
 
 Done on 2026-12-08:
@@ -199,6 +204,30 @@ Not done:
 - Push notifications. `expo-notifications` is installed but unused; a check-in reaches the learner in the app only. Push needs an iOS build with APNs, which can't be verified from here.
 - Check-in terms on the agreement (a chosen time, strictness). The fixed 10:00–20:00 window is the default until learners ask to choose.
 - Triggers for a finished activity.
+
+## Stop 5 status
+
+Done on 2026-12-08:
+
+- Settings → Profile → What L2 knows (`expo/src/domains/coaching/what-l2-knows.tsx`, also `/settings?edit=what-l2-knows`). It lists the Learner Portrait by section and marks the learner's own notes. A note can be corrected or forgotten, a section takes new notes, a recent conversation can be forgotten, and Forget everything asks first and also deletes conversation recall up to that moment.
+- The learner's edits win: corrected, written and imported notes are kept word for word and always included; forgotten ones are never written again in any wording. Portrait refresh applies both after the model, and the prompt names them.
+- Export: versioned JSON (`l2.what-l2-knows` v1) for another L2 account, or Markdown to read. Import shows what it would add, then merges; imported notes count as the learner's own.
+- Checked on the web against the live deployment with the test account: correct, import round trip, forget one, forget everything, empty state. `portrait/knowledge.test.ts` covers survive-refresh and no resurrection.
+- The learner now reads the notes, so the portrait writer leaves the subject out instead of guessing gender from a name.
+
+Not checked: export and import on iOS (the share sheet and the document picker). The code uses React Native's Share with a file URL, which needs no new native module.
+
+## Stop 6 status
+
+Done on 2026-12-08:
+
+- Learners and L2 no longer say "lock in": the Challenge card says "Challenge started", and the prompts invite the learner to start a Challenge. The glossary names a running Challenge's terms the Plan Agreement and adds Light Day and Plan Change.
+- Legacy tables: none left. Every table in the schema is read and written by live code; the retired ones were dropped on 2026-12-05.
+
+Waiting for the next iOS build. The app has no over-the-air updates, so installed builds keep calling the backend they shipped with until they are replaced. These go once a newer build is on Farzin's and Soroush's phones:
+
+- `legacyClientClockArgs` on ten public functions, `coaching/chat_home_interface.get`, and `coaching/interface.createProactiveGeneral` (the retired Home invitation lottery; Expo stopped calling it in df0f69ab).
+- The `lockIn` field on the Today API and the `lockIn` names in code. Renaming the field breaks installed Home and Plan screens, so the code rename goes with it. The `lock_in:` activity id prefix is stored data and stays.
 
 ## Clean-up done on 2026-12-05
 
@@ -217,7 +246,6 @@ Fixed the same night: stale Plan cards acting on a restarted attempt, Keep Going
 - The schema allows contradictory agreement states (an accepted revision without its agreement, an active agreement with an end time); tagged variants would rule them out.
 - Opening a Challenge exam is two writes from Expo, and resume scans the latest 20 conversations; it should be one backend operation with an index.
 - Expo can show a structured turn or Send as allowed when Coach Access will refuse it (AI limits, per-conversation allowance); admission should come from one rule the query and the reservation share.
-- Portrait refresh reads the eight most recent conversations and can skip older unread ones.
 - Today counts the whole Library with an unbounded read; Vocabulary should own an indexed count.
 - Reading Library filters after the index; the filtered fields belong in the index.
 - `lockIn` is still the name on the Today API and in the glossary where it means the Plan Agreement.
