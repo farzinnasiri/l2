@@ -6,6 +6,7 @@ import { useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { api } from '@backend/_generated/api';
 import type { Id } from '@backend/_generated/dataModel';
+import { Sheet } from '@/components/sheet';
 import { Button, Card, Label, useColors } from '@/components/ui';
 import { useInteractionSound } from '@/platform/audio/interaction-sound';
 import { goToTab } from '@/shell/navigation';
@@ -43,11 +44,12 @@ export function LockInCard({ learningProfileId, lockIn, onChooseChallenge, compa
   const [busy, setBusy] = useState<string>();
   const [error, setError] = useState('');
   const [confirmStop, setConfirmStop] = useState(false);
-  const [expanded, setExpanded] = useState(false);
+  const [detailsOpen, setDetailsOpen] = useState(false);
+  const browseAfterDetails = useRef(false);
   const lock = useRef(false);
   const active = lockIn.status === 'active';
   const current = lockIn.steps.find(step => step.current);
-  const folded = compact && active && !expanded && !confirmStop;
+  const compactActive = compact && active;
   const args = { learningProfileId };
 
   async function act(action: string, run: () => Promise<unknown>) {
@@ -89,30 +91,19 @@ export function LockInCard({ learningProfileId, lockIn, onChooseChallenge, compa
     : `${lockIn.daysLeft === 1 ? 'Last day' : `${lockIn.daysLeft} days left`} · ends ${formatLockInDate(lockIn.endsOn)}`
     : `Ended ${formatLockInDate(lockIn.endsOn)}`;
 
-  return <Card variant="elevated" style={styles.card}>
-    <View style={styles.row}>
-      <Label variant="caption" color={active ? colors.accent : lockIn.status === 'completed' ? colors.success : colors.muted}
-        style={styles.kicker}>{active ? 'Challenge' : 'Challenge result'} · {status}</Label>
-      <Label variant="caption" style={styles.deadline}>{deadline}</Label>
+  const mood = active && lockIn.needsMood && <View style={[styles.panel, { backgroundColor: colors.accentSurface }]}>
+    <Label style={styles.strong}>How’s today?</Label>
+    <Label variant="caption">On a low day the block skips Learn. The deadline stays.</Label>
+    <View style={styles.moods}>
+      {DAILY_MOODS.map(mood => <Pressable key={mood} accessibilityRole="button" disabled={!!busy} onPress={() => chooseMood(mood)}
+        style={({ pressed }) => [styles.mood, { borderColor: colors.border, backgroundColor: pressed ? colors.accentSoft : colors.card }]}>
+        <Label variant="caption" color={colors.text} style={styles.strong}>{moodLabels[mood]}</Label>
+      </Pressable>)}
     </View>
-    <View style={styles.copy}>
-      <Label variant="heading">{lockIn.title}</Label>
-      {!folded && <Label variant="muted">{lockIn.outcome}</Label>}
-    </View>
+  </View>;
 
-    {folded ? <Pressable accessibilityRole="button" accessibilityState={{ expanded: false }}
-      accessibilityLabel={`Step ${lockIn.metCount + 1} of ${lockIn.steps.length}${current ? `: ${current.title}` : ''}. Show details`}
-      onPress={() => setExpanded(true)} style={styles.summaryRow}>
-      <View style={styles.track}>
-        {lockIn.steps.map(step => <View key={step.stepKey} style={[styles.segment,
-          { backgroundColor: step.met ? colors.success : step.current ? colors.accent : colors.border }]} />)}
-      </View>
-      <View style={styles.row}>
-        <Label numberOfLines={1} style={[styles.stepTitle, styles.strong]}>{current ? current.title : `${lockIn.metCount} of ${lockIn.steps.length} steps met`}</Label>
-        <Label variant="caption" color={colors.accent} style={styles.strong}>Details</Label>
-        <ChevronDown size={16} color={colors.accent} aria-hidden />
-      </View>
-    </Pressable> : <View accessibilityRole="list" accessibilityLabel={`${lockIn.metCount} of ${lockIn.steps.length} steps met`} style={styles.steps}>
+  const details = <>
+    <View accessibilityRole="list" accessibilityLabel={`${lockIn.metCount} of ${lockIn.steps.length} steps met`} style={styles.steps}>
       {lockIn.steps.map(step => {
         const Marker = step.met ? Check : step.finalTest ? Flag : step.current ? CircleDot : Circle;
         const ink = step.met ? colors.success : step.current ? colors.accent : colors.muted;
@@ -125,9 +116,9 @@ export function LockInCard({ learningProfileId, lockIn, onChooseChallenge, compa
           </Label>
         </View>;
       })}
-    </View>}
+    </View>
 
-    {!folded && lockIn.finale && (active || lockIn.status === 'completed') && <View style={[styles.panel, styles.finale, { borderColor: colors.border }]}>
+    {lockIn.finale && (active || lockIn.status === 'completed') && <View style={[styles.panel, styles.finale, { borderColor: colors.border }]}>
       <View style={styles.row}>
         {lockIn.finale.done ? <CircleCheckBig size={16} color={colors.success} /> : <MapPin size={16} color={colors.accent} />}
         <Label variant="caption" style={[styles.kicker, styles.fill]} color={lockIn.finale.done ? colors.success : colors.accent}>
@@ -146,16 +137,7 @@ export function LockInCard({ learningProfileId, lockIn, onChooseChallenge, compa
       </>}
     </View>}
 
-    {active && lockIn.needsMood && <View style={[styles.panel, { backgroundColor: colors.accentSurface }]}>
-      <Label style={styles.strong}>How’s today?</Label>
-      <Label variant="caption">On a low day the block skips Learn. The deadline stays.</Label>
-      <View style={styles.moods}>
-        {DAILY_MOODS.map(mood => <Pressable key={mood} accessibilityRole="button" disabled={!!busy} onPress={() => chooseMood(mood)}
-          style={({ pressed }) => [styles.mood, { borderColor: colors.border, backgroundColor: pressed ? colors.accentSoft : colors.card }]}>
-          <Label variant="caption" color={colors.text} style={styles.strong}>{moodLabels[mood]}</Label>
-        </Pressable>)}
-      </View>
-    </View>}
+    {!compactActive && mood}
 
     {active && (lockIn.today.canKeepGoing || current?.kind === 'exam' || current?.finalTest) && <View style={[styles.panel, { backgroundColor: lockIn.today.canKeepGoing ? colors.successSoft : colors.accentSurface }]}>
       <View style={styles.row}>
@@ -187,7 +169,7 @@ export function LockInCard({ learningProfileId, lockIn, onChooseChallenge, compa
 
     {error ? <Label color={colors.danger} accessibilityLiveRegion="polite">{error}</Label> : null}
 
-    {folded ? null : active ? confirmStop ? <View style={[styles.panel, { backgroundColor: colors.mutedSurface }]}>
+    {active ? confirmStop ? <View style={[styles.panel, { backgroundColor: colors.mutedSurface }]}>
       <Label style={styles.strong}>Stop this challenge?</Label>
       <Label variant="caption">Your phrases stay in your Library. Today goes back to your usual plan.</Label>
       <View style={styles.actions}>
@@ -198,16 +180,64 @@ export function LockInCard({ learningProfileId, lockIn, onChooseChallenge, compa
     </View> : <View style={styles.actions}>
       {lockIn.canExtend && lockIn.daysLeft <= 2 && <Button label={busy === 'extend' ? 'Extending…' : `Add ${LOCK_IN_EXTENSION_DAYS} days`}
         variant="secondary" disabled={!!busy} onPress={() => void act('extend', () => extend({ ...args, challengeKey: lockIn.challengeKey, agreementId: lockIn.agreementId }))} />}
-      {onChooseChallenge && <Button label="Other challenges" variant="ghost" disabled={!!busy} onPress={onChooseChallenge} />}
+      {onChooseChallenge && <Button label="Other challenges" variant="ghost" disabled={!!busy} onPress={() => {
+        if (compactActive) {
+          browseAfterDetails.current = true;
+          setDetailsOpen(false);
+        } else onChooseChallenge();
+      }} />}
       <Button label="Stop" variant="ghost" disabled={!!busy} onPress={() => setConfirmStop(true)} />
-      {compact && <Button label="Less" variant="ghost" onPress={() => setExpanded(false)} />}
     </View> : <View style={styles.actions}>
       {lockIn.status !== 'completed' && <Button label={busy === 'start' ? 'Starting…' : 'Try again'} disabled={!!busy}
         onPress={() => void act('start', () => start({ ...args, challengeKey: lockIn.challengeKey }))} />}
       <Button label="Choose a challenge" variant={lockIn.status === 'completed' ? 'primary' : 'ghost'} disabled={!!busy}
         onPress={() => onChooseChallenge ? onChooseChallenge() : goToTab('/plan')} />
     </View>}
-  </Card>;
+  </>;
+
+  return <>
+    <Card variant="elevated" style={styles.card}>
+      <View style={styles.row}>
+        <Label variant="caption" color={active ? colors.accent : lockIn.status === 'completed' ? colors.success : colors.muted}
+          style={styles.kicker}>{active ? 'Challenge' : 'Challenge result'} · {status}</Label>
+        <Label variant="caption" style={styles.deadline}>{deadline}</Label>
+      </View>
+      <View style={styles.copy}>
+        <Label variant="heading">{lockIn.title}</Label>
+        {!compactActive && <Label variant="muted">{lockIn.outcome}</Label>}
+      </View>
+
+      {compactActive ? <>
+        <Pressable accessibilityRole="button" accessibilityState={{ expanded: detailsOpen }}
+          accessibilityLabel={`Step ${lockIn.metCount + 1} of ${lockIn.steps.length}${current ? `: ${current.title}` : ''}. Show details`}
+          onPress={() => setDetailsOpen(true)} style={styles.summaryRow}>
+          <View style={styles.track}>
+            {lockIn.steps.map(step => <View key={step.stepKey} style={[styles.segment,
+              { backgroundColor: step.met ? colors.success : step.current ? colors.accent : colors.border }]} />)}
+          </View>
+          <View style={styles.row}>
+            <Label numberOfLines={1} style={[styles.stepTitle, styles.strong]}>{current ? current.title : `${lockIn.metCount} of ${lockIn.steps.length} steps met`}</Label>
+            <Label variant="caption" color={colors.accent} style={styles.strong}>Details</Label>
+            <ChevronDown size={16} color={colors.accent} aria-hidden />
+          </View>
+        </Pressable>
+        {mood}
+        {error && !detailsOpen && <Label color={colors.danger} accessibilityLiveRegion="polite">{error}</Label>}
+      </> : details}
+    </Card>
+    {compact && <Sheet open={detailsOpen && active} title={lockIn.title} onClose={() => setDetailsOpen(false)}
+      onClosed={() => {
+        setDetailsOpen(false);
+        setConfirmStop(false);
+        if (browseAfterDetails.current) {
+          browseAfterDetails.current = false;
+          onChooseChallenge?.();
+        }
+      }}>
+      <Label variant="muted">{lockIn.outcome}</Label>
+      {details}
+    </Sheet>}
+  </>;
 }
 
 const styles = StyleSheet.create({

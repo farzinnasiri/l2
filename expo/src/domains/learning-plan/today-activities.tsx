@@ -73,13 +73,14 @@ export function useEnsureToday(learningProfileId: Id<'learningProfiles'>, plan: 
   return { shouldEnsure, failed, retry: () => { setFailed(false); setAttempt(value => value + 1); } };
 }
 
-export function TodayActivities({ learningProfileId, overview, presentation = 'island', onNavigate, onAddTime, addTimeRef }: {
+export function TodayActivities({ learningProfileId, overview, presentation = 'island', onNavigate, onAddTime, addTimeRef, activitiesFirst = false }: {
   learningProfileId: Id<'learningProfiles'>;
   overview: LearningOverview;
   presentation?: 'island' | 'page';
   onNavigate?: (action: () => void) => void;
   onAddTime?: () => void;
   addTimeRef?: Ref<ComponentRef<typeof View>>;
+  activitiesFirst?: boolean;
 }) {
   const router = useRouter();
   const focused = useIsFocused();
@@ -194,8 +195,7 @@ export function TodayActivities({ learningProfileId, overview, presentation = 'i
     : exposure.durationMinutes > 0 ? `${formatExposureDuration(exposure.durationMinutes)} added today`
       : exposure.suggestedMinutes > 0 ? `About ${formatExposureDuration(exposure.suggestedMinutes)} today` : 'Add some time today';
 
-  return <View style={[styles.group, island && styles.island]}>
-    <Pressable ref={addTimeRef} accessibilityRole="button" accessibilityLabel={`Add time spent with ${language}. ${exposureCopy}`} onPress={addTime}
+  const exposureCard = <Pressable ref={addTimeRef} accessibilityRole="button" accessibilityLabel={`Add time spent with ${language}. ${exposureCopy}`} onPress={addTime}
       style={({ pressed }) => [styles.outside, island && styles.islandOutside, {
         backgroundColor: pressed ? p.accentSoft : island ? p.card : p.accentSurface, borderColor: p.border,
       }]}>
@@ -218,7 +218,10 @@ export function TodayActivities({ learningProfileId, overview, presentation = 'i
         <Plus size={16} color={island ? p.onAccent : p.accent} />
         <Label variant="caption" color={island ? p.onAccent : p.accent} style={styles.addLabel}>Add</Label>
       </View>
-    </Pressable>
+    </Pressable>;
+
+  return <View style={[styles.group, island && styles.island]}>
+    {!activitiesFirst && exposureCard}
     <View style={[styles.row, { justifyContent: 'space-between' }]}>
       <Text accessibilityRole="header" aria-level={3}
         style={[styles.strong, island && styles.sectionHeading, { color: p.text }]}>Today’s plan</Text>
@@ -304,6 +307,7 @@ export function TodayActivities({ learningProfileId, overview, presentation = 'i
           onPress={() => setShowAllCompleted(value => !value)} />}
       </View>}
     </>}
+    {activitiesFirst && exposureCard}
   </View>;
 }
 

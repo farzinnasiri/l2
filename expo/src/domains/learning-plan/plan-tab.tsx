@@ -25,10 +25,9 @@ export function PlanTab({ learningProfileId, overview, onAddTime }: {
   const loaded = overview && lockIn !== undefined;
   const lockInCard = lockIn ? <LockInCard learningProfileId={learningProfileId} lockIn={lockIn} compact={!wide}
     onChooseChallenge={() => setBrowsing(true)} /> : null;
-  const todayWork = overview && lockIn !== undefined ? <>
-    <TodaySummary overview={overview} />
-    <TodayActivities learningProfileId={learningProfileId} overview={overview} onAddTime={onAddTime} />
-  </> : null;
+  const todaySummary = overview && <TodaySummary overview={overview} />;
+  const todayActivities = overview && <TodayActivities learningProfileId={learningProfileId} overview={overview}
+    onAddTime={onAddTime} activitiesFirst={!wide} />;
   const challenges = lockIn !== undefined && !lockedIn && <Section title="Challenges">
     <ChallengeList learningProfileId={learningProfileId} limit={3} onSeeAll={() => setBrowsing(true)} />
   </Section>;
@@ -43,10 +42,10 @@ export function PlanTab({ learningProfileId, overview, onAddTime }: {
     <ScrollView style={styles.screen} contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.content}>
       <View style={[styles.lane, wide && styles.wideLane]}>
         {!loaded ? loading : wide ? <>
-          <View style={styles.column}><View style={styles.section}>{todayWork}</View>{stats}</View>
+          <View style={styles.column}><View style={styles.section}>{todaySummary}{todayActivities}</View>{stats}</View>
           <View style={styles.column}>{lockInCard}{challenges}</View>
         </> : <>
-          <View style={styles.section}>{lockInCard}{todayWork}</View>
+          <View style={styles.section}>{todayActivities}{todaySummary}{lockInCard}</View>
           {challenges}{stats}
         </>}
       </View>
