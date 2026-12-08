@@ -2,7 +2,7 @@ import { goBack, goToTab } from '@/shell/navigation';
 import { useCallback, useEffect, useRef, useState, type ComponentRef } from "react";
 import { useAction, useConvexAuth, useMutation, useQuery } from "convex/react";
 import { ConvexError } from "convex/values";
-import { useFocusEffect, useIsFocused, useLocalSearchParams, usePreventRemove, useRouter, type ErrorBoundaryProps } from "expo-router";
+import { useIsFocused, useLocalSearchParams, usePreventRemove, useRouter, type ErrorBoundaryProps } from "expo-router";
 import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from "react-native";
 import Animated, { FadeIn, FadeInRight, ReduceMotion, useReducedMotion } from "react-native-reanimated";
 import { ArrowLeft, ChevronLeft } from "lucide-react-native";
@@ -92,6 +92,7 @@ function PracticeSession({ profileId, language, proficiency, params }: {
   const colors = useColors();
   const play = useInteractionSound();
   const reducedMotion = useReducedMotion();
+  const focused = useIsFocused();
   const { width } = useWindowDimensions();
   const floatingCoach = (width >= 640 || Platform.OS === "web");
   const [taskCoach, setTaskCoach] = useState<{ request: SurfaceRequest; expression: L2Expression } | null>(null);
@@ -143,11 +144,13 @@ function PracticeSession({ profileId, language, proficiency, params }: {
   const activeProfile = useRef<Id<"learningProfiles"> | null>(null);
   const starting = useRef(false);
   const interruptedStart = useRef(false);
-  useFocusEffect(useCallback(() => {
+  useEffect(() => {
+    if (!focused) return;
     activeProfile.current = profileId;
     detached.current = false;
     if (interruptedStart.current) {
       interruptedStart.current = false;
+      autoStarted.current = false;
       setLaunchConfirmed(false);
       setSaved(readPracticeCheckpoint(profileId));
       setRun({ phase: "choose" });
@@ -162,7 +165,7 @@ function PracticeSession({ profileId, language, proficiency, params }: {
         busy.current = false;
       }
     };
-  }, [profileId]));
+  }, [focused, profileId]);
 
   usePreventRemove(run.phase === "active", ({ repeat }) => {
     if (allowRemove.current) {
@@ -258,7 +261,7 @@ function PracticeSession({ profileId, language, proficiency, params }: {
   }
 
   useEffect(() => {
-    if (autoStarted.current || !hasLaunch || (saved && !launchConfirmed) || activeProfile.current !== profileId) return;
+    if (!focused || run.phase !== "choose" || autoStarted.current || !hasLaunch || (saved && !launchConfirmed)) return;
     const launchSize = params.size === "5" ? 5 : 10;
     const termIds = [...new Set(params.terms?.split(",").map((id) => id.trim()).filter(Boolean))] as Id<"terms">[];
     if (termIds.length) {
@@ -281,7 +284,7 @@ function PracticeSession({ profileId, language, proficiency, params }: {
         activityId: params.activity as Id<"masteryMissions"> | undefined,
       });
     }
-  }, [begin, hasLaunch, journey, launchConfirmed, mode, params.activity, params.scope, params.size, params.terms, profileId, saved]);
+  }, [begin, focused, hasLaunch, journey, launchConfirmed, mode, params.activity, params.scope, params.size, params.terms, run.phase, saved]);
 
   function reset({ leave = false, keepProgress = false } = {}) {
     requestVersion.current += 1;
