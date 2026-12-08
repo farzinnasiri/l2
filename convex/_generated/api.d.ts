@@ -76,6 +76,8 @@ import type * as domains_coaching_recall_interface from "../domains/coaching/rec
 import type * as domains_coaching_recall_policy from "../domains/coaching/recall/policy.js";
 import type * as domains_coaching_recall_retrieval from "../domains/coaching/recall/retrieval.js";
 import type * as domains_coaching_reply from "../domains/coaching/reply.js";
+import type * as domains_coaching_runs from "../domains/coaching/runs.js";
+import type * as domains_coaching_runs_interface from "../domains/coaching/runs_interface.js";
 import type * as domains_coaching_sessions from "../domains/coaching/sessions.js";
 import type * as domains_coaching_surface_context from "../domains/coaching/surface_context.js";
 import type * as domains_coaching_surface_turn_prep_interface from "../domains/coaching/surface_turn_prep_interface.js";
@@ -309,6 +311,8 @@ declare const fullApi: ApiFromModules<{
   "domains/coaching/recall/policy": typeof domains_coaching_recall_policy;
   "domains/coaching/recall/retrieval": typeof domains_coaching_recall_retrieval;
   "domains/coaching/reply": typeof domains_coaching_reply;
+  "domains/coaching/runs": typeof domains_coaching_runs;
+  "domains/coaching/runs_interface": typeof domains_coaching_runs_interface;
   "domains/coaching/sessions": typeof domains_coaching_sessions;
   "domains/coaching/surface_context": typeof domains_coaching_surface_context;
   "domains/coaching/surface_turn_prep_interface": typeof domains_coaching_surface_turn_prep_interface;

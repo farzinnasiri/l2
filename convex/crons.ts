@@ -17,4 +17,11 @@ crons.interval(
   {},
 );
 
+crons.interval(
+  "fail stalled L2 runs and wipe expired ones",
+  { minutes: 5 },
+  internal.domains.coaching.runs_interface.sweep,
+  {},
+);
+
 export default crons;

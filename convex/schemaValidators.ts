@@ -1620,3 +1620,31 @@ export const sceneDescriptionPlanValidator = v.object({
   languageOpportunities: v.array(v.string()),
   openingQuestion: v.string(),
 });
+
+export const l2RunTriggerValidator = v.union(
+  v.object({ kind: v.literal("learner_message"), generalConversationId: v.id("chatSessions"), clientTurnId: v.string() }),
+  v.object({ kind: v.literal("background_job"), generalConversationId: v.id("chatSessions"), job: v.string() }),
+);
+
+export const l2RunActivityValidator = v.union(
+  v.literal("replying"),
+  v.literal("preparing_phrases"),
+  v.literal("drafting_challenge"),
+  v.literal("changing_plan"),
+);
+
+export const l2RunFactsValidator = v.object({
+  capability: v.string(),
+  historyCount: v.number(),
+  recallExcerpts: v.number(),
+  focusKind: v.string(),
+  portrait: v.boolean(),
+  dailyMood: v.optional(v.string()),
+});
+
+export const l2RunDecisionValidator = v.object({
+  move: v.string(),
+  card: v.optional(v.string()),
+  reaction: v.optional(v.string()),
+  bubbles: v.number(),
+});

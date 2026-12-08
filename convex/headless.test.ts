@@ -76,6 +76,11 @@ it("runs the learner's core path with no UI", async () => {
     coachSessionId, clientTurnId: "headless-turn", expectedTurnCount: 0, content: "Can I practise ordering a coffee?",
   });
 
+  expect(await learner.query(api.domains.coaching.runs_interface.getCurrentWork, { learningProfileId })).toBeNull();
+  expect(await t.run((ctx) => ctx.db.query("l2Runs").collect())).toMatchObject([{
+    status: "done", trigger: { kind: "learner_message", clientTurnId: "headless-turn" }, decision: { card: "session_launch" },
+  }]);
+
   const [card] = await learner.query(api.domains.coaching.interface.getConversationCards, { learningProfileId, generalConversationId });
   const accepted = await learner.mutation(api.domains.coaching.interface.applyCardAction, {
     learningProfileId, messageId: card.messageId, expectedCardRevision: card.card.cardRevision, action: "primary",

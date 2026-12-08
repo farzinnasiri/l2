@@ -12,6 +12,10 @@ import {
   challengeExamValidator,
   planAgreementTermsValidator,
   planAgreementEndedStatusValidator,
+  l2RunActivityValidator,
+  l2RunDecisionValidator,
+  l2RunFactsValidator,
+  l2RunTriggerValidator,
   planAgreementFields,
   planAgreementRevisionFields,
   readingMetadataValidator,
@@ -1490,6 +1494,26 @@ export default defineSchema({
   })
     .index("by_learningProfileId_and_challengeKey", ["learningProfileId", "challengeKey"])
     .index("by_learningProfileId_and_status", ["learningProfileId", "status"]),
+
+  l2Runs: defineTable({
+    learningProfileId: v.id("learningProfiles"),
+    runId: v.string(),
+    trigger: l2RunTriggerValidator,
+    status: v.union(v.literal("running"), v.literal("done"), v.literal("failed")),
+    activity: l2RunActivityValidator,
+    facts: v.optional(l2RunFactsValidator),
+    decision: v.optional(l2RunDecisionValidator),
+    operations: v.array(v.object({ name: v.string(), at: v.number() })),
+    feature: v.optional(v.string()),
+    traceId: v.optional(v.string()),
+    startedAt: v.number(),
+    endedAt: v.optional(v.number()),
+    expiresAt: v.number(),
+  })
+    .index("by_runId", ["runId"])
+    .index("by_learningProfileId_and_status_and_startedAt", ["learningProfileId", "status", "startedAt"])
+    .index("by_status_and_startedAt", ["status", "startedAt"])
+    .index("by_expiresAt", ["expiresAt"]),
 
   planAgreements: defineTable(v.union(
     v.object({ ...planAgreementFields, status: v.literal("active") }),

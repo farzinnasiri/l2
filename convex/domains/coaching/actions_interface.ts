@@ -1,5 +1,6 @@
 "use node";
 
+import { turnRunId } from "./runs";
 import { createHash } from "node:crypto";
 import { z } from "zod";
 import { ConvexError, v } from "convex/values";
@@ -253,6 +254,18 @@ const sendTurn = action({
       generalConversationId: capability === "general_conversation" ? generalConversationId : undefined,
       generalConversationOrigin: args.surface ? "surface" : "chat",
     });
+    const runId = turnRunId(generalConversationId, args.clientTurnId);
+    await ctx.runMutation(internal.domains.coaching.runs_interface.start, {
+      learningProfileId: learningProfile._id,
+      runId,
+      trigger: { kind: "learner_message", generalConversationId, clientTurnId: args.clientTurnId },
+      activity: "replying",
+    });
+    let traceId: string | undefined;
+    const feature = surfaceContext
+      ? "omnipresent_coach"
+      : sceneDescriptionSession?.status === "ready" ? "scene_description_chat"
+      : readingLabSession?.status === "ready" ? "reading_lab_chat" : "general_chat";
     const profile = reservation.profile;
     const proficiencyLevel = profile.proficiencyLevel ?? 1;
     const coachStyle = profile.coachStyle ?? 1;
@@ -354,6 +367,9 @@ const sendTurn = action({
           throw new Error("Failed to save chat turn");
         }
         await ctx.runMutation(internal.domains.coach_access.interface.consume, { claimId: reservation.claimId });
+        await ctx.runMutation(internal.domains.coaching.runs_interface.finish, {
+          runId, status: "done", feature, decision: { move: "phrase_pack", bubbles: 1 },
+        });
         event.endTiming("total").success();
         await scheduleWideEvent(ctx, event);
         return {
@@ -431,6 +447,7 @@ const sendTurn = action({
           event.set("chat.card_template", card.template);
         },
         generatePack: async (request) => {
+          await ctx.runMutation(internal.domains.coaching.runs_interface.noteActivity, { runId, activity: "preparing_phrases" });
           const saved = await ctx.runQuery(api.domains.vocabulary.interface.findPhrasePack, {
             learningProfileId: learningProfile._id, label: request.label,
           });
@@ -444,18 +461,19 @@ const sendTurn = action({
             excludeTerms: [...new Set([...shown, ...saved.phrases.map(({ term }) => term)])],
           });
         },
-        draftChallenge: async (request) => (await draftCustomChallenge(ctx, {
-          learningProfileId: learningProfile._id, ...request, correlationId: args.clientTurnId,
-        })).challenge,
+        draftChallenge: async (request) => {
+          await ctx.runMutation(internal.domains.coaching.runs_interface.noteActivity, { runId, activity: "drafting_challenge" });
+          const drafted = await draftCustomChallenge(ctx, {
+            learningProfileId: learningProfile._id, ...request, correlationId: args.clientTurnId,
+          });
+          return drafted.challenge;
+        },
       }) : undefined;
 
       event.startTiming("ai_call");
       const aiResponse = await withL2AiTrace({
         actorId: String(profile._id),
-        feature: surfaceContext
-          ? "omnipresent_coach"
-          : sceneDescriptionSession?.status === "ready" ? "scene_description_chat"
-          : readingLabSession?.status === "ready" ? "reading_lab_chat" : "general_chat",
+        feature,
         sessionId: String(generalConversationId),
         correlationId: args.clientTurnId,
         contentPolicy: conversationFocus || surfaceContext || conversationRecall?.excerpts.length
@@ -494,6 +512,7 @@ const sendTurn = action({
         },
       }, async (trace) => {
         event.set("ai.trace_id", trace.traceId);
+        traceId = trace.traceId;
         return await generateCoachReply({
           profile,
           learningLanguage: learningProfile.language,
@@ -606,6 +625,25 @@ const sendTurn = action({
       }
 
       await ctx.runMutation(internal.domains.coach_access.interface.consume, { claimId: reservation.claimId });
+      await ctx.runMutation(internal.domains.coaching.runs_interface.finish, {
+        runId,
+        status: "done",
+        feature,
+        traceId,
+        facts: {
+          capability,
+          historyCount: history.length,
+          recallExcerpts: conversationRecall?.excerpts.length ?? 0,
+          focusKind: conversationFocus?.kind ?? "none",
+          portrait: Boolean(learnerPortrait),
+          dailyMood: dailyMood?.mood,
+        },
+        decision: {
+          move: aiResponse.move?.kind ?? "reply",
+          card: stagedCard?.template,
+          bubbles: splitBubbles?.length ?? 1,
+        },
+      });
 
       event
         .set("scene.turn_count", completedTurn.sceneDescriptionSession?.turnCount ?? 0)
@@ -622,6 +660,7 @@ const sendTurn = action({
       };
     } catch (error) {
       await ctx.runMutation(internal.domains.coach_access.interface.release, { claimId: reservation.claimId });
+      await ctx.runMutation(internal.domains.coaching.runs_interface.finish, { runId, status: "failed", feature, traceId });
       event
         .endTiming("total")
         .failure(error instanceof Error ? error : "Unknown error");
