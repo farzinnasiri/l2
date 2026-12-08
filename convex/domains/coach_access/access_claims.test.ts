@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { anyApi } from "convex/server";
 import { internal } from "../../_generated/api";
 import { createCoachAccessFixture } from "./access_claims.fixture";
 import { installDeterministicTestClock } from "../../platform/testing/test_clock.fixture";
@@ -22,6 +23,28 @@ describe("coach access enforcement", () => {
     }
     await expect(t.mutation(internal.domains.coach_access.interface.reserve, { learningProfileId, capability: "general_conversation", accessKey: "first:blocked", generalConversationId: firstSessionId })).rejects.toThrow("COACH_SESSION_BUDGET_EXHAUSTED");
     await expect(t.mutation(internal.domains.coach_access.interface.reserve, { learningProfileId, capability: "general_conversation", accessKey: "second:blocked", generalConversationId: secondSessionId })).rejects.toThrow("COACH_DAILY_SESSION_BUDGET_EXHAUSTED");
+  });
+
+  it("tells the app a conversation is full, and Home that no new one can start, exactly when reserving would refuse", async () => {
+    const { t, learningProfileId, firstSessionId, secondSessionId } = await createCoachAccessFixture();
+    const [first, second] = await t.run(async (ctx) => await Promise.all([firstSessionId, secondSessionId].map((generalConversationId) =>
+      ctx.db.insert("coachSessions", { learningProfileId, mode: "general", origin: "chat", historyVisible: true, generalConversationId, status: "active", turnCount: 0, createdAt: Date.now(), updatedAt: Date.now() }))));
+    const api = anyApi.domains.coach_access.availability_interface;
+    const turn = (coachSessionId: typeof first) => t.query(api.getGeneralTurn, { learningProfileId, coachSessionId });
+    expect(await turn(first)).toEqual({ allowed: true });
+    expect((await t.query(api.getStatus, { learningProfileId })).capabilities.general_conversation).toEqual({ allowed: true });
+    for (let index = 0; index < 30; index += 1) {
+      const reservation = await t.mutation(internal.domains.coach_access.interface.reserve, { learningProfileId, capability: "general_conversation", accessKey: `chat:${firstSessionId}:full:${index}`, generalConversationId: firstSessionId });
+      await t.mutation(internal.domains.coaching.general_conversations_interface.appendTurn, {
+        generalConversationId: firstSessionId, clientTurnId: `full:${index}`, expectedTurnCount: index,
+        userContent: `User ${index}`, assistantContent: `Coach ${index}`, coachAccessClaimId: reservation.claimId,
+      });
+      await t.mutation(internal.domains.coach_access.interface.consume, { claimId: reservation.claimId });
+    }
+    expect(await turn(first)).toMatchObject({ allowed: false, code: "COACH_SESSION_BUDGET_EXHAUSTED" });
+    expect(await turn(second)).toMatchObject({ allowed: false, code: "COACH_DAILY_SESSION_BUDGET_EXHAUSTED" });
+    expect((await t.query(api.getStatus, { learningProfileId })).capabilities.general_conversation)
+      .toMatchObject({ allowed: false, code: "COACH_DAILY_SESSION_BUDGET_EXHAUSTED" });
   });
 
   it("lets an admin with the coach override start any capability unrestricted", async () => {

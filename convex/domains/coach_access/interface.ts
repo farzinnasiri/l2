@@ -20,6 +20,7 @@ import {
 import { learnerTimeZone } from "../learning_profile/clock";
 import { emitSuccess } from "../../platform/observability/wide_events";
 import type { CoachCapability } from "./model";
+import { aiRefusal, flowRefusal, generalTurnFor, generalTurnRefusal } from "./admission";
 import { desiredLanguageSelfForCompletedProfile } from "../learning_profile/desired_language_self";
 
 const reservationValidator = v.object({
@@ -106,8 +107,8 @@ const reserve = internalMutation({
     const capability = coachCapabilityDefinition(args.capability);
 
     if (!unrestricted) {
-      const flow = capability.structuredFlow;
-      if (flow && !entitlement.settings.enabledStructuredFlows.includes(flow)) throw accessError("COACH_CAPABILITY_UNAVAILABLE");
+      const unavailable = flowRefusal(entitlement.settings, args.capability);
+      if (unavailable) throw accessError(unavailable);
       if (args.capability !== "general_conversation" && args.coachSessionId) {
         const session = await ctx.db.get(args.coachSessionId);
         if (!session || session.learningProfileId !== learningProfile._id) throw new ConvexError("Coach session not found");
@@ -124,29 +125,11 @@ const reserve = internalMutation({
     if (chargesGeneralBudget) {
       const generalConversation = args.generalConversationId ? await ctx.db.get(args.generalConversationId) : null;
       if (!generalConversation || generalConversation.learningProfileId !== learningProfile._id) throw new ConvexError("General conversation not found");
-      const countsAsLimitedSession = args.generalConversationOrigin !== "surface";
-      const startsSession = countsAsLimitedSession && generalConversation.limitedAccessLocalDate !== localDate;
-      const sessionTurnsUsed = startsSession ? 0 : (generalConversation.limitedTurnsUsed ?? 0);
-      const sessionTurnLimit = entitlement.settings.limitedGeneralTurnsPerSession;
-      let inFlightTurns = 0;
-      if (countsAsLimitedSession && !startsSession && sessionTurnLimit > 0) {
-        const pending = await Promise.all((["reserved", "result_persisted"] as const).map((status) =>
-          ctx.db.query("coachAccessClaims")
-            .withIndex("by_generalChatSessionId_and_localDate_and_status", (q) =>
-              q.eq("generalChatSessionId", generalConversation._id).eq("localDate", localDate).eq("status", status))
-            .filter((q) => q.and(q.eq(q.field("accessMode"), "limited"), q.eq(q.field("capability"), "general_conversation")))
-            .take(sessionTurnLimit),
-        ));
-        inFlightTurns = pending[0].length + pending[1].length;
-      }
-      if (countsAsLimitedSession && sessionTurnsUsed + inFlightTurns >= sessionTurnLimit) {
-        throw accessError("COACH_SESSION_BUDGET_EXHAUSTED", reset);
-      }
-      if (startsSession && (usage?.limitedSessionsUsed ?? 0) >= entitlement.settings.limitedSessionsPerLocalDay) {
-        throw accessError("COACH_DAILY_SESSION_BUDGET_EXHAUSTED", reset);
-      }
-      const consumed = (usage?.limitedTurnsReserved ?? 0) + (usage?.limitedTurnsUsed ?? 0);
-      if (consumed >= entitlement.settings.limitedGeneralTurnsPerLocalDay) throw accessError("COACH_DAILY_BUDGET_EXHAUSTED", reset);
+      const { startsSession, ...turn } = await generalTurnFor(ctx, generalConversation, {
+        localDate, surface: args.generalConversationOrigin === "surface", settings: entitlement.settings,
+      });
+      const refusal = generalTurnRefusal(entitlement.settings, usage, { startsSession, ...turn });
+      if (refusal) throw accessError(refusal, reset);
       if (usage) {
         await ctx.db.patch(usage._id, {
           limitedTurnsReserved: usage.limitedTurnsReserved + 1,
@@ -178,14 +161,13 @@ const reserve = internalMutation({
     }
 
     if (capability.ai) {
-      const aiLimit = entitlement.settings.operationalAiLimits[capability.ai.kind]
-        ?? capability.ai.fallbackDailyLimit;
       const aiUsage = await ctx.db.query("aiUsage")
         .withIndex("by_userId_and_date_and_kind", (q) =>
           q.eq("userId", user._id).eq("date", localDate).eq("kind", capability.ai!.kind),
         )
         .unique();
-      if (!unrestricted && (aiUsage?.count ?? 0) >= aiLimit) throw accessError("AI_DAILY_LIMIT_REACHED", reset);
+      const aiLimitReached = unrestricted ? null : aiRefusal(entitlement.settings, args.capability, aiUsage?.count ?? 0);
+      if (aiLimitReached) throw accessError(aiLimitReached, reset);
       if (aiUsage) {
         await ctx.db.patch(aiUsage._id, { count: aiUsage.count + 1, updatedAt: now });
       } else {

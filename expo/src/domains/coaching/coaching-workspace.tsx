@@ -151,6 +151,8 @@ function ProfileWorkspace({ profile, name }: { profile: Profile; name?: string }
   }, [focused, localSession, requestedSessionId, router]);
   const { session, messages, pending, busy, turns } = conversation;
   const availability = useQuery(api.domains.coach_access.availability_interface.getStatus, { learningProfileId });
+  const generalTurn = useQuery(api.domains.coach_access.availability_interface.getGeneralTurn,
+    coachSessionId && !setupMode && !activityId ? { learningProfileId, coachSessionId } : 'skip');
   const speakingAvailability = useQuery(api.domains.speaking.interface.availability,
     structuredEnabled('speaking', profile) ? { learningProfileId } : 'skip');
   const article = useQuery(api.domains.reading.lab_interface.getForConversation,
@@ -182,7 +184,7 @@ function ProfileWorkspace({ profile, name }: { profile: Profile; name?: string }
   const openingPending = activeFocus?.openingStatus === 'pending';
   const blocked = !isReadingLab && (activeFocus?.available
     ? availability?.capabilities.conversation_focus.allowed === false
-    : availability?.capabilities.general_conversation.allowed === false);
+    : (coachSessionId ? generalTurn : availability?.capabilities.general_conversation)?.allowed === false);
   const canSend = !busy && !pending && !blocked && !openingPending && !readingSetup && !(activeFocus && !activeFocus.available) && (!coachSessionId || Boolean(isSupported && turns !== undefined));
   const loadedArticle = article?.status === 'ready' ? article : null;
   const readingFocused = Boolean(loadedArticle && params.readingFocus === '1');
@@ -627,7 +629,7 @@ function ProfileWorkspace({ profile, name }: { profile: Profile; name?: string }
             </ScrollView>
           )}
           {blocked && <Label variant="muted">{activeFocus?.available ? 'This Conversation Focus isn’t available right now.'
-            : 'Your time with L2 is used up for today.'}</Label>}
+            : generalTurn?.code === 'COACH_SESSION_BUDGET_EXHAUSTED' ? SEND_ERRORS.session_allowance : SEND_ERRORS.allowance}</Label>}
         </>}
         <Animated.View layout={dockLayout} accessibilityRole={productionEnabled ? "group" : undefined}
           accessibilityLabel={productionEnabled ? "Production help" : undefined}
