@@ -420,7 +420,7 @@ These rules came out of the November 2026 UI audit and apply across domains.
 
 **Layers.** Dock 40; dialogs, sheets and full-screen surfaces 50; the companion and the onboarding footer 60; companion flight 70. The companion yields to modal dialogs: when a Radix modal hides the rest of the page, the companion layer becomes invisible and non-interactive instead of floating above the dialog.
 
-**Sheets.** Phone overlays use `DialogContent sheet`: bottom-anchored, rising with `--ease-drawer` over 280ms, a grab handle, rounded top corners and safe-area padding; larger screens keep the centered dialog. Feature code does not hand-roll sheet positioning.
+**Sheets.** Phone overlays are bottom-anchored with a grab handle, rounded top corners and safe-area padding. Adaptive sheets on wider web layouts become centered dialogs. Actions that open another surface or navigate wait for the Sheet’s dismissal to finish.
 
 **Nested controls.** A card that navigates exposes one title link or button with a stretched hit area; actions inside the card are siblings above it and never trigger card navigation.
 

@@ -20,15 +20,31 @@ export function Sheet(props: SheetProps) {
   const { bottom } = useSafeAreaInsets();
   const play = useInteractionSound();
   const [mounted, setMounted] = useState(open);
-  const openRef = useRef(open);
-  openRef.current = open;
+  const sheet = useRef<BottomSheet>(null);
+  const closing = useRef(false);
+  const wasMounted = useRef(false);
+  const notifyClosed = useEffectEvent(() => onClosed?.());
   const playCue = useEffectEvent((opening: boolean) => { if (sound && !anchor) play(opening ? 'overlay.open' : 'overlay.close', soundVolume); });
   const wasOpen = useRef(open);
   useEffect(() => {
-    if (open) setMounted(true);
     if (open !== wasOpen.current) playCue(open);
     wasOpen.current = open;
   }, [open]);
+  useEffect(() => {
+    if (anchor) return;
+    if (mounted) {
+      wasMounted.current = true;
+      if (!open && !closing.current && sheet.current) {
+        closing.current = true;
+        sheet.current.close();
+      }
+    } else if (open) {
+      setMounted(true);
+    } else if (wasMounted.current) {
+      wasMounted.current = false;
+      notifyClosed();
+    }
+  }, [anchor, mounted, open]);
 
   if (anchor) return <Popover {...props} anchor={anchor} />;
   if (!mounted) return null;
@@ -36,12 +52,13 @@ export function Sheet(props: SheetProps) {
   const workspace = variant === 'workspace';
   const requestClose = () => { if (dismissible) onClose(); };
   return (
-    <BottomSheet index={open ? 0 : -1} snapPoints={workspace ? FULL : undefined} enablePanDownToClose={dismissible}
+    <BottomSheet ref={sheet} snapPoints={workspace ? FULL : undefined} enablePanDownToClose={dismissible}
       backgroundStyle={{ backgroundColor: p.background }}
-      onClose={() => {
-        if (openRef.current) onClose();
+      onDismiss={() => {
+        const requestedClose = closing.current;
+        closing.current = false;
         setMounted(false);
-        onClosed?.();
+        if (open && !requestedClose) onClose();
       }}>
       <View style={workspace ? { flex: 1 } : undefined} accessibilityViewIsModal accessibilityLabel={title}>
         <SheetHeader title={title} heading={heading} dismissible={dismissible} closeLabel={closeLabel} onClose={requestClose} style={headerStyle} />
