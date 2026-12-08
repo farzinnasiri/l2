@@ -23,6 +23,14 @@ export default defineConfig([
       }],
     },
   },
+  {
+    files: ["expo/api/index.js"],
+    rules: {
+      "@typescript-eslint/no-require-imports": ["error", {
+        allow: ["^node:path$", "^expo-server/adapter/vercel$"],
+      }],
+    },
+  },
   globalIgnores([
     "expo/.expo/**",
     "expo/dist/**",

@@ -1,5 +1,5 @@
 import { useIsFocused } from "expo-router";
-import { useEffect, useRef, useState, type ComponentRef, type ReactNode, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ComponentRef, type ReactNode, type RefObject } from "react";
 import { Platform, Pressable, StyleSheet, View, useWindowDimensions } from "react-native";
 import { hideCoachDock, newCoachDockId, showCoachDock } from "@/shell/coach-dock";
 import { GestureDetector } from "react-native-gesture-handler";
@@ -30,7 +30,9 @@ export function ContextualCompanionFace({ label, expression, open, onPress, onCl
   const visible = focused && !suspended && (!compact || !open) && !dockable;
   const [dockId] = useState(newCoachDockId);
   const press = useRef(() => {});
-  press.current = () => { if (open) onClose(); else onPress(); };
+  useLayoutEffect(() => {
+    press.current = open ? onClose : onPress;
+  }, [onClose, onPress, open]);
   useEffect(() => {
     if (!dockable || !focused || suspended) return;
     showCoachDock({ id: dockId, label, expression, open, disabled, press: () => press.current() });

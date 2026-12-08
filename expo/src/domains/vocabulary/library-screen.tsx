@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ComponentRef } from "react";
+import { useCallback, useEffect, useRef, useState, type ComponentRef } from "react";
 import { ActivityIndicator, FlatList, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import Animated, { LinearTransition } from "react-native-reanimated";
 import { BookOpen, ChevronLeft, ChevronRight, Languages, List, Plus, Search, SlidersHorizontal, Sparkle, Star, X } from "lucide-react-native";
@@ -176,9 +176,9 @@ function TermLibrary({ learningProfileId }: { learningProfileId: Id<"learningPro
   const [notice, setNotice] = useState<{ message: string; error: boolean } | null>(null);
   const list = useRef<FlatList<Doc<"terms">>>(null);
   const viewable = useRef<Id<"terms">[]>([]);
-  const trackViewable = useRef(({ viewableItems }: { viewableItems: { item: unknown }[] }) => {
+  const trackViewable = useCallback(({ viewableItems }: { viewableItems: { item: unknown }[] }) => {
     viewable.current = viewableItems.map(item => (item.item as Doc<"terms">)._id);
-  }).current;
+  }, []);
   const searchField = useRef<ComponentRef<typeof TextInput>>(null);
   const inFlight = useRef(new Set<Id<"terms">>());
   const journey = useQuery(api.domains.vocabulary.everyday_journey.get,
