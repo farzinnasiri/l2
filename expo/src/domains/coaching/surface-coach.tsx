@@ -20,6 +20,7 @@ import { useContentInset } from '@/shell/sidebar-state';
 import { desktopCompanionAnchor } from './companion-anchor';
 import { dismissCoachSurface, useCoachSurface, type SurfaceRequest } from './surface-handoff';
 import { useCoachConversation, type TurnInput } from './use-coach-conversation';
+import { rememberSurfaceSession, resumableSurfaceSession, surfaceSessionResumeKey } from './surface-session-resume';
 
 const surfaceLabels = {
   home: 'Today’s learning', reading_list: 'Readings', reading: 'This Reading',
@@ -75,7 +76,12 @@ export function ContextualCoachPanel({ learningProfileId, open, onClose, request
   const compact = width < 640;
   const reduced = useReducedMotion();
   const [expanded, setExpanded] = useState(false);
-  const [sessionId, setSessionId] = useState<Id<'coachSessions'> | null>(null);
+  const resumeKey = surfaceSessionResumeKey(learningProfileId, request.surface);
+  const [sessionId, setSessionId] = useState(() => resumableSurfaceSession(resumeKey));
+  const selectSession = (id: Id<'coachSessions'>) => {
+    rememberSurfaceSession(resumeKey, id);
+    setSessionId(id);
+  };
   const [draft, setDraft] = useState('');
   const [quickAction, setQuickAction] = useState<TurnInput['quickAction']>();
   const [dictating, setDictating] = useState(false);
@@ -87,7 +93,7 @@ export function ContextualCoachPanel({ learningProfileId, open, onClose, request
   const panel = useRef<ComponentRef<typeof View>>(null);
   const composer = useRef<ComposerHandle>(null);
   const continueGeneral = useMutation(api.domains.coaching.interface.continueSurfaceGeneral);
-  const conversation = useCoachConversation({ learningProfileId, coachSessionId: sessionId, selectSession: setSessionId, surface: request.surface });
+  const conversation = useCoachConversation({ learningProfileId, coachSessionId: sessionId, selectSession, surface: request.surface });
   const { pending, busy, messages, session } = conversation;
   const scroller = useRef<ComponentRef<typeof ScrollView>>(null);
   const { follow, away, unread, scrollProps } = useCoachTranscript(scroller, messages, open, sessionId);
@@ -96,6 +102,9 @@ export function ContextualCoachPanel({ learningProfileId, open, onClose, request
   const canPromote = messages.some(message => message.role === 'assistant') && !!sessionId;
 
   useEffect(() => { onBusyChange?.(busy); }, [busy, onBusyChange]);
+  useEffect(() => {
+    if (sessionId && session === null) setSessionId(null);
+  }, [session, sessionId]);
 
   useEffect(() => {
     if (!open || seenRequest.current === entryKey) return;
