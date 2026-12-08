@@ -11,6 +11,7 @@ import { useColors } from "@/components/ui";
 import { useSettledWebSelection } from "@/platform/browser/text-selection";
 import { useL2 } from "@/shell/l2-provider";
 import { motionTiming } from "@/theme/motion";
+import { breakpoints } from "@/theme/tokens";
 import { readingWords } from "./reader-model";
 import { paragraphSentences } from "./reading-position";
 import { ReadingGloss, type ReadingWord } from "./reading-gloss";
@@ -24,6 +25,7 @@ function wordAnchor({ x, y, width, height }: DOMRect): SheetAnchor {
 const timing = motionTiming("fast");
 const fadeIn = FadeIn.duration(timing.duration).easing(timing.easing);
 const fadeOut = FadeOut.duration(timing.duration).easing(timing.easing);
+const followUpPressMs = 650;
 
 export function ReadingText({ paragraphs, sentence, learningProfileId, readingLabSessionId,
   startIndex, activeIndex, translated, variant, onDiscuss, onPlay, onFollow, onSelect, onGlossChange }: {
@@ -49,6 +51,7 @@ export function ReadingText({ paragraphs, sentence, learningProfileId, readingLa
   const [glossKey, setGlossKey] = useState(0);
   const [gutterIndex, setGutterIndex] = useState<number>();
   const firstTap = useRef<{ index: number; time: number } | null>(null);
+  const pendingMousePlay = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const lastFocused = useRef<HTMLElement | null>(null);
   const afterGloss = useRef<(() => void) | null>(null);
   const blockRefs = useRef(new Map<number, ComponentRef<typeof View>>());
@@ -56,6 +59,7 @@ export function ReadingText({ paragraphs, sentence, learningProfileId, readingLa
   const [layoutVersion, setLayoutVersion] = useState(0);
   const [gutterPosition, setGutterPosition] = useState<{ index: number; top: number }>();
   const { width } = useWindowDimensions();
+  const compactReaderWeb = Platform.OS === "web" && width < breakpoints.wide && !readingLabSessionId;
   const article = variant === "article";
   const labArticle = article && !!readingLabSessionId;
   const compactLabArticle = width < 640 && labArticle;
@@ -97,6 +101,7 @@ export function ReadingText({ paragraphs, sentence, learningProfileId, readingLa
     else setGutterPosition({ index, top });
   });
   const gutterTarget = gutterIndex ?? activeIndex;
+  useEffect(() => () => clearTimeout(pendingMousePlay.current), []);
   useEffect(() => {
     const frame = requestAnimationFrame(() => {
       if (activeIndex !== undefined) locateSentence(activeIndex, "follow");
@@ -126,6 +131,7 @@ export function ReadingText({ paragraphs, sentence, learningProfileId, readingLa
   }
 
   function select(word: SelectedWord) {
+    clearTimeout(pendingMousePlay.current);
     onSelect();
     if (Platform.OS === "web") {
       lastFocused.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -188,12 +194,25 @@ export function ReadingText({ paragraphs, sentence, learningProfileId, readingLa
   function sentencePress(event: GestureResponderEvent, text: string, index: number, wordIndex: number) {
     if (Platform.OS === "web" && !window.getSelection()?.isCollapsed) return;
     const now = event.timeStamp;
-    const tappedAgain = firstTap.current?.index === index && now - firstTap.current.time <= 650;
+    const tappedAgain = firstTap.current?.index === index && now - firstTap.current.time <= followUpPressMs;
     setGutterIndex(index);
     firstTap.current = { index, time: now };
     const pointer = event.nativeEvent as typeof event.nativeEvent & { pointerType?: string };
     const mouse = Platform.OS === "web" && (pointer.pointerType === "mouse"
       || (!pointer.pointerType && window.matchMedia("(pointer: fine)").matches));
+    if (compactReaderWeb && mouse && onPlay && event.nativeEvent.touches?.length !== 1) {
+      clearTimeout(pendingMousePlay.current);
+      if (tappedAgain) {
+        firstTap.current = null;
+        return;
+      }
+      if (activeIndex !== undefined) onSelect();
+      pendingMousePlay.current = setTimeout(() => {
+        firstTap.current = null;
+        if (window.getSelection()?.isCollapsed) onPlay(index);
+      }, followUpPressMs);
+      return;
+    }
     if (onPlay && (tappedAgain || (mouse && event.nativeEvent.touches?.length !== 1))) {
       firstTap.current = null;
       onPlay(index);
@@ -235,7 +254,8 @@ export function ReadingText({ paragraphs, sentence, learningProfileId, readingLa
                 }}
                 onFocus={() => setGutterIndex(gutter.index)}
                 onBlur={() => setGutterIndex(undefined)}
-                style={[styles.gutter, { backgroundColor: colors.card, opacity: gutterVisible ? 1 : 0,
+                style={[styles.gutter, compactReaderWeb && !article && styles.cardGutter,
+                  { backgroundColor: colors.card, opacity: gutterVisible ? 1 : 0,
                   top: (gutterPosition?.index === gutter.index ? gutterPosition.top : 0) - 10 }]}>
                 <Play size={14} color={colors.accent} fill={colors.accent} />
               </Pressable>
@@ -309,6 +329,7 @@ const styles = StyleSheet.create({
   source: { fontFamily: "Inter-Regular", fontSize: 18, lineHeight: 29 },
   sentence: { fontFamily: "Inter-SemiBold", fontSize: 24, lineHeight: 36, textAlign: "center" },
   gutter: { position: "absolute", top: -12, left: -24, zIndex: 2, width: 40, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center" },
+  cardGutter: { left: -40 },
   articleTranslation: { marginTop: 24, paddingLeft: 14, borderLeftWidth: 2 },
   cardTranslation: { marginTop: 24, paddingTop: 20, borderTopWidth: 1, borderStyle: "dashed" },
   translation: { fontFamily: "Inter-Regular", fontSize: 15, lineHeight: 24 },

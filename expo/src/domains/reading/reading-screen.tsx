@@ -20,6 +20,7 @@ import { ReadingLabArticle } from "@/domains/coaching/reading-lab";
 import { useInteractionSound } from "@/platform/audio/interaction-sound";
 import { uiLayout } from "@/theme/layout";
 import { motionTiming } from "@/theme/motion";
+import { breakpoints } from "@/theme/tokens";
 import { ReadingIcon, ReadingProgress } from "./reading-tile";
 import { ReadingText } from "./reading-text";
 import { goBack, readingsHref } from '@/shell/navigation';
@@ -104,7 +105,8 @@ function ReadingReader({ reading, id, learningProfileId, activityId }: {
   const router = useRouter();
   const { profile } = useL2();
   const { width, height } = useWindowDimensions();
-  const wide = width >= 640;
+  const wide = width >= breakpoints.wide;
+  const compactWeb = Platform.OS === "web" && !wide;
   const sideArrows = width >= 768;
   const reduced = useReducedMotion();
   const updateProgress = useMutation(api.domains.reading.interface.updateProgress);
@@ -253,10 +255,12 @@ function ReadingReader({ reading, id, learningProfileId, activityId }: {
     followSentence(scroll.current, element, sentenceTop, scrollOffset.current, scrollHeight.current, stickyHeight.current + 12, !reduced);
   }
 
-  const modeActions = (
-    <View style={[readerStyles.controls, { backgroundColor: colors.card, borderColor: colors.border }]} pointerEvents="auto">
+  const toolbar = (
+    <View style={[readerStyles.controls, compactWeb && readerStyles.unwrappedControls,
+      { backgroundColor: colors.card, borderColor: colors.border }]} pointerEvents="auto">
       <>
-        <ReadingNarrationControls narration={narration} sentences={sentences} position={position} label={mode} disabled={busy} />
+        <ReadingNarrationControls narration={narration} sentences={sentences} position={position} label={mode} disabled={busy}
+          stableLayout={compactWeb} />
         <ReadingIcon label="Listen without text" Icon={Headphones} size={20} disabled={busy} onPress={listenFirst} />
       </>
       <ReadingIcon label="Show translation" Icon={Languages} size={20} selected={translated}
@@ -264,6 +268,8 @@ function ReadingReader({ reading, id, learningProfileId, activityId }: {
       {sideArrows && mode !== "article" && <Label variant="caption" style={readerStyles.wideCount}>{count}</Label>}
     </View>
   );
+  const modeActions = compactWeb ? <ScrollView horizontal showsHorizontalScrollIndicator={false}
+    style={readerStyles.toolbar} contentContainerStyle={readerStyles.toolbarContent}>{toolbar}</ScrollView> : toolbar;
 
   const arrows = (side: "previous" | "next") => (
     <View style={[readerStyles.arrow, { borderColor: colors.border, backgroundColor: colors.card }]}>
@@ -388,11 +394,11 @@ function ReadingReader({ reading, id, learningProfileId, activityId }: {
                 </Animated.View>
               ) : <View style={[readerStyles.centerStage, { minHeight: height * 0.5 }]}>
                 {modeActions}
-                {narration.playback?.phase === "failed" && <Label color={colors.danger}>Could not play the audio. Tap Retry audio to try again.</Label>}
+                {!compactWeb && narration.playback?.phase === "failed" && <Label color={colors.danger}>Could not play the audio. Tap Retry audio to try again.</Label>}
                 <View style={readerStyles.passageRow}>
                   {sideArrows && arrows("previous")}
                   <Animated.View key={`${mode}:${mode === "sentence" ? position : paragraphIndex}`}
-                    entering={reduced || narration.playback ? readerFade : direction < 0 ? readerFromLeft : readerFromRight}
+                    entering={compactWeb || reduced || narration.playback ? readerFade : direction < 0 ? readerFromLeft : readerFromRight}
                     style={readerStyles.passageCard}>
                     <Card variant="raised" style={readerStyles.passage}>{readingText}</Card>
                   </Animated.View>
@@ -404,6 +410,8 @@ function ReadingReader({ reading, id, learningProfileId, activityId }: {
                   {arrows("next")}
                 </View>}
               </View>)}
+              {compactWeb && phase === "reading" && mode !== "article" && narration.playback?.phase === "failed" &&
+                <Label color={colors.danger}>Could not play the audio. Tap Retry audio to try again.</Label>}
               {phase === "end" && <Animated.View key="end" entering={reduced ? readerFade : readerEnter}
                 style={[readerStyles.centerStage, { minHeight: height * 0.5 }]}>
                 <Card variant="raised" style={readerStyles.centerCard}>
@@ -450,12 +458,14 @@ const readerModes = [
 const timing = motionTiming("ui");
 const readerFade = FadeIn.duration(timing.duration).easing(timing.easing);
 const readerExit = FadeOut.duration(motionTiming("press").duration);
-const readerEnter = FadeInDown.withInitialValues({ transform: [{ translateY: 20 }] })
-  .duration(timing.duration).easing(timing.easing).reduceMotion(ReduceMotion.System);
-const readerFromLeft = FadeInLeft.withInitialValues({ transform: [{ translateX: -20 }] })
-  .duration(timing.duration).easing(timing.easing).reduceMotion(ReduceMotion.System);
-const readerFromRight = FadeInRight.withInitialValues({ transform: [{ translateX: 20 }] })
-  .duration(timing.duration).easing(timing.easing).reduceMotion(ReduceMotion.System);
+const readerEnter = FadeInDown.duration(timing.duration).easing(timing.easing).reduceMotion(ReduceMotion.System);
+const readerFromLeft = FadeInLeft.duration(timing.duration).easing(timing.easing).reduceMotion(ReduceMotion.System);
+const readerFromRight = FadeInRight.duration(timing.duration).easing(timing.easing).reduceMotion(ReduceMotion.System);
+if (Platform.OS !== "web") {
+  readerEnter.withInitialValues({ transform: [{ translateY: 20 }] });
+  readerFromLeft.withInitialValues({ transform: [{ translateX: -20 }] });
+  readerFromRight.withInitialValues({ transform: [{ translateX: 20 }] });
+}
 
 const readerStyles = StyleSheet.create({
   fill: { flex: 1 },
@@ -472,6 +482,9 @@ const readerStyles = StyleSheet.create({
   orientation: { padding: 32, gap: 0 },
   controls: { alignSelf: "center", maxWidth: "100%", flexDirection: "row", alignItems: "center", flexWrap: "wrap", justifyContent: "center",
     borderWidth: 1, borderRadius: 26, padding: 3 },
+  unwrappedControls: { flexWrap: "nowrap", maxWidth: undefined, flexShrink: 0 },
+  toolbar: { width: "100%", flexGrow: 0 },
+  toolbarContent: { flexGrow: 1, justifyContent: "center" },
   modes: { gap: 4, marginTop: 24, padding: 4, boxShadow: "0 1px 2px #0000001a" },
   mode: { minHeight: 32, borderRadius: 18, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, paddingHorizontal: 12 },
   modeText: { fontFamily: "Inter-Medium", fontSize: 14, lineHeight: 20 },

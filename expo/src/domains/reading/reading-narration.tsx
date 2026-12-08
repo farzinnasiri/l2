@@ -172,8 +172,9 @@ const controlIn = FadeIn.duration(timing.duration).easing(timing.easing);
 const controlOut = FadeOut.duration(motionTiming("press").duration);
 const controlLayout = LinearTransition.duration(timing.duration).easing(timing.easing);
 
-export function ReadingNarrationControls({ narration, position, sentences, label = "reading", preview = false, disabled = false }: {
+export function ReadingNarrationControls({ narration, position, sentences, label = "reading", preview = false, disabled = false, stableLayout = false }: {
   narration: Narration; position: number; sentences: ReadingSentence[]; label?: string; preview?: boolean; disabled?: boolean;
+  stableLayout?: boolean;
 }) {
   const colors = useColors();
   const compact = useWindowDimensions().width < 640;
@@ -189,10 +190,12 @@ export function ReadingNarrationControls({ narration, position, sentences, label
   if (!playable.length) return null;
 
   return (
-    <Animated.View layout={controlLayout} style={[styles.player, playback && { backgroundColor: colors.accentSoft }]}>
+    <Animated.View layout={stableLayout ? undefined : controlLayout}
+      style={[styles.player, stableLayout && styles.stablePlayer, playback && { backgroundColor: colors.accentSoft }]}>
       <ReadingIcon label={playback ? `Stop and collapse ${label} audio` : `Play ${label} audio`} Icon={Volume2}
         selected={!!playback} disabled={disabled} onPress={() => playback ? stop() : toggle(index)} />
-      {playback && <Animated.View entering={controlIn} exiting={controlOut} style={styles.player}>
+      {playback && <Animated.View entering={stableLayout ? undefined : controlIn} exiting={stableLayout ? undefined : controlOut}
+        style={[styles.player, stableLayout && styles.stablePlayer]}>
         <ReadingIcon label="Previous audio sentence" Icon={ChevronLeft} disabled={disabled || previous === undefined} onPress={() => playFrom(previous)} />
         <Pressable accessibilityRole="button"
           accessibilityLabel={failed ? "Retry audio" : loading ? "Preparing audio…" : playing ? `Pause ${label} audio` : `Resume ${label} audio`}
@@ -217,6 +220,7 @@ export function ReadingNarrationControls({ narration, position, sentences, label
 
 const styles = StyleSheet.create({
   player: { flexDirection: "row", alignItems: "center", flexShrink: 1, borderRadius: 24 },
+  stablePlayer: { flexShrink: 0 },
   play: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 5, minHeight: 44, minWidth: 44, paddingHorizontal: 8, borderRadius: 22 },
   small: { fontFamily: "Inter-SemiBold", fontSize: 11, lineHeight: 15, fontVariant: ["tabular-nums"] },
 });
