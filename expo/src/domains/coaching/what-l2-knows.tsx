@@ -80,6 +80,7 @@ export function WhatL2Knows({ learningProfileId }: { learningProfileId: Id<'lear
   }
 
   function chooseImport() {
+    setPendingImport(null);
     void run('transfer', async () => {
       const result = await getDocumentAsync({ type: 'application/json', copyToCacheDirectory: true, base64: false });
       if (result.canceled || !result.assets[0]) return;
@@ -164,9 +165,9 @@ export function WhatL2Knows({ learningProfileId }: { learningProfileId: Id<'lear
         <Button label="Export as text" icon={Download} variant="ghost" disabled={busy} onPress={() => exportAs('markdown')} />
         <Button label="Import" icon={Upload} variant="ghost" disabled={busy} onPress={chooseImport} />
       </View>
+      <StatusLine status={status} at="transfer" />
       {pendingImport && <ImportPreviewCard preview={pendingImport.preview} busy={busy}
         onImport={confirmImport} onCancel={() => setPendingImport(null)} />}
-      <StatusLine status={status} at="transfer" />
     </View>
 
     <View style={styles.section}>

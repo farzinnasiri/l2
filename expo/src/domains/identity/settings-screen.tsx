@@ -267,7 +267,10 @@ function SettingsContent({ requestedEdit, overlay }: {
         {error ? <Label color={activePalette.danger} accessibilityLiveRegion="assertive" style={styles.error}>{error}</Label> : null}
         {notice ? <Label color={activePalette.success} accessibilityLiveRegion="polite" style={styles.error}>{notice}</Label> : null}
         {knowledge && <View style={[styles.footer, { borderColor: colors.border }]}>
-          <Button label="Back" variant="ghost" onPress={() => { setError(''); setNotice(''); setViewingKnowledge(false); }} />
+          <Button label="Back" variant="ghost" onPress={() => {
+            setError(''); setNotice(''); setViewingKnowledge(false);
+            if (edit === 'what-l2-knows') cancelEdit();
+          }} />
         </View>}
         {editingInterests && <View style={[styles.footer, { borderColor: colors.border }]}>
           <Button label="Back" variant="ghost" disabled={busy} onPress={() => { setError(''); setInterestDraft(null); }} />
