@@ -1,3 +1,4 @@
+import { L2_REACTIONS } from "../shared/coaching/reactions";
 import { v } from "convex/values";
 
 export const languageValidator = v.union(
@@ -1648,3 +1649,5 @@ export const l2RunDecisionValidator = v.object({
   reaction: v.optional(v.string()),
   bubbles: v.number(),
 });
+
+export const l2ReactionValidator = v.union(...L2_REACTIONS.map((reaction) => v.literal(reaction)));

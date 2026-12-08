@@ -70,7 +70,7 @@ it("runs the learner's core path with no UI", async () => {
     if (!offer) throw new Error("L2 has no offer tool in this turn");
     expect(await offer.execute({ request: { kind: "roleplay", channel: "in_person", situation: "Order a coffee at a busy bar" } }))
       .toMatchObject({ offered: "session_launch" });
-    return { move: { kind: "react", note: "Offer the bar roleplay" }, bubbles: ["Let's try it at the bar."], expression: null, suggestions: null };
+    return { move: { kind: "react", note: "Offer the bar roleplay" }, bubbles: ["Let's try it at the bar."], expression: null, reaction: "🔥", suggestions: null };
   });
   await learner.action(api.domains.coaching.actions_interface.sendTurn, {
     coachSessionId, clientTurnId: "headless-turn", expectedTurnCount: 0, content: "Can I practise ordering a coffee?",
@@ -78,8 +78,10 @@ it("runs the learner's core path with no UI", async () => {
 
   expect(await learner.query(api.domains.coaching.runs_interface.getCurrentWork, { learningProfileId })).toBeNull();
   expect(await t.run((ctx) => ctx.db.query("l2Runs").collect())).toMatchObject([{
-    status: "done", trigger: { kind: "learner_message", clientTurnId: "headless-turn" }, decision: { card: "session_launch" },
+    status: "done", trigger: { kind: "learner_message", clientTurnId: "headless-turn" }, decision: { card: "session_launch", reaction: "🔥" },
   }]);
+  expect(await t.run((ctx) => ctx.db.query("chatMessages").filter((q) => q.eq(q.field("role"), "user")).unique()))
+    .toMatchObject({ content: "Can I practise ordering a coffee?", reaction: "🔥" });
 
   const [card] = await learner.query(api.domains.coaching.interface.getConversationCards, { learningProfileId, generalConversationId });
   const accepted = await learner.mutation(api.domains.coaching.interface.applyCardAction, {

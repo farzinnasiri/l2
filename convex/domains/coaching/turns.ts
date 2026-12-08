@@ -46,6 +46,7 @@ export async function appendCoachTurn(
     imageIds?: Id<"conversationImages">[];
     coachContent: string;
     coachExpression?: Doc<"chatMessages">["expression"];
+    learnerReaction?: Doc<"chatMessages">["reaction"];
     coachUi?: ChatMessageUi;
     phrasePackOffer?: PhrasePackRequest;
     suggestions?: string[];
@@ -97,6 +98,7 @@ export async function appendCoachTurn(
     sequence,
     clientTurnId: input.clientTurnId,
     quickAction: input.quickAction,
+    reaction: input.learnerReaction,
     recallEligible: input.indexForRecall || undefined,
     createdAt: now,
   });

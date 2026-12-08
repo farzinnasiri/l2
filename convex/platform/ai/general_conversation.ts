@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { L2_EXPRESSIONS, type L2Expression } from "../../../shared/sensory/model";
+import { L2_REACTIONS, type L2Reaction } from "../../../shared/coaching/reactions";
 import { structuredOutput, conversationToolOutput, type ConversationTool } from "./service";
 import { coachPromptTelemetry, type CoachPromptMessage } from "../../domains/coaching/prompts/stack";
 import type { AiTextWorkload } from "../../domains/access/ai_model_policy";
@@ -34,6 +35,7 @@ const conversationReplySchema = z.object({
   }).describe("Choose the move first, then write the bubbles to perform it."),
   bubbles: z.array(z.string().trim().min(1)).min(1).max(4).describe("What L2 sends, as chat bubbles in order. One bubble is often right, and a bubble can be a single word or emoji; split into 2-4 short bubbles when that is how a person would text this. Reference material the learner asked for stays in one bubble. Never include JSON, phrase lists, or expression metadata."),
   expression: z.enum(L2_EXPRESSIONS).nullable().describe("A new visible L2 face expression, or null when the face should remain unchanged."),
+  reaction: z.enum(L2_REACTIONS).nullable().describe("An emoji reaction on the learner's latest message, the way a friend reacts in a messaging app. Use it when the message earns a feeling: something funny, a real effort, news, a surprise. Null on most turns, and always null on practice answers you are correcting."),
   suggestions: z.array(z.string().trim().min(1).max(100)).min(2).max(4).nullable().describe("Optional 2-4 distinct short replies the learner can tap to send verbatim when choosing or authorizing a next action. Include a defer or change-direction option. Null for ordinary conversation, practice answers, or while gathering. Never include tool instructions, hidden actions, or claims on the learner's behalf."),
 });
 
@@ -60,6 +62,7 @@ export type GeneralConversationReply = {
   bubbles?: string[];
   move?: { kind: ConversationMove; note: string };
   expression?: L2Expression;
+  reaction?: L2Reaction;
   phrasePack?: PhrasePackRequest;
   phrasePackOffer?: PhrasePackRequest;
   suggestions?: string[];
@@ -135,6 +138,7 @@ export async function runGeneralConversationTurn(
     suggestions: response.phrasePack || suggestions.length < 2 ? undefined : suggestions,
     phrasePackOffer: response.phrasePackOffer ?? undefined,
     expression: response.expression ?? undefined,
+    reaction: response.reaction ?? undefined,
     phrasePack: phrasePack?.place ? phrasePack : undefined,
   };
 }

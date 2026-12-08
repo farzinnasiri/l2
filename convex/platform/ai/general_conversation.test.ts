@@ -14,7 +14,7 @@ it("sends Gemini 4 Neon reasoning and structured output through OpenRouter", asy
     expression: null,
     phrasePack: null,
     phrasePackOffer: null,
-   
+    reaction: null,
     suggestions: ["Let's practice.", "Not now."],
   };
   vi.stubGlobal("fetch", vi.fn(async (_input: unknown, init?: RequestInit) => {

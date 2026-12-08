@@ -599,6 +599,7 @@ const sendTurn = action({
               coachContent: splitBubbles ? splitBubbles[0]! : aiResponse.content,
               coachExtraBubbles: splitBubbles ? splitBubbles.slice(1) : undefined,
               coachExpression: aiResponse.expression,
+              learnerReaction: aiResponse.reaction,
               phrasePackGeneration: phrasePackRequest ? {
                 request: phrasePackRequest,
                 excludeTerms: history.flatMap((message) => message.ui?.kind === "phrase_pack" ? message.ui.pack.phrases.map((item) => item.term) : []),
@@ -641,6 +642,7 @@ const sendTurn = action({
         decision: {
           move: aiResponse.move?.kind ?? "reply",
           card: stagedCard?.template,
+          reaction: aiResponse.reaction,
           bubbles: splitBubbles?.length ?? 1,
         },
       });

@@ -8,7 +8,7 @@ import { paginationOptsValidator } from "convex/server";
 import { internalMutation, internalQuery, mutation, query, type MutationCtx, type QueryCtx } from "../../_generated/server";
 import { api, internal } from "../../_generated/api";
 import { assignedAccessPlanKey } from "../access/plans";
-import { chatMessageCardV2Validator, chatMessageUiValidator, coachQuickActionValidator, conversationFocusRequestValidator, l2ExpressionValidator, phrasePackValidator, phrasePackRequestValidator } from "../../schemaValidators";
+import { chatMessageCardV2Validator, chatMessageUiValidator, coachQuickActionValidator, conversationFocusRequestValidator, l2ExpressionValidator, l2ReactionValidator, phrasePackValidator, phrasePackRequestValidator } from "../../schemaValidators";
 import { maybeUserId } from "../identity/interface";
 import { requireCompletedLearningProfile } from "../learning_profile/interface";
 import {
@@ -687,6 +687,7 @@ const appendTurn = internalMutation({
     imageIds: v.optional(v.array(v.id("conversationImages"))),
     coachContent: v.string(),
     coachExpression: v.optional(l2ExpressionValidator),
+    learnerReaction: v.optional(l2ReactionValidator),
     coachUi: v.optional(chatMessageUiValidator),
     phrasePackOffer: v.optional(phrasePackRequestValidator),
     suggestions: v.optional(v.array(v.string())),
