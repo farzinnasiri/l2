@@ -32,7 +32,7 @@ const preparedTermSchema = z.object({
   contextTranslation: z.string().describe("The English translation of contextPhrase."),
 });
 
-function buildPrompt(profile: TermPreparationProfile, count: number, excludedTerms: string[]) {
+function buildPrompt(profile: TermPreparationProfile, count: number, excludedTerms: string[], part?: StarterPart) {
   const language = LANGUAGES[profile.learningLanguage];
   const proficiency = PROFICIENCY_LEVELS.find((level) => level.id === profile.proficiencyLevel);
   const interests = profile.interests.flatMap((id) => {
@@ -73,21 +73,49 @@ For a beginner, build the essential core. For an experienced learner, apply the 
 
 For every Term, give one concise English meaning, a short grammatical or usage note, and one natural context phrase. A context phrase is a short sentence showing real use—for example, for English "have": "Do you have a minute?"
 
-Keep the set varied, immediately useful, natural, and free of duplicates.${excludedTerms.length
+Keep the set varied, immediately useful, natural, and free of duplicates.${part
+        ? ` This request is one part of a larger starter set built in parallel. Choose only Terms for this part's focus: ${part.focus}. Other parts cover: ${part.others.join("; ")}.`
+        : ""}${excludedTerms.length
         ? ` Do not return any of these existing Terms: ${excludedTerms.join(", ")}.`
         : ""}`,
     },
   ];
 }
 
-export async function generatePreparedTerms(
-  profile: TermPreparationProfile,
-  count: number,
-  excludedTerms: string[],
-): Promise<PreparedTerm[]> {
+const STARTER_FOCUSES = [
+  "social contact: greetings, thanks, apologies, agreeing and disagreeing, small talk",
+  "needs and requests: asking for things and for help, questions, saying you don't understand",
+  "everyday actions: the most useful verbs, places, time and quantities",
+  "connecting and expressing yourself: connectors, opinions, feelings, plans and hedges",
+];
+const TERMS_PER_PARALLEL_REQUEST = 20;
+
+type StarterPart = { focus: string; others: string[] };
+
+export function starterParts(count: number) {
+  const parts = Math.min(STARTER_FOCUSES.length, Math.ceil(count / TERMS_PER_PARALLEL_REQUEST));
+  if (parts <= 1) return [{ count, part: undefined }];
+  const focuses = STARTER_FOCUSES.slice(0, parts);
+  return focuses.map((focus, index) => ({
+    count: Math.floor(count / parts) + (index < count % parts ? 1 : 0),
+    part: { focus, others: focuses.filter((other) => other !== focus) },
+  }));
+}
+
+export function mergeStarterParts(parts: PreparedTerm[][], excludedTerms: string[]) {
+  const seen = new Set(excludedTerms.map((term) => term.trim().toLocaleLowerCase()));
+  return parts.flat().filter((item) => {
+    const key = item.term.trim().toLocaleLowerCase();
+    if (!key || seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
+async function requestPreparedTerms(profile: TermPreparationProfile, count: number, excludedTerms: string[], part?: StarterPart) {
   const result = await structuredOutput(
     z.object({ terms: z.array(preparedTermSchema).length(count) }),
-    buildPrompt(profile, count, excludedTerms),
+    buildPrompt(profile, count, excludedTerms, part),
     {
       model: "termPreparation",
       accessPlanKey: profile.accessPlanKey,
@@ -96,4 +124,17 @@ export async function generatePreparedTerms(
     },
   );
   return result.terms;
+}
+
+export async function generatePreparedTerms(
+  profile: TermPreparationProfile,
+  count: number,
+  excludedTerms: string[],
+): Promise<PreparedTerm[]> {
+  const parts = await Promise.all(starterParts(count).map((request) =>
+    requestPreparedTerms(profile, request.count, excludedTerms, request.part)));
+  const merged = mergeStarterParts(parts, excludedTerms);
+  if (merged.length >= count) return merged.slice(0, count);
+  const topUp = await requestPreparedTerms(profile, count - merged.length, [...excludedTerms, ...merged.map((item) => item.term)]);
+  return mergeStarterParts([merged, topUp], excludedTerms).slice(0, count);
 }

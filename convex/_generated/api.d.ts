@@ -24,6 +24,7 @@ import type * as domains_assessment_italian_c1_c2 from "../domains/assessment/it
 import type * as domains_assessment_objective_grading from "../domains/assessment/objective_grading.js";
 import type * as domains_assessment_policy from "../domains/assessment/policy.js";
 import type * as domains_assessment_validators from "../domains/assessment/validators.js";
+import type * as domains_coach_access_admission from "../domains/coach_access/admission.js";
 import type * as domains_coach_access_ai_usage_interface from "../domains/coach_access/ai_usage_interface.js";
 import type * as domains_coach_access_availability_interface from "../domains/coach_access/availability_interface.js";
 import type * as domains_coach_access_capabilities from "../domains/coach_access/capabilities.js";
@@ -256,6 +257,7 @@ declare const fullApi: ApiFromModules<{
   "domains/assessment/objective_grading": typeof domains_assessment_objective_grading;
   "domains/assessment/policy": typeof domains_assessment_policy;
   "domains/assessment/validators": typeof domains_assessment_validators;
+  "domains/coach_access/admission": typeof domains_coach_access_admission;
   "domains/coach_access/ai_usage_interface": typeof domains_coach_access_ai_usage_interface;
   "domains/coach_access/availability_interface": typeof domains_coach_access_availability_interface;
   "domains/coach_access/capabilities": typeof domains_coach_access_capabilities;
