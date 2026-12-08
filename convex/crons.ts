@@ -24,4 +24,11 @@ crons.interval(
   {},
 );
 
+crons.interval(
+  "let L2 check in on learners in a Challenge",
+  { minutes: 15 },
+  internal.domains.coaching.check_ins_interface.sweep,
+  {},
+);
+
 export default crons;

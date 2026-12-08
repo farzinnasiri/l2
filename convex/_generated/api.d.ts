@@ -41,6 +41,9 @@ import type * as domains_coaching_actions_interface from "../domains/coaching/ac
 import type * as domains_coaching_cards from "../domains/coaching/cards.js";
 import type * as domains_coaching_chat_home_interface from "../domains/coaching/chat_home_interface.js";
 import type * as domains_coaching_chat_suggestions from "../domains/coaching/chat_suggestions.js";
+import type * as domains_coaching_check_in_actions_interface from "../domains/coaching/check_in_actions_interface.js";
+import type * as domains_coaching_check_ins from "../domains/coaching/check_ins.js";
+import type * as domains_coaching_check_ins_interface from "../domains/coaching/check_ins_interface.js";
 import type * as domains_coaching_config from "../domains/coaching/config.js";
 import type * as domains_coaching_conversation_images_interface from "../domains/coaching/conversation_images_interface.js";
 import type * as domains_coaching_evals_naturalness from "../domains/coaching/evals/naturalness.js";
@@ -134,6 +137,7 @@ import type * as domains_learning_plan_policy from "../domains/learning_plan/pol
 import type * as domains_learning_plan_preferences from "../domains/learning_plan/preferences.js";
 import type * as domains_learning_plan_speaking_activity from "../domains/learning_plan/speaking_activity.js";
 import type * as domains_learning_plan_speaking_participation from "../domains/learning_plan/speaking_participation.js";
+import type * as domains_learning_plan_standing from "../domains/learning_plan/standing.js";
 import type * as domains_learning_plan_state from "../domains/learning_plan/state.js";
 import type * as domains_learning_plan_today from "../domains/learning_plan/today.js";
 import type * as domains_learning_plan_today_interface from "../domains/learning_plan/today_interface.js";
@@ -278,6 +282,9 @@ declare const fullApi: ApiFromModules<{
   "domains/coaching/cards": typeof domains_coaching_cards;
   "domains/coaching/chat_home_interface": typeof domains_coaching_chat_home_interface;
   "domains/coaching/chat_suggestions": typeof domains_coaching_chat_suggestions;
+  "domains/coaching/check_in_actions_interface": typeof domains_coaching_check_in_actions_interface;
+  "domains/coaching/check_ins": typeof domains_coaching_check_ins;
+  "domains/coaching/check_ins_interface": typeof domains_coaching_check_ins_interface;
   "domains/coaching/config": typeof domains_coaching_config;
   "domains/coaching/conversation_images_interface": typeof domains_coaching_conversation_images_interface;
   "domains/coaching/evals/naturalness": typeof domains_coaching_evals_naturalness;
@@ -371,6 +378,7 @@ declare const fullApi: ApiFromModules<{
   "domains/learning_plan/preferences": typeof domains_learning_plan_preferences;
   "domains/learning_plan/speaking_activity": typeof domains_learning_plan_speaking_activity;
   "domains/learning_plan/speaking_participation": typeof domains_learning_plan_speaking_participation;
+  "domains/learning_plan/standing": typeof domains_learning_plan_standing;
   "domains/learning_plan/state": typeof domains_learning_plan_state;
   "domains/learning_plan/today": typeof domains_learning_plan_today;
   "domains/learning_plan/today_interface": typeof domains_learning_plan_today_interface;

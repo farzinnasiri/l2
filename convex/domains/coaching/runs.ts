@@ -23,8 +23,8 @@ export function turnRunId(generalConversationId: Id<"chatSessions">, clientTurnI
   return `turn:${generalConversationId}:${clientTurnId}`;
 }
 
-export function backgroundRunId(generalConversationId: Id<"chatSessions">, job: string) {
-  return `job:${generalConversationId}:${job}`;
+export function checkInRunId(learningProfileId: Id<"learningProfiles">, localDate: string) {
+  return `check_in:${learningProfileId}:${localDate}`;
 }
 
 async function runByRunId(ctx: Pick<QueryCtx, "db">, runId: string) {

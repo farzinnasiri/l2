@@ -1622,9 +1622,24 @@ export const sceneDescriptionPlanValidator = v.object({
   openingQuestion: v.string(),
 });
 
+export const checkInReasonValidator = v.union(v.literal("deadline_near"), v.literal("missed_day"));
+
+export const checkInFactsValidator = v.object({
+  kind: v.literal("check_in"),
+  reason: checkInReasonValidator,
+  challengeTitle: v.string(),
+  day: v.number(),
+  days: v.number(),
+  daysLeft: v.number(),
+  dailyMinutes: v.number(),
+  finalTestMet: v.boolean(),
+  doneYesterday: v.boolean(),
+  ignoredInARow: v.number(),
+});
+
 export const l2RunTriggerValidator = v.union(
   v.object({ kind: v.literal("learner_message"), generalConversationId: v.id("chatSessions"), clientTurnId: v.string() }),
-  v.object({ kind: v.literal("background_job"), generalConversationId: v.id("chatSessions"), job: v.string() }),
+  v.object({ kind: v.literal("check_in"), localDate: v.string(), reason: checkInReasonValidator }),
 );
 
 export const l2RunActivityValidator = v.union(
@@ -1632,16 +1647,20 @@ export const l2RunActivityValidator = v.union(
   v.literal("preparing_phrases"),
   v.literal("drafting_challenge"),
   v.literal("changing_plan"),
+  v.literal("checking_in"),
 );
 
-export const l2RunFactsValidator = v.object({
-  capability: v.string(),
-  historyCount: v.number(),
-  recallExcerpts: v.number(),
-  focusKind: v.string(),
-  portrait: v.boolean(),
-  dailyMood: v.optional(v.string()),
-});
+export const l2RunFactsValidator = v.union(
+  v.object({
+    capability: v.string(),
+    historyCount: v.number(),
+    recallExcerpts: v.number(),
+    focusKind: v.string(),
+    portrait: v.boolean(),
+    dailyMood: v.optional(v.string()),
+  }),
+  checkInFactsValidator,
+);
 
 export const l2RunDecisionValidator = v.object({
   move: v.string(),
@@ -1649,6 +1668,8 @@ export const l2RunDecisionValidator = v.object({
   planChange: v.optional(v.boolean()),
   reaction: v.optional(v.string()),
   bubbles: v.number(),
+  coachSessionId: v.optional(v.id("coachSessions")),
+  text: v.optional(v.string()),
 });
 
 export const l2ReactionValidator = v.union(...L2_REACTIONS.map((reaction) => v.literal(reaction)));

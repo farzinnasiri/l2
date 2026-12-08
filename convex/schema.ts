@@ -163,6 +163,7 @@ export default defineSchema({
     voice: v.optional(v.string()),
     speed: v.optional(v.string()),
     budgetTimeZone: v.optional(v.string()),
+    l2CheckIns: v.optional(v.boolean()),
     learnerDay: v.optional(v.object({ localDate: v.string(), endsAt: v.number() })),
     readinessBasisVersion: v.optional(v.number()),
     createdAt: v.number(),
@@ -1543,6 +1544,7 @@ export default defineSchema({
     v.object({ ...planAgreementFields, status: v.literal("active") }),
     v.object({ ...planAgreementFields, status: planAgreementEndedStatusValidator, endedAt: v.number() }),
   ))
+    .index("by_status", ["status"])
     .index("by_learningProfileId_and_status", ["learningProfileId", "status"])
     .index("by_learningProfileId_and_challengeKey_and_startedAt", ["learningProfileId", "challengeKey", "startedAt"]),
 

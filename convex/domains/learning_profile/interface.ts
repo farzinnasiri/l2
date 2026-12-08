@@ -210,6 +210,7 @@ const update = mutation({
     exposureChannels: v.optional(v.array(exposureChannelValidator)),
     voice: v.optional(v.string()),
     speed: v.optional(v.string()),
+    l2CheckIns: v.optional(v.boolean()),
   },
   handler: async (ctx, args) => {
     const { userId, learningProfile } = await requireOwnedLearningProfile(
