@@ -65,7 +65,7 @@ export const sweep = internalMutation({
 
 export const getCurrentWork = query({
   args: { learningProfileId: v.id("learningProfiles") },
-  returns: v.union(v.null(), v.object({ activity: l2RunActivityValidator, line: v.string(), since: v.number() })),
+  returns: v.union(v.null(), v.object({ activity: l2RunActivityValidator, line: v.string(), since: v.number(), clientTurnId: v.union(v.string(), v.null()) })),
   handler: async (ctx, args) => {
     const { learningProfile } = await requireCompletedLearningProfile(ctx, args.learningProfileId);
     return await currentWork(ctx, learningProfile._id);

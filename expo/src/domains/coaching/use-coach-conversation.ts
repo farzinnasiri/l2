@@ -16,8 +16,9 @@ const sendTurn = api.domains.coaching.actions_interface.sendTurn;
 type SendArgs = FunctionArgs<typeof sendTurn>;
 type SentTurn = FunctionReturnType<typeof sendTurn>;
 type SavedCoachMessage = FunctionReturnType<typeof coach.listTurns>[number];
-export type CoachMessage = Omit<SavedCoachMessage, 'images'> & {
+export type CoachMessage = Omit<SavedCoachMessage, 'images' | 'planChange'> & {
   images?: { id: string; url: string; fileName: string; width: number; height: number }[];
+  planChange?: SavedCoachMessage['planChange'];
 };
 export type CoachSession = NonNullable<FunctionReturnType<typeof coach.get>>;
 

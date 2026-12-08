@@ -2,7 +2,10 @@ import { ArrowDown } from 'lucide-react-native';
 import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type ComponentRef, type ReactNode, type RefObject } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import Animated, { FadeIn, FadeInUp, LinearTransition, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
+import { useQuery } from 'convex/react';
+import { api } from '@backend/_generated/api';
 import { Label, useColors } from '@/components/ui';
+import { useL2 } from '@/shell/l2-provider';
 import { motionTiming } from '@/theme/motion';
 import { MessageBubble, TurnBubble, type CoachSelectionOptions } from './coach-message';
 import type { CoachMessage, PendingTurn } from './use-coach-conversation';
@@ -75,7 +78,7 @@ export function CoachTurns({ messages, pending, error, hideAvatar, waitingLabel,
   });
   if (pending && pendingReplyKey && !activeKeys.has(pendingReplyKey)) rows.push({
     key: pendingReplyKey,
-    bubble: <TurnBubble hideAvatar={hideAvatar} thinking={!pending.failure} failed={!!pending.failure} waitingLabel={waitingLabel}>{pending.failure ? error : null}</TurnBubble>,
+    bubble: <PendingReply pending={pending} hideAvatar={hideAvatar} waitingLabel={waitingLabel} error={error} />,
     entering: reduced ? appear : arrive,
   });
 
@@ -93,6 +96,19 @@ export function CoachTurns({ messages, pending, error, hideAvatar, waitingLabel,
       </Animated.View>;
     })}
   </View>;
+}
+
+function PendingReply({ pending, hideAvatar, waitingLabel, error }: {
+  pending: PendingTurn; hideAvatar?: boolean; waitingLabel?: string; error?: ReactNode;
+}) {
+  const { learningProfileId } = useL2();
+  const failed = !!pending.failure;
+  const work = useQuery(api.domains.coaching.runs_interface.getCurrentWork,
+    !failed && learningProfileId ? { learningProfileId } : 'skip');
+  const line = work && work.activity !== 'replying' && work.clientTurnId === pending.clientTurnId ? `${work.line}…` : undefined;
+  return <TurnBubble hideAvatar={hideAvatar} thinking={!failed} failed={failed} waitingLabel={line ?? waitingLabel}>
+    {failed ? error : line ? <Animated.View key={line} entering={appear}><Label variant="muted">{line}</Label></Animated.View> : null}
+  </TurnBubble>;
 }
 
 function CoachReplyEntrance({ enter, children }: { enter: boolean; children: ReactNode }) {

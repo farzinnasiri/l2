@@ -3,7 +3,7 @@ import { Image } from 'expo-image';
 import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { Bookmark, BookmarkCheck, Languages, ScanText, Sparkles } from 'lucide-react-native';
 import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View, type ViewStyle } from 'react-native';
-import Animated, { useReducedMotion } from 'react-native-reanimated';
+import Animated, { ZoomIn, useReducedMotion } from 'react-native-reanimated';
 import { api } from '@backend/_generated/api';
 import type { Id } from '@backend/_generated/dataModel';
 import { Button, IconButton, Label, useColors } from '@/components/ui';
@@ -23,6 +23,7 @@ import type { ReadingParagraph } from '@shared/reading/model';
 import { readingWords } from '@/domains/reading/reader-model';
 import { extractSelectionContext } from '@/domains/reading/selection';
 import { ChatCardRenderer, type CoachCardActions } from './chat-card-renderer';
+import { PlanChangeNote } from '@/domains/learning-plan/plan-change-note';
 
 export type CoachSelectionOptions = CoachCardActions & {
   language?: LanguageCode;
@@ -144,9 +145,20 @@ function CoachPhraseSelector({ text, open, onClose, onClosed, onSelect }: {
   </Sheet>;
 }
 
-export function TurnBubble({ mine, content, images, thinking, failed, hideAvatar, compact, waitingLabel = 'L2 is replying', trailing, children, ...selection }: {
+function ReactionBadge({ reaction, createdAt }: { reaction: string; createdAt: number }) {
+  const colors = useColors();
+  const reduced = useReducedMotion();
+  const [fresh] = useState(() => Date.now() - createdAt < 15_000);
+  return <Animated.View entering={fresh && !reduced ? ZoomIn.springify().damping(13).delay(120) : undefined}
+    accessible accessibilityLabel={`L2 reacted ${reaction}`}
+    style={[styles.reaction, { backgroundColor: colors.card, borderColor: colors.dark ? '#ffffff1a' : '#0000000d' }]}>
+    <Text style={styles.reactionGlyph}>{reaction}</Text>
+  </Animated.View>;
+}
+
+export function TurnBubble({ mine, content, images, thinking, failed, hideAvatar, compact, waitingLabel = 'L2 is replying', trailing, reaction, children, ...selection }: {
   mine?: boolean; content?: string; images?: PendingTurn['previews']; thinking?: boolean; failed?: boolean; hideAvatar?: boolean; compact?: boolean; waitingLabel?: string;
-  trailing?: ReactNode; children?: ReactNode;
+  trailing?: ReactNode; reaction?: ReactNode; children?: ReactNode;
 } & CoachSelectionOptions) {
   const colors = useColors();
   const reduced = useReducedMotion();
@@ -154,7 +166,7 @@ export function TurnBubble({ mine, content, images, thinking, failed, hideAvatar
   const text = content ? mine
     ? <Text selectable style={[styles.text, compact && styles.compactText, { color: compact ? colors.onAccent : colors.text }]}>{content}</Text>
     : <MessageMarkdown text={content} compact={compact} /> : null;
-  return <View style={[styles.row, mine ? styles.mineRow : styles.replyRow, compact && { maxWidth: mine ? '72%' : '78%' }]}>
+  return <View style={[styles.row, mine ? styles.mineRow : styles.replyRow, compact && { maxWidth: mine ? '72%' : '78%' }, !!reaction && styles.reactedRow]}>
     {!mine && !hideAvatar && !compact && <View style={styles.avatar}><CoachFace size={29} expression={thinking ? 'thinking' : 'neutral'} animated={false} /></View>}
     <View style={[styles.bubble, mine ? styles.mine : styles.reply, {
     backgroundColor: failed ? colors.danger + '14' : colors.dark
@@ -181,6 +193,7 @@ export function TurnBubble({ mine, content, images, thinking, failed, hideAvatar
         !reduced && { animationName: thinkingPulse, animationDuration: '880ms', animationDelay: `${index * 115}ms`, animationIterationCount: 'infinite' }]} />)}
     </View>}
     {children}
+    {reaction}
     </View>
   </View>;
 }
@@ -200,12 +213,19 @@ export function MessageBubble({ message, hideAvatar, onTranslate, onCardLaunch, 
         onCardLaunch={onCardLaunch} onCardPrompt={onCardPrompt} />
     </View>;
   }
+  if (message.planChange) {
+    return <View style={styles.cardReply}>
+      <TurnBubble content={message.content} hideAvatar={hideAvatar} images={images} {...selection} />
+      <View style={styles.partIndent}><PlanChangeNote change={message.planChange} /></View>
+    </View>;
+  }
   const replyText = !mine && !ui ? message.content.trim() : '';
   const singleParagraph = !!replyText && !replyText.includes('\n');
   const actions = !!replyText && <CoachReplyActions inline={singleParagraph} text={message.content}
     language={selection.language} allowTranslate onTranslate={onTranslate} />;
   return <TurnBubble mine={mine} content={message.content} hideAvatar={hideAvatar} {...selection}
-    images={images} trailing={singleParagraph ? actions : undefined}>
+    images={images} trailing={singleParagraph ? actions : undefined}
+    reaction={mine && message.reaction ? <ReactionBadge reaction={message.reaction} createdAt={message.createdAt} /> : undefined}>
     {ui?.kind === 'phrase_pack' && <PhrasePackCard messageId={message._id} pack={ui.pack} />}
     {ui?.kind === 'phrase_pack_gathering' && <View style={styles.loading} accessibilityLiveRegion="polite">
       <ActivityIndicator color={colors.accent} size="small" />
@@ -346,6 +366,11 @@ const replyActionsWebCss = `
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, maxWidth: '85%' },
   cardReply: { gap: 8, width: '100%' },
+  partIndent: { paddingLeft: 37 },
+  reactedRow: { marginBottom: 12 },
+  reaction: { position: 'absolute', left: -10, bottom: -14, minWidth: 28, height: 28, borderRadius: 14, borderWidth: 1,
+    alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4, boxShadow: '0 1px 3px #11182714' },
+  reactionGlyph: { fontSize: 15, lineHeight: 19 },
   mineRow: { alignSelf: 'flex-end' },
   replyRow: { alignSelf: 'flex-start' },
   avatar: { paddingTop: 3 },

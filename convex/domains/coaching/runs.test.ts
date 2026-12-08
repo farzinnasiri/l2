@@ -27,7 +27,7 @@ it("keeps one run per turn, shows what L2 is doing while it runs, and nothing on
     await startRun(ctx, { learningProfileId, runId, trigger, activity: "replying", now });
     await startRun(ctx, { learningProfileId, runId, trigger, activity: "replying", now: now + 5 });
     expect(await ctx.db.query("l2Runs").collect()).toHaveLength(1);
-    expect(await currentWork(ctx, learningProfileId)).toEqual({ activity: "replying", line: "L2 is thinking", since: now });
+    expect(await currentWork(ctx, learningProfileId)).toEqual({ activity: "replying", line: "L2 is thinking", since: now, clientTurnId: "turn-1" });
     await finishRun(ctx, { runId, status: "done", decision: { move: "reply", bubbles: 1 }, now: now + 900 });
     expect(await currentWork(ctx, learningProfileId)).toBeNull();
     expect(await ctx.db.query("l2Runs").unique()).toMatchObject({ status: "done", decision: { move: "reply" }, endedAt: now + 900 });

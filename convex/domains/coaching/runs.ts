@@ -95,7 +95,12 @@ export async function currentWork(ctx: Pick<QueryCtx, "db">, learningProfileId: 
       q.eq("learningProfileId", learningProfileId).eq("status", "running"))
     .order("desc")
     .first();
-  return running ? { activity: running.activity, line: runActivityLine(running.activity), since: running.startedAt } : null;
+  return running ? {
+    activity: running.activity,
+    line: runActivityLine(running.activity),
+    since: running.startedAt,
+    clientTurnId: running.trigger.kind === "learner_message" ? running.trigger.clientTurnId : null,
+  } : null;
 }
 
 export async function wipeExpiredRuns(ctx: MutationCtx, now: number, limit = 200) {
