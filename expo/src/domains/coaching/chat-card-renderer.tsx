@@ -13,7 +13,7 @@ import type { ChatMessageCardV2, PhrasePackItem } from '@shared/vocabulary/phras
 type ActivityLaunch = FunctionReturnType<typeof api.domains.learning_plan.interface.openActivity>;
 type ChallengeSnapshot = { challengeKey: string; edition: number; outcome?: string; summary: string; steps: { stepKey: string; title: string }[] };
 type PackItem = PhrasePackItem & { itemKey: string };
-type Action = { action: 'primary' } | { action: 'save_selection'; itemKeys: string[] };
+type Action = { action: 'primary' } | { action: 'dismiss' } | { action: 'save_selection'; itemKeys: string[] };
 
 export type CardLaunchReceipt = {
   route?: string;
@@ -74,12 +74,12 @@ export function ChatCardRenderer({ card, messageId, learningProfileId, onCardLau
   const inFlight = useRef(false);
   const [busy, setBusy] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
-  const [receipt, setReceipt] = useState<{ cardRevision: number; resultJson: string }>();
+  const [receipt, setReceipt] = useState<{ cardRevision: number; resultJson: string; dismissed: boolean }>();
   const [issue, setIssue] = useState<{ revision: number; message: string; retry?: Action }>();
   const receiptAhead = receipt && receipt.cardRevision > card.cardRevision;
   const revision = receiptAhead ? receipt.cardRevision : card.cardRevision;
   const resultJson = receiptAhead ? receipt.resultJson : card.lastResultJson;
-  const phase = receiptAhead ? (card.template === 'phrase_pack' ? 'ready' : 'applied') : card.phase;
+  const phase = receiptAhead ? receipt.dismissed ? 'withdrawn' : card.template === 'phrase_pack' ? 'ready' : 'applied' : card.phase;
   const active = phase === 'offered' || phase === 'ready';
   const notice = issue?.revision === revision ? issue : undefined;
   const canApply = active && !busy && (!notice || !!notice.retry);
@@ -126,9 +126,10 @@ export function ChatCardRenderer({ card, messageId, learningProfileId, onCardLau
       setIssue({ revision, message });
       return;
     }
-    setReceipt(result);
+    const dismissed = action.action === 'dismiss';
+    setReceipt({ ...result, dismissed });
     play('interaction.confirm');
-    if (card.template === 'session_launch' || card.template === 'challenge_card') {
+    if (!dismissed && (card.template === 'session_launch' || card.template === 'challenge_card')) {
       const destination = readCardJson<CardLaunchReceipt>(result.resultJson);
       if (destination) launch(destination);
     }
@@ -143,7 +144,7 @@ export function ChatCardRenderer({ card, messageId, learningProfileId, onCardLau
       <Label variant="muted">Preparing…</Label>
     </View>;
   } else if (phase === 'withdrawn') {
-    content = <Label variant="muted">Dismissed</Label>;
+    content = <Label variant="muted">{card.template === 'challenge_card' ? 'Not now' : 'Dismissed'}</Label>;
   } else if (phase === 'failed') {
     content = <>
       <Label variant="muted">L2 couldn’t prepare this card.</Label>
@@ -215,7 +216,10 @@ export function ChatCardRenderer({ card, messageId, learningProfileId, onCardLau
           : running ? <>
             <Confirmation>Locked in</Confirmation>
             {onCardLaunch && <Button label="Open today’s block" onPress={() => launch({})} />}
-          </> : active ? <Button label="Start challenge" disabled={!canApply || !catalog} onPress={primary} />
+          </> : active ? <View style={styles.actions}>
+            <Button label="Start challenge" disabled={!canApply || !catalog} onPress={primary} />
+            <Button label="Not now" variant="ghost" disabled={!canApply} onPress={() => void apply({ action: 'dismiss' })} />
+          </View>
             : ended ? <Label variant="caption">{progress?.status === 'expired' ? 'Time ran out' : 'Stopped'} · start it again from Practice</Label> : null}
       </>;
       break;

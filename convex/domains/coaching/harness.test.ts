@@ -397,3 +397,16 @@ test("L2 changes one unstarted activity in a turn and the turn shows the change 
     planChange: { note: "You're tired, so something lighter.", status: "applied", canUndo: true },
   });
 });
+
+test("Not now on a Challenge proposal declines it, and the card can no longer start it", async () => {
+  const { t, learner, learningProfileId, addCard } = await fixture();
+  const card = await addCard(buildChallengeCard(challenge));
+  expect(await learner.mutation(api.domains.coaching.interface.applyCardAction, {
+    learningProfileId, messageId: card._id, expectedCardRevision: 1, action: "dismiss", submissionId: "not-now",
+  })).toMatchObject({ status: "applied" });
+  expect(await t.run((ctx) => ctx.db.query("planAgreementRevisions").collect())).toMatchObject([{ status: "declined" }]);
+  expect(await learner.mutation(api.domains.coaching.interface.applyCardAction, {
+    learningProfileId, messageId: card._id, expectedCardRevision: 2, action: "primary", submissionId: "start-anyway",
+  })).toEqual({ status: "unavailable" });
+  expect(await t.run((ctx) => ctx.db.query("planAgreements").collect())).toEqual([]);
+});
