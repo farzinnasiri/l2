@@ -214,7 +214,7 @@ export function ChatCardRenderer({ card, messageId, learningProfileId, onCardLau
           ? <Label variant="caption">{progress.metCount} of {progress.stepCount} steps met</Label> : null}
         {progress?.status === 'completed' ? <Confirmation>Challenge completed</Confirmation>
           : running ? <>
-            <Confirmation>Locked in</Confirmation>
+            <Confirmation>Challenge started</Confirmation>
             {onCardLaunch && <Button label="Open today’s block" onPress={() => launch({})} />}
           </> : active ? <View style={styles.actions}>
             <Button label="Start challenge" disabled={!canApply || !catalog} onPress={primary} />

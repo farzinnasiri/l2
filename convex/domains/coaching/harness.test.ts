@@ -249,7 +249,7 @@ test("a staged Challenge offer whose turn loses leaves the visible card working"
 test("a Challenge card from before proposals asks for a fresh offer instead of starting", async () => {
   const { t, learner, learningProfileId, generalConversationId } = await fixture();
   const messageId = await t.run((ctx) => ctx.db.insert("chatMessages", {
-    sessionId: generalConversationId, role: "assistant", content: "Lock in?", sequence: 1, createdAt: 1, ui: buildChallengeCard(challenge),
+    sessionId: generalConversationId, role: "assistant", content: "Start it?", sequence: 1, createdAt: 1, ui: buildChallengeCard(challenge),
   }));
   expect(await learner.mutation(api.domains.coaching.interface.applyCardAction, {
     learningProfileId, messageId, expectedCardRevision: 1, action: "primary", submissionId: "legacy",
@@ -297,7 +297,7 @@ test("OpenRouter inspect then parallel respond and offer stages one Challenge ma
     onOffer, onPlanChange: vi.fn(), draftChallenge, generatePack: async () => market,
   });
   const reply = {
-    move: { kind: "help", note: "Review the challenge" }, bubbles: ["Here's your challenge. Lock in?"],
+    move: { kind: "help", note: "Review the challenge" }, bubbles: ["Here's your challenge. Start it?"],
     expression: null, reaction: null, suggestions: ["Start it", "Change it"],
   };
   const call = (name: string, args: unknown) => ({
@@ -328,7 +328,7 @@ test("OpenRouter inspect then parallel respond and offer stages one Challenge ma
       profile, learningLanguage: "it", flow: { kind: "general" }, history: [],
       userMessage: "Make me a challenge for a job interview",
     }, tools))
-      .resolves.toMatchObject({ content: "Here's your challenge. Lock in?" });
+      .resolves.toMatchObject({ content: "Here's your challenge. Start it?" });
     expect(fetch).toHaveBeenCalledTimes(2);
     expect(draftChallenge).toHaveBeenCalledWith({ goal: "A job interview in Italian", days: 5, depth: "full" });
     expect(onOffer).toHaveBeenCalledTimes(1);

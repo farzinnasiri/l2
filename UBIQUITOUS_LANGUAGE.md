@@ -43,19 +43,21 @@ progress UI. Initial proficiency remains a learner estimate.
 | **Examination** | An independent, bounded assessment of language understanding and expression, with feedback after submission. | Coach Session, Practice Session, lesson |
 | **Examination Report** | The saved evidence, skill scores, feedback, and applied level and progress decision from one submitted Examination. | Coach memory, Learning Activity Evidence |
 
-## Lock-in Challenges
+## Challenges
 
-See [Lock-in Challenges](docs/product/lock-in-challenges.md).
+See [Challenges](docs/product/lock-in-challenges.md).
 
 | Term | Definition | Aliases to avoid |
 | --- | --- | --- |
 | **Challenge** | An outcome-shaped unit of learning: a real-life outcome, ordered steps, a number of days, daily minutes, a final test and a finale. Authored by L2's team or made with L2. | Course, mission, quest |
-| **Made with L2** | A Challenge L2 wrote for the learner's own goal. A draft until they lock in, then kept in their list. | Custom plan, generated course |
+| **Made with L2** | A Challenge L2 wrote for the learner's own goal. A draft until they start it, then kept in their list. | Custom plan, generated course |
 | **Finale** | The real-world thing a Challenge leads to, done outside L2 before the deadline. The learner marks it done. | Commitment, mission, homework |
-| **Lock-in** | One attempt at a Challenge with a start date and a fixed end date. At most one is active per Learning Profile; it completes when the final test is met, expires after its last day, or stops. It may be extended once by three days. | Streak, enrollment (in product copy), sprint |
-| **Daily Block** | The lock-in's share of today's plan: the current step's phrases, Learn part and roleplay, with estimated minutes. | Lesson, session |
-| **Final Test** | The Challenge's last step: one roleplay of the whole outcome. Meeting it completes the lock-in. | Exam, Examination |
-| **Maintenance** | The day's plan when no lock-in is active: light practice that keeps the language warm. | Free mode, idle |
+| **Plan Agreement** | The learner's accepted terms for one attempt at a Challenge: start date, fixed end date, daily minutes and what verifies it. At most one runs per Learning Profile; it ends verified when the final test is met, when the deadline passes, or when the learner ends it. It may be extended once by three days. Changing the terms is a new proposal the learner accepts. | Lock-in, streak, enrollment, sprint |
+| **Daily Block** | The running Challenge's share of today's plan: the current step's phrases, Learn part and roleplay, with estimated minutes. | Lesson, session |
+| **Final Test** | The Challenge's last step: one roleplay of the whole outcome. Meeting it completes the Challenge. | Exam, Examination |
+| **Light Day** | A Daily Block without its Learn part. A low mood makes one, or L2 does, with a Plan Change the learner can undo. | Skip day, rest day |
+| **Plan Change** | A change L2 made to today's plan on its own, inside the terms: a swap for another activity or a Light Day. It shows in chat and on Plan with Undo until the learner starts what replaced it. | Silent edit, auto-adjustment |
+| **Maintenance** | The day's plan when no Challenge is running: light practice that keeps the language warm. | Free mode, idle |
 
 ## Journeys
 
@@ -83,7 +85,6 @@ See [Lock-in Challenges](docs/product/lock-in-challenges.md).
 | ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------- |
 | **Learning Goal**              | A learner-owned real-world outcome, with its own priority, proof of success, and review point.                                                                                                        | Moonshot, mission                           |
 | **Learning Plan**              | The coordinated goals, Real-world Commitments, and learning activities for one learning profile, within one agreed time budget. Dated activity selections remain delivery records in the same domain. | Mastery plan, curriculum                    |
-| **Plan Agreement**             | The learner’s explicit acceptance of proposed goals, target dates, and Real-world Commitments; supporting activity and capacity details remain part of the saved plan.                                | Automatic activation                        |
 | **Real-world Commitment**      | One dated, observable action in the learner’s life that advances one Learning Goal. Reporting what happened remains self-report rather than verified proficiency.                                     | Lesson, automatic completion                |
 | **Goal Attempt**               | A learner-reported experience linked to one Learning Goal and the proof used at the time. It does not verify proficiency or complete a Learning Activity.                                             | Verified assessment, automatic progress     |
 | **Learning Activity**          | One actionable item in a learning plan.                                                                                                                                                               | Mastery mission, mission, learning action   |

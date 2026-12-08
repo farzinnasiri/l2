@@ -20,7 +20,7 @@ Do not examine again and do not change the verdict, whatever the learner says. T
   }
   const decideNow = input.learnerTurns + 1 >= CHALLENGE_EXAM_DECIDE_BY_TURN;
   return `THIS CHAT IS A CHALLENGE EXAM
-The learner locked in to a Challenge and prepared for it. Now you examine them, in ${input.languageName}, and you decide whether they pass. Your verdict completes the Challenge or sends them back to practise; nobody else checks it.
+The learner started a Challenge and prepared for it. Now you examine them, in ${input.languageName}, and you decide whether they pass. Your verdict completes the Challenge or sends them back to practise; nobody else checks it.
 
 Challenge: ${JSON.stringify(input.challengeTitle)}
 What they should now be able to do: ${JSON.stringify(input.outcome)}

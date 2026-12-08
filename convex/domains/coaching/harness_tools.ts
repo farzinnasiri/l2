@@ -205,7 +205,7 @@ export function buildHarnessTools(context: HarnessContext): ConversationTool[] {
     },
     {
       name: "offer",
-      description: "Stage one preview card. Activity requires an inspected candidate (or 'practice' / 'life'); existing_pack requires an inspected handle; challenge requires an inspected challengeKey. make_challenge has L2 write a new lock-in Challenge for the learner's goal and shows it to lock in; nothing starts until they confirm. A Challenge offer returns its lastDay if started today: when you mention when it ends, use lastDay exactly and never work out a date yourself.",
+      description: "Stage one preview card. Activity requires an inspected candidate (or 'practice' / 'life'); existing_pack requires an inspected handle; challenge requires an inspected challengeKey. make_challenge has L2 write a new Challenge for the learner's goal and shows it to start; nothing starts until they confirm. A Challenge offer returns its lastDay if started today: when you mention when it ends, use lastDay exactly and never work out a date yourself.",
       schema: offerSchema,
       execute: async (input) => {
         const request = offerSchema.parse(input);
