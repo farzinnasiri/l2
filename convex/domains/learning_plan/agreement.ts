@@ -34,6 +34,14 @@ export function challengeTerms(challenge: AuthoredChallenge, startsOn: string, t
   };
 }
 
+export function termsMovedTo(terms: PlanAgreementTerms, startsOn: string, timeZone: string): PlanAgreementTerms {
+  return { ...terms, startsOn, deadline: lockInEndsOn(startsOn, terms.days), timeZone };
+}
+
+export function isVerificationStep(agreement: PlanAgreement, stepKey: string) {
+  return agreement.terms.verification.stepKey === stepKey;
+}
+
 const LOCK_IN_STATUS = {
   active: "active",
   verified: "completed",
@@ -124,7 +132,7 @@ export async function acceptProposal(ctx: MutationCtx, input: {
   if (revision.baseRevisionId !== await runningRevisionId(ctx, revision.learningProfileId, now)) {
     throw new ConvexError("This proposal is out of date");
   }
-  const terms = challengeTerms(input.challenge, input.localDate, input.timeZone);
+  const terms = termsMovedTo(revision.terms, input.localDate, input.timeZone);
   const first = orderedChallengeSteps(input.challenge)[0];
   if (!first) throw new ConvexError("Challenge has no steps");
   for (const other of await activeAgreements(ctx, revision.learningProfileId)) {

@@ -1,7 +1,7 @@
 import { ConvexError, type Infer, v } from "convex/values";
 import type { Doc, Id } from "../../_generated/dataModel";
 import { internalMutation, internalQuery, mutation, query, type QueryCtx } from "../../_generated/server";
-import { isFinalStep, type AuthoredChallenge } from "../../../shared/challenges/model";
+import { type AuthoredChallenge } from "../../../shared/challenges/model";
 import {
   isLockInActivity,
   lockInDay,
@@ -35,6 +35,7 @@ import {
   extendAgreement,
   latestAgreementFor,
   type PlanAgreement,
+  isVerificationStep,
 } from "./agreement";
 
 
@@ -128,20 +129,20 @@ async function view(
   return {
     agreementId: agreement._id,
     challengeKey: challenge.challengeKey,
-    title: challenge.title,
-    outcome: challenge.outcome,
+    title: agreement.terms.title,
+    outcome: agreement.terms.goal,
     status: effective,
     day: Math.max(1, Math.min(lockInDay(startsOn, deadline), lockInDay(startsOn, localDate))),
     days: lockInDay(startsOn, deadline),
     startedOn: startsOn,
     endsOn: deadline,
     daysLeft: lockInDaysLeft(deadline, localDate),
-    dailyMinutes: challenge.dailyMinutes,
+    dailyMinutes: agreement.terms.dailyMinutes,
     canExtend: effective === "active" && agreement.terms.extendable,
     steps: orderedChallengeSteps(challenge).map((step) => ({
       stepKey: step.stepKey,
       title: step.title,
-      finalTest: isFinalStep(step),
+      finalTest: isVerificationStep(agreement, step.stepKey),
       kind: step.kind ?? "roleplay",
       met: met.has(step.stepKey),
       current: effective === "active" && step.stepKey === agreement.currentStepKey,

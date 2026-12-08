@@ -11,8 +11,9 @@ import {
   conversationFocusValidator,
   challengeExamValidator,
   planAgreementTermsValidator,
-  planAgreementStatusValidator,
-  planAgreementRevisionStatusValidator,
+  planAgreementEndedStatusValidator,
+  planAgreementFields,
+  planAgreementRevisionFields,
   readingMetadataValidator,
   readingOriginValidator,
   readingParagraphValidator,
@@ -1489,34 +1490,18 @@ export default defineSchema({
     .index("by_learningProfileId_and_challengeKey", ["learningProfileId", "challengeKey"])
     .index("by_learningProfileId_and_status", ["learningProfileId", "status"]),
 
-  planAgreements: defineTable({
-    learningProfileId: v.id("learningProfiles"),
-    challengeKey: v.string(),
-    edition: v.number(),
-    status: planAgreementStatusValidator,
-    revisionId: v.id("planAgreementRevisions"),
-    terms: planAgreementTermsValidator,
-    currentStepKey: v.string(),
-    startedAt: v.number(),
-    finaleDoneAt: v.optional(v.number()),
-    endedAt: v.optional(v.number()),
-    updatedAt: v.number(),
-  })
+  planAgreements: defineTable(v.union(
+    v.object({ ...planAgreementFields, status: v.literal("active") }),
+    v.object({ ...planAgreementFields, status: planAgreementEndedStatusValidator, endedAt: v.number() }),
+  ))
     .index("by_learningProfileId_and_status", ["learningProfileId", "status"])
     .index("by_learningProfileId_and_challengeKey_and_startedAt", ["learningProfileId", "challengeKey", "startedAt"]),
 
-  planAgreementRevisions: defineTable({
-    learningProfileId: v.id("learningProfiles"),
-    agreementId: v.optional(v.id("planAgreements")),
-    baseRevisionId: v.optional(v.id("planAgreementRevisions")),
-    status: planAgreementRevisionStatusValidator,
-    proposedBy: v.union(v.literal("learner"), v.literal("l2")),
-    challengeKey: v.string(),
-    edition: v.number(),
-    terms: planAgreementTermsValidator,
-    createdAt: v.number(),
-    decidedAt: v.optional(v.number()),
-  })
+  planAgreementRevisions: defineTable(v.union(
+    v.object({ ...planAgreementRevisionFields, status: v.literal("proposed") }),
+    v.object({ ...planAgreementRevisionFields, status: v.literal("accepted"), agreementId: v.id("planAgreements"), decidedAt: v.number() }),
+    v.object({ ...planAgreementRevisionFields, status: v.union(v.literal("declined"), v.literal("withdrawn")), decidedAt: v.number() }),
+  ))
     .index("by_learningProfileId_and_status", ["learningProfileId", "status"]),
 
   challengeStepResults: defineTable({

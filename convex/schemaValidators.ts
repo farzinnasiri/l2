@@ -426,13 +426,31 @@ export const planAgreementTermsValidator = v.object({
   }),
 });
 
-export const planAgreementStatusValidator = v.union(
-  v.literal("active"), v.literal("verified"), v.literal("ended_by_learner"), v.literal("deadline_passed"),
+export const planAgreementEndedStatusValidator = v.union(
+  v.literal("verified"), v.literal("ended_by_learner"), v.literal("deadline_passed"),
 );
 
-export const planAgreementRevisionStatusValidator = v.union(
-  v.literal("proposed"), v.literal("accepted"), v.literal("declined"), v.literal("withdrawn"),
-);
+export const planAgreementFields = {
+  learningProfileId: v.id("learningProfiles"),
+  challengeKey: v.string(),
+  edition: v.number(),
+  revisionId: v.id("planAgreementRevisions"),
+  terms: planAgreementTermsValidator,
+  currentStepKey: v.string(),
+  startedAt: v.number(),
+  finaleDoneAt: v.optional(v.number()),
+  updatedAt: v.number(),
+};
+
+export const planAgreementRevisionFields = {
+  learningProfileId: v.id("learningProfiles"),
+  baseRevisionId: v.optional(v.id("planAgreementRevisions")),
+  proposedBy: v.union(v.literal("learner"), v.literal("l2")),
+  challengeKey: v.string(),
+  edition: v.number(),
+  terms: planAgreementTermsValidator,
+  createdAt: v.number(),
+};
 
 export const challengeExamValidator = v.object({
   agreementId: v.id("planAgreements"),

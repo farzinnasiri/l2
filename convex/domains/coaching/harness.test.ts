@@ -218,7 +218,7 @@ test("an offer recovered with a proposal that is no longer open is proposed agai
   const { t, learner, learningProfileId, addCard } = await fixture();
   const stale = await addCard(buildChallengeCard(challenge));
   const staleRevisionId = stale.ui?.kind === "card_v2" ? JSON.parse(stale.ui.ownerRefJson).revisionId : undefined;
-  await t.run((ctx) => ctx.db.patch(staleRevisionId, { status: "withdrawn" }));
+  await t.run((ctx) => ctx.db.patch(staleRevisionId, { status: "withdrawn", decidedAt: Date.now() }));
   const republished = await addCard(stale.ui?.kind === "card_v2" ? stale.ui : buildChallengeCard(challenge));
   expect(await learner.mutation(api.domains.coaching.interface.applyCardAction, {
     learningProfileId, messageId: republished._id, expectedCardRevision: 1, action: "primary", submissionId: "fresh",

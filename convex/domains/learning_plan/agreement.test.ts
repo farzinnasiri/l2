@@ -121,3 +121,29 @@ it("keeps running on the current edition when the agreement's edition is no long
   });
   expect(resolved).toMatchObject({ challengeKey: bar.challengeKey, edition: bar.edition });
 });
+
+it("accepts the proposed terms, moved to the day of acceptance, rather than rebuilding them from the Challenge", async () => {
+  const { t, learningProfileId } = await fixture();
+  const agreement = await t.run(async (ctx) => {
+    const revisionId = await proposeChallenge(ctx, { learningProfileId, challenge: bar, proposedBy: "l2", now, ...day });
+    const revision = (await ctx.db.get(revisionId))!;
+    await ctx.db.patch(revisionId, { terms: { ...revision.terms, dailyMinutes: 12, title: "Proposed title" } });
+    return await acceptProposal(ctx, { revisionId, challenge: bar, now, localDate: "2026-12-02", timeZone: "Europe/Rome" });
+  });
+  expect(agreement.terms).toMatchObject({
+    title: "Proposed title",
+    dailyMinutes: 12,
+    startsOn: "2026-12-02",
+    deadline: addDays("2026-12-02", bar.days - 1),
+  });
+});
+
+it("refuses an agreement that ended without an end time, and an accepted revision without its agreement", async () => {
+  const { t, learningProfileId } = await fixture();
+  await t.run(async (ctx) => {
+    const agreement = await startChallengeAgreement(ctx, { learningProfileId, challenge: bar, now, ...day });
+    await expect(ctx.db.patch(agreement._id, { status: "verified" })).rejects.toThrow();
+    const { _id, _creationTime, agreementId: _agreementId, ...accepted } = (await ctx.db.get(agreement.revisionId)) as Record<string, unknown>;
+    await expect(ctx.db.insert("planAgreementRevisions", accepted as never)).rejects.toThrow();
+  });
+});

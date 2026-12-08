@@ -3,7 +3,6 @@ import type { roleplayExerciseRefValidator } from "../../schemaValidators";
 import type { Doc, Id } from "../../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../../_generated/server";
 import {
-  isFinalStep,
   isRoleplayStep,
   type AuthoredChallenge,
   type AuthoredChallengeStep,
@@ -31,6 +30,7 @@ import {
   activeAgreements,
   agreementStatusNow,
   endAgreement,
+  isVerificationStep,
   latestAgreementFor,
   startChallengeAgreement,
   type PlanAgreement,
@@ -464,7 +464,7 @@ export async function recordStepMet(ctx: MutationCtx, input: {
     criterionKeys: [input.criterionKey],
     completedAt: input.now,
   });
-  if (isFinalStep(step)) {
+  if (isVerificationStep(agreement, step.stepKey)) {
     await endAgreement(ctx, agreement, "verified", input.now);
     return;
   }
