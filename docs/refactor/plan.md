@@ -169,6 +169,37 @@ After review (two Codex passes):
 - Challenge cards from before proposals answer "this changed" and ask for a fresh offer.
 - Home's conversation starters walk a per-learner order one step a day, so none repeats the next day.
 
+## Stop 3 status
+
+Done on 2026-12-08:
+
+- Every learner turn writes one `l2Runs` record: trigger, what L2 is doing, a bounded fact snapshot, the decision, operations, model trace and feature. Runs expire after 30 days; a five-minute sweep fails runs stalled for three minutes. `coaching/runs.ts`.
+- Reaction: L2 may react to the learner's message with one emoji from a closed set (`shared/coaching/reactions.ts`); the badge sits on the learner's bubble.
+- Working: while a turn runs, the waiting bubble shows what L2 is doing when it is more than replying ("L2 is gathering phrases…"). It reads `runs_interface.getCurrentWork` for that turn only.
+- Act and tell: L2's `change_plan` tool swaps one of today's unstarted activities outside the Challenge terms (never a Challenge part, never Everyday 1000) for the planner's best one in a family L2 names. Each change is a `planChanges` row with what it replaced, fenced on the activity revision and idempotent by `runId:change_plan`. The reply shows a change note with Undo; the Plan tab lists today's changes. Undo refuses once the new activity has started. The model sees each change, and whether it was undone, in its history. `learning_plan/plan_changes.ts`.
+- Ask first: a Challenge proposal card now has Not now beside Start challenge; it declines the proposal.
+- Handoff stays the existing session-launch card.
+
+Decided in stop 3:
+
+- The closed `PartKind` union with one exhaustive renderer is not built. All six parts exist on screen; rewriting `MessageBubble` around a union adds risk without a visible change. Build it when a second client (CLI, MCP) has to render messages, together with server-side plain-text forms (`planChangePlainText` is the first).
+- L2 gets one plan operation for now. Moving a Challenge day inside the terms waits until learners ask for it.
+
+## Stop 4 status
+
+Done on 2026-12-08:
+
+- Check-ins: a 15-minute cron considers each learner with an active Challenge. `coaching/check_ins.ts` holds a deterministic gate: on unless the learner turned it off (Settings → language workspace → "L2 checks in"), once a day (the run id is `check_in:<profile>:<local date>`), between 10:00 and 20:00 local, not after the learner practised or talked today, paused after two unanswered check-ins. It fires for a missed yesterday or for two days or fewer left before an unmet final test.
+- A passing gate claims the day's run with its facts; a Node action has L2 write one short message (a fixed message if the model fails); delivery checks the opt-out and today's activity again, then opens a conversation with L2's message first.
+- Home shows today's unanswered check-in in place of the greeting; opening it, or replying from the Home composer, continues that conversation.
+- `check_ins.test.ts` runs the holiday story on a fake clock: first day, a practised day, quiet hours, one check-in despite repeated sweeps, Europe/Rome across the 2027-03-28 DST change, deadline near, an opt-out between claim and delivery, the pause after two unanswered check-ins, and the model failing.
+
+Not done:
+
+- Push notifications. `expo-notifications` is installed but unused; a check-in reaches the learner in the app only. Push needs an iOS build with APNs, which can't be verified from here.
+- Check-in terms on the agreement (a chosen time, strictness). The fixed 10:00–20:00 window is the default until learners ask to choose.
+- Triggers for a finished activity.
+
 ## Clean-up done on 2026-12-05
 
 Each schema change was migrated on the live deployment after a `convex export` into `backups/`, then the schema was narrowed.
