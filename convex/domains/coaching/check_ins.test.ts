@@ -95,10 +95,10 @@ describe("the holiday story on a fake clock", () => {
     await sweep();
     at("2027-03-28T07:30:00Z");
     await sweep();
-    expect((await checkIns()).map(({ trigger }) => trigger.localDate)).toEqual(["2027-03-26", "2027-03-27"]);
+    expect((await checkIns()).map(({ trigger }) => trigger.kind === "check_in" && trigger.localDate)).toEqual(["2027-03-26", "2027-03-27"]);
     at("2027-03-28T08:15:00Z");
     await sweep();
-    expect((await checkIns()).map(({ trigger }) => trigger.localDate)).toEqual(["2027-03-26", "2027-03-27", "2027-03-28"]);
+    expect((await checkIns()).map(({ trigger }) => trigger.kind === "check_in" && trigger.localDate)).toEqual(["2027-03-26", "2027-03-27", "2027-03-28"]);
     await reply();
 
     at("2027-03-29T09:15:00Z");
