@@ -6,13 +6,11 @@ import OpenAI, { toFile } from "openai";
 import { z } from "zod";
 import {
   aiModelRoute,
-  OPENAI_TTS_VOICE_MAP,
   SPECIALIZED_AI_MODELS,
   type AiModelRoute,
   type AiReasoningEffort,
   type AiTextWorkload,
 } from "./models";
-import { Speed } from "../audio/model";
 import type { Meaning } from "../../../shared/vocabulary/model";
 import { exampleContainsPhrase } from "../../../shared/vocabulary/phrase_pack";
 import { createWideEvent } from "../../../shared/observability/wide-events";
@@ -20,7 +18,6 @@ import {
   observeGeneration,
   type AiUsage,
 } from "../observability/ai_telemetry_core";
-import { TTS_AUDIO_FORMAT } from "../../../shared/audio/encoding";
 import {
   contextAwareMeaningPrompt,
   contextAwareMeaningSchema,
@@ -1180,47 +1177,4 @@ export const transcribeAudio = async (
     prompt: `Transcribe raw speech for a language learner. Learning language: ${language}. Preserve fillers, hesitations, and stutters. Do not translate.`,
   });
   return response.text.trim();
-};
-
-export const generateSpeechAudio = async (
-  text: string,
-  speed: Speed,
-  voiceId: string,
-  language: string,
-): Promise<string> => {
-  const bytes = await generateSpeechFile(text, {
-    voiceId,
-    speed,
-    instructions: `Speak in natural, native ${language}. Pronounce the text as ${language}, not as another language. Do not name punctuation marks aloud.`,
-    responseFormat: TTS_AUDIO_FORMAT,
-  });
-  return Buffer.from(bytes).toString("base64");
-};
-
-export const generateSpeechFile = async (
-  text: string,
-  options: {
-    voiceId: string;
-    speed?: Speed;
-    instructions?: string;
-    responseFormat: "mp3" | "pcm";
-  },
-): Promise<Uint8Array> => {
-  const openai = new OpenAI({ apiKey: getOpenAIApiKey() });
-  const voice =
-    OPENAI_TTS_VOICE_MAP[options.voiceId] || OPENAI_TTS_VOICE_MAP["female-1"];
-  const response = await openai.audio.speech.create({
-    model: SPECIALIZED_AI_MODELS.speech,
-    voice,
-    input: text,
-    instructions: options.instructions,
-    speed:
-      options.speed === Speed.Slow
-        ? 0.75
-        : options.speed === Speed.Fast
-          ? 1.25
-          : 1,
-    response_format: options.responseFormat,
-  });
-  return new Uint8Array(await response.arrayBuffer());
 };

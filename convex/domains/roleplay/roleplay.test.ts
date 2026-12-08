@@ -18,7 +18,10 @@ const modules = import.meta.glob("/convex/**/*.*s");
 vi.mock("../../platform/ai/service", () => ({
   structuredOutput: vi.fn(),
   textOutput: vi.fn(),
-  generateSpeechFile: vi.fn(),
+}));
+
+vi.mock("../../platform/ai/speech", () => ({
+  generateSpeechWav: vi.fn(),
 }));
 
 beforeEach(() => vi.clearAllMocks());

@@ -7,10 +7,10 @@ import { internal } from "../../_generated/api";
 import type { Id } from "../../_generated/dataModel";
 import { requireAiAccess } from "../../platform/ai/access";
 import {
-  generateSpeechFile,
   structuredOutput,
   transcribeAudio,
 } from "../../platform/ai/service";
+import { generateSpeechWav } from "../../platform/ai/speech";
 import { withL2AiTrace } from "../../platform/observability/ai_telemetry";
 import { emitFailure } from "../../platform/observability/wide_events";
 import type {
@@ -148,14 +148,13 @@ export const listeningAudio = action({
           },
         },
         async () =>
-          await generateSpeechFile(task.passage, {
+          await generateSpeechWav(task.passage, {
             voiceId: "female-1",
-            responseFormat: "mp3",
             instructions:
               "Speak in clear, natural Italian. Read only the supplied script, without introductions or naming punctuation.",
           }),
       );
-      blob = new Blob([new Uint8Array(bytes)], { type: "audio/mpeg" });
+      blob = new Blob([new Uint8Array(bytes)], { type: "audio/wav" });
       createdId = await ctx.storage.store(blob);
       storedId = createdId;
     }

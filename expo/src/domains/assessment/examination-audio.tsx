@@ -100,9 +100,10 @@ export function ExaminationListening({ taskId, plays, loadAudio, onBusyChange, d
         pendingAudio.current = bytes;
         setConsumed(Math.max(plays, consumed) + 1);
       }
-      let uri = `data:audio/mpeg;base64,${bytes}`;
+      const wav = bytes.startsWith("UklGR");
+      let uri = `data:${wav ? "audio/wav" : "audio/mpeg"};base64,${bytes}`;
       if (process.env.EXPO_OS !== "web") {
-        const audioFile = file.current ?? new File(Paths.cache, `l2-listening-${Date.now()}-${taskId}.mp3`);
+        const audioFile = file.current ?? new File(Paths.cache, `l2-listening-${Date.now()}-${taskId}.${wav ? "wav" : "mp3"}`);
         if (!file.current) {
           try {
             audioFile.create();

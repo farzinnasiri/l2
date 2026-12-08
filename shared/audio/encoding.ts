@@ -9,7 +9,6 @@ export function decodeBase64ToBytes(base64: string): Uint8Array {
 }
 
 export const OPENAI_AUDIO_SAMPLE_RATE = 24000;
-export const TTS_AUDIO_FORMAT = "pcm";
 
 export async function decodeAudioData(
     data: Uint8Array,

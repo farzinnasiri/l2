@@ -8,8 +8,8 @@ import {
   textOutput,
   translateText,
   transcribeAudio,
-  generateSpeechAudio,
 } from "./service";
+import { generateSpeechAudio } from "./speech";
 import { Speed } from "../audio/model";
 import { boundedText, requireAiAccess } from "./access";
 import { createConvexWideEvent, scheduleWideEvent } from "../observability/wide_events";

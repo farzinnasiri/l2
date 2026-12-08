@@ -41,7 +41,7 @@ import {
 import { calculateRoleplayReviewScore } from "./policy";
 import { createConvexWideEvent, scheduleWideEvent } from "../../platform/observability/wide_events";
 import { withL2AiTrace } from "../../platform/observability/ai_telemetry";
-import { generateSpeechFile } from "../../platform/ai/service";
+import { generateSpeechWav } from "../../platform/ai/speech";
 
 type StoredLearningFocus = {
   id: Id<"learningActions">;
@@ -212,14 +212,13 @@ const generateScenario = action({
       if (activePending.channel === "call") {
         event.startTiming("greeting_audio");
         try {
-          const bytes = await generateSpeechFile(scenario.opener.content, {
+          const bytes = await generateSpeechWav(scenario.opener.content, {
             voiceId: ROLEPLAY_GREETING_VOICE,
             instructions: `Speak naturally in ${generationInput.language} as if answering the phone. Keep the delivery crisp and conversational.`,
-            responseFormat: "mp3",
           });
           const audioBuffer = new ArrayBuffer(bytes.byteLength);
           new Uint8Array(audioBuffer).set(bytes);
-          greetingAudioStorageId = await ctx.storage.store(new Blob([audioBuffer], { type: "audio/mpeg" }));
+          greetingAudioStorageId = await ctx.storage.store(new Blob([audioBuffer], { type: "audio/wav" }));
           event.set("roleplay.greeting_audio", "stored");
         } catch {
           event.set("roleplay.greeting_audio", "failed");
