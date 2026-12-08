@@ -4,7 +4,7 @@ import { Image } from 'expo-image';
 import { useMutation } from 'convex/react';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState, type ComponentProps, type ComponentRef } from 'react';
-import { Globe, LogOut, Palette, Save, User, Volume2, X } from 'lucide-react-native';
+import { Brain, ChevronRight, Globe, LogOut, Palette, Save, User, Volume2, X } from 'lucide-react-native';
 import { Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { api } from '@backend/_generated/api';
 import type { Id } from '@backend/_generated/dataModel';
@@ -19,6 +19,7 @@ import { uiLayout } from '@/theme/layout';
 import { radius, space, type } from '@/theme/tokens';
 import { EditProfileSection, ProfileSummary } from '@/domains/learning-profile/profile-settings';
 import { ReadingInterestFields, VoiceFields } from '@/domains/learning-profile/profile-fields';
+import { WhatL2Knows } from '@/domains/coaching/what-l2-knows';
 import { LanguageProfileSwitcher } from '@/domains/learning-profile/language-profile-switcher';
 import { clearLanguageSetupReturn, rememberLanguageSetupReturn } from '@/domains/learning-profile/language-setup-return';
 import { ttsCache } from '@/platform/audio/tts-cache';
@@ -59,6 +60,7 @@ function SettingsContent({ requestedEdit, overlay }: {
   const [tab, setTab] = useState<Tab>('profile');
   const tabButtons = useRef<Partial<Record<Tab, ComponentRef<typeof Pressable> | null>>>({});
   const [interestDraft, setInterestDraft] = useState<string[] | null>(() => edit === 'interests' ? profile?.interests ?? null : null);
+  const [viewingKnowledge, setViewingKnowledge] = useState(edit === 'what-l2-knows');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -130,6 +132,8 @@ function SettingsContent({ requestedEdit, overlay }: {
   }
 
   const editingInterests = interestDraft !== null && !!profile;
+  const knowledge = viewingKnowledge && !!profile && !editingInterests;
+  const subpage = editingInterests || knowledge;
   const storedSound = settings?.soundEffectsEnabled !== false;
   const storedVoice = profile?.voice ?? DEFAULT_VOICE;
   const storedSpeed = profile?.speed === 'slow' || profile?.speed === 'fast' ? profile.speed : 'normal';
@@ -146,10 +150,10 @@ function SettingsContent({ requestedEdit, overlay }: {
       {page && <CollectionPaper glyphs={false} />}
       <View style={[styles.panel, page && styles.panelPage]}>
         <View style={[styles.header, width < 640 && overlay && styles.headerCompact, page && styles.headerPage]}>
-          <Label variant="heading" style={page ? styles.headingPage : width < 640 && overlay ? styles.headingCompact : undefined}>{editingInterests ? 'Topics to read about' : 'Settings'}</Label>
+          <Label variant="heading" style={page ? styles.headingPage : width < 640 && overlay ? styles.headingCompact : undefined}>{editingInterests ? 'Topics to read about' : knowledge ? 'What L2 knows' : 'Settings'}</Label>
           <View style={page ? undefined : styles.close}><IconButton icon={X} label="Close Settings" size={16} disabled={busy} onPress={close} /></View>
         </View>
-        {!editingInterests && <View accessibilityRole="tablist" accessibilityLabel="Settings panels"
+        {!subpage && <View accessibilityRole="tablist" accessibilityLabel="Settings panels"
           style={page ? styles.sections : [styles.tabs, { backgroundColor: activePalette.mutedSurface }]}>
           {tabs.map(({ id, label, icon: Icon }, index) => (
             <Pressable key={id} ref={node => { tabButtons.current[id] = node; }}
@@ -174,20 +178,31 @@ function SettingsContent({ requestedEdit, overlay }: {
             </Pressable>
           ))}
         </View>}
-        <ScrollView key={editingInterests ? 'interests' : tab} style={styles.scroll}
-          contentContainerStyle={[styles.content, tab === 'profile' && !editingInterests && styles.profileContent]}
+        <ScrollView key={editingInterests ? 'interests' : knowledge ? 'knowledge' : tab} style={styles.scroll}
+          contentContainerStyle={[styles.content, tab === 'profile' && !subpage && styles.profileContent]}
           keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
           {editingInterests && <>
             <Label variant="muted">Your interests guide Reading Lab topics and suggested readings.</Label>
             <ReadingInterestFields value={interestDraft} onChange={setInterestDraft} />
           </>}
-          {!editingInterests && tab === 'profile' && <>
+          {knowledge && <WhatL2Knows learningProfileId={profile.learningProfileId} />}
+          {!subpage && tab === 'profile' && <>
             {profile ? <ProfileSummary profile={profile} user={user} onEdit={openEditor}
               onReadingInterests={() => { setError(''); setNotice(''); setInterestDraft(profile.interests); }} /> :
               <View style={{ alignItems: 'center', gap: 16, paddingVertical: 32 }}>
                 <Label variant="muted" style={{ textAlign: 'center' }}>Complete your profile to see your summary!</Label>
                 <Button label="Get Started" onPress={() => router.replace('/onboarding')} />
               </View>}
+            {profile && <Pressable accessibilityRole="button" accessibilityLabel="What L2 knows" disabled={busy}
+              onPress={() => { setError(''); setNotice(''); setViewingKnowledge(true); }}
+              style={({ pressed }) => [styles.settingCard, styles.knowledgeCard, { backgroundColor: colors.accent + '06', opacity: pressed ? .8 : 1 }]}>
+              <Brain size={18} color={colors.accent} />
+              <View style={styles.settingCopy}>
+                <Label style={styles.settingHeading}>What L2 knows</Label>
+                <Label variant="caption" style={styles.settingHint}>See, correct or forget what L2 remembers about you. Export or import it.</Label>
+              </View>
+              <ChevronRight size={16} color={colors.muted} />
+            </Pressable>}
             <Pressable accessibilityRole="button" accessibilityState={{ disabled: busy }} disabled={busy}
               onPress={() => { void run(async () => { await signOut(); overlay?.onClose(); router.replace('/'); }, 'Could not log out. Please try again.'); }}
               style={({ pressed }) => [styles.row, { opacity: pressed ? 0.7 : 1, minHeight: 44 }]}>
@@ -200,9 +215,9 @@ function SettingsContent({ requestedEdit, overlay }: {
                   : require('../../../assets/brand/ooof-labs/ooof-labs-petrol.svg')} />
             </View>
           </>}
-          {!editingInterests && tab === 'theme' && <AppearancePicker mode={mode} color={accent}
+          {!subpage && tab === 'theme' && <AppearancePicker mode={mode} color={accent}
             onModeChange={setDraftMode} onColorChange={setDraftColor} disabled={busy} />}
-          {!editingInterests && tab === 'voice' && <>
+          {!subpage && tab === 'voice' && <>
             <View style={styles.settingsGroup}>
               <Label style={styles.settingHeading}>Sound</Label>
               <View style={[styles.settingCard, styles.soundCard, { backgroundColor: colors.accent + '06' }]}>
@@ -239,7 +254,7 @@ function SettingsContent({ requestedEdit, overlay }: {
               onVoice={setDraftVoice} onSpeed={setDraftSpeed} />}
             <AudioCache />
           </>}
-          {!editingInterests && tab === 'language' && <View style={styles.settingsGroup}>
+          {!subpage && tab === 'language' && <View style={styles.settingsGroup}>
             <Label style={styles.settingHeading}>Language Workspace</Label>
             <View style={[styles.settingCard, styles.languageCard, { backgroundColor: colors.accent + '06' }]}>
               <LanguageProfileSwitcher appearance="field" align="start" onSelect={changeLanguage} disabled={busy} />
@@ -251,6 +266,9 @@ function SettingsContent({ requestedEdit, overlay }: {
 
         {error ? <Label color={activePalette.danger} accessibilityLiveRegion="assertive" style={styles.error}>{error}</Label> : null}
         {notice ? <Label color={activePalette.success} accessibilityLiveRegion="polite" style={styles.error}>{notice}</Label> : null}
+        {knowledge && <View style={[styles.footer, { borderColor: colors.border }]}>
+          <Button label="Back" variant="ghost" onPress={() => { setError(''); setNotice(''); setViewingKnowledge(false); }} />
+        </View>}
         {editingInterests && <View style={[styles.footer, { borderColor: colors.border }]}>
           <Button label="Back" variant="ghost" disabled={busy} onPress={() => { setError(''); setInterestDraft(null); }} />
           <Button label={busy ? 'Saving…' : 'Save interests'} disabled={busy} onPress={() => void run(async () => {
@@ -260,7 +278,7 @@ function SettingsContent({ requestedEdit, overlay }: {
             setNotice('Topics saved');
           }, 'Could not save reading interests. Please try again.')} />
         </View>}
-        {!editingInterests && (tab === 'theme' || tab === 'voice' || accountChanged || profileChanged) && <View style={[styles.footer, styles.saveFooter, width < 640 && overlay && styles.footerCompact, { borderColor: activePalette.border }]}>
+        {!subpage && (tab === 'theme' || tab === 'voice' || accountChanged || profileChanged) && <View style={[styles.footer, styles.saveFooter, width < 640 && overlay && styles.footerCompact, { borderColor: activePalette.border }]}>
           <Button label={notice === 'Settings saved' && !accountChanged && !profileChanged ? 'Done' : 'Cancel'}
             variant="secondary" style={[styles.footerButton, width < 640 && styles.footerButtonCompact]} disabled={busy} onPress={close} />
           <Button label={busy ? 'Saving…' : 'Save'} icon={Save} style={[styles.footerButton, width < 640 && styles.footerButtonCompact]} disabled={busy}
@@ -361,6 +379,7 @@ const styles = StyleSheet.create({
   settingCard: { borderRadius: 12, padding: 12 },
   settingCopy: { flex: 1, minWidth: 0 },
   soundCard: { flexDirection: 'row', alignItems: 'center', gap: 16 },
+  knowledgeCard: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 44 },
   soundActions: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   previewSound: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 8, minHeight: 32 },
   soundSwitch: { minHeight: 44, justifyContent: 'center', borderRadius: 16 },
