@@ -800,7 +800,8 @@ export default defineSchema({
     .index("by_learningProfileId_and_updatedAt", [
       "learningProfileId",
       "updatedAt",
-    ]),
+    ])
+    .index("by_challengeExam_planActivityId", ["challengeExam.planActivityId"]),
 
   coachSessions: defineTable({
     learningProfileId: v.id("learningProfiles"),

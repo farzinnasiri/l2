@@ -1,5 +1,5 @@
 import { ConvexError, v } from "convex/values";
-import type { Doc } from "../../_generated/dataModel";
+import type { Doc, Id } from "../../_generated/dataModel";
 import { internalQuery, mutation, type MutationCtx } from "../../_generated/server";
 import { isLanguageCode, LANGUAGES } from "../../../shared/learning-profile/languages";
 import { orderedChallengeSteps } from "../../../shared/challenges/lock_in";
@@ -22,61 +22,63 @@ export const startExam = mutation({
   handler: async (ctx, args) => {
     const { userId, learningProfile } = await requireCompletedLearningProfile(ctx, args.learningProfileId);
     const activity = await ctx.db.get(args.activityId);
-    if (!activity || activity.learningProfileId !== learningProfile._id || activity.launch.kind !== "challenge_exam") {
-      throw new ConvexError("Exam not found");
-    }
-    if (activity.status === "completed" || activity.status === "replaced") {
-      throw new ConvexError("This exam is finished. If you want another try, use Keep going on the Plan tab.");
-    }
-    const launch = activity.launch;
-    const agreement = await latestAgreementFor(ctx, learningProfile._id, launch.challengeKey);
-    if (!agreement || agreementStatusNow(agreement) !== "active" || activity.createdAt < agreement.startedAt) {
-      throw new ConvexError("This Challenge isn't running any more");
-    }
-    const challenge = await agreementChallenge(ctx, agreement);
-    const step = challenge?.steps.find((entry) => entry.stepKey === launch.stepKey);
-    if (!challenge || step?.kind !== "exam") throw new ConvexError("Exam not found");
-
-    const recent = await ctx.db.query("chatSessions")
-      .withIndex("by_learningProfileId_and_updatedAt", (q) => q.eq("learningProfileId", learningProfile._id))
-      .order("desc")
-      .take(20);
-    const open = recent.find((session) =>
-      session.challengeExam?.planActivityId === activity._id && session.challengeExam.status === "open" && session.coachSessionId);
-    if (open?.coachSessionId) return open.coachSessionId;
-
-    const now = Date.now();
-    const { coachSessionId, generalConversationId } = await createGeneralCoachSession(ctx, learningProfile._id);
-    await ctx.db.patch(generalConversationId, {
-      challengeExam: {
-        agreementId: agreement._id,
-        challengeKey: challenge.challengeKey,
-        edition: challenge.edition,
-        stepKey: step.stepKey,
-        planActivityId: activity._id,
-        status: "open",
-        startedAt: now,
-      },
-    });
-    await ctx.db.insert("chatMessages", {
-      sessionId: generalConversationId,
-      role: "assistant",
-      content: step.exam.opening,
-      sequence: 0,
-      expression: "happy",
-      createdAt: now,
-    });
-    await ctx.db.patch(coachSessionId, { historyVisible: true });
-    if (activity.status === "pending" || activity.status === "blocked") {
-      await ctx.db.patch(activity._id, { status: "in_progress", startedAt: now, updatedAt: now });
-    }
-    await emitSuccess(ctx, "challenge_exam_started", String(userId), {
-      "learning_profile.id": String(learningProfile._id),
-      "challenge.key": challenge.challengeKey,
-    });
-    return coachSessionId;
+    if (!activity || activity.learningProfileId !== learningProfile._id) throw new ConvexError("Exam not found");
+    return await openChallengeExam(ctx, { userId, activity });
   },
 });
+
+export async function openChallengeExam(ctx: MutationCtx, input: { userId: Id<"users">; activity: Doc<"masteryMissions"> }) {
+  const { activity } = input;
+  if (activity.launch.kind !== "challenge_exam") throw new ConvexError("Exam not found");
+  if (activity.status === "completed" || activity.status === "replaced") {
+    throw new ConvexError("This exam is finished. If you want another try, use Keep going on the Plan tab.");
+  }
+  const launch = activity.launch;
+  const agreement = await latestAgreementFor(ctx, activity.learningProfileId, launch.challengeKey);
+  if (!agreement || agreementStatusNow(agreement) !== "active" || activity.createdAt < agreement.startedAt) {
+    throw new ConvexError("This Challenge isn't running any more");
+  }
+  const challenge = await agreementChallenge(ctx, agreement);
+  const step = challenge?.steps.find((entry) => entry.stepKey === launch.stepKey);
+  if (!challenge || step?.kind !== "exam") throw new ConvexError("Exam not found");
+
+  const open = await ctx.db.query("chatSessions")
+    .withIndex("by_challengeExam_planActivityId", (q) => q.eq("challengeExam.planActivityId", activity._id))
+    .order("desc")
+    .first();
+  if (open?.challengeExam?.status === "open" && open.coachSessionId) return open.coachSessionId;
+
+  const now = Date.now();
+  const { coachSessionId, generalConversationId } = await createGeneralCoachSession(ctx, activity.learningProfileId);
+  await ctx.db.patch(generalConversationId, {
+    challengeExam: {
+      agreementId: agreement._id,
+      challengeKey: challenge.challengeKey,
+      edition: challenge.edition,
+      stepKey: step.stepKey,
+      planActivityId: activity._id,
+      status: "open",
+      startedAt: now,
+    },
+  });
+  await ctx.db.insert("chatMessages", {
+    sessionId: generalConversationId,
+    role: "assistant",
+    content: step.exam.opening,
+    sequence: 0,
+    expression: "happy",
+    createdAt: now,
+  });
+  await ctx.db.patch(coachSessionId, { historyVisible: true });
+  if (activity.status === "pending" || activity.status === "blocked") {
+    await ctx.db.patch(activity._id, { status: "in_progress", startedAt: now, updatedAt: now });
+  }
+  await emitSuccess(ctx, "challenge_exam_started", String(input.userId), {
+    "learning_profile.id": String(activity.learningProfileId),
+    "challenge.key": challenge.challengeKey,
+  });
+  return coachSessionId;
+}
 
 export const forPrompt = internalQuery({
   args: { generalConversationId: v.id("chatSessions") },

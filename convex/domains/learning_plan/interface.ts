@@ -25,6 +25,7 @@ import { UNIFIED_READING_BASIS_VERSION } from "./level_readiness";
 import { speakingAvailability } from "../speaking/sessions";
 import { reconcileLearningPlanStatus } from "./plan_status";
 import { activeLockIn, ensureLockInDay } from "./lock_in";
+import { openChallengeExam } from "./challenge_exam";
 import { advanceLearnerDay, learnerDay, legacyClientClockArgs } from "../learning_profile/clock";
 
 export const MAINTENANCE_MINUTES = 30;
@@ -448,6 +449,9 @@ const openActivity = mutation({
       "mastery.family": activity.family,
       "mastery.launch_kind": activity.launch.kind,
     });
+    if (activity.launch.kind === "challenge_exam") {
+      return { ...activity.launch, examSessionId: await openChallengeExam(ctx, { userId, activity }) };
+    }
     return learningActivityLaunch(activity);
   },
 });

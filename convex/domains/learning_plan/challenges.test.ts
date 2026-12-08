@@ -471,7 +471,10 @@ it("counts a prep step when its parts are done, and lets L2's exam verdict decid
   const examApi = anyApi.domains.learning_plan.challenge_exam as unknown as ApiFromModules<{
     exam: typeof import("./challenge_exam");
   }>["exam"];
-  const coachSessionId = await learner.mutation(examApi.startExam, { learningProfileId, activityId: examDay[0]!.id });
+  const opened = await learner.mutation(planApi.openActivity, { learningProfileId, activityId: examDay[0]!.id });
+  const coachSessionId = "examSessionId" in opened ? opened.examSessionId : null;
+  expect(coachSessionId).not.toBeNull();
+  expect(await learner.mutation(planApi.openActivity, { learningProfileId, activityId: examDay[0]!.id })).toMatchObject({ examSessionId: coachSessionId });
   expect(await learner.mutation(examApi.startExam, { learningProfileId, activityId: examDay[0]!.id })).toBe(coachSessionId);
   const conversation = (await t.run(async (ctx) => (await ctx.db.query("chatSessions").collect())
     .find((row) => row.challengeExam)))!;
