@@ -93,11 +93,13 @@ export function useCoachConversation({
   coachSessionId,
   selectSession,
   surface,
+  continueSession,
 }: {
   learningProfileId: Id<'learningProfiles'>;
   coachSessionId: Id<'coachSessions'> | null;
   selectSession: (id: Id<'coachSessions'>) => void;
   surface?: SendArgs['surface'];
+  continueSession?: { coachSessionId: Id<'coachSessions'>; turnCount: number } | null;
 }) {
   const play = useInteractionSound();
   const createGeneral = useMutation(surface ? coach.createSurfaceGeneral : coach.createGeneral);
@@ -182,11 +184,13 @@ export function useCoachConversation({
       surface: retry?.surface ?? input.surface ?? surface,
       previews: attachment?.previews ?? retry?.previews,
       imageIds: input.imageIds,
-      coachSessionId: retry?.coachSessionId ?? coachSessionId,
+      coachSessionId: retry?.coachSessionId ?? coachSessionId ?? continueSession?.coachSessionId ?? null,
       clientTurnId: retry?.clientTurnId ?? input.clientTurnId ?? newClientTurnId(),
-      expectedTurnCount: retry && retry.failure !== 'conflict' ? retry.expectedTurnCount : turnCount,
+      expectedTurnCount: retry && retry.failure !== 'conflict' ? retry.expectedTurnCount
+        : !coachSessionId && continueSession ? continueSession.turnCount : turnCount,
     };
     setPending(turn);
+    if (!retry && !coachSessionId && continueSession) selectSession(continueSession.coachSessionId);
     const unstarted = !turn.coachSessionId || (!!attachment && !turn.imageIds?.length);
     if (unstarted && content) rememberUnstartedTurn(unstartedKey, content);
     void send();

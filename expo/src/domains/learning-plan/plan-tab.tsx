@@ -1,7 +1,9 @@
+import { useQuery } from 'convex/react';
 import { Image } from 'expo-image';
 import { useState, type ReactNode } from 'react';
 import { Platform, ScrollView, StyleSheet, View, type ViewStyle } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
+import { api } from '@backend/_generated/api';
 import type { Id } from '@backend/_generated/dataModel';
 import { CollectionHeader, CollectionPaper } from '@/components/collection-header';
 import { Label, useColors } from '@/components/ui';
@@ -11,6 +13,7 @@ import { radius, space, useLayoutClass } from '@/theme/tokens';
 import { ChallengeList } from '@/domains/practice/practice-challenges';
 import { LanguageLevelCard, WeekProgress, type LearningOverview } from './learning-progress';
 import { LockInCard, useLockIn } from './lock-in-card';
+import { PlanChangeNote } from './plan-change-note';
 import { TodayActivities } from './today-activities';
 
 export function PlanTab({ learningProfileId, overview, onAddTime }: {
@@ -26,8 +29,10 @@ export function PlanTab({ learningProfileId, overview, onAddTime }: {
   const lockInCard = lockIn ? <LockInCard learningProfileId={learningProfileId} lockIn={lockIn} compact={!wide}
     onChooseChallenge={() => setBrowsing(true)} /> : null;
   const todaySummary = overview && <TodaySummary overview={overview} />;
-  const todayActivities = overview && <TodayActivities learningProfileId={learningProfileId} overview={overview}
-    onAddTime={onAddTime} activitiesFirst={!wide} />;
+  const todayActivities = overview && <>
+    <TodayPlanChanges learningProfileId={learningProfileId} />
+    <TodayActivities learningProfileId={learningProfileId} overview={overview} onAddTime={onAddTime} activitiesFirst={!wide} />
+  </>;
   const challenges = lockIn !== undefined && !lockedIn && <Section title="Challenges">
     <ChallengeList learningProfileId={learningProfileId} limit={3} onSeeAll={() => setBrowsing(true)} />
   </Section>;
@@ -56,6 +61,13 @@ export function PlanTab({ learningProfileId, overview, onAddTime }: {
       </View>
     </Sheet>
   </View>;
+}
+
+function TodayPlanChanges({ learningProfileId }: { learningProfileId: Id<'learningProfiles'> }) {
+  const changes = useQuery(api.domains.learning_plan.plan_changes_interface.listToday, { learningProfileId });
+  const shown = changes?.filter(change => change.status === 'applied') ?? [];
+  if (!shown.length) return null;
+  return <View style={styles.changes}>{shown.map(change => <PlanChangeNote key={change.id} change={change} />)}</View>;
 }
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
@@ -110,6 +122,7 @@ export function TodaySummary({ overview }: { overview: LearningOverview }) {
 const WIDE_LANE = 1040;
 
 const styles = StyleSheet.create({
+  changes: { gap: 8 },
   screen: { flex: 1 },
   content: { paddingHorizontal: uiLayout.mobileGutter, paddingBottom: space.xxl },
   lane: { width: '100%', maxWidth: uiLayout.collectionWidth - 2 * uiLayout.mobileGutter, alignSelf: 'center', gap: space.xl },

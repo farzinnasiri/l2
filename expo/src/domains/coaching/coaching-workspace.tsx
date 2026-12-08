@@ -142,7 +142,11 @@ function ProfileWorkspace({ profile, name }: { profile: Profile; name?: string }
   const historyTrigger = useRef<ComponentRef<typeof View>>(null);
   const [readingDiscussion, setReadingDiscussion] = useState<{ id: Id<'readingLabPieces'>; open: boolean; passage?: ReadingLabPassage } | null>(null);
   const [now, setNow] = useState(Date.now);
-  const conversation = useCoachConversation({ learningProfileId, coachSessionId, selectSession: adoptSession });
+  const checkIn = useQuery(api.domains.coaching.check_ins_interface.getToday, coachSessionId ? 'skip' : { learningProfileId });
+  const conversation = useCoachConversation({
+    learningProfileId, coachSessionId, selectSession: adoptSession,
+    continueSession: checkIn ? { coachSessionId: checkIn.coachSessionId, turnCount: 0 } : null,
+  });
   const draft = typedDraft ?? conversation.recoveredDraft ?? '';
   useEffect(() => {
     if (!focused || !localSession) return;
@@ -546,7 +550,8 @@ function ProfileWorkspace({ profile, name }: { profile: Profile; name?: string }
                 <CoachHome profile={profile} name={name} now={now} data={data} availability={availability} compact={compactHome}
                   disabled={!canSend} composer={compactHome ? null : writer} onPrompt={send}
                   showStarters={!draft.trim() && !attachments.busy && !dictating}
-                  onFacePress={() => composerRef.current?.focus()} />
+                  onFacePress={() => composerRef.current?.focus()}
+                  checkIn={checkIn ?? null} onOpenCheckIn={selectSession} />
                 {blocked && <Label variant="muted">Your time with L2 is used up for today. Your Readings and Library stay open.</Label>}
               </View>
             </ScrollView>

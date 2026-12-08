@@ -118,3 +118,18 @@ it('forgets the first message once its conversation exists and the send is under
   await act(async () => { first.result.current.submit({ content: 'Ciao' }); });
   expect([...store.keys()]).toEqual([`l2:in-flight-turn:${coachSessionId}`]);
 });
+
+it('sends a reply from Home into the conversation L2 opened with a check-in', async () => {
+  const checkInSessionId = 'check-in' as Id<'coachSessions'>;
+  const selectSession = vi.fn();
+  const home = renderHook(() => useCoachConversation({
+    learningProfileId, coachSessionId: null, selectSession,
+    continueSession: { coachSessionId: checkInSessionId, turnCount: 0 },
+  }));
+  await act(async () => { home.result.current.submit({ content: 'Sì, iniziamo piano' }); });
+  expect(live.createGeneral).not.toHaveBeenCalled();
+  expect(selectSession).toHaveBeenCalledWith(checkInSessionId);
+  expect(live.sendTurn).toHaveBeenCalledWith(expect.objectContaining({
+    coachSessionId: checkInSessionId, expectedTurnCount: 0, content: 'Sì, iniziamo piano',
+  }));
+});

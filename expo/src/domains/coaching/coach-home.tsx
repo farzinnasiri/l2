@@ -98,7 +98,9 @@ const webHoverTransition = {
 type HomePressState = { pressed: boolean; hovered?: boolean };
 let homeArrived = false;
 
-export function CoachHome({ profile, data, name, now, availability, composer, compact, disabled, showStarters = true, onPrompt, onFacePress }: {
+export type HomeCheckIn = NonNullable<FunctionReturnType<typeof api.domains.coaching.check_ins_interface.getToday>>;
+
+export function CoachHome({ profile, data, name, now, availability, composer, compact, disabled, showStarters = true, onPrompt, onFacePress, checkIn, onOpenCheckIn }: {
   profile: Profile;
   data: HomeData | undefined;
   name?: string;
@@ -110,6 +112,8 @@ export function CoachHome({ profile, data, name, now, availability, composer, co
   showStarters?: boolean;
   onPrompt: (input: TurnInput) => void;
   onFacePress: () => void;
+  checkIn: HomeCheckIn | null;
+  onOpenCheckIn: (coachSessionId: Id<'coachSessions'>) => void;
 }) {
   const focused = useIsFocused();
   const { height } = useWindowDimensions();
@@ -209,7 +213,8 @@ export function CoachHome({ profile, data, name, now, availability, composer, co
           </Pressable>
         </Animated.View>
         <Animated.View entering={arrival(40)} style={styles.greetingWrap}>
-          {phrase ? <HomeGreeting text={greetingText} english={phrase.languageTag ? fillGreetingPlaceholders(phrase.english, {
+          {checkIn ? <CheckInMessage text={checkIn.text} compact={compact} onOpen={() => onOpenCheckIn(checkIn.coachSessionId)} />
+            : phrase ? <HomeGreeting text={greetingText} english={phrase.languageTag ? fillGreetingPlaceholders(phrase.english, {
             name: firstName, lang: language.label,
           }) : undefined} language={phrase.languageTag ?? undefined} compact={compact} />
             : <Label variant="heading" style={styles.greeting}>{greetingText}</Label>}
@@ -353,6 +358,24 @@ function Starter({ message, intent, wide, onPress }: HomeChatSuggestion & { wide
   </Pressable>;
 }
 
+function CheckInMessage({ text, compact, onOpen }: { text: string; compact: boolean; onOpen: () => void }) {
+  const colors = useColors();
+  const reduceMotion = useReducedMotion();
+  return <Pressable accessibilityRole="button" accessibilityLabel={`L2 wrote: ${text}`} accessibilityHint="Opens the conversation"
+    onPress={onOpen}
+    style={({ pressed, hovered }: HomePressState) => [styles.checkIn, !compact && styles.desktopCheckIn,
+      Platform.OS === 'web' && !reduceMotion && webHoverTransition, {
+        backgroundColor: pressed ? colors.mutedSurface : colors.dark ? colors.card : '#ffffff',
+        borderColor: hovered ? `color-mix(in oklch, ${colors.text} 18%, ${colors.border})` : colors.dark ? '#ffffff1a' : '#0000000d',
+      }]}>
+    <Text style={[styles.checkInText, { color: colors.text }]}>{text}</Text>
+    <View style={styles.checkInReply}>
+      <MessagesSquare size={14} color={colors.accent} />
+      <Label variant="caption" color={colors.accent}>Reply</Label>
+    </View>
+  </Pressable>;
+}
+
 function HomeLink({ label, icon: Icon, compact, disabled, onPress }: {
   label: string; icon: typeof BookOpen; compact: boolean; disabled?: boolean; onPress: () => void;
 }) {
@@ -410,6 +433,11 @@ const styles = StyleSheet.create({
   faceButton: { zIndex: 2, flexShrink: 0, borderRadius: 64 },
   art: { aspectRatio: 1.5, maxWidth: 500, bottom: 0, right: 0, zIndex: 0 },
   greetingWrap: { maxWidth: '100%' },
+  checkIn: { maxWidth: 420, gap: 8, borderWidth: 1, borderRadius: 22, borderTopLeftRadius: 6, paddingHorizontal: 18, paddingVertical: 14,
+    boxShadow: '0 1px 3px #11182712' },
+  desktopCheckIn: { maxWidth: 560 },
+  checkInText: { fontFamily: 'Inter-Regular', fontSize: 16, lineHeight: 24 },
+  checkInReply: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   greeting: { textAlign: 'center', fontFamily: 'Inter-Bold', fontSize: 22, lineHeight: 28, letterSpacing: -.6, textWrap: 'balance' } as TextStyle,
   desktopGreeting: { fontSize: 30, lineHeight: 36, letterSpacing: -1.1, maxWidth: 720 },
   upNext: { flexGrow: 1, flexDirection: 'row', alignItems: 'center', gap: 14, padding: 14, paddingRight: 12, borderRadius: 22, borderWidth: StyleSheet.hairlineWidth },

@@ -7,6 +7,7 @@ import { useCallback, useEffect, useRef, useState, type ComponentProps, type Com
 import { Globe, LogOut, Palette, Save, User, Volume2, X } from 'lucide-react-native';
 import { Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { api } from '@backend/_generated/api';
+import type { Id } from '@backend/_generated/dataModel';
 import { DEFAULT_VOICE } from '@/platform/audio/tts-config';
 import type { LanguageCode } from '@shared/learning-profile/languages';
 import { isProfileEditSection, type ProfileEditSection } from '@/domains/learning-profile/onboarding-flow';
@@ -244,6 +245,7 @@ function SettingsContent({ requestedEdit, overlay }: {
               <LanguageProfileSwitcher appearance="field" align="start" onSelect={changeLanguage} disabled={busy} />
               <Label variant="caption" style={styles.settingHint}>Each language has its own learning profile, history, and settings.</Label>
             </View>
+            {profile && <CheckInSetting learningProfileId={profile.learningProfileId} enabled={profile.l2CheckIns} disabled={busy} />}
           </View>}
         </ScrollView>
 
@@ -377,3 +379,39 @@ const styles = StyleSheet.create({
   footerButtonCompact: { flex: 1, minHeight: 40 },
   error: { paddingBottom: 10, fontSize: 14 },
 });
+
+function CheckInSetting({ learningProfileId, enabled, disabled }: {
+  learningProfileId: Id<'learningProfiles'>; enabled: boolean; disabled: boolean;
+}) {
+  const colors = useColors();
+  const play = useInteractionSound();
+  const save = useMutation(api.domains.learning_profile.interface.update);
+  const [pending, setPending] = useState<boolean | null>(null);
+  const [failed, setFailed] = useState(false);
+  const on = pending ?? enabled;
+  const busy = disabled || pending !== null;
+  async function toggle() {
+    if (busy) return;
+    play('interaction.toggle');
+    setPending(!on);
+    setFailed(false);
+    try { await save({ learningProfileId, l2CheckIns: !on }); }
+    catch { setFailed(true); }
+    finally { setPending(null); }
+  }
+  return <View style={[styles.settingCard, styles.soundCard, { backgroundColor: colors.accent + '06' }]}>
+    <View style={styles.settingCopy}>
+      <Label style={styles.settingHeading}>L2 checks in</Label>
+      <Label variant="caption" style={styles.settingHint}>During a Challenge, L2 may write first when you miss a day or the deadline is close. Once a day at most, between 10:00 and 20:00.</Label>
+      {failed && <Label variant="caption" color={colors.danger} accessibilityLiveRegion="polite">Couldn’t save this. Try again.</Label>}
+    </View>
+    <Pressable accessibilityRole="switch" accessibilityLabel="L2 checks in"
+      aria-checked={on} accessibilityState={{ checked: on, disabled: busy }} disabled={busy}
+      onPress={() => void toggle()}
+      style={({ pressed }) => [styles.soundSwitch, { opacity: busy ? .5 : pressed ? .8 : 1 }]}>
+      <View style={[styles.switchTrack, { backgroundColor: on ? colors.accent : colors.border, alignItems: on ? 'flex-end' : 'flex-start' }]}>
+        <View style={[styles.switchThumb, { backgroundColor: colors.dark ? on ? colors.onAccent : colors.text : colors.background }]} />
+      </View>
+    </Pressable>
+  </View>;
+}

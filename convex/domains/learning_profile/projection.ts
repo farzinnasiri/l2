@@ -16,6 +16,7 @@ export function learningProfileView(profile: Doc<"learningProfiles">) {
     commitmentCompleted: profile.commitmentCompleted ?? false,
     voice: profile.voice,
     speed: profile.speed,
+    l2CheckIns: profile.l2CheckIns !== false,
     createdAt: profile.createdAt,
     updatedAt: profile.updatedAt,
   };
