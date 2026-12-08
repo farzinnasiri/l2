@@ -8,6 +8,7 @@ import {
   conversationRecallVectorPartition,
   isConversationRecallQuestionOnlyText,
 } from "./policy";
+import { portraitDoc } from "../portrait/knowledge";
 
 type DatabaseCtx = QueryCtx | MutationCtx;
 
@@ -149,10 +150,12 @@ export const loadCandidates = internalQuery({
             .eq("embeddingVersion", args.embeddingVersion))
           .take(CONVERSATION_RECALL_LIMITS.candidateFetchLimitPerMethod)
       : [];
+    const forgottenBefore = (await portraitDoc(ctx, args.expectedLearningProfileId))?.forgottenBefore ?? 0;
+    const oldest = Math.max(args.oldestSourceCreatedAt, forgottenBefore);
     const eligibleCandidate = (candidate: Doc<"conversationRecallChunks"> | null) => candidate
       && candidate.learningProfileId === args.expectedLearningProfileId
       && candidate.embeddingVersion === args.embeddingVersion
-      && candidate.sourceCreatedAt >= args.oldestSourceCreatedAt
+      && candidate.sourceCreatedAt >= oldest
       && candidate.sourceConversationId !== args.currentConversationId;
     const vectorDocs = (await Promise.all(args.vectorIds.map((id) => ctx.db.get(id))))
       .filter(eligibleCandidate);

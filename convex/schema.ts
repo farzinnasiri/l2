@@ -2,7 +2,7 @@ import { customChallengeValidator } from "./domains/learning_plan/challenge_vali
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
 import { taskValidator, reportValidator, applicationValidator } from "./domains/assessment/validators";
-import { learnerPortraitConversationValidator, learnerPortraitNotesValidator } from "./domains/coaching/portrait/validators";
+import { learnerPortraitConversationValidator, learnerPortraitForgottenValidator, learnerPortraitKeptValidator, learnerPortraitNotesValidator } from "./domains/coaching/portrait/validators";
 import {
   generalConversationRoleValidator,
   coachSessionModeValidator,
@@ -1006,6 +1006,9 @@ export default defineSchema({
     recentConversations: v.array(learnerPortraitConversationValidator),
     processedThrough: v.number(),
     refreshClaimedAt: v.optional(v.number()),
+    kept: v.optional(v.array(learnerPortraitKeptValidator)),
+    forgotten: v.optional(v.array(learnerPortraitForgottenValidator)),
+    forgottenBefore: v.optional(v.number()),
     updatedAt: v.number(),
   }).index("by_learningProfileId", ["learningProfileId"]),
 
@@ -1022,6 +1025,7 @@ export default defineSchema({
   })
     .index("by_sourceConversationId", ["sourceConversationId"])
     .index("by_sourceUserMessageId", ["sourceUserMessageId"])
+    .index("by_learningProfileId_and_sourceCreatedAt", ["learningProfileId", "sourceCreatedAt"])
     .searchIndex("search_text", {
       searchField: "text",
       filterFields: ["learningProfileId", "embeddingVersion"],

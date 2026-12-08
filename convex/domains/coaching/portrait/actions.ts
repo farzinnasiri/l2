@@ -97,6 +97,8 @@ async function runRefresh(
         todayLocal: localDate(Date.now(), timeZone),
         timeZone,
         portrait: claim.portrait,
+        kept: claim.kept,
+        forgotten: claim.forgotten,
         messages,
       }) },
     ], {

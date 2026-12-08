@@ -68,6 +68,8 @@ import type * as domains_coaching_natural_speech_rotation from "../domains/coach
 import type * as domains_coaching_natural_speech_types from "../domains/coaching/natural_speech/types.js";
 import type * as domains_coaching_portrait_actions from "../domains/coaching/portrait/actions.js";
 import type * as domains_coaching_portrait_interface from "../domains/coaching/portrait/interface.js";
+import type * as domains_coaching_portrait_knowledge from "../domains/coaching/portrait/knowledge.js";
+import type * as domains_coaching_portrait_knowledge_interface from "../domains/coaching/portrait/knowledge_interface.js";
 import type * as domains_coaching_portrait_validators from "../domains/coaching/portrait/validators.js";
 import type * as domains_coaching_presence_context from "../domains/coaching/presence/context.js";
 import type * as domains_coaching_presence_model from "../domains/coaching/presence/model.js";
@@ -309,6 +311,8 @@ declare const fullApi: ApiFromModules<{
   "domains/coaching/natural_speech/types": typeof domains_coaching_natural_speech_types;
   "domains/coaching/portrait/actions": typeof domains_coaching_portrait_actions;
   "domains/coaching/portrait/interface": typeof domains_coaching_portrait_interface;
+  "domains/coaching/portrait/knowledge": typeof domains_coaching_portrait_knowledge;
+  "domains/coaching/portrait/knowledge_interface": typeof domains_coaching_portrait_knowledge_interface;
   "domains/coaching/portrait/validators": typeof domains_coaching_portrait_validators;
   "domains/coaching/presence/context": typeof domains_coaching_presence_context;
   "domains/coaching/presence/model": typeof domains_coaching_presence_model;

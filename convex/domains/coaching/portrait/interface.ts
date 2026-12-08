@@ -1,29 +1,19 @@
 import { v } from "convex/values";
 import { internalMutation, internalQuery, type MutationCtx, type QueryCtx } from "../../../_generated/server";
-import type { Doc, Id } from "../../../_generated/dataModel";
+import type { Id } from "../../../_generated/dataModel";
 import {
   emptyLearnerPortraitNotes,
   LEARNER_PORTRAIT_LIMITS,
   normalizeLearnerPortrait,
   shouldRefreshLearnerPortrait,
-  type LearnerPortrait,
+  withLearnerAuthority,
 } from "../learner_portrait";
+import { portraitDoc, portraitFromDoc } from "./knowledge";
 import { learnerPortraitConversationValidator, learnerPortraitNotesValidator } from "./validators";
 import { assignedAccessPlanKey } from "../../access/plans";
 
 const SESSIONS_PER_REFRESH = 8;
-
-async function portraitDoc(ctx: QueryCtx | MutationCtx, learningProfileId: Id<"learningProfiles">) {
-  return await ctx.db.query("learnerPortraits")
-    .withIndex("by_learningProfileId", (q) => q.eq("learningProfileId", learningProfileId))
-    .unique();
-}
-
-function portraitFromDoc(doc: Doc<"learnerPortraits"> | null): LearnerPortrait {
-  return doc
-    ? normalizeLearnerPortrait({ notes: doc.notes, recentConversations: doc.recentConversations })
-    : { notes: emptyLearnerPortraitNotes(), recentConversations: [] };
-}
+const SESSIONS_SCANNED_PER_REFRESH = 50;
 
 export type PortraitSourceMessage = {
   conversationId: Id<"chatSessions">;
@@ -37,12 +27,22 @@ async function unprocessedMessages(
   learningProfileId: Id<"learningProfiles">,
   processedThrough: number,
 ) {
-  const sessions = await ctx.db.query("chatSessions")
+  const unread = await ctx.db.query("chatSessions")
     .withIndex("by_learningProfileId_and_updatedAt", (q) => q
       .eq("learningProfileId", learningProfileId)
       .gt("updatedAt", processedThrough))
-    .order("desc")
-    .take(SESSIONS_PER_REFRESH);
+    .take(SESSIONS_SCANNED_PER_REFRESH);
+  const firstUnread = await Promise.all(unread.map(async (session) => ({
+    session,
+    startsAt: (await ctx.db.query("chatMessages")
+      .withIndex("by_sessionId_and_createdAt", (q) => q.eq("sessionId", session._id).gt("createdAt", processedThrough))
+      .first())?.createdAt,
+  })));
+  const waiting = firstUnread
+    .filter((item): item is { session: typeof item.session; startsAt: number } => item.startsAt !== undefined)
+    .sort((left, right) => left.startsAt - right.startsAt);
+  const sessions = waiting.slice(0, SESSIONS_PER_REFRESH).map(({ session }) => session);
+  const nextStartsAt = waiting[SESSIONS_PER_REFRESH]?.startsAt;
   const messages: PortraitSourceMessage[] = [];
   for (const session of sessions) {
     const rows = await ctx.db.query("chatMessages")
@@ -52,7 +52,7 @@ async function unprocessedMessages(
       .take(LEARNER_PORTRAIT_LIMITS.messagesPerRefresh);
     if (!rows.some((row) => row.role === "user" && row.recallEligible)) continue;
     for (const row of rows) {
-      if (!row.content.trim() || row.ui) continue;
+      if (!row.content.trim() || row.ui || (nextStartsAt !== undefined && row.createdAt >= nextStartsAt)) continue;
       messages.push({ conversationId: session._id, role: row.role, content: row.content, createdAt: row.createdAt });
     }
   }
@@ -123,6 +123,8 @@ const claimRefresh = internalMutation({
       claimed: true as const,
       claimedAt: now,
       portrait: portraitFromDoc(doc),
+      kept: (doc?.kept ?? []).map(({ section, text }) => ({ section, text })),
+      forgotten: (doc?.forgotten ?? []).map(({ section, text }) => ({ section, text })),
       messages,
       processedThrough: messages.at(-1)!.createdAt,
     };
@@ -140,7 +142,11 @@ const saveRefresh = internalMutation({
   handler: async (ctx, args) => {
     const doc = await portraitDoc(ctx, args.learningProfileId);
     if (!doc || doc.refreshClaimedAt !== args.claimedAt) return { saved: false };
-    const portrait = normalizeLearnerPortrait({ notes: args.notes, recentConversations: args.recentConversations });
+    const portrait = withLearnerAuthority(
+      normalizeLearnerPortrait({ notes: args.notes, recentConversations: args.recentConversations }),
+      doc.kept ?? [],
+      doc.forgotten ?? [],
+    );
     await ctx.db.patch(doc._id, {
       notes: portrait.notes,
       recentConversations: portrait.recentConversations,
