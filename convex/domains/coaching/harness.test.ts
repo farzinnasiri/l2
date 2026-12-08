@@ -11,6 +11,7 @@ import type { AuthoredChallenge } from "../../../shared/challenges/model";
 import { buildChallengeCard, buildPhrasePackCard, buildSessionLaunchCard, proposeChallengeCard } from "./cards";
 import { buildHarnessTools, l2TurnActor, recoverHarnessTurn } from "./harness_tools";
 import { generateCoachReply } from "./reply";
+import { learningPlanAccount } from "../learning_plan/plan_account.fixture";
 
 const modules = import.meta.glob("/convex/**/*.*s");
 
@@ -174,7 +175,7 @@ test("inspect has no durable effect and the single offer survives retry before t
     buildHarnessTools({
       ctx, learningProfile: { _id: learningProfileId, language: "it" }, activeFocus: null, focusChunks: [],
       history: [], learnerMessage: "I want to practice at restaurants", turn, recovered,
-      onOffer, generatePack: async () => market, draftChallenge: async () => interview,
+      onOffer, onPlanChange: vi.fn(), generatePack: async () => market, draftChallenge: async () => interview,
     });
   const [inspect, offer, apply] = makeTools();
   const inspected = await inspect.execute({ view: "challenge" });
@@ -232,7 +233,7 @@ test("a staged Challenge offer whose turn loses leaves the visible card working"
   const [, offer] = buildHarnessTools({
     ctx, learningProfile: { _id: learningProfileId, language: "it" }, activeFocus: null, focusChunks: [],
     history: [], learnerMessage: "Something else?", turn, recovered: null,
-    onOffer: vi.fn(), generatePack: async () => market, draftChallenge: async () => interview,
+    onOffer: vi.fn(), onPlanChange: vi.fn(), generatePack: async () => market, draftChallenge: async () => interview,
   });
   expect(await offer.execute({ kind: "challenge", key: challenge.challengeKey })).toMatchObject({ offered: "challenge_card" });
   await t.run((db) => db.db.patch(generalConversationId, { turnCount: 2 }));
@@ -263,7 +264,7 @@ test("conversational apply rejects uncertain or ambiguous assent and recovers an
   const turn = { generalConversationId, clientTurnId: "apply-turn", requestFingerprint: "learner-assent", expectedTurnCount: 1 };
   const makeTools = (learnerMessage: string, history: Doc<"chatMessages">[]) => buildHarnessTools({
     ctx, learningProfile: { _id: learningProfileId, language: "it" }, activeFocus: null, focusChunks: [],
-    history, learnerMessage, turn, recovered: null, onOffer: vi.fn(),
+    history, learnerMessage, turn, recovered: null, onOffer: vi.fn(), onPlanChange: vi.fn(),
     draftChallenge: async () => interview, generatePack: async () => market,
   });
   const input = { cardMessageId: card._id, choice: "primary" };
@@ -293,7 +294,7 @@ test("OpenRouter inspect then parallel respond and offer stages one Challenge ma
   const tools = buildHarnessTools({
     ctx, learningProfile: { _id: learningProfileId, language: "it" }, activeFocus: null, focusChunks: [],
     history: [], learnerMessage: "Make me a challenge for a job interview", turn, recovered: null,
-    onOffer, draftChallenge, generatePack: async () => market,
+    onOffer, onPlanChange: vi.fn(), draftChallenge, generatePack: async () => market,
   });
   const reply = {
     move: { kind: "help", note: "Review the challenge" }, bubbles: ["Here's your challenge. Lock in?"],
@@ -350,4 +351,49 @@ test("OpenRouter inspect then parallel respond and offer stages one Challenge ma
     vi.unstubAllEnvs();
     vi.unstubAllGlobals();
   }
+});
+
+test("L2 changes one unstarted activity in a turn and the turn shows the change with Undo", async () => {
+  const { t, learner, learningProfileId } = await learningPlanAccount();
+  await learner.mutation(api.domains.learning_plan.interface.ensureToday, { learningProfileId });
+  const { generalConversationId, coachSessionId } = await t.run(async (ctx) => {
+    const generalConversationId = await ctx.db.insert("chatSessions", { learningProfileId, turnCount: 0, createdAt: 1, updatedAt: 1 });
+    const coachSessionId = await ctx.db.insert("coachSessions", {
+      learningProfileId, generalConversationId, mode: "general", origin: "chat", status: "active",
+      historyVisible: true, turnCount: 0, createdAt: 1, updatedAt: 1,
+    });
+    await ctx.db.patch(generalConversationId, { coachSessionId });
+    return { generalConversationId, coachSessionId };
+  });
+  const turn = { generalConversationId, clientTurnId: "tired-turn", requestFingerprint: "tired", expectedTurnCount: 0 };
+  await t.mutation(internal.domains.coaching.runs_interface.start, {
+    runId: l2TurnActor(learningProfileId, turn).runId, learningProfileId, trigger: { kind: "learner_message", clientTurnId: turn.clientTurnId, generalConversationId }, activity: "replying",
+  });
+  const onPlanChange = vi.fn();
+  const ctx = { runQuery: learner.query, runMutation: learner.mutation } as unknown as Pick<ActionCtx, "runQuery" | "runMutation">;
+  const [inspect, offer, , changePlan] = buildHarnessTools({
+    ctx, learningProfile: { _id: learningProfileId, language: "it" }, activeFocus: null, focusChunks: [],
+    history: [], learnerMessage: "I'm exhausted today", turn, recovered: null,
+    onOffer: vi.fn(), onPlanChange, generatePack: async () => market, draftChallenge: async () => interview,
+  });
+  expect(changePlan.name).toBe("change_plan");
+  expect(await changePlan.execute({ candidate: "candidate-1", note: "Lighter today." })).toHaveProperty("error");
+  const { candidates } = await inspect.execute({ view: "plan" }) as { candidates: { handle: string; changeable: boolean }[] };
+  const changeable = candidates.find((candidate) => candidate.changeable)!;
+  expect(await changePlan.execute({ candidate: changeable.handle, family: null, note: "You're tired, so something lighter." }))
+    .toMatchObject({ changed: true });
+  expect(await changePlan.execute({ candidate: changeable.handle, note: "Again." })).toEqual({ error: "This turn already has an effect" });
+  expect(await offer.execute({ kind: "activity", candidate: "practice" })).toHaveProperty("error");
+  expect(onPlanChange).toHaveBeenCalledTimes(1);
+  const run = await t.run((db) => db.db.query("l2Runs").unique());
+  expect(run).toMatchObject({ activity: "changing_plan", operations: [{ name: "change_plan" }] });
+  await learner.mutation(internal.domains.coaching.interface.appendTurn, {
+    coachSessionId, clientTurnId: turn.clientTurnId, expectedTurnCount: 0,
+    learnerContent: "I'm exhausted today", coachContent: "I swapped in something lighter.",
+    coachPlanChangeId: onPlanChange.mock.calls[0][0].changeId,
+  });
+  const turns = await learner.query(api.domains.coaching.interface.listTurns, { coachSessionId });
+  expect(turns.find(({ role }) => role === "assistant")).toMatchObject({
+    planChange: { note: "You're tired, so something lighter.", status: "applied", canUndo: true },
+  });
 });

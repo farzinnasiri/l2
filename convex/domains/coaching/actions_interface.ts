@@ -399,6 +399,7 @@ const sendTurn = action({
       };
       const recovered = harnessEnabled ? await recoverHarnessTurn(ctx, l2TurnActor(learningProfile._id, harnessTurn), harnessTurn) : null;
       let stagedCard: ChatMessageCardV2 | undefined = recovered?.kind === "offer" ? recovered.card : undefined;
+      let planChangeId: Id<"planChanges"> | undefined;
 
       let retrievedPack: PhrasePack | undefined;
       const labels = !args.surface && !sceneDescriptionSession && !readingLabSession
@@ -445,6 +446,10 @@ const sendTurn = action({
         onOffer: (card) => {
           stagedCard = card;
           event.set("chat.card_template", card.template);
+        },
+        onPlanChange: (change) => {
+          planChangeId = change.changeId;
+          event.set("chat.plan_change", true);
         },
         generatePack: async (request) => {
           await ctx.runMutation(internal.domains.coaching.runs_interface.noteActivity, { runId, activity: "preparing_phrases" });
@@ -600,6 +605,7 @@ const sendTurn = action({
               coachExtraBubbles: splitBubbles ? splitBubbles.slice(1) : undefined,
               coachExpression: aiResponse.expression,
               learnerReaction: aiResponse.reaction,
+              coachPlanChangeId: planChangeId,
               phrasePackGeneration: phrasePackRequest ? {
                 request: phrasePackRequest,
                 excludeTerms: history.flatMap((message) => message.ui?.kind === "phrase_pack" ? message.ui.pack.phrases.map((item) => item.term) : []),
@@ -642,6 +648,7 @@ const sendTurn = action({
         decision: {
           move: aiResponse.move?.kind ?? "reply",
           card: stagedCard?.template,
+          planChange: planChangeId !== undefined,
           reaction: aiResponse.reaction,
           bubbles: splitBubbles?.length ?? 1,
         },

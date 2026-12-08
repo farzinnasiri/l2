@@ -47,6 +47,7 @@ export async function appendCoachTurn(
     coachContent: string;
     coachExpression?: Doc<"chatMessages">["expression"];
     learnerReaction?: Doc<"chatMessages">["reaction"];
+    coachPlanChangeId?: Doc<"chatMessages">["planChangeId"];
     coachUi?: ChatMessageUi;
     phrasePackOffer?: PhrasePackRequest;
     suggestions?: string[];
@@ -109,6 +110,7 @@ export async function appendCoachTurn(
     content: input.coachContent,
     expression: input.coachExpression,
     ui: coachUi,
+    planChangeId: input.coachPlanChangeId,
     phrasePackOffer: input.phrasePackOffer,
     suggestions: extraBubbles.length ? undefined : input.suggestions,
     sequence: sequence + 1,

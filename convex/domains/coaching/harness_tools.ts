@@ -1,3 +1,4 @@
+import { ConvexError } from "convex/values";
 import { z } from "zod";
 import { api, internal } from "../../_generated/api";
 import type { Doc, Id } from "../../_generated/dataModel";
@@ -46,8 +47,14 @@ const applySchema = z.union([
   z.strictObject({ cardMessageId: handle, choice: z.literal("save_selection"), itemKeys: z.array(text(32)).min(1).max(32) }),
 ]);
 
+const changePlanSchema = z.strictObject({
+  candidate: handle,
+  family: z.enum(["retrieval", "input", "production", "repair", "capture"]).nullish(),
+  note: text(240),
+});
+
 type Candidate =
-  | { kind: "activity"; id: Id<"masteryMissions">; title: string; activityKind: string; revision: number }
+  | { kind: "activity"; id: Id<"masteryMissions">; title: string; activityKind: string; revision: number; changeable: boolean }
   | { kind: "pack"; pack: PhrasePack };
 
 type TurnArgs = {
@@ -69,6 +76,7 @@ type HarnessContext = {
   generatePack: (request: PhrasePackRequest) => Promise<PhrasePack>;
   draftChallenge: (request: { goal: string; days: number; depth: "short" | "full" }) => Promise<AuthoredChallenge>;
   onOffer: (card: ChatMessageCardV2) => void;
+  onPlanChange: (change: { changeId: Id<"planChanges">; before: string; after: string }) => void;
 };
 
 export function l2TurnActor(learningProfileId: Id<"learningProfiles">, turn: Pick<TurnArgs, "generalConversationId" | "clientTurnId">): L2Actor {
@@ -165,9 +173,9 @@ export function buildHarnessTools(context: HarnessContext): ConversationTool[] {
           case "plan": {
             const activities = await ctx.runQuery(internal.domains.coaching.interface.l2ListOpenActivities, { actor });
             return {
-              candidates: activities.slice(0, 3).map(({ id, title, kind, revision }) => ({
-                handle: register({ kind: "activity", id, title, activityKind: kind, revision }),
-                kind: "activity", title, revision, activityKind: kind,
+              candidates: activities.slice(0, 3).map(({ id, title, kind, revision, changeable }) => ({
+                handle: register({ kind: "activity", id, title, activityKind: kind, revision, changeable }),
+                kind: "activity", title, revision, activityKind: kind, changeable,
               })),
             };
           }
@@ -293,6 +301,37 @@ export function buildHarnessTools(context: HarnessContext): ConversationTool[] {
           action: request.choice, itemKeys: request.choice === "save_selection" ? request.itemKeys : undefined,
         });
         return applied.kind === "apply" ? applied.result : { error: "This turn already has a preview card" };
+      },
+    },
+    {
+      name: "change_plan",
+      description: "Swap one inspected, changeable activity on today's Plan for the planner's best activity in the family you name (null keeps its family). Use it when the learner's state clearly calls for a different kind of work today, such as being tired, short on time, or stuck. Give a one-line note the learner will see with Undo. Challenge parts and Everyday 1000 never change here.",
+      schema: changePlanSchema,
+      execute: async (input) => {
+        const request = changePlanSchema.parse(input);
+        if (effectUsed) return { error: "This turn already has an effect" };
+        const candidate = candidates.get(request.candidate);
+        if (candidate?.kind !== "activity") return { error: "Inspect the plan and choose an activity handle" };
+        if (!candidate.changeable) return { error: "That activity can't change: it has started or is part of a Challenge" };
+        effectUsed = true;
+        await ctx.runMutation(internal.domains.coaching.runs_interface.noteActivity, { runId: actor.runId, activity: "changing_plan" });
+        try {
+          const change = await ctx.runMutation(internal.domains.learning_plan.plan_changes_interface.l2Swap, {
+            actor,
+            activityId: candidate.id,
+            revision: candidate.revision,
+            family: request.family ?? null,
+            note: request.note,
+            operationKey: `${actor.runId}:change_plan`,
+            generalConversationId: turn.generalConversationId,
+          });
+          context.onPlanChange(change);
+          await ctx.runMutation(internal.domains.coaching.runs_interface.recordOperation, { runId: actor.runId, name: "change_plan" });
+          return { changed: true, before: change.before, after: change.after };
+        } catch (error) {
+          effectUsed = false;
+          return { error: error instanceof ConvexError ? String(error.data) : "The plan couldn't change" };
+        }
       },
     },
   ];

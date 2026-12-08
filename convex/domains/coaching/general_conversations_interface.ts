@@ -11,6 +11,7 @@ import {
   requireOwnedGeneralConversation,
 } from "./sessions";
 import { appendCoachTurn, getCoachTurnByClientId } from "./turns";
+import { planChangePlainText } from "../learning_plan/plan_changes";
 
 const GENERAL_CONVERSATION_LIMITS = {
   defaultMessageLimit: 60,
@@ -160,7 +161,11 @@ const listMessages = internalQuery({
       .order("desc")
       .take(12);
     const byId = new Map([...cards, ...messages].map((message) => [message._id, message]));
-    return [...byId.values()].sort((left, right) => (left.sequence ?? left.createdAt) - (right.sequence ?? right.createdAt));
+    const ordered = [...byId.values()].sort((left, right) => (left.sequence ?? left.createdAt) - (right.sequence ?? right.createdAt));
+    return await Promise.all(ordered.map(async (message) => {
+      const change = message.planChangeId ? await ctx.db.get(message.planChangeId) : null;
+      return change ? { ...message, content: `${message.content}\n[${planChangePlainText(change)}]` } : message;
+    }));
   },
 });
 

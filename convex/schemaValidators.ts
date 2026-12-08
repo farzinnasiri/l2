@@ -1646,6 +1646,7 @@ export const l2RunFactsValidator = v.object({
 export const l2RunDecisionValidator = v.object({
   move: v.string(),
   card: v.optional(v.string()),
+  planChange: v.optional(v.boolean()),
   reaction: v.optional(v.string()),
   bubbles: v.number(),
 });

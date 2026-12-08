@@ -10,8 +10,7 @@ import { planDailyActivities, type PlannedActivity } from "./planner";
 
 import { emitSuccess } from "../../platform/observability/wide_events";
 import { resolveCoachEntitlement } from "../coach_access/policy";
-import type { LearningActivityLaunch } from "./model";
-import { liveLearningPlanActivities } from "./activities";
+import { insertActivities, liveLearningPlanActivities, storedActivityLaunch } from "./activities";
 import {
   ensureEverydayJourneyActivity,
   EVERYDAY_1000_ACTIVITY_ID,
@@ -25,6 +24,7 @@ import { UNIFIED_READING_BASIS_VERSION } from "./level_readiness";
 import { speakingAvailability } from "../speaking/sessions";
 import { reconcileLearningPlanStatus } from "./plan_status";
 import { activeLockIn, ensureLockInDay } from "./lock_in";
+import { plannedReplacement, replaceActivity } from "./plan_changes";
 import { openChallengeExam } from "./challenge_exam";
 import { advanceLearnerDay, learnerDay, legacyClientClockArgs } from "../learning_profile/clock";
 
@@ -102,38 +102,6 @@ async function removeRetiredReadingSuggestions(ctx: MutationCtx, planId: Id<"mas
   await reconcileLearningPlanStatus(ctx, planId, now);
 }
 
-async function insertActivities(ctx: MutationCtx, input: {
-  plan: Doc<"masteryPlans">;
-  activities: Array<PlannedActivity & { slotKey?: string }>;
-  cycle: 0 | 1;
-  startOrdinal: number;
-}) {
-  const now = Date.now();
-  for (const [index, activity] of input.activities.entries()) {
-    await ctx.db.insert("masteryMissions", {
-      planId: input.plan._id,
-      learningProfileId: input.plan.learningProfileId,
-      language: input.plan.language,
-      ordinal: input.startOrdinal + index,
-      cycle: input.cycle,
-      activityId: activity.activityId,
-      family: activity.family,
-      title: activity.title,
-      detail: activity.detail,
-      reasonCode: activity.reasonCode,
-      status: "pending",
-      launch: storedActivityLaunch(activity.launch),
-      availability: activity.availability,
-      slotKey: activity.slotKey
-        ?? `${activity.slotKind ?? (input.cycle === 0 ? "capability" : "supplemental")}:${activity.family}:${input.startOrdinal + index}`,
-      slotKind: activity.slotKind ?? (input.cycle === 0 ? "capability" : "supplemental"),
-      selectionScore: activity.selectionScore,
-      createdAt: now,
-      updatedAt: now,
-    });
-  }
-}
-
 async function publishLearningPlan(
   ctx: MutationCtx,
   plan: Doc<"masteryPlans">,
@@ -158,20 +126,6 @@ async function publishLearningPlan(
   });
 }
 
-function storedActivityLaunch(launch: LearningActivityLaunch): Doc<"masteryMissions">["launch"] {
-  if (launch.kind === "reading") {
-    return { kind: "digest", digestItemId: launch.readingId as Doc<"digestItems">["_id"] };
-  }
-  if (launch.kind === "reading_lab") {
-    const { interestAreaId, ...rest } = launch;
-    return { ...rest, domainId: interestAreaId };
-  }
-  if (launch.kind === "capture") {
-    const { interestAreaId, ...rest } = launch;
-    return { ...rest, domainId: interestAreaId };
-  }
-  return launch;
-}
 
 function learningActivityLaunch(activity: Doc<"masteryMissions">) {
   if (activity.launch.kind === "digest") {
@@ -469,44 +423,18 @@ const swapActivity = mutation({
     if (!plan) throw new ConvexError("Learning Plan not found");
     const freeSwap = activity.status === "blocked";
     if (plan.swapUsed && !freeSwap) throw new ConvexError("Today's swap has already been used");
-    const activities = await liveLearningPlanActivities(ctx, plan._id);
-    const state = await collectLearningPlanState(ctx, {
-      userId,
-      learningProfileId: plan.learningProfileId,
-      localDate: plan.localDate,
-      timeZone: plan.timeZone,
-      now: Date.now(),
-    });
-    const entitlement = await resolveCoachEntitlement(ctx, userId);
-    const candidates = planDailyActivities(state, {
-      cycle: 1,
-      existingActivityIds: activities.map((item) => item.activityId),
-      coachWindow: true,
-      coachActivityCount: entitlement.settings.coachActivityCounts[state.trainingRhythm],
-      replacementFamily: activity.family,
-    }).activities;
-    const replacement = candidates[0];
+    const now = Date.now();
+    const replacement = await plannedReplacement(ctx, { userId, plan, family: activity.family, now });
     if (!replacement) {
       throw new ConvexError(`No suitable ${activity.family} replacement is available`);
     }
-    const now = Date.now();
-    await ctx.db.patch(activity._id, { status: "replaced", replacedAt: now, updatedAt: now });
+    await replaceActivity(ctx, { plan, activity, replacement, now });
     await recordPreferenceSignal(ctx, {
       learningProfileId: activity.learningProfileId,
       family: activity.family,
       launchKind: evidenceLaunchKind(activity.launch),
       signal: "swapped_away",
       now,
-    });
-    await insertActivities(ctx, {
-      plan,
-      activities: [{
-        ...replacement,
-        slotKey: activity.slotKey,
-        slotKind: activity.slotKind === "supplemental" ? "supplemental" : "capability",
-      }],
-      cycle: activity.cycle,
-      startOrdinal: activity.ordinal,
     });
     await ctx.db.patch(plan._id, { swapUsed: freeSwap ? plan.swapUsed : true, updatedAt: now });
     await emitSuccess(ctx, "mastery_mission_swap", String(userId), {

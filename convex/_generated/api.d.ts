@@ -126,6 +126,8 @@ import type * as domains_learning_plan_level_readiness from "../domains/learning
 import type * as domains_learning_plan_lock_in from "../domains/learning_plan/lock_in.js";
 import type * as domains_learning_plan_model from "../domains/learning_plan/model.js";
 import type * as domains_learning_plan_overview from "../domains/learning_plan/overview.js";
+import type * as domains_learning_plan_plan_changes from "../domains/learning_plan/plan_changes.js";
+import type * as domains_learning_plan_plan_changes_interface from "../domains/learning_plan/plan_changes_interface.js";
 import type * as domains_learning_plan_plan_status from "../domains/learning_plan/plan_status.js";
 import type * as domains_learning_plan_planner from "../domains/learning_plan/planner.js";
 import type * as domains_learning_plan_policy from "../domains/learning_plan/policy.js";
@@ -361,6 +363,8 @@ declare const fullApi: ApiFromModules<{
   "domains/learning_plan/lock_in": typeof domains_learning_plan_lock_in;
   "domains/learning_plan/model": typeof domains_learning_plan_model;
   "domains/learning_plan/overview": typeof domains_learning_plan_overview;
+  "domains/learning_plan/plan_changes": typeof domains_learning_plan_plan_changes;
+  "domains/learning_plan/plan_changes_interface": typeof domains_learning_plan_plan_changes_interface;
   "domains/learning_plan/plan_status": typeof domains_learning_plan_plan_status;
   "domains/learning_plan/planner": typeof domains_learning_plan_planner;
   "domains/learning_plan/policy": typeof domains_learning_plan_policy;

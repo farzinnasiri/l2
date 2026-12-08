@@ -968,6 +968,7 @@ export default defineSchema({
     imageIds: v.optional(v.array(v.id("conversationImages"))),
     expression: v.optional(l2ExpressionValidator),
     reaction: v.optional(l2ReactionValidator),
+    planChangeId: v.optional(v.id("planChanges")),
     ui: v.optional(chatMessageUiValidator),
     phrasePackOffer: v.optional(phrasePackRequestValidator),
     suggestions: v.optional(v.array(v.string())),
@@ -1496,6 +1497,27 @@ export default defineSchema({
   })
     .index("by_learningProfileId_and_challengeKey", ["learningProfileId", "challengeKey"])
     .index("by_learningProfileId_and_status", ["learningProfileId", "status"]),
+
+  planChanges: defineTable({
+    learningProfileId: v.id("learningProfiles"),
+    planId: v.id("masteryPlans"),
+    operationKey: v.string(),
+    runId: v.string(),
+    generalConversationId: v.optional(v.id("chatSessions")),
+    kind: v.literal("swap"),
+    note: v.string(),
+    before: v.object({
+      activityId: v.id("masteryMissions"),
+      title: v.string(),
+      status: v.union(v.literal("pending"), v.literal("blocked")),
+    }),
+    after: v.object({ activityId: v.id("masteryMissions"), title: v.string() }),
+    status: v.union(v.literal("applied"), v.literal("undone")),
+    createdAt: v.number(),
+    undoneAt: v.optional(v.number()),
+  })
+    .index("by_operationKey", ["operationKey"])
+    .index("by_planId_and_createdAt", ["planId", "createdAt"]),
 
   l2Runs: defineTable({
     learningProfileId: v.id("learningProfiles"),
