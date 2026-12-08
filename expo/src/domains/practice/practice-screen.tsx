@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState, type ComponentRef } from "rea
 import { useAction, useConvexAuth, useMutation, useQuery } from "convex/react";
 import { ConvexError } from "convex/values";
 import { useIsFocused, useLocalSearchParams, usePreventRemove, useRouter, type ErrorBoundaryProps } from "expo-router";
-import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from "react-native";
+import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import Animated, { FadeIn, FadeInRight, ReduceMotion, useReducedMotion } from "react-native-reanimated";
 import { ArrowLeft, ChevronLeft } from "lucide-react-native";
 import { api } from "@backend/_generated/api";
@@ -18,6 +18,7 @@ import { Button, Card, HeaderButton, Label, Screen, useColors } from "@/componen
 import { CollectionPaper } from "@/components/collection-header";
 import { Sheet } from "@/components/sheet";
 import { motionTiming } from "@/theme/motion";
+import { useLayoutClass } from "@/theme/tokens";
 import { useInteractionSound } from "@/platform/audio/interaction-sound";
 import { resolveAdaptivePhrase } from "@/domains/learning-profile/adaptive-copy";
 import { useL2 } from "@/shell/l2-provider";
@@ -93,8 +94,8 @@ function PracticeSession({ profileId, language, proficiency, params }: {
   const play = useInteractionSound();
   const reducedMotion = useReducedMotion();
   const focused = useIsFocused();
-  const { width } = useWindowDimensions();
-  const floatingCoach = (width >= 640 || Platform.OS === "web");
+  const { wide } = useLayoutClass();
+  const floatingCoach = wide || Platform.OS === "web";
   const [taskCoach, setTaskCoach] = useState<{ request: SurfaceRequest; expression: L2Expression } | null>(null);
   const taskStartedAt = useRef(0);
   const [freshSummary, setFreshSummary] = useState(false);
@@ -530,9 +531,9 @@ function PracticeSession({ profileId, language, proficiency, params }: {
           variant="secondary" onPress={() => resume(saved)} />}
         {!!run.message && <Label color={colors.danger} accessibilityLiveRegion="polite">{run.message}</Label>}
         {retry && <Button label="Retry session" onPress={() => void begin(retry)} />}
-        {!floatingCoach && <PracticeCoach learningProfileId={profileId} surface={surface} />}
+        {!wide && <PracticeCoach learningProfileId={profileId} surface={surface} />}
       </PracticeSetup>
-      {floatingCoach && <PracticeCompanion expression="neutral" scope={coachSurfaceScopeKey(surface)} onPress={() => openPracticeCoach(profileId, surface)} />}
+      {wide && <PracticeCompanion expression="neutral" scope={coachSurfaceScopeKey(surface)} onPress={() => openPracticeCoach(profileId, surface)} />}
     </View>
   );
 }
