@@ -68,6 +68,8 @@ it("runs the learner's core path with no UI", async () => {
   vi.spyOn(aiService, "conversationToolOutput").mockImplementation(async (_schema, _prompt, tools) => {
     const offer = tools.find((tool) => tool.name === "offer");
     if (!offer) throw new Error("L2 has no offer tool in this turn");
+    expect(await learner.query(api.domains.coaching.runs_interface.getCurrentWork, { learningProfileId }))
+      .toMatchObject({ activity: "replying", clientTurnId: "headless-turn" });
     expect(await offer.execute({ request: { kind: "roleplay", channel: "in_person", situation: "Order a coffee at a busy bar" } }))
       .toMatchObject({ offered: "session_launch" });
     return { move: { kind: "react", note: "Offer the bar roleplay" }, bubbles: ["Let's try it at the bar."], expression: null, reaction: "🔥", suggestions: null };

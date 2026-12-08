@@ -19,7 +19,7 @@ async function todayWithL2() {
   });
   const runId = `turn:${generalConversationId}:tired`;
   const swap = (overrides: Partial<{ revision: number; activityId: Id<"masteryMissions">; operationKey: string }> = {}) =>
-    t.mutation(internal.domains.learning_plan.plan_changes_interface.l2Swap, {
+    t.mutation(internal.domains.learning_plan.plan_changes_interface.l2Change, {
       actor: { kind: "l2", learningProfileId, runId },
       activityId: activity._id,
       revision: activity.updatedAt,
@@ -36,6 +36,7 @@ describe("L2 plan changes", () => {
   it("swaps an unstarted activity once per operation and shows it with Undo", async () => {
     const { t, learner, learningProfileId, activity, swap } = await todayWithL2();
     const first = await swap();
+    expect(first.kind).toBe("swap");
     const again = await swap();
     expect(again).toEqual(first);
     expect(first.before).toBe(activity.title);
@@ -76,7 +77,7 @@ describe("L2 plan changes", () => {
     const change = await swap({ operationKey: "second-device" });
     await t.run(async (ctx) => {
       const row = await ctx.db.get(change.changeId);
-      await ctx.db.patch(row!.after.activityId, { status: "in_progress" });
+      await ctx.db.patch(row!.after!.activityId, { status: "in_progress" });
     });
     await expect(learner.mutation(api.domains.learning_plan.plan_changes_interface.undo, { changeId: change.changeId }))
       .rejects.toThrow("already started");

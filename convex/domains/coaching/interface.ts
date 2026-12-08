@@ -28,7 +28,7 @@ import {
 import { emitSuccess } from "../../platform/observability/wide_events";
 import { actorLearningProfile, l2ActorValidator } from "../learning_profile/actor";
 import { appendCoachTurn, getCoachTurnByClientId } from "./turns";
-import { isOutsideAgreementTerms, planChangeView } from "../learning_plan/plan_changes";
+import { planChangeKind, planChangeView } from "../learning_plan/plan_changes";
 import { latestReadingForConversation } from "../reading/lab_session";
 import {
   applyCardActionArgs,
@@ -301,7 +301,7 @@ const listTurns = query({
 
 async function planChangeFor(ctx: QueryCtx, planChangeId: Id<"planChanges">) {
   const change = await ctx.db.get(planChangeId);
-  return change ? planChangeView(change, await ctx.db.get(change.after.activityId)) : undefined;
+  return change ? await planChangeView(ctx, change) : undefined;
 }
 
 const HISTORY_OPENING_CHARACTERS = 90;
@@ -502,7 +502,7 @@ const harnessActivityValidator = v.object({
   title: v.string(),
   kind: v.string(),
   revision: v.number(),
-  changeable: v.boolean(),
+  change: v.union(v.literal("swap"), v.literal("light_day"), v.null()),
 });
 
 type HarnessActivity = Infer<typeof harnessActivityValidator>;
@@ -519,7 +519,7 @@ export const l2ListOpenActivities = internalQuery({
       .sort((a, b) => b.updatedAt - a.updatedAt).slice(0, 3)
       .map((activity) => ({
         id: activity._id, title: activity.title, kind: activity.launch.kind, revision: activity.updatedAt,
-        changeable: activity.status === "pending" && isOutsideAgreementTerms(activity),
+        change: activity.status === "pending" ? planChangeKind(activity) : null,
       }));
   },
 });

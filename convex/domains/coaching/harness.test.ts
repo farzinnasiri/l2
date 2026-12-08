@@ -378,10 +378,10 @@ test("L2 changes one unstarted activity in a turn and the turn shows the change 
   });
   expect(changePlan.name).toBe("change_plan");
   expect(await changePlan.execute({ candidate: "candidate-1", note: "Lighter today." })).toHaveProperty("error");
-  const { candidates } = await inspect.execute({ view: "plan" }) as { candidates: { handle: string; changeable: boolean }[] };
-  const changeable = candidates.find((candidate) => candidate.changeable)!;
+  const { candidates } = await inspect.execute({ view: "plan" }) as { candidates: { handle: string; change: string | null }[] };
+  const changeable = candidates.find((candidate) => candidate.change === "swap")!;
   expect(await changePlan.execute({ candidate: changeable.handle, family: null, note: "You're tired, so something lighter." }))
-    .toMatchObject({ changed: true });
+    .toMatchObject({ changed: true, kind: "swap" });
   expect(await changePlan.execute({ candidate: changeable.handle, note: "Again." })).toEqual({ error: "This turn already has an effect" });
   expect(await offer.execute({ kind: "activity", candidate: "practice" })).toHaveProperty("error");
   expect(onPlanChange).toHaveBeenCalledTimes(1);

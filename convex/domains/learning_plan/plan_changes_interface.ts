@@ -3,21 +3,24 @@ import { internalMutation, mutation, query } from "../../_generated/server";
 import { learnerActor, l2ActorValidator } from "../learning_profile/actor";
 import { requireCompletedLearningProfile } from "../learning_profile/interface";
 import { learnerDay } from "../learning_profile/clock";
-import { l2SwapActivity, planChangeView, todaysPlanChanges, undoPlanChange } from "./plan_changes";
+import { l2ChangeActivity, planChangeView, todaysPlanChanges, undoPlanChange } from "./plan_changes";
 
 const familyValidator = v.union(v.literal("retrieval"), v.literal("input"), v.literal("production"), v.literal("repair"), v.literal("capture"));
 
+const planChangeKindValidator = v.union(v.literal("swap"), v.literal("light_day"));
+
 const planChangeViewValidator = v.object({
   id: v.id("planChanges"),
+  kind: planChangeKindValidator,
   note: v.string(),
   before: v.string(),
-  after: v.string(),
+  after: v.union(v.string(), v.null()),
   status: v.union(v.literal("applied"), v.literal("undone")),
   canUndo: v.boolean(),
   createdAt: v.number(),
 });
 
-export const l2Swap = internalMutation({
+export const l2Change = internalMutation({
   args: {
     actor: l2ActorValidator,
     activityId: v.id("masteryMissions"),
@@ -27,10 +30,15 @@ export const l2Swap = internalMutation({
     operationKey: v.string(),
     generalConversationId: v.id("chatSessions"),
   },
-  returns: v.object({ changeId: v.id("planChanges"), before: v.string(), after: v.string() }),
+  returns: v.object({
+    changeId: v.id("planChanges"),
+    kind: planChangeKindValidator,
+    before: v.string(),
+    after: v.union(v.string(), v.null()),
+  }),
   handler: async (ctx, { actor, ...input }) => {
-    const change = await l2SwapActivity(ctx, actor, { ...input, now: Date.now() });
-    return { changeId: change._id, before: change.before.title, after: change.after.title };
+    const change = await l2ChangeActivity(ctx, actor, { ...input, now: Date.now() });
+    return { changeId: change._id, kind: change.kind, before: change.before.title, after: change.after?.title ?? null };
   },
 });
 
@@ -39,7 +47,7 @@ export const undo = mutation({
   returns: planChangeViewValidator,
   handler: async (ctx, args) => {
     const change = await undoPlanChange(ctx, await learnerActor(ctx), args.changeId, Date.now());
-    return planChangeView(change, await ctx.db.get(change.after.activityId));
+    return await planChangeView(ctx, change);
   },
 });
 

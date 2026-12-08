@@ -249,6 +249,41 @@ it("lightens a low day, keeps going after the block, and extends once", async ()
   expect((await todayActivities()).some((activity) => activity.status === "pending")).toBe(false);
 });
 
+it("lets L2 make today a light day by dropping only the learn part, with Undo", async () => {
+  const { t, learner, learningProfileId, start, ensureToday, todayActivities, lockIn } = await lockInFixture();
+  await ensureToday();
+  await start();
+  const block = await todayActivities();
+  const learn = block.find((activity) => activity.launchKind === "guided_learning")!;
+  const practice = block.find((activity) => activity.launchKind === "practice")!;
+  const { learnRow, practiceRow, generalConversationId } = await t.run(async (ctx) => ({
+    learnRow: (await ctx.db.get(learn.id))!,
+    practiceRow: (await ctx.db.get(practice.id))!,
+    generalConversationId: await ctx.db.insert("chatSessions", { learningProfileId, turnCount: 0, createdAt: now, updatedAt: now }),
+  }));
+  const runId = `turn:${generalConversationId}:tired`;
+  const change = (activity: typeof learnRow, operationKey: string) =>
+    t.mutation(internal.domains.learning_plan.plan_changes_interface.l2Change, {
+      actor: { kind: "l2", learningProfileId, runId },
+      activityId: activity._id, revision: activity.updatedAt, family: null,
+      note: "You're wiped, so just the practice and the scene today.", operationKey, generalConversationId,
+    });
+
+  await expect(change(practiceRow, `${runId}:practice`)).rejects.toThrow("propose a change instead");
+  const light = await change(learnRow, `${runId}:change_plan`);
+  expect(light).toMatchObject({ kind: "light_day", before: learn.title, after: null });
+  expect((await todayActivities()).map((activity) => activity.launchKind)).toEqual(["practice", "roleplay"]);
+  expect(await lockIn()).toMatchObject({ today: { minutes: 25 } });
+  const listToday = api.domains.learning_plan.plan_changes_interface.listToday;
+  expect(await learner.query(listToday, { learningProfileId }))
+    .toMatchObject([{ kind: "light_day", before: learn.title, after: null, canUndo: true }]);
+
+  await learner.mutation(api.domains.learning_plan.plan_changes_interface.undo, { changeId: light.changeId });
+  expect((await todayActivities()).map((activity) => activity.launchKind)).toEqual(["practice", "guided_learning", "roleplay"]);
+  expect(await learner.query(listToday, { learningProfileId }))
+    .toMatchObject([{ kind: "light_day", status: "undone", canUndo: false }]);
+});
+
 it("prepares the new day's block when Keep Going is tapped on yesterday's view after midnight", async () => {
   const { t, learner, dated, start, ensureToday, todayActivities } = await lockInFixture();
   await ensureToday();

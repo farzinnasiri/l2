@@ -11,6 +11,7 @@ import {
 import { authoredChallengeByKey, authoredChallengesForLanguage } from "../../../shared/challenges/packs";
 import {
   isLockInActivity,
+  isLockInLearnPart,
   LOCK_IN_LIGHT_DAY_MOODS,
   lockInActivityPrefix,
   lockInPartMinutes,
@@ -395,7 +396,7 @@ export async function lightenLockInDay(ctx: MutationCtx, learningProfileId: Id<"
   const now = Date.now();
   let changed = false;
   for (const activity of await liveLearningPlanActivities(ctx, plan._id)) {
-    if (isLockInActivity(activity.activityId) && activity.activityId.includes(":learn:") && activity.status === "pending") {
+    if (isLockInLearnPart(activity.activityId) && activity.status === "pending") {
       await ctx.db.patch(activity._id, { status: "replaced", replacedAt: now, updatedAt: now });
       changed = true;
     }

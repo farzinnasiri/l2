@@ -73,6 +73,10 @@ export function isLockInActivity(activityId: string) {
   return activityId.startsWith("lock_in:");
 }
 
+export function isLockInLearnPart(activityId: string) {
+  return isLockInActivity(activityId) && activityId.includes(":learn:");
+}
+
 export function formatLockInDate(localDate: string, locale?: string) {
   return new Intl.DateTimeFormat(locale, { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" })
     .format(new Date(`${localDate}T12:00:00Z`));

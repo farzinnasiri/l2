@@ -11,9 +11,15 @@ import { useInteractionSound } from '@/platform/audio/interaction-sound';
 export type PlanChange = FunctionReturnType<typeof api.domains.learning_plan.plan_changes_interface.listToday>[number];
 
 export function planChangeText(change: Pick<PlanChange, 'before' | 'after' | 'note' | 'status'>) {
-  return change.status === 'undone'
-    ? `Change undone. ${change.before} is back on today's plan.`
-    : `L2 changed today's plan: ${change.after} instead of ${change.before}. ${change.note}`;
+  if (change.status === 'undone') return `Change undone. ${change.before} is back on today's plan.`;
+  return change.after
+    ? `L2 changed today's plan: ${change.after} instead of ${change.before}. ${change.note}`
+    : `L2 made today a light day: ${change.before} is off today's plan. ${change.note}`;
+}
+
+function changeSummary(change: PlanChange) {
+  if (change.status === 'undone') return `${change.before} is back`;
+  return change.after ? `${change.after} instead of ${change.before}` : `${change.before} is off today`;
 }
 
 export function PlanChangeNote({ change }: { change: PlanChange }) {
@@ -43,9 +49,9 @@ export function PlanChangeNote({ change }: { change: PlanChange }) {
       <View accessible accessibilityLabel={planChangeText(change)} style={styles.copy}>
         <View style={styles.heading}>
           <Shuffle size={14} color={colors.muted} />
-          <Label variant="muted">{undone ? 'Change undone' : 'Plan changed'}</Label>
+          <Label variant="muted">{undone ? 'Change undone' : change.after ? 'Plan changed' : 'Light day'}</Label>
         </View>
-        <Label>{undone ? `${change.before} is back` : `${change.after} instead of ${change.before}`}</Label>
+        <Label>{changeSummary(change)}</Label>
         {!undone && !!change.note && <Label variant="muted">{change.note}</Label>}
       </View>
       {change.canUndo && <Button label={busy ? 'Undoing…' : 'Undo'} variant="ghost" disabled={busy} onPress={() => void undoChange()} />}

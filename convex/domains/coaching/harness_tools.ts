@@ -54,7 +54,7 @@ const changePlanSchema = z.strictObject({
 });
 
 type Candidate =
-  | { kind: "activity"; id: Id<"masteryMissions">; title: string; activityKind: string; revision: number; changeable: boolean }
+  | { kind: "activity"; id: Id<"masteryMissions">; title: string; activityKind: string; revision: number; change: "swap" | "light_day" | null }
   | { kind: "pack"; pack: PhrasePack };
 
 type TurnArgs = {
@@ -76,7 +76,7 @@ type HarnessContext = {
   generatePack: (request: PhrasePackRequest) => Promise<PhrasePack>;
   draftChallenge: (request: { goal: string; days: number; depth: "short" | "full" }) => Promise<AuthoredChallenge>;
   onOffer: (card: ChatMessageCardV2) => void;
-  onPlanChange: (change: { changeId: Id<"planChanges">; before: string; after: string }) => void;
+  onPlanChange: (change: { changeId: Id<"planChanges"> }) => void;
 };
 
 export function l2TurnActor(learningProfileId: Id<"learningProfiles">, turn: Pick<TurnArgs, "generalConversationId" | "clientTurnId">): L2Actor {
@@ -173,9 +173,9 @@ export function buildHarnessTools(context: HarnessContext): ConversationTool[] {
           case "plan": {
             const activities = await ctx.runQuery(internal.domains.coaching.interface.l2ListOpenActivities, { actor });
             return {
-              candidates: activities.slice(0, 3).map(({ id, title, kind, revision, changeable }) => ({
-                handle: register({ kind: "activity", id, title, activityKind: kind, revision, changeable }),
-                kind: "activity", title, revision, activityKind: kind, changeable,
+              candidates: activities.slice(0, 3).map(({ id, title, kind, revision, change }) => ({
+                handle: register({ kind: "activity", id, title, activityKind: kind, revision, change }),
+                kind: "activity", title, revision, activityKind: kind, change,
               })),
             };
           }
@@ -305,18 +305,18 @@ export function buildHarnessTools(context: HarnessContext): ConversationTool[] {
     },
     {
       name: "change_plan",
-      description: "Swap one inspected, changeable activity on today's Plan for the planner's best activity in the family you name (null keeps its family). Use it when the learner's state clearly calls for a different kind of work today, such as being tired, short on time, or stuck. Give a one-line note the learner will see with Undo. Challenge parts and Everyday 1000 never change here.",
+      description: "Change one inspected activity on today's Plan in the way its change field allows. swap replaces it with the planner's best activity in the family you name (null keeps its family). light_day drops a Challenge's learn part so today is lighter; the Challenge allows light days, and family is ignored. Use it when the learner's state clearly calls for different or less work today, such as being tired, short on time, or stuck. Give a one-line note the learner will see with Undo. Activities whose change is null never change here.",
       schema: changePlanSchema,
       execute: async (input) => {
         const request = changePlanSchema.parse(input);
         if (effectUsed) return { error: "This turn already has an effect" };
         const candidate = candidates.get(request.candidate);
         if (candidate?.kind !== "activity") return { error: "Inspect the plan and choose an activity handle" };
-        if (!candidate.changeable) return { error: "That activity can't change: it has started or is part of a Challenge" };
+        if (!candidate.change) return { error: "That activity can't change: it has started, or it's a Challenge part that stays" };
         effectUsed = true;
         await ctx.runMutation(internal.domains.coaching.runs_interface.noteActivity, { runId: actor.runId, activity: "changing_plan" });
         try {
-          const change = await ctx.runMutation(internal.domains.learning_plan.plan_changes_interface.l2Swap, {
+          const change = await ctx.runMutation(internal.domains.learning_plan.plan_changes_interface.l2Change, {
             actor,
             activityId: candidate.id,
             revision: candidate.revision,
@@ -327,7 +327,7 @@ export function buildHarnessTools(context: HarnessContext): ConversationTool[] {
           });
           context.onPlanChange(change);
           await ctx.runMutation(internal.domains.coaching.runs_interface.recordOperation, { runId: actor.runId, name: "change_plan" });
-          return { changed: true, before: change.before, after: change.after };
+          return { changed: true, kind: change.kind, before: change.before, after: change.after };
         } catch (error) {
           effectUsed = false;
           return { error: error instanceof ConvexError ? String(error.data) : "The plan couldn't change" };
