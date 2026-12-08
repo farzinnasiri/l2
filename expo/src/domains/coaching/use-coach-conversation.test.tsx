@@ -7,7 +7,7 @@ import type { Id } from '@backend/_generated/dataModel';
 import { useCoachConversation, type CoachMessage } from './use-coach-conversation';
 
 const store = new Map<string, string>();
-const live = vi.hoisted(() => ({ turns: [] as unknown[], sendTurn: vi.fn() }));
+const live = vi.hoisted(() => ({ turns: [] as unknown[], sendTurn: vi.fn(), createGeneral: vi.fn() }));
 
 vi.mock('@/platform/storage/local-value', () => ({
   localValue: {
@@ -18,7 +18,7 @@ vi.mock('@/platform/storage/local-value', () => ({
 }));
 vi.mock('@/platform/audio/interaction-sound', () => ({ useInteractionSound: () => () => {} }));
 vi.mock('convex/react', () => ({
-  useMutation: () => vi.fn(),
+  useMutation: () => live.createGeneral,
   useAction: () => live.sendTurn,
   useQuery: (ref: Parameters<typeof getFunctionName>[0], args: unknown) => {
     if (args === 'skip') return undefined;
@@ -36,6 +36,7 @@ beforeEach(() => {
   store.clear();
   live.turns = [];
   live.sendTurn.mockReset().mockReturnValue(new Promise(() => {}));
+  live.createGeneral.mockReset().mockReturnValue(new Promise(() => {}));
 });
 afterEach(() => {
   cleanup();
@@ -96,4 +97,24 @@ it('leaves a newer turn from another tab saved when an older send finishes', asy
   store.set(`l2:in-flight-turn:${coachSessionId}`, newer);
   await act(async () => { finish({ turnCount: 4 }); });
   expect(store.get(`l2:in-flight-turn:${coachSessionId}`)).toBe(newer);
+});
+
+it('puts the first message back in the composer after a reload while its conversation was still being created', async () => {
+  const openHome = () => renderHook(() => useCoachConversation({ learningProfileId, coachSessionId: null, selectSession: () => {} }));
+  const first = openHome();
+  expect(first.result.current.recoveredDraft).toBeNull();
+  await act(async () => { first.result.current.submit({ content: 'Vorrei prenotare un tavolo' }); });
+  first.unmount();
+
+  const reloaded = openHome();
+  expect(reloaded.result.current.recoveredDraft).toBe('Vorrei prenotare un tavolo');
+  reloaded.unmount();
+  expect(openHome().result.current.recoveredDraft).toBeNull();
+});
+
+it('forgets the first message once its conversation exists and the send is under way', async () => {
+  live.createGeneral.mockResolvedValue({ id: coachSessionId, turnCount: 0 });
+  const first = renderHook(() => useCoachConversation({ learningProfileId, coachSessionId: null, selectSession: () => {} }));
+  await act(async () => { first.result.current.submit({ content: 'Ciao' }); });
+  expect([...store.keys()]).toEqual([`l2:in-flight-turn:${coachSessionId}`]);
 });

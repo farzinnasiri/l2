@@ -59,6 +59,30 @@ function inFlightTurnSurvivingReload(coachSessionId: Id<'coachSessions'>) {
   }
 }
 
+const UNSTARTED_TURN_KEEP_MS = 86_400_000;
+const unstartedTurnKey = (learningProfileId: Id<'learningProfiles'>, origin: string) => `l2:unstarted-turn:${learningProfileId}:${origin}`;
+
+function rememberUnstartedTurn(key: string, content: string) {
+  try { localValue.set(key, JSON.stringify({ content, savedAt: Date.now() })); } catch {}
+}
+
+function forgetUnstartedTurn(key: string) {
+  try { localValue.remove(key); } catch {}
+}
+
+export function takeUnstartedTurnText(key: string, now = Date.now()) {
+  try {
+    const saved = localValue.get(key);
+    if (!saved) return null;
+    localValue.remove(key);
+    const { content, savedAt } = JSON.parse(saved) as { content?: unknown; savedAt?: unknown };
+    return typeof content === 'string' && content.trim() && typeof savedAt === 'number' && now - savedAt < UNSTARTED_TURN_KEEP_MS
+      ? content : null;
+  } catch {
+    return null;
+  }
+}
+
 export function newClientTurnId() {
   return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
 }
@@ -81,6 +105,8 @@ export function useCoachConversation({
   const origin = surface ? 'surface' : 'chat';
   const turns = useQuery(coach.listTurns, session && session.generalConversationId && session.origin === origin
     ? { coachSessionId: session.id } : 'skip');
+  const unstartedKey = unstartedTurnKey(learningProfileId, origin);
+  const [recoveredDraft] = useState(() => coachSessionId ? null : takeUnstartedTurnText(unstartedKey));
   const [pending, setPending] = useState<PendingTurn | null>(null);
   const [recentResult, setRecentResult] = useState<{ sessionId: Id<'coachSessions'>; result: SentTurn; previews?: PendingTurn['previews'] } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -160,6 +186,8 @@ export function useCoachConversation({
       expectedTurnCount: retry && retry.failure !== 'conflict' ? retry.expectedTurnCount : turnCount,
     };
     setPending(turn);
+    const unstarted = !turn.coachSessionId || (!!attachment && !turn.imageIds?.length);
+    if (unstarted && content) rememberUnstartedTurn(unstartedKey, content);
     void send();
     return true;
 
@@ -186,6 +214,7 @@ export function useCoachConversation({
           }
         }
         rememberInFlightTurn(turn);
+        if (unstarted) forgetUnstartedTurn(unstartedKey);
         const result = await runWithOneTransientRetry(() => sendCoachTurn({
           coachSessionId: turn.coachSessionId!,
           clientTurnId: turn.clientTurnId,
@@ -204,6 +233,7 @@ export function useCoachConversation({
           play('notification.info');
         }
       } catch (error) {
+        if (unstarted) forgetUnstartedTurn(unstartedKey);
         if (alive.current) {
           const failure = turnFailure(error);
           setPending({ ...turn, failure });
@@ -230,7 +260,7 @@ export function useCoachConversation({
     setPending(null);
   }
 
-  return { session, turns, messages, busy, pending: visiblePending, submit, discardFailedTurn, reset };
+  return { session, turns, messages, busy, pending: visiblePending, recoveredDraft, submit, discardFailedTurn, reset };
 }
 
 function turnFailure(error: unknown): NonNullable<PendingTurn['failure']> {

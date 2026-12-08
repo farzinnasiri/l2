@@ -126,7 +126,7 @@ function ProfileWorkspace({ profile, name }: { profile: Profile; name?: string }
     : localSession ?? parseSessionId(requestedSessionId);
   const { top } = useSafeAreaInsets();
   const { width } = useWindowDimensions();
-  const [draft, setDraft] = useState('');
+  const [typedDraft, setDraft] = useState<string | null>(null);
   const composerRef = useRef<ComposerHandle>(null);
   const restoreComposerFocus = useRef(false);
   const [template, setTemplate] = useState<ComposerTemplate | null>(null);
@@ -143,6 +143,7 @@ function ProfileWorkspace({ profile, name }: { profile: Profile; name?: string }
   const [readingDiscussion, setReadingDiscussion] = useState<{ id: Id<'readingLabPieces'>; open: boolean; passage?: ReadingLabPassage } | null>(null);
   const [now, setNow] = useState(Date.now);
   const conversation = useCoachConversation({ learningProfileId, coachSessionId, selectSession: adoptSession });
+  const draft = typedDraft ?? conversation.recoveredDraft ?? '';
   useEffect(() => {
     if (!focused || !localSession) return;
     if (localSession === requestedSessionId) setLocalSession(null);
@@ -390,7 +391,7 @@ function ProfileWorkspace({ profile, name }: { profile: Profile; name?: string }
     follow();
     if (loadedArticle) setReadingDiscussion({ id: loadedArticle._id, open: true, passage: readingPassage });
     if (fromComposer) {
-      setDraft(current => current === input.content ? '' : current);
+      setDraft(current => (current ?? draft) === input.content ? '' : current);
       setTemplate(null);
     }
   }
@@ -420,7 +421,7 @@ function ProfileWorkspace({ profile, name }: { profile: Profile; name?: string }
 
   function draftInChat(prompt: string) {
     setTemplate(null);
-    setDraft(current => current.trim() ? current : prompt.slice(0, MAX_MESSAGE_LENGTH));
+    setDraft(current => draft.trim() ? current ?? draft : prompt.slice(0, MAX_MESSAGE_LENGTH));
     requestAnimationFrame(() => composerRef.current?.focus());
   }
 
