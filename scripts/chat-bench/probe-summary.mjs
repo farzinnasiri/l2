@@ -1,4 +1,5 @@
-const l=require("fs").readFileSync(process.argv[2],"utf8").trim().split("\n").map(JSON.parse);
+import fs from "node:fs";
+const l=fs.readFileSync(process.argv[2],"utf8").trim().split("\n").map(JSON.parse);
 const by={};for(const r of l)(by[r.model]??=[]).push(r);let tot=0;
 for(const[m,rs]of Object.entries(by)){const cells=rs.map(r=>{const s=r.steps||[];const c=s.reduce((t,x)=>t+(x.cost||0),0);tot+=c;
  const out=s.reduce((t,x)=>t+(x.completionTokens||0),0),gen=s.reduce((t,x)=>t+(x.endMs-x.firstChunkMs),0);

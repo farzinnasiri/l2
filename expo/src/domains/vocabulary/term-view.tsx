@@ -13,6 +13,7 @@ import { uiLayout } from "@/theme/layout";
 import { radius, space, type } from "@/theme/tokens";
 import { LevelProgressRing, TERM_STATUSES, formatReviewCount } from "./level-progress-ring";
 import { PronunciationButton } from "./pronunciation-button";
+import { SayItButton } from "./pronunciation/say-it";
 import { TermCompanion, TermDeleteSheet } from "./term-actions";
 import { TERM_COACH_PROMPTS } from "./vocabulary-controls";
 
@@ -86,6 +87,7 @@ export function TermView({ term, learningProfileId, onBack, onEdit, onRemoved }:
             <Text accessibilityRole="header" accessibilityLanguage={language} {...lang}
               style={[styles.title, { color: p.text }]}>{term.term}</Text>
             <PronunciationButton text={term.term} language={language} label={`Hear ${term.term}`} circle />
+            <SayItButton text={term.term} language={language} learningProfileId={learningProfileId} />
           </View>
           <View style={styles.statusRow}>
             <LevelProgressRing status={term.status} reviewCount={term.reviewCount} />
@@ -102,13 +104,13 @@ export function TermView({ term, learningProfileId, onBack, onEdit, onRemoved }:
             {!!meaning.grammaticalContext && <Label variant="caption">{meaning.grammaticalContext}</Label>}
           </View>
           {meaning.examples.map((example, exampleIndex) => <Example key={exampleIndex} text={example.text}
-            translation={example.translation} language={language} />)}
+            translation={example.translation} language={language} learningProfileId={learningProfileId} />)}
         </View>)}
 
         {catalogExamples.length > 0 && <View style={styles.meaning}>
           <Label variant="caption" style={styles.strong}>From Everyday 1000</Label>
           {catalogExamples.map((example, index) => <Example key={index} text={example.contextPhrase}
-            translation={example.contextTranslation} language={language} />)}
+            translation={example.contextTranslation} language={language} learningProfileId={learningProfileId} />)}
         </View>}
 
         {!!term.labels?.length && <View style={styles.labels}>
@@ -132,7 +134,9 @@ export function TermView({ term, learningProfileId, onBack, onEdit, onRemoved }:
   </View>;
 }
 
-function Example({ text, translation, language }: { text: string; translation?: string; language: Doc<"terms">["language"] }) {
+function Example({ text, translation, language, learningProfileId }: {
+  text: string; translation?: string; language: Doc<"terms">["language"]; learningProfileId: Id<"learningProfiles">;
+}) {
   const p = useColors();
   return <View style={[styles.example, { borderLeftColor: p.accent + "55" }]}>
     <View style={styles.fill}>
@@ -141,6 +145,7 @@ function Example({ text, translation, language }: { text: string; translation?: 
       {!!translation && <Label variant="muted">{translation}</Label>}
     </View>
     <PronunciationButton text={text} language={language} label={`Hear “${text}”`} circle />
+    <SayItButton text={text} language={language} learningProfileId={learningProfileId} />
   </View>;
 }
 
@@ -152,7 +157,7 @@ const styles = StyleSheet.create({
   content: { paddingHorizontal: uiLayout.mobileGutter, paddingBottom: 120 },
   lane: { width: "100%", maxWidth: uiLayout.collectionWidth - 2 * uiLayout.mobileGutter, alignSelf: "center", gap: space.xl },
   hero: { gap: space.md, paddingTop: space.sm },
-  titleRow: { flexDirection: "row", alignItems: "center", gap: space.md },
+  titleRow: { flexDirection: "row", alignItems: "center", gap: space.sm },
   title: { ...type.display, flexShrink: 1 },
   statusRow: { flexDirection: "row", alignItems: "center", gap: space.sm },
   fill: { flex: 1, minWidth: 0 },

@@ -26,6 +26,7 @@ import type { DataModel } from "./dataModel.js";
  */
 type Env = {
   readonly BOOTSTRAP_ADMIN_EMAIL: string | undefined;
+  readonly L2_PRONUNCIATION_PRACTICE: string | undefined;
   readonly OBSERVABILITY_ENVIRONMENT: string | undefined;
   readonly OPENAI_API_KEY: string;
   readonly OPENROUTER_API_KEY: string;

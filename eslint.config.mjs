@@ -43,5 +43,6 @@ export default defineConfig([
     "backups/**",
     "design-explorations/**",
     "test-audience-runs/**",
+    "scripts/*/.build/**",
   ]),
 ]);

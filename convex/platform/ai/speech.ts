@@ -14,6 +14,8 @@ const PACE: Record<Speed, string> = {
 
 type SpeechOptions = {
   voiceId: string;
+  /** A provider voice name, for readings outside the learner-facing voices (pronunciation references). */
+  providerVoice?: string;
   speed?: Speed;
   instructions?: string;
 };
@@ -27,6 +29,15 @@ export async function generateSpeechAudio(text: string, speed: Speed, voiceId: s
   return Buffer.from(pcm).toString("base64");
 }
 
+/** Raw 24 kHz mono PCM of the text in any provider voice, read the way the learner-facing voices read it. */
+export async function generateReferencePcm(text: string, providerVoice: string, language: string) {
+  return await speak(text, "pcm", {
+    voiceId: providerVoice,
+    providerVoice,
+    instructions: `Use natural, native ${language} pronunciation. Do not name punctuation marks aloud.`,
+  });
+}
+
 export async function generateSpeechWav(text: string, options: SpeechOptions) {
   return await speak(text, "wav", options);
 }
@@ -38,7 +49,7 @@ async function speak(text: string, format: "pcm" | "wav", options: SpeechOptions
     body: JSON.stringify({
       model: SPECIALIZED_AI_MODELS.speech,
       input: text,
-      voice: TTS_VOICES[options.voiceId] || TTS_VOICES["female-1"],
+      voice: options.providerVoice ?? (TTS_VOICES[options.voiceId] || TTS_VOICES["female-1"]),
       response_format: format,
       instructions: [
         "Read the text aloud exactly as written, word for word.",

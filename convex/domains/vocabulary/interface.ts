@@ -21,6 +21,12 @@ import {
   type Meaning,
 } from "./meanings";
 import { normalizeTermLabels } from "../../../shared/vocabulary/labels";
+import { pronunciationPracticeEnabled } from "../../platform/features";
+
+export const isPronunciationPracticeEnabled = query({
+  args: {},
+  handler: () => pronunciationPracticeEnabled(),
+});
 
 const sortFieldValidator = v.union(
   v.literal("createdAt"),

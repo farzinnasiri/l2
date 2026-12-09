@@ -1,4 +1,4 @@
-const fs=require("fs");
+import fs from "node:fs";
 const load=(f,re)=>fs.readFileSync(f,"utf8").trim().split("\n").map(JSON.parse).filter(r=>!re||re.test(r.model));
 const sets={Neon:load("runs/neon-full-baseline/results.jsonl"),Hydrogen:load("runs/sweep-hydrogen-confirm/results.jsonl"),GLM:load("runs/confirm-glm-kimi/results.jsonl",/glm/),Kimi:load("runs/confirm-glm-kimi/results.jsonl",/kimi/)};
 const q=(a,p)=>{a=[...a].sort((x,y)=>x-y);return a[Math.min(a.length-1,Math.floor(p*a.length))]};

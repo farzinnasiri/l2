@@ -120,6 +120,8 @@ builder or operation.
 
 Phrase-pack search and generation policy is in `convex/domains/vocabulary/prompts/phrase-pack.prompt.ts`.
 
+Say it sound guides (the respelling under the word) are authored in `convex/domains/vocabulary/prompts/pronunciation.prompt.ts`.
+
 Term preparation is in `convex/domains/vocabulary/prompts/`:
 
 - `preparation.prompt.ts` - one-pass, profile-aware selection of the learner's initial Term set

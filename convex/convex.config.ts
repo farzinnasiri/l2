@@ -10,6 +10,7 @@ const app = defineApp({
     BOOTSTRAP_ADMIN_EMAIL: v.optional(v.string()),
     OPENAI_API_KEY: v.string(),
     SPEAKING_ENABLED: v.optional(v.string()),
+    L2_PRONUNCIATION_PRACTICE: v.optional(v.string()),
     OPENROUTER_API_KEY: v.string(),
     TTS_FEMALE_VOICE: v.optional(v.string()),
     TTS_MALE_VOICE: v.optional(v.string()),

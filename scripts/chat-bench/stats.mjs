@@ -1,9 +1,9 @@
-const fs=require("fs");
+import fs from "node:fs";
 const load=f=>fs.readFileSync(f,"utf8").trim().split("\n").map(JSON.parse);
 const sets={Neon:load("runs/neon-full-baseline/results.jsonl"),Hydrogen:load("runs/sweep-hydrogen-confirm/results.jsonl")};
 const q=(a,p)=>{a=[...a].sort((x,y)=>x-y);return a[Math.min(a.length-1,Math.floor(p*a.length))]};
 const mean=a=>a.reduce((s,x)=>s+x,0)/a.length;
-const turn=r=>{const s=r.steps,f=s[0],last=s[s.length-1];const sum=k=>s.reduce((t,x)=>t+(x[k]||0),0);
+const turn=r=>{const s=r.steps,f=s[0];const sum=k=>s.reduce((t,x)=>t+(x[k]||0),0);
  const gen=s.reduce((t,x)=>t+(x.endMs-x.firstChunkMs),0);
  return {scenario:r.scenario,total:r.totalMs,ttft:f.firstChunkMs,firstVisible:f.firstOutputMs,bubble:r.firstBubbleMs,calls:s.length,
   prompt:sum("promptTokens"),cached:sum("cachedTokens"),out:sum("completionTokens"),reason:sum("reasoningTokens"),cost:sum("cost"),tps:sum("completionTokens")/(gen/1000),tools:r.tools.length}};

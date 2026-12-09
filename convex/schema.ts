@@ -341,6 +341,11 @@ export default defineSchema({
     createdAt: v.number(),
   }).index("by_targetUserId_and_createdAt", ["targetUserId", "createdAt"]),
 
+  /** Native readings of a pronunciation target in extra voices, cached for calibrating Say it scores. */
+  pronunciationReferences: defineTable({
+    key: v.string(),
+    storageId: v.id("_storage"),
+  }).index("by_key", ["key"]),
   terms: defineTable({
     learningProfileId: v.id("learningProfiles"),
     language: languageValidator,
