@@ -1,33 +1,45 @@
 import { Check } from 'lucide-react-native';
-import type { ReactNode } from 'react';
-import { View } from 'react-native';
+import { useEffect, type ReactNode } from 'react';
+import { StyleSheet, View } from 'react-native';
+import Animated, { useAnimatedProps, useSharedValue, withTiming } from 'react-native-reanimated';
 import Svg, { Circle } from 'react-native-svg';
 import { useColors } from '@/theme/appearance';
+import { motionTiming } from '@/theme/motion';
+
+const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 
 /**
- * The one progress mark L2 uses for "how much of this is done": plan rows, time with the language,
- * challenges. Full turns into a filled check in the success colour.
+ * The one progress mark L2 uses, on every platform: a word's stage in the Library, a plan activity, time with
+ * the language. Not started shows a dashed track; done turns the ring and the glyph to the success colour with a check.
  */
-export function ProgressRing({ progress, size = 32, stroke = 3.5, color, children, label }: {
-  progress: number; size?: number; stroke?: number; color?: string; children?: ReactNode; label?: string;
+export function ProgressRing({ progress, size = 40, color, children, label, role = 'progressbar' }: {
+  progress: number; size?: number; color?: string; children?: ReactNode; label?: string; role?: 'progressbar' | 'image';
 }) {
   const p = useColors();
   const value = Math.max(0, Math.min(1, progress));
   const done = value >= 1;
-  const r = (size - stroke) / 2;
-  const length = 2 * Math.PI * r;
-  return <View accessible={!!label} accessibilityRole={label ? 'progressbar' : undefined} accessibilityLabel={label}
-    accessibilityValue={label ? { min: 0, max: 100, now: Math.round(value * 100) } : undefined}
+  const ink = done ? p.success : color ?? p.accent;
+  const stroke = size / 8;
+  const center = size / 2;
+  const radius = size * 0.45 - stroke / 2 + 1;
+  const circumference = 2 * Math.PI * radius;
+  const shown = useSharedValue(value);
+  useEffect(() => { shown.set(withTiming(value, motionTiming('surface'))); }, [shown, value]);
+  const arc = useAnimatedProps(() => ({
+    strokeDashoffset: circumference * (1 - shown.get()),
+    opacity: shown.get() > 0 ? 1 : 0,
+  }));
+  return <View accessible={!!label} accessibilityRole={label ? role : undefined} accessibilityLabel={label}
+    accessibilityValue={label && role === 'progressbar' ? { min: 0, max: 100, now: Math.round(value * 100) } : undefined}
     style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
-    {done ? <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: p.success, alignItems: 'center', justifyContent: 'center' }}>
-      <Check size={size * 0.5} strokeWidth={3} color="#ffffff" />
-    </View> : <>
-      <Svg width={size} height={size} style={{ position: 'absolute' }} pointerEvents="none">
-        <Circle cx={size / 2} cy={size / 2} r={r} stroke={p.border} strokeWidth={stroke} fill="none" />
-        {value > 0 && <Circle cx={size / 2} cy={size / 2} r={r} stroke={color ?? p.accent} strokeWidth={stroke} fill="none"
-          strokeLinecap="round" strokeDasharray={`${length * value} ${length}`} rotation={-90} origin={`${size / 2},${size / 2}`} />}
+    <View style={StyleSheet.absoluteFill} accessible={false} importantForAccessibility="no-hide-descendants" pointerEvents="none">
+      <Svg width={size} height={size} style={{ transform: [{ rotate: '-90deg' }] }}>
+        <Circle cx={center} cy={center} r={radius} stroke={p.border} strokeWidth={stroke}
+          fill="none" strokeDasharray={value === 0 ? '2 2' : undefined} />
+        <AnimatedCircle cx={center} cy={center} r={radius} stroke={ink} strokeWidth={stroke}
+          fill="none" strokeLinecap="round" strokeDasharray={[circumference, circumference]} animatedProps={arc} />
       </Svg>
-      {children}
-    </>}
+    </View>
+    {done ? <Check size={size * 0.35} color={ink} strokeWidth={3} /> : children}
   </View>;
 }

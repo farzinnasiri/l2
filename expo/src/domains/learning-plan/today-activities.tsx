@@ -198,8 +198,8 @@ export function TodayActivities({ learningProfileId, overview, presentation = 'i
     : exposure.durationMinutes > 0 ? `${formatExposureDuration(exposure.durationMinutes)} so far`
       : exposure.suggestedMinutes > 0 ? `About ${formatExposureDuration(exposure.suggestedMinutes)} today` : 'Add time today';
   const exposureRow = <View ref={addTimeRef} style={styles.row}>
-    <ProgressRing progress={exposure.progress} size={36}>
-      <Headphones size={15} color={exposure.progress > 0 ? p.accent : p.muted} />
+    <ProgressRing progress={exposure.progress}>
+      <Headphones size={14} color={exposure.progress > 0 ? p.accent : p.muted} />
     </ProgressRing>
     <View style={styles.copy}>
       <Label style={styles.title} numberOfLines={1}>Time with {language}</Label>
@@ -232,8 +232,8 @@ export function TodayActivities({ learningProfileId, overview, presentation = 'i
         accessibilityState={{ disabled: !finished && (blocked || unavailable || !!busyId) }}
         disabled={finished || blocked || unavailable || !!busyId} onPress={() => open(activity)}
         style={({ pressed }) => [styles.rowMain, { opacity: pressed ? .6 : 1 }]}>
-        <ProgressRing progress={completed ? 1 : inProgress ? .5 : 0} size={36} color={ink}>
-          {unavailable ? <LockKeyhole size={14} color={p.muted} /> : <Icon size={15} color={finished ? p.muted : ink} />}
+        <ProgressRing progress={completed ? 1 : inProgress ? .5 : 0} color={ink}>
+          {unavailable ? <LockKeyhole size={14} color={p.muted} /> : <Icon size={14} color={finished ? p.muted : ink} />}
         </ProgressRing>
         <View style={styles.copy}>
           <Label style={[styles.title, finished && { color: p.muted }]} numberOfLines={1}>{activity.title}</Label>
@@ -266,7 +266,7 @@ export function TodayActivities({ learningProfileId, overview, presentation = 'i
         swap={lead.swappable && !plan.swapUsed ? () => void act(lead.id, () => swapActivity({ learningProfileId, activityId: lead.id })) : undefined}
         swapping={busyId === lead.id} />}
       {hero && !lead && activities.length > 0 && plan.completedCount >= plan.totalCount && <View style={[styles.doneCard, { backgroundColor: p.successSoft }]}>
-        <ProgressRing progress={1} size={36} />
+        <ProgressRing progress={1} />
         <View style={styles.copy}>
           <Label style={styles.title} color={p.onSuccessSoft}>That’s today’s plan done</Label>
           <Label variant="caption" color={p.onSuccessSoft}>{plan.completedCount} of {plan.totalCount} · come back tomorrow</Label>

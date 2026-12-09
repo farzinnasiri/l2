@@ -16,6 +16,8 @@ import { useL2 } from "@/shell/l2-provider";
 import { useInteractionSound } from "@/platform/audio/interaction-sound";
 import { KeyboardStickyView } from "@/platform/keyboard/keyboard";
 import { useBottomChrome } from "@/shell/bottom-chrome";
+import { useHideTabBar } from "@/shell/tab-chrome";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useDockActions, useDocksActions } from "@/shell/coach-dock";
 import { openCoachSurface } from "@/domains/coaching/surface-handoff";
 import { uiLayout } from "@/theme/layout";
@@ -155,7 +157,12 @@ function TermLibrary({ learningProfileId }: { learningProfileId: Id<"learningPro
   const focused = useIsFocused();
   const docks = useDocksActions();
   const chrome = useBottomChrome(true);
+  const { bottom: safeBottom } = useSafeAreaInsets();
   const [searching, setSearching] = useState(false);
+  // On iPhone the tab bar folds away while you search, so the field sits right on the keyboard.
+  const foldTabs = searching && Platform.OS === "ios";
+  useHideTabBar(foldTabs);
+  const dockBottom = Platform.OS === "web" ? 0 : foldTabs ? safeBottom : chrome;
   const [tab, setTab] = useState<Tab>(() => params.view === "favorites" || params.view === "everyday" ? params.view : "all");
   const [filters, setFilters] = useState(() => filtersByProfile.get(learningProfileId) ?? defaultFilters);
   const { search, sortBy, sortDir } = filters;
@@ -391,8 +398,8 @@ function TermLibrary({ learningProfileId }: { learningProfileId: Id<"learningPro
         {!modalOpen && (
           <TermCompanion label="Ask L2 about your words" onPress={openCompanion} suspended={searching} />
         )}
-        {searching && <KeyboardStickyView offset={{ closed: 0, opened: Platform.OS === "web" ? 0 : chrome }}
-          style={[styles.searchDock, { bottom: Platform.OS === "web" ? 0 : chrome }]}>
+        {searching && <KeyboardStickyView offset={{ closed: 0, opened: dockBottom }}
+          style={[styles.searchDock, { bottom: dockBottom }]}>
           {searchBox(true)}
           <Pressable accessibilityRole="button" onPress={() => setSearching(false)} hitSlop={6} style={styles.searchDone}>
             <Label color={p.accent} style={styles.strong}>Done</Label>

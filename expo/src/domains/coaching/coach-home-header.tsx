@@ -5,10 +5,11 @@ import { Check, ChevronDown, ChevronLeft, ChevronRight, Clock3, House, ListCheck
 import { useCallback, useEffect, useRef, useState, type ComponentRef, type RefObject } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { LANGUAGES } from '@shared/learning-profile/languages';
-import Svg, { Circle, Path, Rect } from 'react-native-svg';
+import Svg, { Path, Rect } from 'react-native-svg';
 import Animated, { cancelAnimation, useAnimatedStyle, useReducedMotion, useSharedValue, withSequence, withTiming } from 'react-native-reanimated';
 import { CircleButton, HeaderButton, Label, PressableScale, useColors } from '@/components/ui';
 import { CoachFace } from './coach-face';
+import { ProgressRing } from '@/components/progress-ring';
 import type { Palette } from '@/theme/appearance';
 import { LanguageProfileSwitcher } from '@/domains/learning-profile/language-profile-switcher';
 import { proficiencyBand } from '@shared/learning-profile/proficiency';
@@ -22,7 +23,6 @@ import type { HomeData } from './coach-home';
 import { desktopHomeLayout } from './home-layout';
 import { HomeHeaderOverlay } from './home-header-overlay';
 
-const ringCircumference = 2 * Math.PI * 13;
 
 function todayTone(colors: Palette, ready: boolean, progress: number, celebrating: boolean) {
   if (celebrating || (ready && progress >= 1)) return { fill: colors.successSoft, ink: colors.onSuccessSoft, ring: colors.success };
@@ -79,7 +79,6 @@ export function CoachHomeHeader({ onBack, onExit, data, onHistory, historyDisabl
   const done = plan?.completedCount ?? 0;
   const total = plan?.totalCount ?? 0;
   const progress = !ready ? 0 : total === 0 ? 1 : Math.min(1, done / total);
-  const complete = ready && progress === 1;
   const tone = todayTone(colors, ready, progress, Boolean(completion));
   const dayLabel = lockIn?.status === 'active' ? lockInDayLabel(lockIn) : 'Today';
   const profileTitle = user?.displayName || 'Your profile';
@@ -116,17 +115,11 @@ export function CoachHomeHeader({ onBack, onExit, data, onHistory, historyDisabl
       accessibilityLabel={`${dayLabel}${ready ? `, ${done} of ${total} done` : ''}. Show today`}
       onPress={() => { onUtilityOpen(); setTodayOpen(true); }}
       contentStyle={[styles.today, !compact && styles.todayWide, { backgroundColor: tone.fill, borderColor: colors.border }]}>
-      <View style={[styles.ring, { width: ringSize, height: ringSize }]}>
-        <Svg width={ringSize} height={ringSize} viewBox="0 0 32 32" style={StyleSheet.absoluteFill} aria-hidden>
-          <Circle cx={16} cy={16} r={13} stroke={tone.ring} strokeOpacity={0.25} strokeWidth={2.5} fill="none" />
-          {ready && progress > 0 && <Circle cx={16} cy={16} r={13} stroke={tone.ring} strokeWidth={2.5} fill="none"
-            strokeDasharray={[ringCircumference, ringCircumference]} strokeDashoffset={ringCircumference * (1 - progress)}
-            strokeLinecap="round" transform="rotate(-90 16 16)" />}
-        </Svg>
-        {complete ? <Check size={12} color={tone.ink} /> : sidebarTools
+      <ProgressRing progress={progress} size={ringSize} color={tone.ring}>
+        {sidebarTools
           ? <Text style={styles.ringFlag} accessibilityLabel={LANGUAGES[profile.learningLanguage].label}>{LANGUAGES[profile.learningLanguage].flag}</Text>
           : <ListChecks size={12} color={tone.ink} />}
-      </View>
+      </ProgressRing>
       <Text style={[styles.todayLabel, !compact && styles.todayLabelWide, { color: tone.ink }]}>{dayLabel}</Text>
       {ready && <Text style={[styles.count, !compact && styles.countWide, { color: tone.ink, opacity: 0.72 }]}>{done} of {total}</Text>}
       {!compact && battery !== undefined && lockIn?.status !== 'active' && <>
@@ -264,7 +257,6 @@ const styles = StyleSheet.create({
   todayLabelWide: { fontSize: 16, lineHeight: 20 },
   count: { ...type.label, fontSize: 13, lineHeight: 18, fontVariant: ['tabular-nums'] },
   countWide: { fontSize: 16, lineHeight: 20 },
-  ring: { justifyContent: 'center', alignItems: 'center' },
   ringFlag: { fontSize: 13, lineHeight: 16 },
   avatarImage: { width: '100%', height: '100%' },
   profileHeading: { flexDirection: 'row', alignItems: 'center', gap: space.md },
