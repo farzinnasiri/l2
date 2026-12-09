@@ -11,6 +11,9 @@ import { X as CloseGlyph } from 'lucide-react-native';
 import { cssEasing, duration } from '@/theme/motion';
 import { control, radius, space, type } from '@/theme/tokens';
 
+/** The iPhone app (native) as against the web app, whose layout serves the desktop too. */
+const phone = Platform.OS !== 'web';
+
 export { ColorsContext, palette, useColors, type Appearance, type ThemeColor } from '@/theme/appearance';
 
 type LabelVariant = 'title' | 'heading' | 'body' | 'muted' | 'caption';
@@ -75,10 +78,10 @@ export function Button({ label, onPress, disabled, selected, sound, icon: Icon, 
     <PressableScale accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled: !!disabled, selected }}
       disabled={disabled} onPress={() => { if (sound) play(sound); onPress(); }}
       contentStyle={[styles.button, {
-        borderColor: variant === 'secondary' ? colors.border : 'transparent',
-        backgroundColor: primary ? colors.accent : variant === 'secondary' ? colors.card : 'transparent',
+        borderColor: variant === 'secondary' && !phone ? colors.border : 'transparent',
+        backgroundColor: primary ? colors.accent : variant === 'secondary' ? phone ? roundFill(colors) : colors.card : 'transparent',
         opacity: disabled ? 0.45 : 1,
-      }, Icon && styles.iconLabel, style]}>
+      }, phone && styles.phoneButton, Icon && styles.iconLabel, style]}>
       {!iconAfter && icon}
       <Text style={[styles.buttonLabel, { color: ink }]}>{label}</Text>
       {iconAfter && icon}
@@ -241,6 +244,8 @@ const styles = StyleSheet.create({
   content: { alignSelf: 'center', width: '100%', maxWidth: 760, padding: space.lg + space.xs, gap: space.lg },
   headingGroup: { gap: space.xs },
   pressed: { transform: [{ scale: 0.97 }] },
+  // On iPhone buttons are capsules, and a secondary one is a quiet fill instead of an outline, as in iOS.
+  phoneButton: { minHeight: 50, borderRadius: radius.pill, paddingHorizontal: space.xl },
   button: { minHeight: control.min + 2, paddingHorizontal: space.lg, paddingVertical: 10, borderWidth: 1, borderRadius: radius.md,
     justifyContent: 'center', alignItems: 'center' },
   iconLabel: { flexDirection: 'row', gap: space.sm },

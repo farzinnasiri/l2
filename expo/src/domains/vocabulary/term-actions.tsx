@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
+import { Platform, Pressable, StyleSheet, View } from "react-native";
 import { useMutation } from "convex/react";
 import type { LucideIcon } from "lucide-react-native";
 import { api } from "@backend/_generated/api";
@@ -38,6 +38,8 @@ export function TermCompanion({ label, onPress, expression = "neutral", disabled
 }) {
   const surface = useCoachSurface();
   const showingCoach = surface?.open && surface.request.surface.kind === (lower ? "term" : "term_library");
+  // A term's own page has an Ask L2 button; on iPhone a face floating over its words would only repeat it.
+  if (lower && Platform.OS !== "web") return null;
   return <ContextualCompanionFace label={label} expression={expression} open={!!showingCoach}
     onPress={onPress} onClose={() => { if (showingCoach) dismissCoachSurface(); }}
     docked={!lower} disabled={disabled} suspended={suspended} mobilePlacement={lower ? "lower" : "upper"} mobileSize={60} />;

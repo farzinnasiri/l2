@@ -1,21 +1,19 @@
 import { useEffect, useRef, useState } from "react";
 import { useAction, useMutation } from "convex/react";
 import { ConvexError } from "convex/values";
-import { ArrowLeft, MessageCircle, Star, Trash2, Wand2 } from "lucide-react-native";
+import { ChevronLeft, Star, Trash2, Wand2, X } from "lucide-react-native";
 import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
 import { api } from "@backend/_generated/api";
 import type { Doc, Id } from "@backend/_generated/dataModel";
 import type { Meaning } from "@shared/vocabulary/model";
 import { Sheet } from "@/components/sheet";
-import { Button, Card, Field, Label, useColors } from "@/components/ui";
-import { openCoachSurface } from "@/domains/coaching/surface-handoff";
+import { Button, Card, Field, HeaderButton, Label, useColors } from "@/components/ui";
 import { useInteractionSound } from "@/platform/audio/interaction-sound";
 import { useL2 } from "@/shell/l2-provider";
 import { uiLayout } from "@/theme/layout";
 import { LevelSlider } from "./level-slider";
 import { PronunciationButton } from "./pronunciation-button";
-import { TermCompanion, TermDeleteSheet, TermIconAction } from "./term-actions";
-import { TERM_COACH_PROMPTS } from "./vocabulary-controls";
+import { TermDeleteSheet, TermIconAction } from "./term-actions";
 import { MeaningSuggestions, TermMeanings } from "./term-meanings";
 
 const NO_MEANINGS: Meaning[] = [];
@@ -62,10 +60,6 @@ export function TermEditor({ initial, open, learningProfileId, activityId, activ
   const activityOpened = useRef(false);
   const mounted = useRef(false);
   const language = initial?.language ?? profile?.learningLanguage;
-  const dirty = !!baseline && (term !== baseline.term
-    || notes !== (baseline.notes ?? "")
-    || level !== baseline.status || meanings !== baseline.meanings);
-  const hasCoach = !!initial;
   const busySaving = busy === "save" || busy === "favorite";
 
   useEffect(() => {
@@ -186,16 +180,6 @@ export function TermEditor({ initial, open, learningProfileId, activityId, activ
     }
   }
 
-  async function talk() {
-    if (!baseline || inFlight.current || (dirty && !(await save()))) return;
-    openCoachSurface(learningProfileId, {
-      surface: { kind: "term", termId: baseline._id },
-      contextLabel: term.trim(),
-      prompts: TERM_COACH_PROMPTS,
-      placeholder: "Ask about this word…",
-    });
-  }
-
   const favoriteLabel = favorite ? "Remove from favorites" : "Add to favorites";
   const examples = meanings.flatMap(meaning => meaning.examples);
   const catalogExamples = initial?.catalogExamples?.filter(example => !examples.some(
@@ -219,8 +203,7 @@ export function TermEditor({ initial, open, learningProfileId, activityId, activ
               setShowSuggestions(false);
             }} style={[styles.input, { color: p.text, borderColor: p.input, backgroundColor: p.card }]} />
           {initial ? (
-            <TermIconAction icon={Star} label={favoriteLabel} onPress={() => void toggleFavorite()}
-              selected={favorite} disabled={!!busy} color={favorite ? p.warning : p.muted} />
+            <HeaderButton icon={Star} label={favoriteLabel} accented={favorite} disabled={!!busy} onPress={() => void toggleFavorite()} />
           ) : (
             <TermIconAction icon={Wand2} label="Suggest meanings" disabled={!!busy || !term.trim()}
               onPress={() => void suggest()} background={p.card} />
@@ -283,7 +266,7 @@ export function TermEditor({ initial, open, learningProfileId, activityId, activ
       {!!error && <View accessibilityRole="alert"><Label color={p.danger}>{error}</Label></View>}
       {!!notice && !error && <View accessibilityLiveRegion="polite" role="status"><Label color={p.success}>{notice}</Label></View>}
       <Button label={busy === "save" ? "Saving…" : initial ? "Save" : "Add to Library"}
-        disabled={!!busy || !term.trim()} style={initial && styles.detailButton} onPress={() => void save()} />
+        disabled={!!busy || !term.trim()} onPress={() => void save()} />
     </View>
   );
 
@@ -302,25 +285,14 @@ export function TermEditor({ initial, open, learningProfileId, activityId, activ
         automaticallyAdjustKeyboardInsets={Platform.OS === "ios"} contentInsetAdjustmentBehavior="automatic">
         <View style={styles.lane}>
           <View style={[styles.row, styles.split]}>
-            <Pressable accessibilityRole="button" accessibilityLabel="Back" disabled={busySaving} onPress={onCancel} style={styles.back}>
-              <ArrowLeft size={16} color={p.text} /><Label style={styles.label}>{initial ? "Cancel" : "Back"}</Label>
-            </Pressable>
-            {initial && <View style={styles.row}>
-              {hasCoach && (
-                <Button label={dirty ? "Save & talk with L2" : "Talk with L2"} variant="secondary" icon={MessageCircle}
-                  style={styles.detailButton} onPress={() => void talk()} disabled={!!busy} />
-              )}
-              <TermIconAction icon={Trash2} label={initial.catalogTrack === "everyday_1000" ? "Remove from Library" : "Delete"}
-                color={p.danger} disabled={!!busy} onPress={() => setPendingDelete(true)} />
-            </View>}
+            <HeaderButton icon={initial ? X : ChevronLeft} label={initial ? "Cancel" : "Back"} disabled={busySaving} onPress={onCancel} />
+            {initial && <HeaderButton icon={Trash2} label={initial.catalogTrack === "everyday_1000" ? "Remove from Library" : "Delete"}
+              disabled={!!busy} onPress={() => setPendingDelete(true)} />}
           </View>
           {!initial && <Label variant="title">Add a word or phrase</Label>}
           {form}
         </View>
       </ScrollView>
-      {hasCoach && !pendingDelete && (
-        <TermCompanion label="Ask L2 about this word" expression="thinking" lower disabled={!!busy} onPress={() => void talk()} />
-      )}
       {initial && <TermDeleteSheet term={initial} open={pendingDelete} onClose={() => setPendingDelete(false)} onRemoved={() => onRemoved?.()} />}
     </View>
   );
@@ -337,11 +309,9 @@ const styles = StyleSheet.create({
   grow: { flex: 1, minWidth: 0 },
   label: { fontFamily: "Inter-SemiBold", fontSize: 14, lineHeight: 20 },
   fieldLabel: { fontFamily: "Inter-Medium", fontSize: 14, lineHeight: 16 },
-  back: { minHeight: 36, paddingHorizontal: 12, flexDirection: "row", alignItems: "center", gap: 16 },
   input: { flex: 1, minWidth: 0, borderWidth: 1, minHeight: 36, paddingHorizontal: 12, paddingVertical: 6,
     borderRadius: 8, fontFamily: "Inter-Regular", fontSize: 14, lineHeight: 20, boxShadow: "0 1px 2px #00000012" },
   notes: { flex: 0, minHeight: 64, paddingVertical: 8, textAlignVertical: "top" },
-  detailButton: { minHeight: 36, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 6 },
   suggestButton: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: 32, borderWidth: 1, borderRadius: 8, paddingHorizontal: 12,
     boxShadow: "0 1px 2px #00000012" },
 });

@@ -1,6 +1,6 @@
 import { useMutation } from "convex/react";
 import { useRouter } from "expo-router";
-import { ChevronLeft, Ellipsis, MessageCircle, Pencil, Star } from "lucide-react-native";
+import { ChevronLeft, Ellipsis, MessageCircle, Pencil, Play, Star } from "lucide-react-native";
 import { useRef, useState } from "react";
 import { Platform, ScrollView, StyleSheet, Text, View } from "react-native";
 import { api } from "@backend/_generated/api";
@@ -121,9 +121,9 @@ export function TermView({ term, learningProfileId, onBack, onEdit, onRemoved }:
         </Card>}
 
         <View style={styles.actions}>
-          <Button label="Talk with L2 about it" icon={MessageCircle} variant="secondary" onPress={talk} />
-          <Button label="Practice this word" variant="ghost"
+          <Button label="Practice" icon={Play} style={styles.fill}
             onPress={() => router.push({ pathname: "/practice", params: { terms: term._id } })} />
+          <Button label="Ask L2" icon={MessageCircle} variant="secondary" style={styles.fill} onPress={talk} />
         </View>
       </View>
     </ScrollView>
@@ -164,5 +164,5 @@ const styles = StyleSheet.create({
   tag: { fontFamily: "Inter-SemiBold", fontSize: 12, lineHeight: 16, paddingHorizontal: 10, paddingVertical: 4,
     borderRadius: radius.pill, overflow: "hidden" },
   notes: { gap: space.xs },
-  actions: { gap: space.sm },
+  actions: { flexDirection: "row", gap: space.sm },
 });
