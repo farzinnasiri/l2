@@ -1,6 +1,6 @@
 import { useAction, useMutation, useQuery } from 'convex/react';
 import { useIsFocused, useLocalSearchParams, useNavigation, usePathname, usePreventRemove, useRouter, type ErrorBoundaryProps } from 'expo-router';
-import { Bookmark, BookOpen, Images, Pencil, X } from 'lucide-react-native';
+import { Bookmark, BookOpen, Camera, Images, Pencil, X } from 'lucide-react-native';
 import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type ComponentRef } from 'react';
 import {
   ActivityIndicator, AppState, BackHandler, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View, type ViewStyle,
@@ -670,6 +670,9 @@ function ProfileWorkspace({ profile, name }: { profile: Profile; name?: string }
         {canAttach && <ToolRow Icon={Images} title="Add images" detail="JPEG, PNG or WebP. Up to 4."
           disabled={attachments.images.length >= 4 || attachments.busy}
           onPress={() => { setToolsOpen(false); void attachments.pick(); }} />}
+        {canAttach && Platform.OS !== 'web' && <ToolRow Icon={Camera} title="Take a photo" detail="A menu, a sign, a label. L2 helps you read it."
+          disabled={attachments.images.length >= 4 || attachments.busy}
+          onPress={() => { setToolsOpen(false); void attachments.pick('camera'); }} />}
         {showFocusPicker && <ToolRow Icon={Bookmark} title="Choose a Conversation Focus" detail="Bring in some of your words or a reading."
           onPress={() => {
             openFocusAfterTools.current = true;

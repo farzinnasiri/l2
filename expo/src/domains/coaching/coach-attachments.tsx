@@ -1,7 +1,7 @@
 import { useMutation } from 'convex/react';
 import { Image } from 'expo-image';
 import { getDocumentAsync } from 'expo-document-picker';
-import { launchImageLibraryAsync } from 'expo-image-picker';
+import { CameraType, launchCameraAsync, launchImageLibraryAsync, requestCameraPermissionsAsync } from 'expo-image-picker';
 import { File } from 'expo-file-system';
 import { fetch as expoFetch } from 'expo/fetch';
 import { X } from 'lucide-react-native';
@@ -31,12 +31,23 @@ export function useCoachAttachments(profileId: Id<'learningProfiles'>) {
   const turn = useRef<string | null>(null);
   const uploaded = useRef(new Map<string, Upload>());
 
-  async function pick() {
+  async function pick(source: 'library' | 'camera' = 'library') {
     const room = MAX_COACH_ATTACHMENTS - images.length;
     if (working.current || !room) return;
     working.current = true; setBusy(true); setError('');
     try {
-      if (Platform.OS === 'web') {
+      if (source === 'camera') {
+        const permission = await requestCameraPermissionsAsync();
+        if (!permission.granted) {
+          setError(permission.canAskAgain ? 'Allow camera access to take a photo.' : 'Allow camera access in Settings to take a photo.');
+          return;
+        }
+        const result = await launchCameraAsync({ mediaTypes: ['images'], cameraType: CameraType.back, quality: 0.85 });
+        if (!result.canceled) await prepare(result.assets.slice(0, 1), room, async asset => {
+          const file = await scaledJpeg(asset.uri, asset.width, asset.height, maxDimension, 0.8);
+          return { id: newClientTurnId(), name: asset.fileName ?? 'Photo', uri: file.uri, width: file.width, height: file.height };
+        });
+      } else if (Platform.OS === 'web') {
         const result = await getDocumentAsync({ type: supportedTypes, multiple: true, base64: false });
         if (!result.canceled) {
           try {
@@ -56,7 +67,7 @@ export function useCoachAttachments(profileId: Id<'learningProfiles'>) {
           return { id: newClientTurnId(), name: asset.fileName ?? 'Image', uri: file.uri, width: file.width, height: file.height };
         });
       }
-    } catch { setError('Could not open the image picker. Try again.'); }
+    } catch { setError(source === 'camera' ? 'Could not open the camera. Try again.' : 'Could not open the image picker. Try again.'); }
     finally { working.current = false; setBusy(false); }
   }
 

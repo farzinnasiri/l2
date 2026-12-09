@@ -1,3 +1,4 @@
+import { APP_GUIDE } from "./app_guide";
 import { ConvexError } from "convex/values";
 import { z } from "zod";
 import { api, internal } from "../../_generated/api";
@@ -25,6 +26,7 @@ const inspectSchema = z.union([
   z.strictObject({ view: z.literal("challenge"), key: handle.nullish() }),
   z.strictObject({ view: z.literal("phrases"), label: text(24) }),
   z.strictObject({ view: z.literal("focus") }),
+  z.strictObject({ view: z.literal("app") }),
 ]);
 
 const offerSchema = z.union([
@@ -163,7 +165,7 @@ export function buildHarnessTools(context: HarnessContext): ConversationTool[] {
   return [
     {
       name: "inspect",
-      description: "Read up to three owned Plan activity, Challenge, Library pack or Active Focus candidates. At most two reads. Use returned handles verbatim this turn; nothing is shown to the learner.",
+      description: "Read up to three owned Plan activity, Challenge, Library pack or Active Focus candidates, or the app guide (view: app). At most two reads. Use returned handles verbatim this turn; nothing is shown to the learner.",
       schema: inspectSchema,
       execute: async (input) => {
         const request = inspectSchema.parse(input);
@@ -200,6 +202,8 @@ export function buildHarnessTools(context: HarnessContext): ConversationTool[] {
           }
           case "focus":
             return { ...context.activeFocus, targetChunks: context.focusChunks };
+          case "app":
+            return APP_GUIDE;
         }
       },
     },

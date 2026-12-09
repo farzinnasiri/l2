@@ -294,11 +294,11 @@ Decided 2026-12-09 with Farzin. No backward compatibility is owed, since there a
 | # | Stop | What exists today | Change |
 |---|---|---|---|
 | 7 | Honest progress | Word levels New → Mastered in `convex/domains/vocabulary/policy.ts`; Practice picks words by the same intervals; guided learning already uses `learner_state/outcomes.ts` stages | Done 2026-12-09: a level only moves up when the word is due (1, 3, 7 days); a miss moves it down one level; past Practicing needs typed recall. New typed recall task in Practice, "Holding steady" in the summary |
-| 8 | L2 knows the app | `base.prompt.ts` says only "You are L2"; per-surface context in `home_surface_context.ts` | One app guide (surfaces, what each is for, what L2 can't do), loaded by a harness tool when relevant |
+| 8 | L2 knows the app | `base.prompt.ts` says only "You are L2"; per-surface context in `home_surface_context.ts` | Done 2026-12-09: `coaching/app_guide.ts` (surfaces, how progress works, what L2 can't do), read through `inspect` (view: app) when the learner asks about the app |
 | 9 | Core Kit | Essentials catalog (sounds and spelling, repair), Everyday 1000 bands, phrase packs | A small Core Kit picked from what exists; gestures are the only new content |
 | 10 | Discovery | `exposureEntries` with source, subtitles and comprehension; learner interests | L2 suggests one real outside item at the learner's level and opens the exposure log afterwards |
 | 11 | Self-reflection | One eval (`coaching/evals/naturalness.ts`), PostHog wide events, What L2 knows corrections | A weekly report for Farzin from failed tools, refusals, corrections and drop-offs |
-| 12 | Next iOS build | Camera: photo library only; push: `expo-notifications` configured, no code | Camera capture in chat, push through the Convex Expo push component, and the Stop 6 leftovers |
+| 12 | Next iOS build | Push: `expo-notifications` configured, no code | Push through the Convex Expo push component, and the Stop 6 leftovers. Camera capture in chat shipped 2026-12-09 without a build: `expo-image-picker` and the camera permission were already in the app for reading import |
 | 13 | Pronunciation | Transcription only | Scripted drills on Italian trouble spots scored by a pronunciation assessment service; needs an account |
 
 Words already at Practicing or above were left as they were: they get typed recall on their next review and move down on a miss.
