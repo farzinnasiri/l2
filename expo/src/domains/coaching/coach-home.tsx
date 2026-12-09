@@ -320,7 +320,7 @@ function HomeGreeting({ text, english, language, compact }: {
   const colors = useColors();
   const title = useRef<React.ComponentRef<typeof Text>>(null);
   useLayoutEffect(() => {
-    if (typeof HTMLElement !== 'undefined' && title.current instanceof HTMLElement) {
+    if (Platform.OS === 'web' && title.current instanceof HTMLElement) {
       if (english) title.current.title = english;
       else title.current.removeAttribute('title');
     }
