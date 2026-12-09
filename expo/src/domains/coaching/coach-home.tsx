@@ -207,7 +207,7 @@ export function CoachHome({ profile, data, name, now, availability, composer, co
             onPress={onFacePress}
             style={({ pressed }) => [styles.faceButton, {
               width: faceSize, height: faceSize,
-              transform: pressed && !reduceMotion ? [{ scale: .97 }] : undefined,
+              transform: [{ scale: pressed && !reduceMotion ? .97 : 1 }],
             }]}>
             <HomeFace size={faceSize} expression={homeExpression} animated={focused} />
           </Pressable>
@@ -351,7 +351,7 @@ function Starter({ message, intent, wide, onPress }: HomeChatSuggestion & { wide
         borderColor: hovered ? iconColor : borderColor,
         backgroundColor: pressed ? colors.accentSurface : colors.dark ? tone.darkSurface : tone.surface,
         boxShadow: hovered && !pressed ? '0 4px 12px #11182712' : undefined,
-        transform: hovered && !pressed && !reduceMotion ? [{ translateY: -1 }] : undefined,
+        transform: [{ translateY: hovered && !pressed && !reduceMotion ? -1 : 0 }],
       }]}>
     <Icon size={15} color={iconColor} />
     <Label numberOfLines={wide ? undefined : 1} color={colors.text} style={styles.starterText}>{message}</Label>
@@ -388,7 +388,7 @@ function HomeLink({ label, icon: Icon, compact, disabled, onPress }: {
         backgroundColor: pressed ? colors.mutedSurface : colors.card,
         borderColor: hovered ? `color-mix(in oklch, ${colors.text} 18%, ${colors.border})` : colors.border,
         boxShadow: hovered && !pressed ? '0 5px 14px #11182712' : undefined,
-        transform: hovered && !pressed && !reduceMotion ? [{ translateY: -1 }] : undefined,
+        transform: [{ translateY: hovered && !pressed && !reduceMotion ? -1 : 0 }],
         opacity: disabled ? .5 : 1,
       }]}>
     <Icon color={colors.text} size={18} />
