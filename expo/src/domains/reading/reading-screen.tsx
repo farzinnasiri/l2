@@ -2,14 +2,14 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } 
 import { ActivityIndicator, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useMutation, useQuery } from "convex/react";
-import { AlignLeft, ArrowLeft, Bookmark, BookmarkCheck, Check, ChevronLeft, ChevronRight, ExternalLink, FileText, Headphones, Languages, LayoutList, MessageCircle } from "lucide-react-native";
+import { AlignLeft, Bookmark, BookmarkCheck, Check, ChevronLeft, ChevronRight, ExternalLink, FileText, Headphones, Languages, LayoutList, MessageCircle, X } from "lucide-react-native";
 import Animated, { FadeIn, FadeInDown, FadeInLeft, FadeInRight, FadeOut, ReduceMotion, useReducedMotion } from "react-native-reanimated";
 import { api } from "@backend/_generated/api";
 import type { Doc, Id } from "@backend/_generated/dataModel";
 import { readingFromDoc } from "@/domains/reading/projections";
 import type { Reading, ReadingMode } from "@shared/reading/model";
 import { READING_CONFIG } from "@shared/reading/config";
-import { Button, Card, Label, Screen, useColors } from "@/components/ui";
+import { Button, Card, HeaderButton, Label, Screen, useColors } from "@/components/ui";
 import { useL2 } from "@/shell/l2-provider";
 import { localValue } from "@/platform/storage/local-value";
 import { readingMinutes } from "./reader-model";
@@ -298,14 +298,12 @@ function ReadingReader({ reading, id, learningProfileId, activityId }: {
       <View style={{ borderBottomWidth: StyleSheet.hairlineWidth, backgroundColor: colors.background, borderColor: colors.border }}>
         <View style={readerStyles.readerHeader}>
           <View style={readerStyles.headerBar}>
-            <Pressable ref={back} accessibilityRole="button" accessibilityLabel={`Close ${reading.title}`} style={readerStyles.back} onPress={close}>
-              <ArrowLeft size={20} color={colors.muted} />
-              <Text numberOfLines={1} style={[readerStyles.headerTitle, { color: colors.muted }]}>{reading.title}</Text>
-            </Pressable>
-            <ReadingIcon label="Discuss this reading with L2" Icon={MessageCircle} size={20} disabled={busy} onPress={() => discuss()} />
-            <ReadingIcon label={reading.isBookmarked ? "Bookmarked" : "Bookmark this reading"}
-              Icon={reading.isBookmarked ? BookmarkCheck : Bookmark} size={20} tone="warning" selected={reading.isBookmarked}
-              disabled={busy} onPress={() => void run(() => bookmark({ id }), "Could not update bookmark. Try again.")} />
+            <HeaderButton ref={back} icon={ChevronLeft} label={`Close ${reading.title}`} onPress={close} />
+            <Text numberOfLines={1} style={[readerStyles.headerTitle, { color: colors.text }]}>{reading.title}</Text>
+            <HeaderButton icon={MessageCircle} label="Discuss this reading with L2" disabled={busy} onPress={() => discuss()} />
+            <HeaderButton icon={reading.isBookmarked ? BookmarkCheck : Bookmark} label={reading.isBookmarked ? "Bookmarked" : "Bookmark this reading"}
+              accented={reading.isBookmarked} disabled={busy}
+              onPress={() => void run(() => bookmark({ id }), "Could not update bookmark. Try again.")} />
           </View>
           <View style={readerStyles.progressTrack}><ReadingProgress progress={progress} thickness={4} /></View>
           <Label variant="caption" style={readerStyles.progressText}>
@@ -472,8 +470,7 @@ const readerStyles = StyleSheet.create({
   readerHeader: { alignSelf: "center", width: "100%", maxWidth: uiLayout.collectionWidth, paddingHorizontal: 16, paddingVertical: 12 },
   labReaderWidth: { maxWidth: 768 },
   headerBar: { flexDirection: "row", alignItems: "center", gap: 8 },
-  back: { minHeight: 44, flex: 1, flexDirection: "row", alignItems: "center", gap: 8, minWidth: 0 },
-  headerTitle: { flex: 1, fontFamily: "Inter-Medium", fontSize: 14, lineHeight: 20 },
+  headerTitle: { flex: 1, fontFamily: "Inter-SemiBold", fontSize: 15, lineHeight: 20 },
   progressTrack: { marginTop: 24 },
   progressText: { textAlign: "right", marginTop: 4, fontSize: 12 },
   body: { width: "100%", maxWidth: uiLayout.collectionWidth, alignSelf: "center", paddingHorizontal: 16, paddingTop: 24, paddingBottom: 96, gap: 12 },
@@ -588,10 +585,7 @@ function LabReader({ session, learningProfileId }: { session: Doc<"readingLabPie
     <View style={[readerStyles.fill, { backgroundColor: colors.background }]}>
       <View style={{ borderBottomWidth: StyleSheet.hairlineWidth, borderColor: colors.border }}>
         <View style={[readerStyles.readerHeader, readerStyles.labReaderWidth]}>
-          <Pressable ref={back} accessibilityRole="button" style={readerStyles.back} onPress={close}>
-            <ArrowLeft size={20} color={colors.muted} />
-            <Label color={colors.muted} style={readerStyles.headerTitle}>Exit</Label>
-          </Pressable>
+          <HeaderButton ref={back} icon={X} label="Exit" onPress={close} />
         </View>
       </View>
       <ScrollView ref={scroll} style={readerStyles.fill} keyboardShouldPersistTaps="handled"
