@@ -1,0 +1,299 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>L2 Today, three directions</title>
+<link rel="stylesheet" href="file:///Users/farzin/.claude/skills/app-designer-pro/assets/device.css">
+<style>
+  body { margin: 0; padding: 40px; background: #d9d9de; display: flex; gap: 40px; align-items: flex-start; }
+  .screen svg { display: block; }
+  .row-flex { display: flex; align-items: center; }
+
+  /* ---------- shared native chrome ---------- */
+  .tabbar { position: absolute; left: 16px; right: 16px; bottom: 26px; height: 62px; border-radius: 31px;
+    display: flex; align-items: center; justify-content: space-around; padding: 0 6px; z-index: 20; }
+  .tab { display: flex; flex-direction: column; align-items: center; gap: 2px; width: 84px; font: 600 10px/12px var(--sf); color: var(--tab-ink); }
+  .tab svg { width: 26px; height: 26px; }
+  .tab.on { color: var(--accent); }
+  .tab.on .pill { position: absolute; }
+  .accessory { position: absolute; left: 16px; right: 16px; bottom: 98px; height: 50px; border-radius: 25px;
+    display: flex; align-items: center; gap: 10px; padding: 0 8px 0 7px; z-index: 20; }
+  .accessory .hint { flex: 1; font: 400 17px/22px var(--sf); letter-spacing: -0.43px; color: var(--muted); }
+  .accessory .mic { width: 36px; height: 36px; border-radius: 18px; display: grid; place-items: center; color: var(--ink); }
+  .avatar { width: 36px; height: 36px; border-radius: 18px; display: grid; place-items: center; font: 600 14px/1 var(--sf); color: #fff;
+    background: linear-gradient(150deg, #8C7BF0, #5B4CC9); box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.35); }
+
+  /* ================= A. Café table: colour objects ================= */
+  .a { --ground: #FFFFFF; --ink: #15171C; --muted: #5F6571; --hair: rgba(21,23,28,.08); --accent: #2D5BE3; --tab-ink: #15171C;
+       --learn: #2D5BE3; --words: #D23F7A; --time: #E8901A; --challenge: #16936A;
+       background: var(--ground); color: var(--ink); }
+  .a .top { padding: 70px 20px 0; display: flex; justify-content: space-between; align-items: flex-end; }
+  .a .date { font: 600 13px/18px var(--sf); color: var(--muted); letter-spacing: -0.08px; }
+  .a h1 { margin: 2px 0 0; font: 700 38px/42px var(--ny); letter-spacing: -0.6px; }
+  .a .l2line { display: flex; gap: 12px; padding: 22px 20px 0; align-items: flex-start; }
+  .a .l2line p { margin: 0; font: 400 19px/25px var(--ny); letter-spacing: -0.2px; }
+  .a .l2line .gloss { margin-top: 4px; font: 400 13px/18px var(--sf); color: var(--muted); letter-spacing: -0.08px; }
+  .a .hero { margin: 22px 16px 0; border-radius: 30px; padding: 22px 22px 20px; color: #fff;
+    background: linear-gradient(160deg, #4673F2 0%, #2D5BE3 48%, #2149C4 100%);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.28), 0 2px 3px rgba(33,73,196,.18), 0 18px 34px -16px rgba(33,73,196,.55); }
+  .a .hero .kind { font: 600 13px/18px var(--sf); opacity: .86; letter-spacing: -0.08px; }
+  .a .hero h2 { margin: 8px 0 0; font: 700 30px/34px var(--ny); letter-spacing: -0.5px; }
+  .a .hero h2 i { font-weight: 600; }
+  .a .hero .sub { margin-top: 6px; font: 400 15px/20px var(--sf); opacity: .9; letter-spacing: -0.23px; }
+  .a .hero .foot { display: flex; justify-content: space-between; align-items: center; margin-top: 22px; }
+  .a .hero .steps { display: flex; gap: 5px; }
+  .a .hero .steps span { width: 22px; height: 6px; border-radius: 3px; background: rgba(255,255,255,.32); }
+  .a .hero .steps span:first-child { background: #fff; }
+  .a .hero .start { height: 44px; padding: 0 22px; border-radius: 22px; background: #fff; color: #1F45BD; font: 600 17px/44px var(--sf); letter-spacing: -0.43px; }
+  .a h3 { margin: 30px 20px 6px; font: 700 22px/28px var(--ny); letter-spacing: -0.3px; }
+  .a .list { margin: 0 20px; }
+  .a .item { display: flex; align-items: center; gap: 14px; padding: 12px 0; border-bottom: 0.5px solid var(--hair); }
+  .a .item:last-child { border-bottom: 0; }
+  .a .token { width: 40px; height: 40px; border-radius: 13px; display: grid; place-items: center; color: #fff; font: 700 15px/1 var(--sf-rounded); flex: none; }
+  .a .t-words { background: linear-gradient(150deg, #E8609A, #C9336E); box-shadow: inset 0 1px 0 rgba(255,255,255,.35), 0 6px 12px -6px rgba(201,51,110,.6); }
+  .a .t-time { background: linear-gradient(150deg, #F7AE45, #E38512); box-shadow: inset 0 1px 0 rgba(255,255,255,.4), 0 6px 12px -6px rgba(227,133,18,.6); }
+  .a .t-chal { background: linear-gradient(150deg, #2EB083, #12865F); box-shadow: inset 0 1px 0 rgba(255,255,255,.35), 0 6px 12px -6px rgba(18,134,95,.6); }
+  .a .item .txt { flex: 1; }
+  .a .item .t1 { font: 600 17px/22px var(--sf); letter-spacing: -0.43px; }
+  .a .item .t2 { font: 400 15px/20px var(--sf); color: var(--muted); letter-spacing: -0.23px; }
+  .a .check { width: 26px; height: 26px; border-radius: 13px; border: 1.5px solid rgba(21,23,28,.22); }
+  .a .log { height: 32px; padding: 0 14px; border-radius: 16px; background: rgba(232,144,26,.14); color: #9A5205; font: 600 15px/32px var(--sf); }
+  .a .chev { color: rgba(21,23,28,.3); }
+
+  /* ================= B. Night radio: dark instrument ================= */
+  .b { --ground: #0C0D10; --ink: #F3F1ED; --muted: #9C9CA6; --hair: rgba(243,241,237,.10); --accent: #FFB547; --tab-ink: #F3F1ED;
+       background: var(--ground); color: var(--ink); }
+  .b .top { padding: 68px 20px 0; display: flex; justify-content: space-between; align-items: center; }
+  .b .date { font: 700 13px/18px var(--sf); font-stretch: 125%; letter-spacing: 0.6px; color: var(--muted); text-transform: uppercase; }
+  .b .host { padding: 26px 20px 0; }
+  .b .host .who { display: flex; align-items: center; gap: 10px; font: 600 13px/18px var(--sf); color: var(--muted); }
+  .b .host .who .dot { width: 8px; height: 8px; border-radius: 4px; background: var(--accent); }
+  .b .host p { margin: 16px 0 0; font: 700 31px/36px var(--sf); font-stretch: 118%; letter-spacing: -0.8px; }
+  .b .host .gloss { margin-top: 10px; font: 400 15px/20px var(--sf); color: var(--muted); letter-spacing: -0.23px; }
+  .b .next { margin: 30px 16px 0; padding: 18px 18px 18px 20px; border-radius: 24px; background: #17181D;
+    box-shadow: inset 0 0 0 0.5px rgba(255,255,255,.07), 0 20px 40px -20px rgba(0,0,0,.8); display: flex; align-items: center; gap: 16px; }
+  .b .next .min { font: 800 50px/50px var(--sf); font-stretch: 112%; letter-spacing: -1.6px; color: var(--accent); }
+  .b .next .min small { display: block; font: 600 12px/16px var(--sf); letter-spacing: 0.4px; color: var(--muted); text-transform: uppercase; }
+  .b .next .what { flex: 1; }
+  .b .next .what .t1 { font: 600 17px/22px var(--sf); letter-spacing: -0.43px; }
+  .b .next .what .t2 { font: 400 13px/18px var(--sf); color: var(--muted); margin-top: 2px; }
+  .b .next .go { height: 40px; padding: 0 18px; border-radius: 20px; background: var(--accent); color: #1B1204; font: 700 16px/40px var(--sf); }
+  .b h3 { margin: 30px 20px 4px; font: 700 13px/18px var(--sf); font-stretch: 125%; letter-spacing: 0.6px; color: var(--muted); text-transform: uppercase; }
+  .b .list { margin: 0 20px; }
+  .b .item { display: flex; align-items: center; gap: 14px; padding: 13px 0; border-bottom: 0.5px solid var(--hair); }
+  .b .item:last-child { border-bottom: 0; }
+  .b .item .txt { flex: 1; }
+  .b .item .t1 { font: 600 17px/22px var(--sf); letter-spacing: -0.43px; }
+  .b .item .t2 { font: 400 15px/20px var(--sf); color: var(--muted); letter-spacing: -0.23px; }
+  .b .num { width: 34px; font: 700 20px/24px var(--sf); font-stretch: 112%; color: var(--ink); text-align: right; font-variant-numeric: tabular-nums; }
+  .b .check { width: 26px; height: 26px; border-radius: 13px; border: 1.5px solid rgba(243,241,237,.28); }
+  .b .log { height: 32px; padding: 0 14px; border-radius: 16px; background: rgba(255,181,71,.16); color: var(--accent); font: 600 15px/32px var(--sf); }
+  .b .chev { color: rgba(243,241,237,.35); }
+
+  /* ================= C. Hill town at morning: illustration ================= */
+  .c { --ground: #FFFFFF; --ink: #1A2422; --muted: #5C6A67; --hair: rgba(26,36,34,.09); --accent: #0E8378; --tab-ink: #1A2422;
+       background: #EAF2F4; color: var(--ink); }
+  .c .scene { position: absolute; inset: 0 0 auto 0; height: 372px; }
+  .c .scene-top { position: absolute; top: 66px; left: 20px; right: 20px; display: flex; justify-content: space-between; align-items: flex-start; z-index: 2; }
+  .c .scene-top .date { font: 600 15px/20px var(--sf-rounded); color: #2E4A47; }
+  .c .scene-top h1 { margin: 0; font: 800 36px/40px var(--sf-rounded); letter-spacing: -0.6px; color: #12302C; }
+  .c .lights { position: absolute; left: 20px; top: 306px; z-index: 2; font: 600 13px/18px var(--sf-rounded); color: #fff;
+    background: rgba(18,48,44,.55); padding: 5px 10px; border-radius: 12px; -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+  .c .panel { position: absolute; top: 346px; left: 0; right: 0; bottom: 0; background: var(--ground); border-radius: 32px 32px 0 0;
+    box-shadow: 0 -10px 30px -18px rgba(18,48,44,.35); padding-top: 20px; }
+  .c .l2line { display: flex; gap: 12px; padding: 0 20px; }
+  .c .l2line p { margin: 0; font: 600 18px/24px var(--sf-rounded); letter-spacing: -0.3px; }
+  .c .l2line .gloss { margin-top: 3px; font: 400 13px/18px var(--sf); color: var(--muted); }
+  .c .hero { margin: 18px 16px 0; padding: 16px 16px 16px 18px; border-radius: 26px; display: flex; align-items: center; gap: 14px;
+    background: linear-gradient(180deg, #F4FAF9, #EAF4F2); box-shadow: inset 0 0 0 1px rgba(14,131,120,.12), 0 12px 24px -16px rgba(14,131,120,.45); }
+  .c .hero .what { flex: 1; }
+  .c .hero .kind { font: 600 13px/18px var(--sf-rounded); color: var(--accent); }
+  .c .hero .t1 { font: 700 20px/25px var(--sf-rounded); letter-spacing: -0.4px; margin-top: 2px; }
+  .c .hero .t2 { font: 400 13px/18px var(--sf); color: var(--muted); margin-top: 2px; }
+  .c .hero .go { height: 44px; padding: 0 20px; border-radius: 22px; background: var(--accent); color: #fff; font: 700 17px/44px var(--sf-rounded);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.25), 0 6px 14px -6px rgba(14,131,120,.7); }
+  .c .list { margin: 8px 20px 0; }
+  .c .item { display: flex; align-items: center; gap: 14px; padding: 11px 0; border-bottom: 0.5px solid var(--hair); }
+  .c .item:last-child { border-bottom: 0; }
+  .c .item .txt { flex: 1; }
+  .c .item .t1 { font: 600 17px/22px var(--sf); letter-spacing: -0.43px; }
+  .c .item .t2 { font: 400 15px/20px var(--sf); color: var(--muted); letter-spacing: -0.23px; }
+  .c .win { width: 22px; height: 28px; border-radius: 11px 11px 3px 3px; background: #2F4744; box-shadow: inset 0 0 0 2px #C9B38E; }
+  .c .log { height: 32px; padding: 0 14px; border-radius: 16px; background: rgba(14,131,120,.12); color: #0A6158; font: 600 15px/32px var(--sf-rounded); }
+  .c .chev { color: rgba(26,36,34,.3); }
+</style>
+</head>
+<body>
+
+<!-- ======================= A ======================= -->
+<section class="screen a" data-name="explore-a-cafe" data-kind="core" data-palette="identity" data-time="8:52">
+  <div class="top">
+    <div>
+      <div class="date">Wednesday 9 December</div>
+      <h1>Today</h1>
+    </div>
+    <div class="avatar" aria-label="Farzin">F</div>
+  </div>
+
+  <div class="l2line">
+    <svg width="46" height="46" viewBox="0 0 100 100" aria-hidden="true">
+      <defs><radialGradient id="fa" cx="38%" cy="30%" r="80%"><stop offset="0" stop-color="#9AD5A4"/><stop offset=".7" stop-color="#5FB473"/><stop offset="1" stop-color="#3E9655"/></radialGradient></defs>
+      <circle cx="50" cy="50" r="48" fill="url(#fa)"/>
+      <path d="M25 54a12 12 0 0 1 24 0z" fill="#FAFCF7"/><path d="M51 54a12 12 0 0 1 24 0z" fill="#FAFCF7"/>
+    </svg>
+    <div>
+      <p>Raccontami del power bank, dall’inizio. Oggi lavoriamo sul passato.</p>
+      <div class="gloss">Tell me about the power bank, from the start. Today we work on the past.</div>
+    </div>
+  </div>
+
+  <div class="hero">
+    <div class="kind">Learn with L2 · 20 min</div>
+    <h2>Tell a story in the <i>past</i></h2>
+    <div class="sub">Scene, event, and what happened before.</div>
+    <div class="foot">
+      <div class="steps" aria-label="Lesson 1 of 4 in this chapter"><span></span><span></span><span></span><span></span></div>
+      <div class="start">Start</div>
+    </div>
+  </div>
+
+  <h3>Later today</h3>
+  <div class="list">
+    <div class="item">
+      <div class="token t-words">10</div>
+      <div class="txt"><div class="t1">New words</div><div class="t2">Everyday 1000 · step 9 of 25</div></div>
+      <div class="check"></div>
+    </div>
+    <div class="item">
+      <div class="token t-time"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 15v-3a8 8 0 0 1 16 0v3"/><rect x="3" y="14" width="4" height="6" rx="1.5" fill="currentColor"/><rect x="17" y="14" width="4" height="6" rx="1.5" fill="currentColor"/></svg></div>
+      <div class="txt"><div class="t1">Time with Italian</div><div class="t2">25 min suggested</div></div>
+      <div class="log">Log</div>
+    </div>
+    <div class="item">
+      <div class="token t-chal">2/7</div>
+      <div class="txt"><div class="t1">Your day, in Italian</div><div class="t2">Challenge · tell someone real by Monday</div></div>
+      <svg class="chev" width="9" height="15" viewBox="0 0 9 15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 1.5l6 6-6 6"/></svg>
+    </div>
+  </div>
+
+  <div class="accessory glass">
+    <svg width="34" height="34" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="48" fill="url(#fa)"/><path d="M25 54a12 12 0 0 1 24 0z" fill="#FAFCF7"/><path d="M51 54a12 12 0 0 1 24 0z" fill="#FAFCF7"/></svg>
+    <div class="hint">Message L2</div>
+    <div class="mic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></div>
+  </div>
+  <nav class="tabbar glass" data-system>
+    <div class="tab on"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="12" r="4.5"/><g stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></g></svg>Today</div>
+    <div class="tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M7 8v8M17 8v8M4 10v4M20 10v4M7 12h10"/></svg>Practice</div>
+    <div class="tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="4" y="4" width="4" height="16" rx="1"/><rect x="10" y="4" width="4" height="16" rx="1"/><path d="M16 5.5l3.2-.8 3.3 14.4-3.2.8z"/></svg>Library</div>
+    <div class="tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 18l5-6 4 3 7-9"/><path d="M15 6h5v5"/></svg>Progress</div>
+  </nav>
+</section>
+
+<!-- ======================= B ======================= -->
+<section class="screen b" data-name="explore-b-radio" data-kind="core" data-theme="dark" data-time="8:52">
+  <div class="top">
+    <div class="date">Wed 9 Dec</div>
+    <div class="avatar" aria-label="Farzin">F</div>
+  </div>
+  <div class="host">
+    <div class="who">
+      <svg width="52" height="52" viewBox="0 0 100 100" aria-hidden="true">
+        <defs><radialGradient id="fb" cx="38%" cy="30%" r="80%"><stop offset="0" stop-color="#9AD5A4"/><stop offset=".7" stop-color="#5FB473"/><stop offset="1" stop-color="#3E9655"/></radialGradient></defs>
+        <circle cx="50" cy="50" r="48" fill="url(#fb)"/>
+        <path d="M25 54a12 12 0 0 1 24 0z" fill="#FAFCF7"/><path d="M51 54a12 12 0 0 1 24 0z" fill="#FAFCF7"/>
+      </svg>
+      <span class="dot"></span>L2 · this morning
+    </div>
+    <p>Raccontami del power bank, dall’inizio.</p>
+    <div class="gloss">Tell me about the power bank, from the start. Today we work on the past.</div>
+  </div>
+  <div class="next">
+    <div class="min">20<small>min</small></div>
+    <div class="what"><div class="t1">Tell a story in the past</div><div class="t2">Learn with L2 · lesson 1 of 4</div></div>
+    <div class="go">Start</div>
+  </div>
+  <h3>Later today</h3>
+  <div class="list">
+    <div class="item"><div class="num">10</div><div class="txt"><div class="t1">New words</div><div class="t2">Everyday 1000 · step 9 of 25</div></div><div class="check"></div></div>
+    <div class="item"><div class="num">25</div><div class="txt"><div class="t1">Minutes with Italian</div><div class="t2">Suggested · none logged</div></div><div class="log">Log</div></div>
+    <div class="item"><div class="num">2/7</div><div class="txt"><div class="t1">Your day, in Italian</div><div class="t2">Challenge · real by Monday</div></div>
+      <svg class="chev" width="9" height="15" viewBox="0 0 9 15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 1.5l6 6-6 6"/></svg></div>
+  </div>
+  <div class="accessory glass">
+    <svg width="34" height="34" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="48" fill="url(#fb)"/><path d="M25 54a12 12 0 0 1 24 0z" fill="#FAFCF7"/><path d="M51 54a12 12 0 0 1 24 0z" fill="#FAFCF7"/></svg>
+    <div class="hint">Message L2</div>
+    <div class="mic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></div>
+  </div>
+  <nav class="tabbar glass" data-system>
+    <div class="tab on"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="12" r="4.5"/><g stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></g></svg>Today</div>
+    <div class="tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M7 8v8M17 8v8M4 10v4M20 10v4M7 12h10"/></svg>Practice</div>
+    <div class="tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="4" y="4" width="4" height="16" rx="1"/><rect x="10" y="4" width="4" height="16" rx="1"/><path d="M16 5.5l3.2-.8 3.3 14.4-3.2.8z"/></svg>Library</div>
+    <div class="tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 18l5-6 4 3 7-9"/><path d="M15 6h5v5"/></svg>Progress</div>
+  </nav>
+</section>
+
+<!-- ======================= C ======================= -->
+<section class="screen c" data-name="explore-c-hilltown" data-kind="core" data-time="8:52">
+  <svg class="scene" viewBox="0 0 402 372" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <defs>
+      <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#BFDDEA"/><stop offset=".65" stop-color="#F3E6CF"/><stop offset="1" stop-color="#F7DDB8"/></linearGradient>
+      <linearGradient id="h1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#A9C49A"/><stop offset="1" stop-color="#8FB07F"/></linearGradient>
+      <linearGradient id="h2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7FA06E"/><stop offset="1" stop-color="#6A8C5C"/></linearGradient>
+    </defs>
+    <rect width="402" height="372" fill="url(#sky)"/>
+    <circle cx="318" cy="150" r="26" fill="#FBE3A8"/>
+    <path d="M0 250 C70 214 130 226 200 236 S330 206 402 222 V372 H0Z" fill="url(#h1)"/>
+    <!-- the town: three windows are today's three steps -->
+    <g transform="translate(150 168)">
+      <rect x="0" y="40" width="44" height="52" fill="#EAD7B7"/><path d="M-4 42 L22 24 L48 42Z" fill="#C46B4B"/>
+      <rect x="40" y="22" width="38" height="70" fill="#F1E2C6"/><path d="M37 24 L59 8 L81 24Z" fill="#B85F42"/>
+      <rect x="74" y="44" width="50" height="48" fill="#E4CFAC"/><path d="M71 46 L99 30 L127 46Z" fill="#C46B4B"/>
+      <rect x="54" y="-18" width="12" height="44" fill="#EBDCC0"/><path d="M52 -18 L60 -30 L68 -18Z" fill="#B85F42"/>
+      <rect x="15" y="56" width="10" height="16" rx="5" fill="#33484A"/>
+      <rect x="54" y="40" width="10" height="16" rx="5" fill="#33484A"/>
+      <rect x="94" y="58" width="10" height="16" rx="5" fill="#33484A"/>
+    </g>
+    <g fill="#3F6B4A">
+      <ellipse cx="128" cy="238" rx="7" ry="28"/><ellipse cx="292" cy="236" rx="7" ry="30"/><ellipse cx="306" cy="242" rx="6" ry="22"/>
+    </g>
+    <path d="M0 292 C90 262 170 282 240 290 S350 270 402 282 V372 H0Z" fill="url(#h2)"/>
+  </svg>
+  <div class="scene-top">
+    <div><div class="date">Wednesday 9 December</div><h1>Today</h1></div>
+    <div class="avatar" aria-label="Farzin">F</div>
+  </div>
+  <div class="lights">0 of 3 windows lit</div>
+  <div class="panel">
+    <div class="l2line">
+      <svg width="42" height="42" viewBox="0 0 100 100" aria-hidden="true">
+        <defs><radialGradient id="fc" cx="38%" cy="30%" r="80%"><stop offset="0" stop-color="#9AD5A4"/><stop offset=".7" stop-color="#5FB473"/><stop offset="1" stop-color="#3E9655"/></radialGradient></defs>
+        <circle cx="50" cy="50" r="48" fill="url(#fc)"/><path d="M25 54a12 12 0 0 1 24 0z" fill="#FAFCF7"/><path d="M51 54a12 12 0 0 1 24 0z" fill="#FAFCF7"/>
+      </svg>
+      <div><p>Raccontami del power bank, dall’inizio.</p><div class="gloss">Tell me about the power bank, from the start.</div></div>
+    </div>
+    <div class="hero">
+      <div class="what"><div class="kind">Learn with L2 · 20 min</div><div class="t1">Tell a story in the past</div><div class="t2">Scene, event, what happened before</div></div>
+      <div class="go">Start</div>
+    </div>
+    <div class="list">
+      <div class="item"><div class="win"></div><div class="txt"><div class="t1">10 new words</div><div class="t2">Everyday 1000 · step 9 of 25</div></div>
+        <svg class="chev" width="9" height="15" viewBox="0 0 9 15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 1.5l6 6-6 6"/></svg></div>
+      <div class="item"><div class="win"></div><div class="txt"><div class="t1">Time with Italian</div><div class="t2">25 min suggested</div></div><div class="log">Log</div></div>
+    </div>
+  </div>
+  <div class="accessory glass">
+    <svg width="34" height="34" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="48" fill="url(#fc)"/><path d="M25 54a12 12 0 0 1 24 0z" fill="#FAFCF7"/><path d="M51 54a12 12 0 0 1 24 0z" fill="#FAFCF7"/></svg>
+    <div class="hint">Message L2</div>
+    <div class="mic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></div>
+  </div>
+  <nav class="tabbar glass" data-system>
+    <div class="tab on"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="12" r="4.5"/><g stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></g></svg>Today</div>
+    <div class="tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M7 8v8M17 8v8M4 10v4M20 10v4M7 12h10"/></svg>Practice</div>
+    <div class="tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="4" y="4" width="4" height="16" rx="1"/><rect x="10" y="4" width="4" height="16" rx="1"/><path d="M16 5.5l3.2-.8 3.3 14.4-3.2.8z"/></svg>Library</div>
+    <div class="tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 18l5-6 4 3 7-9"/><path d="M15 6h5v5"/></svg>Progress</div>
+  </nav>
+</section>
+
+<script src="file:///Users/farzin/.claude/skills/app-designer-pro/assets/device.js"></script>
+</body>
+</html>

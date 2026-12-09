@@ -1,8 +1,6 @@
-import { TabScreen } from '@/components/tab-screen';
-import { CoachingWorkspace } from '@/domains/coaching/coaching-workspace';
+import { TodayScreen } from '@/domains/learning-plan/today-screen';
 
-export { CoachingError as ErrorBoundary } from '@/domains/coaching/coaching-workspace';
-
-export default function HomeTab() {
-  return <TabScreen><CoachingWorkspace /></TabScreen>;
+/** On iPhone, the first tab is Today. On the web it's still the chat workspace (home.web.tsx). */
+export default function TodayTab() {
+  return <TodayScreen />;
 }

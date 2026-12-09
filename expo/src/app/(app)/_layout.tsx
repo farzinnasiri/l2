@@ -37,7 +37,7 @@ function LearningRoutes() {
           <Stack
             screenOptions={{ headerShown: false, contentStyle: { backgroundColor: p.background } }}
             screenLayout={({ route, children }) => {
-              const edges: Edge[] = route.name === '(tabs)' ? ['top']
+              const edges: Edge[] = route.name === '(tabs)' ? (Platform.OS === 'web' ? ['top'] : [])
                 : edgeToEdgeTop(route.name, route.params as Record<string, unknown> | undefined) ? ['bottom'] : ['top', 'bottom'];
               return <SafeAreaView edges={edges} style={{ flex: 1, backgroundColor: p.background }}>{children}</SafeAreaView>;
             }}>

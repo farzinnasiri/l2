@@ -1,27 +1,30 @@
 import { NativeTabs } from 'expo-router/unstable-native-tabs';
+import { View } from 'react-native';
 import { useColors } from '@/components/ui';
-import { tabs } from '@/shell/navigation';
-import { useCoachDock } from '@/shell/coach-dock';
-import { CoachDockBar } from '@/domains/coaching/coach-dock-bar';
+import { nativeTabs } from '@/shell/navigation';
+import { L2Bar } from '@/shell/l2-bar';
+import { QuickComposer, useQuickComposer } from '@/shell/quick-composer';
 
 export default function TabsLayout() {
   const colors = useColors();
-  const dock = useCoachDock();
-  return (
-    <NativeTabs tintColor={colors.accent} minimizeBehavior="onScrollDown" sidebarAdaptable>
-      {(dock.coach || dock.actions.length > 0) && <NativeTabs.BottomAccessory><DockAccessory dock={dock} /></NativeTabs.BottomAccessory>}
+  const composer = useQuickComposer();
+  return <View style={{ flex: 1 }}>
+    <NativeTabs tintColor={colors.accent} minimizeBehavior="onScrollDown" hidden={composer.open}>
+      {!composer.open && <NativeTabs.BottomAccessory><Accessory /></NativeTabs.BottomAccessory>}
       <NativeTabs.Trigger name="feed" hidden />
-      {tabs.map(tab => (
+      <NativeTabs.Trigger name="plan" hidden />
+      {nativeTabs.map(tab => (
         <NativeTabs.Trigger key={tab.name} name={tab.name}>
           <NativeTabs.Trigger.Icon sf={tab.sf} md={tab.md} />
           <NativeTabs.Trigger.Label>{tab.label}</NativeTabs.Trigger.Label>
         </NativeTabs.Trigger>
       ))}
     </NativeTabs>
-  );
+    <QuickComposer />
+  </View>;
 }
 
-function DockAccessory({ dock }: { dock: ReturnType<typeof useCoachDock> }) {
+function Accessory() {
   const placement = NativeTabs.BottomAccessory.usePlacement();
-  return <CoachDockBar dock={dock} bare inline={placement === 'inline'} />;
+  return <L2Bar inline={placement === 'inline'} />;
 }

@@ -8,6 +8,8 @@ import { LanguageGlyphs } from './language-glyphs';
 
 export function CollectionPaper({ glyphs = true }: { glyphs?: boolean }) {
   const p = useColors();
+  // iPhone keeps one flat background from the status bar down; the tinted wash and drifting glyphs are web-only.
+  if (Platform.OS !== 'web') return <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: p.background }]} />;
   const gradient = `linear-gradient(to bottom, ${p.accentSurface}, ${p.background} 544px)`;
   return <>
     <View pointerEvents="none" style={[StyleSheet.absoluteFill, {
@@ -32,8 +34,8 @@ export function CollectionHeader({ title, actions, width = uiLayout.collectionWi
 }
 
 const styles = StyleSheet.create({
-  bar: { minHeight: 64, paddingHorizontal: uiLayout.mobileGutter, paddingTop: space.md, paddingBottom: space.sm, gap: space.md,
+  bar: { minHeight: 64, paddingHorizontal: uiLayout.mobileGutter, paddingTop: Platform.OS === 'web' ? space.md : space.sm, paddingBottom: space.sm, gap: space.md,
     width: '100%', alignSelf: 'center', flexDirection: 'row', alignItems: 'center' },
-  title: { ...type.display, flex: 1 },
+  title: { ...type.display, flex: 1, ...(Platform.OS === 'web' ? null : { fontSize: 34, lineHeight: 41, letterSpacing: -0.9 }) },
   actions: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
 });

@@ -30,13 +30,13 @@
 }
 
 .innerRing {
-  width: 90%;
+  width: 94%;
   background: var(--face-inner);
 }
 
 .surface {
   position: relative;
-  width: 88%;
+  width: 92%;
   overflow: hidden;
   background: var(--face-surface);
 }
@@ -44,14 +44,14 @@
 .eyeStage {
   position: relative;
   z-index: 1;
-  --eye-size: 28%;
-  --eye-gap: 13%;
+  --eye-size: 34%;
+  --eye-gap: 10%;
   width: 72%;
   display: grid;
   grid-template-columns: var(--eye-size) var(--eye-gap) var(--eye-size);
   grid-template-areas: "left . right";
   justify-content: center;
-  padding-bottom: 12%;
+  padding-bottom: 5%;
   transform: translate3d(var(--gaze-x), var(--gaze-y), 0) rotateX(var(--face-rotation-x)) rotateY(var(--face-rotation-y)) rotateZ(var(--face-rotation-z));
   transition: transform 700ms var(--ease-expression);
 }

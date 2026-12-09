@@ -6,8 +6,9 @@ import {
   ActivityIndicator, AppState, BackHandler, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View, type ViewStyle,
 } from 'react-native';
 import { KeyboardAvoidingView } from '@/platform/keyboard/keyboard';
+import { haptic } from '@/platform/haptics';
+import { CoachFace } from './coach-face';
 import Animated, { FadeOut } from 'react-native-reanimated';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { api } from '@backend/_generated/api';
 import type { Id } from '@backend/_generated/dataModel';
 import type { FunctionArgs, FunctionReturnType } from 'convex/server';
@@ -54,7 +55,7 @@ import { roleplayChannelLabel, type CardLaunchIntent } from './chat-card-rendere
 
 type Profile = NonNullable<ReturnType<typeof useL2>['profile']>;
 const CLEARED_HOME_PARAMS = Object.fromEntries(['coachSessionId', 'sessionId', 'readingLab', 'readingFocus', 'mode', 'activity',
-  'chatDraft', 'fromHome'].map(key => [key, undefined]));
+  'chatDraft', 'chatSend', 'compose', 'fromHome'].map(key => [key, undefined]));
 const generateRoleplay = api.domains.roleplay.actions_interface.generateScenario;
 type RoleplaySetupRequest = Omit<FunctionArgs<typeof generateRoleplay>, 'coachSessionId' | 'clientRequestId'>;
 type CardSessionLaunch = {
@@ -111,7 +112,7 @@ function ProfileWorkspace({ profile, name }: { profile: Profile; name?: string }
   const focused = useIsFocused();
   const colors = useColors();
   const params = useLocalSearchParams<{ coachSessionId?: string; sessionId?: string; readingLab?: string; readingFocus?: string; mode?: string; activity?: string;
-    fromHome?: string; chatDraft?: string }>();
+    fromHome?: string; chatDraft?: string; chatSend?: string; compose?: string }>();
   const { readingLab, mode: requestedMode, activity: requestedActivity, fromHome } = params;
   const requestedSessionId = parseSessionId(params.coachSessionId) ?? parseSessionId(params.sessionId);
   const setupMode = structuredMode(requestedMode);
@@ -125,7 +126,6 @@ function ProfileWorkspace({ profile, name }: { profile: Profile; name?: string }
   const [localSession, setLocalSession] = useState<Id<'coachSessions'> | null>(null);
   const coachSessionId = setupMode || activityId || readingLab === '1' && !requestedSessionId ? null
     : localSession ?? parseSessionId(requestedSessionId);
-  const { top } = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const [typedDraft, setDraft] = useState<string | null>(null);
   const composerRef = useRef<ComposerHandle>(null);
@@ -436,11 +436,23 @@ function ProfileWorkspace({ profile, name }: { profile: Profile; name?: string }
     draftInChat(prompt);
     router.setParams({ chatDraft: undefined });
   });
+  // A message written in the quick composer arrives with chatSend: send it once the conversation can take it.
+  const consumeChatSend = useEffectEvent((content: string) => {
+    router.setParams({ chatDraft: undefined, chatSend: undefined });
+    send({ content: content.slice(0, MAX_MESSAGE_LENGTH) });
+  });
   useEffect(() => {
-    if (focused && !cardSessionSetup && typeof params.chatDraft === 'string' && params.chatDraft.trim()) {
-      consumeChatDraft(params.chatDraft.trim());
-    }
-  }, [cardSessionSetup, focused, params.chatDraft]);
+    if (!focused || cardSessionSetup || typeof params.chatDraft !== 'string' || !params.chatDraft.trim()) return;
+    if (params.chatSend === '1') { if (canSend) consumeChatSend(params.chatDraft.trim()); }
+    else consumeChatDraft(params.chatDraft.trim());
+  }, [canSend, cardSessionSetup, focused, params.chatDraft, params.chatSend]);
+  const consumeCompose = useEffectEvent(() => {
+    router.setParams({ compose: undefined });
+    requestAnimationFrame(() => composerRef.current?.focus());
+  });
+  useEffect(() => {
+    if (focused && params.compose === '1' && canSend) consumeCompose();
+  }, [canSend, focused, params.compose]);
 
   const newConversation = !isHome && !mode && !isReadingLab && !cardSessionSetup && fullCoachAccess;
   const turnStatus = roleplay && roleplay.maxTurns > 0
@@ -520,7 +532,7 @@ function ProfileWorkspace({ profile, name }: { profile: Profile; name?: string }
 
   return (
     <KeyboardAvoidingView style={[styles.fill, { backgroundColor: colors.background }]}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={top}>
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined} automaticOffset>
       <View style={styles.fill}>
       {isHome ? <CoachHomeBackdrop language={profile.learningLanguage} /> : <LanguageGlyphs />}
       {!readingFocused && <View style={overlayHeader && styles.overlayHeader}><CoachHomeHeader onBack={path === '/chat' ? () => goBack('/home') : undefined} data={data} historyTrigger={historyTrigger}
@@ -542,6 +554,9 @@ function ProfileWorkspace({ profile, name }: { profile: Profile; name?: string }
               if (navigation.isFocused()) openCardSession(id, cardSessionSetup.kind === 'news');
             }} />
         </View>
+      ) : isHome && Platform.OS !== 'web' && path === '/chat' ? (
+        <ChatStart starters={data?.conversationStarters ?? []} disabled={!canSend}
+          hidden={Boolean(draft.trim()) || attachments.busy || dictating} onPrompt={content => send({ content })} />
       ) : isHome ? (
         <>
         <Animated.View key="welcome" style={styles.fill} exiting={welcomeExit}>
@@ -970,4 +985,35 @@ const styles = StyleSheet.create({
   suggestions: { flexGrow: 0 },
   guidedExitError: { position: 'absolute', zIndex: 7, bottom: 90, paddingVertical: 8 },
   focusRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+});
+
+/** A new conversation on iPhone: L2, one line, and the day's starters above the composer. */
+function ChatStart({ starters, disabled, hidden, onPrompt }: {
+  starters: { message: string }[]; disabled: boolean; hidden: boolean; onPrompt: (content: string) => void;
+}) {
+  const colors = useColors();
+  return <View style={chatStart.wrap}>
+    <View style={chatStart.hello}>
+      <CoachFace size={72} expression="happy" />
+      <Label variant="heading" style={chatStart.title}>What’s on your mind?</Label>
+      <Label variant="muted" style={chatStart.center}>Write or talk. L2 answers in the language you’re learning.</Label>
+    </View>
+    {!hidden && starters.length > 0 && <View style={chatStart.starters}>
+      {starters.slice(0, 3).map(starter => <Pressable key={starter.message} accessibilityRole="button" disabled={disabled}
+        onPress={() => { haptic('light'); onPrompt(starter.message); }}
+        style={({ pressed }) => [chatStart.starter, { borderColor: colors.border, backgroundColor: pressed ? colors.mutedSurface : colors.card }]}>
+        <Label numberOfLines={2} style={chatStart.starterLabel}>{starter.message}</Label>
+      </Pressable>)}
+    </View>}
+  </View>;
+}
+
+const chatStart = StyleSheet.create({
+  wrap: { flex: 1, justifyContent: 'flex-end', paddingHorizontal: 20, paddingBottom: 12, gap: 28 },
+  hello: { alignItems: 'center', gap: 10, marginBottom: 'auto', marginTop: 'auto' },
+  title: { fontFamily: 'Inter-Bold', fontSize: 22, lineHeight: 28, letterSpacing: -0.45, textAlign: 'center' },
+  center: { textAlign: 'center', maxWidth: 300 },
+  starters: { gap: 8 },
+  starter: { minHeight: 48, borderWidth: StyleSheet.hairlineWidth, borderRadius: 16, paddingHorizontal: 16, paddingVertical: 12, justifyContent: 'center' },
+  starterLabel: { fontFamily: 'Inter-Medium', fontSize: 15, lineHeight: 20 },
 });

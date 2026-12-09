@@ -3,11 +3,10 @@ import { useMutation, useQuery } from 'convex/react';
 import { ConvexError } from 'convex/values';
 import type { FunctionReturnType } from 'convex/server';
 import { useIsFocused, useRouter } from 'expo-router';
-import { ArrowRight, BookOpenText, Brain, Check, ChevronRight, Circle, Headphones, Image, LibraryBig, LoaderCircle, LockKeyhole, MessageCircle, Mic, Plus, RotateCcw, ScanText, Sparkles, GraduationCap } from 'lucide-react-native';
+import { Check, ChevronRight, Headphones, LoaderCircle, LockKeyhole, RotateCcw, Sparkles } from 'lucide-react-native';
 import { useEffect, useEffectEvent, useRef, useState, type ComponentRef, type Ref } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, { FadeIn, FadeInUp, FadeOut, ReduceMotion, useReducedMotion } from 'react-native-reanimated';
-import Svg, { Circle as Ring } from 'react-native-svg';
 import { useInteractionSound } from '@/platform/audio/interaction-sound';
 import { localValue } from '@/platform/storage/local-value';
 import { formatExposureDuration } from '@shared/learning-plan/exposure';
@@ -17,19 +16,19 @@ import type { Id } from '@backend/_generated/dataModel';
 import { Button, IconButton, Label, useColors } from '@/components/ui';
 import { useL2 } from '@/shell/l2-provider';
 import { LANGUAGES } from '@shared/learning-profile/languages';
-import { resolveAdaptivePhrase } from '@/domains/learning-profile/adaptive-copy';
 import { type LearningOverview } from './learning-progress';
 import { goToTab } from '@/shell/navigation';
+import { ProgressRing } from '@/components/progress-ring';
+import { ACTIVITY_ICONS, activityIdentity, modeColors } from '@/theme/modes';
+import { radius, space } from '@/theme/tokens';
+import { haptic } from '@/platform/haptics';
 
 const planApi = api.domains.learning_plan.interface;
 type DayPlan = NonNullable<LearningOverview['plan']>;
 type Activity = DayPlan['activities'][number];
 type CompletionSnapshot = { planId: string; ids: string[]; dayComplete: boolean };
 const lastSeenPlan = new Map<Id<'learningProfiles'>, CompletionSnapshot>();
-export const activityIcons = {
-  practice: Brain, reading: BookOpenText, reading_lab: BookOpenText, roleplay: MessageCircle,
-  guided_learning: LibraryBig, scene_description: Image, capture: ScanText, speaking: Mic, challenge_exam: GraduationCap,
-};
+export const activityIcons = ACTIVITY_ICONS;
 
 type Availability = FunctionReturnType<typeof api.domains.coach_access.availability_interface.getStatus> | undefined;
 
@@ -49,8 +48,8 @@ export function openActivity(router: ReturnType<typeof useRouter>, activity: Act
   const params = { activity: activity.id };
   const pathname = activity.launchKind === 'reading' ? '/feed'
     : activity.launchKind === 'practice' ? '/practice'
-      : activity.launchKind === 'capture' ? '/library' : '/home';
-  if (pathname === '/practice') router.push({ pathname, params });
+      : activity.launchKind === 'capture' ? '/library' : Platform.OS === 'web' ? '/home' : '/chat';
+  if (pathname === '/practice' || pathname === '/chat') router.push({ pathname, params });
   else goToTab({ pathname, params });
 }
 
@@ -73,21 +72,21 @@ export function useEnsureToday(learningProfileId: Id<'learningProfiles'>, plan: 
   return { shouldEnsure, failed, retry: () => { setFailed(false); setAttempt(value => value + 1); } };
 }
 
-export function TodayActivities({ learningProfileId, overview, presentation = 'island', onNavigate, onAddTime, addTimeRef, activitiesFirst = false }: {
+export function TodayActivities({ learningProfileId, overview, presentation = 'island', onNavigate, onAddTime, addTimeRef, hero = true }: {
   learningProfileId: Id<'learningProfiles'>;
   overview: LearningOverview;
   presentation?: 'island' | 'page';
   onNavigate?: (action: () => void) => void;
   onAddTime?: () => void;
   addTimeRef?: Ref<ComponentRef<typeof View>>;
-  activitiesFirst?: boolean;
+  /** Lead with the next activity as a card. */
+  hero?: boolean;
 }) {
   const router = useRouter();
   const focused = useIsFocused();
   const p = useColors();
   const { profile } = useL2();
   const language = profile ? LANGUAGES[profile.learningLanguage].label : 'the language';
-  const island = presentation === 'island';
   const { plan } = overview;
   const swapActivity = useMutation(planApi.swapActivity);
   const addMore = useMutation(planApi.addMore);
@@ -128,6 +127,7 @@ export function TodayActivities({ learningProfileId, overview, presentation = 'i
 
   const announce = useEffectEvent((kind: 'activity' | 'day', count: number) => {
     play(kind === 'activity' ? 'notification.success' : 'hero.complete');
+    haptic('success');
     createWideEvent('learning_plan_completion_celebration').set('completion_celebration.kind', kind)
       .set('completion_celebration.variant', kind === 'activity' ? 'row_ink' : 'day_confirmation')
       .set('completion_celebration.completed_activity_count', count).success().emit();
@@ -170,6 +170,7 @@ export function TodayActivities({ learningProfileId, overview, presentation = 'i
   }
 
   function open(activity: Activity) {
+    haptic('light');
     navigate(() => openActivity(router, activity));
   }
 
@@ -178,62 +179,80 @@ export function TodayActivities({ learningProfileId, overview, presentation = 'i
   })));
   const activities = plan?.activities ?? [];
   const locked = (item: Activity) => activityLocked(item, availability);
-  const block = activities.filter(item => item.lockIn);
+  const nextActivity = nextPlannedActivity(plan, availability);
+  const lead = hero ? nextActivity : undefined;
+  const block = activities.filter(item => item.lockIn && item.id !== lead?.id);
+  const rest = activities.filter(item => !item.lockIn && item.id !== lead?.id);
   const groups = [
     { id: 'lock_in', label: 'Your challenge', activities: block },
-    ...[
-      { id: 'anytime', label: profile ? resolveAdaptivePhrase('plan.anytime', profile.learningLanguage, profile.proficiencyLevel).text : 'Anytime' },
-      { id: 'coach_window', label: 'With L2' },
-    ].map(group => ({ ...group, activities: activities.filter(item => !item.lockIn && item.availability === group.id) })),
+    { id: 'today', label: lead ? 'Also today' : 'Today’s plan', activities: [
+      ...rest.filter(item => item.status !== 'completed' && item.status !== 'replaced'),
+      ...rest.filter(item => item.status === 'completed' || item.status === 'replaced'),
+    ] },
   ];
-  const nextActivity = nextPlannedActivity(plan, availability);
   const completedGroups = groupCompleted(plan?.alsoCompleted ?? []);
   const visibleCompleted = showAllCompleted ? completedGroups : completedGroups.slice(0, 3);
 
   const exposure = overview.outsideL2;
-  const exposureCopy = exposure.completed ? `${formatExposureDuration(exposure.durationMinutes)} added · today is covered`
-    : exposure.durationMinutes > 0 ? `${formatExposureDuration(exposure.durationMinutes)} added today`
-      : exposure.suggestedMinutes > 0 ? `About ${formatExposureDuration(exposure.suggestedMinutes)} today` : 'Add some time today';
-
-  const exposureCard = <Pressable ref={addTimeRef} accessibilityRole="button" accessibilityLabel={`Add time spent with ${language}. ${exposureCopy}`} onPress={addTime}
-      style={({ pressed }) => [styles.outside, island && styles.islandOutside, {
-        backgroundColor: pressed ? p.accentSoft : island ? p.card : p.accentSurface, borderColor: p.border,
-      }]}>
-      <View style={[styles.outsideIcon, island && styles.islandOutsideIcon, { backgroundColor: exposure.completed ? p.accent : p.accentSoft }]}>
-        {exposure.completed ? <Check size={20} color={p.onAccent} /> : <>
-          <Svg width="100%" height="100%" viewBox="0 0 40 40" style={StyleSheet.absoluteFill} pointerEvents="none" aria-hidden>
-            <Ring cx={20} cy={20} r={18.5} stroke={p.accent} strokeOpacity={0.18} fill="none" />
-            {exposure.progress > 0 && <Ring cx={20} cy={20} r={18.5} stroke={p.accent} strokeWidth={1.5} fill="none"
-              strokeLinecap="round" strokeDasharray={Math.PI * 37} strokeDashoffset={Math.PI * 37 * (1 - Math.min(1, exposure.progress))}
-              rotation={-90} origin="20,20" />}
-          </Svg>
-          <Headphones size={20} color={p.accent} />
-        </>}
-      </View>
-      <View style={styles.copy}>
-        <Label style={styles.strong}>Spend time with {language}</Label>
-        <Label variant="caption" style={island && styles.outsideDetail}>{exposureCopy}</Label>
-      </View>
-      <View style={[styles.add, island && { backgroundColor: p.accent }]}>
-        <Plus size={16} color={island ? p.onAccent : p.accent} />
-        <Label variant="caption" color={island ? p.onAccent : p.accent} style={styles.addLabel}>Add</Label>
-      </View>
-    </Pressable>;
-
-  return <View style={[styles.group, island && styles.island]}>
-    {!activitiesFirst && exposureCard}
-    <View style={[styles.row, { justifyContent: 'space-between' }]}>
-      <Text accessibilityRole="header" aria-level={3}
-        style={[styles.strong, island && styles.sectionHeading, { color: p.text }]}>Today’s plan</Text>
-      {presentation === 'page' && plan && !shouldEnsure &&
-        <Label variant="caption">{plan.completedCount} of {plan.totalCount} completed</Label>}
+  const exposureCopy = exposure.completed ? `${formatExposureDuration(exposure.durationMinutes)} · today is covered`
+    : exposure.durationMinutes > 0 ? `${formatExposureDuration(exposure.durationMinutes)} so far`
+      : exposure.suggestedMinutes > 0 ? `About ${formatExposureDuration(exposure.suggestedMinutes)} today` : 'Add time today';
+  const exposureRow = <View ref={addTimeRef} style={styles.row}>
+    <ProgressRing progress={exposure.progress} size={36}>
+      <Headphones size={15} color={exposure.progress > 0 ? p.accent : p.muted} />
+    </ProgressRing>
+    <View style={styles.copy}>
+      <Label style={styles.title} numberOfLines={1}>Time with {language}</Label>
+      <Label variant="caption" numberOfLines={1}>{exposureCopy}</Label>
     </View>
+    <Pressable accessibilityRole="button" accessibilityLabel={`Log time with ${language}. ${exposureCopy}`} hitSlop={8}
+      onPress={() => { haptic('light'); addTime(); }}
+      style={({ pressed }) => [styles.pill, { backgroundColor: pressed ? p.accentSurfaceStrong : p.accentSoft }]}>
+      <Label color={p.onAccentSoft} style={styles.pillLabel}>Log</Label>
+    </Pressable>
+  </View>;
+
+  const row = (activity: Activity) => {
+    const completed = activity.status === 'completed';
+    const finished = completed || activity.status === 'replaced';
+    const blocked = activity.status === 'blocked';
+    const unavailable = !finished && !blocked && locked(activity);
+    const inProgress = activity.status === 'in_progress';
+    const Icon = activityIcons[activity.launchKind as keyof typeof activityIcons] ?? activityIcons.practice;
+    const identity = activityIdentity(activity.launchKind);
+    const ink = identity ? modeColors(identity, p.dark).ink : p.accent;
+    const recentlyCompleted = celebration?.ids.includes(activity.id);
+    const status = completed ? 'Done' : blocked ? 'Needs a replacement' : unavailable ? 'During a Coach Appointment'
+      : activity.status === 'replaced' ? 'Replaced' : inProgress ? 'In progress' : undefined;
+    const caption = [finished ? status : `${activity.minutes} min`, activity.detail || (!finished ? status : undefined)].filter(Boolean).join(' · ');
+    const swappable = !finished && activity.swappable && (blocked || !plan?.swapUsed);
+    return <View key={activity.id} style={[styles.row, { backgroundColor: recentlyCompleted ? p.success + '18' : undefined }]}>
+      <Pressable accessibilityRole={finished ? undefined : 'button'}
+        accessibilityLabel={[activity.title, activity.detail, status].filter(Boolean).join('. ')}
+        accessibilityState={{ disabled: !finished && (blocked || unavailable || !!busyId) }}
+        disabled={finished || blocked || unavailable || !!busyId} onPress={() => open(activity)}
+        style={({ pressed }) => [styles.rowMain, { opacity: pressed ? .6 : 1 }]}>
+        <ProgressRing progress={completed ? 1 : inProgress ? .5 : 0} size={36} color={ink}>
+          {unavailable ? <LockKeyhole size={14} color={p.muted} /> : <Icon size={15} color={finished ? p.muted : ink} />}
+        </ProgressRing>
+        <View style={styles.copy}>
+          <Label style={[styles.title, finished && { color: p.muted }]} numberOfLines={1}>{activity.title}</Label>
+          <Label variant="caption" numberOfLines={1}>{caption}</Label>
+        </View>
+        {!finished && !blocked && !unavailable && !swappable && <ChevronRight size={16} color={p.muted} />}
+      </Pressable>
+      {swappable && <IconButton icon={busyId === activity.id ? LoaderCircle : RotateCcw} label={`Swap ${activity.title}`} size={16}
+        disabled={!!busyId} onPress={() => void act(activity.id, () => swapActivity({ learningProfileId, activityId: activity.id }))} />}
+    </View>;
+  };
+
+  return <View style={styles.group}>
     {(dayComplete || celebration) && <Animated.View
       entering={(reducedMotion ? FadeIn : FadeInUp).duration(220).reduceMotion(ReduceMotion.Never)}
       exiting={FadeOut.duration(motionDuration.fast).easing(motionEasing.out).reduceMotion(ReduceMotion.Never)}
       key={dayComplete ? 'day' : 'activity'} style={[styles.completion, { backgroundColor: p.success + '18' }]}>
       {dayComplete ? <Sparkles size={17} color={p.success} /> : <Check size={17} color={p.success} />}
-      <Text aria-live="polite" accessibilityLiveRegion="polite" style={[styles.strong, { color: p.text }]}>
+      <Text aria-live="polite" accessibilityLiveRegion="polite" style={[styles.title, { color: p.text }]}>
         {dayComplete ? 'That’s the day. Nicely done.' : celebration?.ids.length === 1 ? 'Activity complete' : 'Activities complete'}
       </Text>
     </Animated.View>}
@@ -243,54 +262,24 @@ export function TodayActivities({ learningProfileId, overview, presentation = 'i
       <Button label="Try again" variant="secondary" onPress={retryPreparation} />
     </View> : shouldEnsure ? <Label variant="muted" accessibilityLiveRegion="polite">Preparing today’s activities…</Label> : null}
     {plan && !shouldEnsure && <>
-      {groups.filter(group => group.activities.length).map(group => <View key={group.id} style={styles.section}>
-        <View style={[styles.row, { justifyContent: 'space-between', flexWrap: 'wrap' }]}>
-          <Label variant="caption" style={island ? styles.groupLabel : styles.strong}>{group.label}</Label>
+      {lead && <NextActivityCard activity={lead} disabled={!!busyId} onStart={() => open(lead)}
+        swap={lead.swappable && !plan.swapUsed ? () => void act(lead.id, () => swapActivity({ learningProfileId, activityId: lead.id })) : undefined}
+        swapping={busyId === lead.id} />}
+      {hero && !lead && activities.length > 0 && plan.completedCount >= plan.totalCount && <View style={[styles.doneCard, { backgroundColor: p.successSoft }]}>
+        <ProgressRing progress={1} size={36} />
+        <View style={styles.copy}>
+          <Label style={styles.title} color={p.onSuccessSoft}>That’s today’s plan done</Label>
+          <Label variant="caption" color={p.onSuccessSoft}>{plan.completedCount} of {plan.totalCount} · come back tomorrow</Label>
         </View>
-        <View style={island ? [styles.activityList, { borderColor: p.border, backgroundColor: p.card }]
-          : { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: p.border }}>
-          {group.activities.map((activity, index) => {
-            const completed = activity.status === 'completed';
-            const finished = completed || activity.status === 'replaced';
-            const blocked = activity.status === 'blocked';
-            const unavailable = !finished && !blocked && locked(activity);
-            const pending = activity.status === 'in_progress';
-            const Marker = completed ? Check : unavailable ? LockKeyhole : pending ? LoaderCircle : Circle;
-            const Icon = activityIcons[activity.launchKind as keyof typeof activityIcons] ?? Brain;
-            const recentlyCompleted = celebration?.ids.includes(activity.id);
-            const highlighted = completed || activity.id === nextActivity?.id;
-            const status = completed ? 'Completed' : blocked ? 'Needs a replacement' : unavailable ? 'During a Coach Appointment'
-              : activity.status === 'replaced' ? 'Replaced' : pending ? 'In progress' : undefined;
-
-            return <View key={activity.id} style={[styles.activity, island && styles.islandActivity,
-              island && index === 0 && styles.firstRow, { borderTopColor: p.border, opacity: island && completed && !recentlyCompleted ? .55 : 1,
-                backgroundColor: recentlyCompleted ? p.success + '18' : undefined }]}>
-              <Pressable accessibilityRole={finished ? undefined : 'button'}
-                accessibilityLabel={[activity.title, activity.detail, status].filter(Boolean).join('. ')}
-                accessibilityState={{ disabled: !finished && (blocked || unavailable || !!busyId) }}
-                disabled={finished || blocked || unavailable || !!busyId} onPress={() => open(activity)}
-                style={({ pressed }) => [styles.activityMain, island && styles.islandActivityMain, pressed && { backgroundColor: p.mutedSurface }]}>
-                <View style={[styles.marker, island && styles.islandMarker, { backgroundColor: completed ? p.accent : highlighted ? p.accentSoft : p.card,
-                  borderColor: highlighted ? p.accent : p.border }]}>
-                  <Marker size={13} color={completed ? p.onAccent : highlighted ? p.accent : p.muted} />
-                </View>
-                {island ? <View style={[styles.activityIcon, { backgroundColor: p.accentSurface }]}><Icon size={16} color={p.accent} /></View>
-                  : <Icon size={16} color={p.muted} />}
-                <View style={styles.copy}>
-                  <Label style={styles.strong} numberOfLines={2}>{activity.title}</Label>
-                  <Label variant="caption" numberOfLines={2}>
-                    {[finished ? status : `${activity.minutes} min`, activity.detail || (!finished ? status : undefined)].filter(Boolean).join(' · ')}
-                  </Label>
-                </View>
-                {!island && !finished && !blocked && !unavailable && !activity.swappable && <ChevronRight size={14} color={p.muted} />}
-              </Pressable>
-              {!finished && activity.swappable && (blocked || !plan.swapUsed) &&
-                <IconButton icon={busyId === activity.id ? LoaderCircle : RotateCcw} label={`Swap ${activity.title}`} size={16}
-                  disabled={!!busyId} onPress={() => void act(activity.id, () => swapActivity({ learningProfileId, activityId: activity.id }))} />}
-              {island && !finished && <IconButton icon={unavailable ? LockKeyhole : ArrowRight} label={`Open ${activity.title}`} size={16}
-                disabled={blocked || unavailable || !!busyId} onPress={() => open(activity)} />}
-            </View>;
-          })}
+      </View>}
+      {groups.map(group => (group.activities.length > 0 || group.id === 'today') && <View key={group.id} style={styles.section}>
+        <View style={styles.sectionHead}>
+          <Text accessibilityRole="header" aria-level={3} style={[styles.sectionLabel, { color: p.muted }]}>{group.label}</Text>
+          {group.id === 'today' && presentation === 'page' && <Label variant="caption">{plan.completedCount} of {plan.totalCount} done</Label>}
+        </View>
+        <View>
+          {group.activities.map(row)}
+          {group.id === 'today' && exposureRow}
         </View>
       </View>)}
       {!activities.length && <Label variant="muted">No activities on today’s plan.</Label>}
@@ -298,8 +287,8 @@ export function TodayActivities({ learningProfileId, overview, presentation = 'i
         <Button label="Add more activities" variant="secondary" disabled={!!busyId}
           onPress={() => void act('more', () => addMore({ learningProfileId, planId: plan.id }))} />}
       {completedGroups.length > 0 && <View style={styles.section}>
-        <Label variant="caption" style={styles.strong}>Also completed today</Label>
-        {visibleCompleted.map(item => <View key={item.id} style={styles.row}>
+        <Text style={[styles.sectionLabel, { color: p.muted }]}>Also done today</Text>
+        {visibleCompleted.map(item => <View key={item.id} style={styles.doneRow}>
           <Check size={14} color={p.success} />
           <Label variant="muted" style={styles.copy}>{item.title}{item.count > 1 ? ` ×${item.count}` : ''}{item.detail ? ` · ${item.detail}` : ''}</Label>
         </View>)}
@@ -307,7 +296,32 @@ export function TodayActivities({ learningProfileId, overview, presentation = 'i
           onPress={() => setShowAllCompleted(value => !value)} />}
       </View>}
     </>}
-    {activitiesFirst && exposureCard}
+  </View>;
+}
+
+/** The one thing to do next, in its mode's colour. Shared by desktop Plan and iPhone Today. */
+export function NextActivityCard({ activity, onStart, disabled, swap, swapping }: {
+  activity: Activity; onStart: () => void; disabled?: boolean; swap?: () => void; swapping?: boolean;
+}) {
+  const p = useColors();
+  const identity = activityIdentity(activity.launchKind);
+  const Icon = activityIcons[activity.launchKind as keyof typeof activityIcons] ?? activityIcons.practice;
+  const colors = identity ? modeColors(identity, p.dark)
+    : { ink: p.accent, surface: p.accentSurface, border: p.accent + '1f', onInk: p.onAccent };
+  const kind = identity?.label ?? 'Next up';
+  return <View style={[styles.hero, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+    <View style={styles.heroKind}>
+      <View style={[styles.heroGlyph, { backgroundColor: colors.ink }]}><Icon size={15} color={colors.onInk} /></View>
+      <Label style={[styles.heroKindLabel, { color: colors.ink }]} numberOfLines={1}>{kind} · {activity.minutes} min</Label>
+      {swap && <IconButton icon={swapping ? LoaderCircle : RotateCcw} label={`Swap ${activity.title}`} size={16} color={colors.ink}
+        disabled={disabled} onPress={swap} />}
+    </View>
+    <Label style={[styles.heroTitle, { color: p.text }]} numberOfLines={2}>{activity.title}</Label>
+    {!!activity.detail && <Label variant="muted" numberOfLines={2}>{activity.detail}</Label>}
+    <Pressable accessibilityRole="button" accessibilityLabel={`Start ${activity.title}`} disabled={disabled} onPress={onStart}
+      style={({ pressed }) => [styles.start, { backgroundColor: colors.ink, opacity: disabled ? .5 : 1, transform: [{ scale: pressed ? .97 : 1 }] }]}>
+      <Label style={styles.startLabel} color={colors.onInk}>{activity.status === 'in_progress' ? 'Continue' : 'Start'}</Label>
+    </Pressable>
   </View>;
 }
 
@@ -323,35 +337,25 @@ function groupCompleted(items: DayPlan['alsoCompleted']) {
 }
 
 const styles = StyleSheet.create({
-  group: { gap: 16 },
-  island: { gap: 12 },
-  section: { gap: 6 },
-  completion: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 10, borderRadius: 12 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  group: { gap: space.lg },
+  section: { gap: space.xs },
+  sectionHead: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', paddingHorizontal: 2 },
+  sectionLabel: { fontFamily: 'Inter-SemiBold', fontSize: 13, lineHeight: 18 },
+  completion: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 10, borderRadius: radius.md },
+  row: { minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: space.md, borderRadius: radius.md },
+  rowMain: { flex: 1, minWidth: 0, minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: 6 },
   copy: { flex: 1, minWidth: 0 },
-  strong: { fontFamily: 'Inter-SemiBold', fontSize: 14, lineHeight: 20 },
-  outside: { minHeight: 64, padding: 10, gap: 8, borderRadius: 12, flexDirection: 'row', alignItems: 'center' },
-  islandOutside: { minHeight: 92, paddingVertical: 16, paddingHorizontal: 18, gap: 14, borderWidth: 1, borderRadius: 16, marginBottom: 8 },
-  islandOutsideIcon: { width: 48, height: 48, borderRadius: 24 },
-  outsideDetail: { fontSize: 11, lineHeight: 16 },
-  add: { minHeight: 36, flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 14, borderRadius: 18 },
-  addLabel: { fontFamily: 'Inter-Bold', fontSize: 12 },
-  sectionHeading: { fontFamily: 'Inter-SemiBold', fontSize: 17, lineHeight: 22, paddingHorizontal: 2 },
-  groupLabel: { fontFamily: 'Inter-SemiBold', fontSize: 12, lineHeight: 16, paddingHorizontal: 2, textTransform: 'uppercase', letterSpacing: .5 },
-  commitmentIntro: { alignItems: 'flex-start', gap: 12 },
-  commitmentIcon: { width: 28, height: 28, borderRadius: 14, marginTop: 2 },
-  commitmentDetail: { fontSize: 12, lineHeight: 16, marginTop: 4 },
-  commitmentActions: { marginLeft: 40 },
-  commitmentButton: { minHeight: 32, paddingVertical: 5, paddingHorizontal: 12, borderRadius: 8 },
-  outsideIcon: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
-  commitment: { gap: 10, padding: 12, borderRadius: 12 },
-  marker: { width: 28, height: 28, borderRadius: 14, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
-  activity: { flexDirection: 'row', alignItems: 'center', borderTopWidth: StyleSheet.hairlineWidth },
-  activityList: { borderWidth: 1, borderRadius: 12, overflow: 'hidden' },
-  firstRow: { borderTopWidth: 0 },
-  islandActivity: { minHeight: 68, paddingHorizontal: 12, gap: 8 },
-  activityIcon: { width: 36, height: 36, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
-  islandMarker: { width: 24, height: 24, borderRadius: 12 },
-  activityMain: { flex: 1, minWidth: 0, minHeight: 54, flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 6, paddingHorizontal: 2 },
-  islandActivityMain: { gap: 11, paddingHorizontal: 0, paddingVertical: 9 },
+  title: { fontFamily: 'Inter-SemiBold', fontSize: 16, lineHeight: 21, letterSpacing: -0.2 },
+  pill: { minHeight: 34, paddingHorizontal: 16, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
+  pillLabel: { fontFamily: 'Inter-SemiBold', fontSize: 15, lineHeight: 20 },
+  doneRow: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 28 },
+  doneCard: { flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.lg, borderRadius: radius.sheet },
+  hero: { borderWidth: 1, borderRadius: radius.sheet, padding: space.lg, gap: space.xs,
+    boxShadow: '0 1px 2px #0d10130d, 0 14px 28px -20px #3c1e7859' },
+  heroKind: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: 28 },
+  heroGlyph: { width: 26, height: 26, borderRadius: radius.sm, alignItems: 'center', justifyContent: 'center' },
+  heroKindLabel: { flex: 1, fontFamily: 'Inter-SemiBold', fontSize: 13, lineHeight: 18 },
+  heroTitle: { fontFamily: 'Inter-Bold', fontSize: 22, lineHeight: 28, letterSpacing: -0.45, marginTop: space.xs },
+  start: { alignSelf: 'flex-end', minHeight: 44, paddingHorizontal: 24, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center', marginTop: space.sm },
+  startLabel: { fontFamily: 'Inter-SemiBold', fontSize: 17, lineHeight: 22, letterSpacing: -0.3 },
 });

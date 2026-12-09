@@ -1,12 +1,8 @@
-import { useLocalSearchParams } from 'expo-router';
 import { CoachingWorkspace } from '@/domains/coaching/coaching-workspace';
-import { TabRedirect } from '@/shell/tab-redirect';
 
 export { CoachingError as ErrorBoundary } from '@/domains/coaching/coaching-workspace';
 
-const DESTINATION_PARAMS = ['coachSessionId', 'sessionId', 'mode', 'readingLab', 'activity', 'chatDraft'];
-
+/** On iPhone, Chat is its own screen: a conversation, or a new one when no session is named. */
 export default function ChatRoute() {
-  const params = useLocalSearchParams();
-  return DESTINATION_PARAMS.some(key => Boolean(params[key])) ? <CoachingWorkspace /> : <TabRedirect href="/home" />;
+  return <CoachingWorkspace />;
 }

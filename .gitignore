@@ -54,3 +54,6 @@ public/worker-*.js
 # Local design explorations and test-audience run artefacts (screenshots, transcripts)
 /design-explorations/
 /test-audience-runs/
+
+# Design renders (regenerate with the app-designer-pro shoot script)
+/docs/design/**/shots/

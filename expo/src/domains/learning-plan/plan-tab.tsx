@@ -1,18 +1,14 @@
 import { useQuery } from 'convex/react';
 import { Image } from 'expo-image';
-import { useState, type ReactNode } from 'react';
 import { Platform, ScrollView, StyleSheet, View, type ViewStyle } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
 import { api } from '@backend/_generated/api';
 import type { Id } from '@backend/_generated/dataModel';
 import { CollectionHeader, CollectionPaper } from '@/components/collection-header';
 import { Label, useColors } from '@/components/ui';
-import { Sheet } from '@/components/sheet';
 import { uiLayout } from '@/theme/layout';
 import { radius, space, useLayoutClass } from '@/theme/tokens';
-import { ChallengeList } from '@/domains/practice/practice-challenges';
 import { LanguageLevelCard, WeekProgress, type LearningOverview } from './learning-progress';
-import { LockInCard, useLockIn } from './lock-in-card';
 import { PlanChangeNote } from './plan-change-note';
 import { TodayActivities } from './today-activities';
 
@@ -22,44 +18,29 @@ export function PlanTab({ learningProfileId, overview, onAddTime }: {
   onAddTime: () => void;
 }) {
   const { wide } = useLayoutClass();
-  const lockIn = useLockIn(learningProfileId);
-  const [browsing, setBrowsing] = useState(false);
-  const lockedIn = lockIn?.status === 'active';
-  const loaded = overview && lockIn !== undefined;
-  const lockInCard = lockIn ? <LockInCard learningProfileId={learningProfileId} lockIn={lockIn} compact={!wide}
-    onChooseChallenge={() => setBrowsing(true)} /> : null;
   const todaySummary = overview && <TodaySummary overview={overview} />;
   const todayActivities = overview && <>
     <TodayPlanChanges learningProfileId={learningProfileId} />
-    <TodayActivities learningProfileId={learningProfileId} overview={overview} onAddTime={onAddTime} activitiesFirst={!wide} />
+    <TodayActivities learningProfileId={learningProfileId} overview={overview} onAddTime={onAddTime} presentation="page" />
   </>;
-  const challenges = lockIn !== undefined && !lockedIn && <Section title="Challenges">
-    <ChallengeList learningProfileId={learningProfileId} limit={3} onSeeAll={() => setBrowsing(true)} />
-  </Section>;
   const stats = <>
-    {overview && !lockedIn && <WeekProgress overview={overview} />}
+    {overview && <WeekProgress overview={overview} />}
     {overview && <LanguageLevelCard level={overview.level} />}
   </>;
-  const loading = <Label variant="muted">Loading today’s plan…</Label>;
   return <View style={styles.screen}>
     <CollectionPaper />
     <CollectionHeader title="Plan" width={wide ? WIDE_LANE : undefined} />
     <ScrollView style={styles.screen} contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.content}>
       <View style={[styles.lane, wide && styles.wideLane]}>
-        {!loaded ? loading : wide ? <>
-          <View style={styles.column}><View style={styles.section}>{todaySummary}{todayActivities}</View>{stats}</View>
-          <View style={styles.column}>{lockInCard}{challenges}</View>
+        {!overview ? <Label variant="muted">Loading today’s plan…</Label> : wide ? <>
+          <View style={styles.column}><View style={styles.section}>{todaySummary}{todayActivities}</View></View>
+          <View style={styles.column}>{stats}</View>
         </> : <>
-          <View style={styles.section}>{todayActivities}{todaySummary}{lockInCard}</View>
-          {challenges}{stats}
+          <View style={styles.section}>{todaySummary}{todayActivities}</View>
+          {stats}
         </>}
       </View>
     </ScrollView>
-    <Sheet open={browsing} title="Challenges" variant="adaptive" maxWidth={640} onClose={() => setBrowsing(false)}>
-      <View style={styles.catalogue}>
-        <ChallengeList learningProfileId={learningProfileId} onDone={() => setBrowsing(false)} />
-      </View>
-    </Sheet>
   </View>;
 }
 
@@ -68,13 +49,6 @@ function TodayPlanChanges({ learningProfileId }: { learningProfileId: Id<'learni
   const shown = changes?.filter(change => change.status === 'applied') ?? [];
   if (!shown.length) return null;
   return <View style={styles.changes}>{shown.map(change => <PlanChangeNote key={change.id} change={change} />)}</View>;
-}
-
-function Section({ title, children }: { title: string; children: ReactNode }) {
-  return <View style={styles.section}>
-    <Label variant="caption" style={styles.sectionTitle}>{title}</Label>
-    {children}
-  </View>;
 }
 
 export function TodaySummary({ overview }: { overview: LearningOverview }) {

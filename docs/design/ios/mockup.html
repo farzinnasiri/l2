@@ -1,0 +1,859 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>L2 iPhone screens</title>
+<link rel="stylesheet" href="file:///Users/farzin/.claude/skills/app-designer-pro/assets/device.css">
+<style>
+  @font-face { font-family: Inter; font-weight: 400; src: url(file:///Users/farzin/MyProjects/L2/expo/node_modules/@expo-google-fonts/inter/400Regular/Inter_400Regular.ttf); }
+  @font-face { font-family: Inter; font-weight: 500; src: url(file:///Users/farzin/MyProjects/L2/expo/node_modules/@expo-google-fonts/inter/500Medium/Inter_500Medium.ttf); }
+  @font-face { font-family: Inter; font-weight: 600; src: url(file:///Users/farzin/MyProjects/L2/expo/node_modules/@expo-google-fonts/inter/600SemiBold/Inter_600SemiBold.ttf); }
+  @font-face { font-family: Inter; font-weight: 700; src: url(file:///Users/farzin/MyProjects/L2/expo/node_modules/@expo-google-fonts/inter/700Bold/Inter_700Bold.ttf); }
+  @font-face { font-family: Inter; font-weight: 800; src: url(file:///Users/farzin/MyProjects/L2/expo/node_modules/@expo-google-fonts/inter/800ExtraBold/Inter_800ExtraBold.ttf); }
+
+  body { margin: 0; padding: 40px; background: #d6d9de; display: flex; flex-wrap: wrap; gap: 40px; align-items: flex-start; }
+
+  /* ---------- tokens: the app's own (theme/appearance-tokens.ts, blue theme) ---------- */
+  .screen {
+    --inter: Inter, var(--sf);
+    --bg: #fbfeff; --card: #fdffff; --text: #0d1013; --muted: #6a6f76; --fill: #f2f5fa; --border: #dde2e8;
+    --accent: #0071d6; --on-accent: #f8fafd; --accent-soft: #dff4ff; --on-accent-soft: #002f6a;
+    --success: #008d4b; --danger: #e7000b;
+    --learn: #7645cf; --learn-tint: #f5f0ff; --roleplay: #14945b; --roleplay-tint: #ecfdf5;
+    --reading: #1976c6; --reading-tint: #eff6ff; --describe: #c8601a; --describe-tint: #fff4ea;
+    --borgo: #826444; --borgo-tint: #f3ebdd;
+    --sheet-dim: rgba(13,16,19,.22);
+    background: var(--bg); color: var(--text); font-family: var(--inter);
+  }
+  .screen[data-theme="dark"] {
+    --bg: #0b0e11; --card: #15191d; --text: #f8fafd; --muted: #9ca2a9; --fill: #22272c; --border: rgba(248,250,253,.10);
+    --accent: #5ea8f9; --on-accent: #011227; --accent-soft: #102c4a; --on-accent-soft: #d4e7fc;
+    --learn: #b393f5; --learn-tint: #241a3b; --sheet-dim: rgba(0,0,0,.5);
+    color: var(--text);
+  }
+
+  /* ---------- type: Inter for content, SF for system chrome ---------- */
+  .t-hero   { font: 800 96px/96px var(--inter); letter-spacing: -4px; }
+  .t-title  { font: 700 34px/41px var(--inter); letter-spacing: -0.9px; }
+  .t-h2     { font: 700 22px/28px var(--inter); letter-spacing: -0.45px; }
+  .t-say    { font: 600 20px/26px var(--inter); letter-spacing: -0.35px; }
+  .t-strong { font: 600 17px/22px var(--inter); letter-spacing: -0.3px; }
+  .t-body   { font: 400 17px/24px var(--inter); letter-spacing: -0.25px; }
+  .t-sub    { font: 400 15px/20px var(--inter); letter-spacing: -0.15px; color: var(--muted); }
+  .t-cap    { font: 600 13px/18px var(--inter); letter-spacing: -0.05px; color: var(--muted); }
+  .sys      { font-family: var(--sf); }
+
+  svg { display: block; flex: none; }
+  .row { display: flex; align-items: center; }
+  .grow { flex: 1; min-width: 0; }
+  .ell { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  /* ---------- the face: rings kept, thinner; eyes bigger and centred ---------- */
+  .face { border-radius: 50%; }
+
+  /* ---------- floating navigation layer (Liquid Glass) ---------- */
+  .tabbar { position: absolute; left: 16px; right: 16px; bottom: 22px; height: 62px; border-radius: 31px; z-index: 30;
+    display: flex; align-items: center; padding: 0 5px; }
+  .tab { flex: 1; height: 52px; border-radius: 26px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+    font: 600 10px/12px var(--sf); color: var(--text); }
+  .tab svg { width: 28px; height: 26px; }
+  .tab.on { color: var(--accent); background: rgba(13,16,19,.06); }
+  .screen[data-theme="dark"] .tab.on { background: rgba(255,255,255,.10); }
+  .accessory { position: absolute; left: 16px; right: 16px; bottom: 92px; height: 50px; border-radius: 25px; z-index: 30;
+    display: flex; align-items: center; gap: 10px; padding: 0 6px 0 8px; }
+  .accessory .hint { flex: 1; font: 400 17px/22px var(--sf); letter-spacing: -0.4px; color: var(--muted); }
+  .iconbtn { width: 38px; height: 38px; border-radius: 19px; display: grid; place-items: center; color: var(--text); }
+  /* minimised: the tab bar collapses to its current tab, the accessory moves inline */
+  .tabmin { position: absolute; left: 16px; bottom: 26px; width: 54px; height: 54px; border-radius: 27px; z-index: 30; display: grid; place-items: center; color: var(--accent); }
+  .tabmin svg { width: 28px; height: 26px; }
+  .accessory.inline { left: 78px; bottom: 28px; }
+
+  .navbtn { width: 44px; height: 44px; border-radius: 22px; display: grid; place-items: center; color: var(--text); }
+  .navcap { height: 44px; border-radius: 22px; display: flex; align-items: center; padding: 0 4px; color: var(--text); }
+  .navcap .navbtn { width: 40px; }
+  .avatar { width: 40px; height: 40px; border-radius: 20px; display: grid; place-items: center; font: 600 16px/1 var(--sf); color: #fff;
+    background: linear-gradient(150deg, #4c9be8, #0062bd); box-shadow: 0 0 0 2px rgba(255,255,255,.75), 0 4px 10px -4px rgba(0,40,90,.5); }
+
+  /* ---------- Today ---------- */
+  .scene { position: absolute; left: 0; right: 0; top: 0; height: 356px; overflow: hidden; }
+  .sky-morning { position: absolute; inset: 0; background: linear-gradient(180deg, #8fc3ec 0%, #b9dbf3 38%, #e4eef4 68%, #f6eedf 100%); }
+  .sky-night   { position: absolute; inset: 0; background: linear-gradient(180deg, #050b1c 0%, #0c1a3d 46%, #1d2f63 78%, #2f3f78 100%); }
+  .stars { position: absolute; inset: 0; background-image:
+      radial-gradient(1.2px 1.2px at 40px 90px, #fff 50%, transparent 52%), radial-gradient(1px 1px at 130px 140px, #fff 50%, transparent 52%),
+      radial-gradient(1.4px 1.4px at 250px 80px, #fff 50%, transparent 52%), radial-gradient(1px 1px at 330px 170px, #fff 50%, transparent 52%),
+      radial-gradient(1px 1px at 300px 110px, #dfe8ff 50%, transparent 52%), radial-gradient(1.2px 1.2px at 80px 200px, #dfe8ff 50%, transparent 52%),
+      radial-gradient(1px 1px at 190px 60px, #fff 50%, transparent 52%), radial-gradient(1px 1px at 370px 240px, #fff 50%, transparent 52%); opacity: .8; }
+  .land { position: absolute; width: 760px; left: -330px; bottom: -34px; }
+  .scene-head { position: absolute; top: 58px; left: 20px; right: 16px; display: flex; align-items: center; justify-content: space-between; z-index: 5; }
+  .scene-head .date { font: 700 17px/22px var(--inter); letter-spacing: -0.3px; color: #10304e; }
+  .screen[data-theme="dark"] .scene-head .date { color: #e9efff; }
+
+  .say { position: absolute; top: 112px; left: 16px; right: 16px; z-index: 5; display: flex; gap: 10px; align-items: flex-start; }
+  .bubble { flex: 1; position: relative; padding: 14px 16px 12px; border-radius: 22px; background: #fdffff;
+    box-shadow: 0 1px 0 rgba(255,255,255,.9) inset, 0 10px 30px -14px rgba(16,48,78,.45); }
+  .bubble::before { content: ""; position: absolute; left: -6px; top: 18px; width: 14px; height: 14px; background: inherit; transform: rotate(45deg); border-radius: 3px; }
+  .screen[data-theme="dark"] .bubble { background: #182038; box-shadow: 0 0 0 .5px rgba(255,255,255,.12) inset, 0 12px 30px -14px rgba(0,0,0,.8); }
+  .bubble .acts { display: flex; align-items: center; gap: 6px; margin-top: 10px; }
+  .pill { height: 32px; padding: 0 14px; border-radius: 16px; display: inline-flex; align-items: center; gap: 6px; font: 600 15px/1 var(--inter); letter-spacing: -0.15px; }
+  .pill.accent { background: var(--accent); color: var(--on-accent); }
+  .pill.soft { background: var(--accent-soft); color: var(--on-accent-soft); }
+  .pill.ghost { color: var(--muted); padding: 0 8px; }
+  .dots { position: absolute; top: 262px; left: 0; right: 0; display: flex; justify-content: center; gap: 7px; z-index: 5; }
+  .dots i { width: 7px; height: 7px; border-radius: 4px; background: rgba(16,48,78,.28); }
+  .dots i.on { background: #10304e; width: 18px; }
+  .screen[data-theme="dark"] .dots i { background: rgba(255,255,255,.3); }
+  .screen[data-theme="dark"] .dots i.on { background: #fff; }
+
+  .panel { position: absolute; top: 330px; left: 0; right: 0; bottom: 0; background: var(--bg); border-radius: 28px 28px 0 0; padding: 18px 16px 0;
+    box-shadow: 0 -12px 28px -20px rgba(16,48,78,.55); z-index: 4; }
+  .hero { border-radius: 24px; padding: 16px 16px 16px; background: var(--learn-tint);
+    box-shadow: inset 0 0 0 1px rgba(118,69,207,.10), 0 1px 2px rgba(60,30,120,.06), 0 14px 28px -20px rgba(80,40,160,.5); }
+  .screen[data-theme="dark"] .hero { box-shadow: inset 0 0 0 1px rgba(179,147,245,.16), 0 18px 30px -22px rgba(0,0,0,.9); }
+  .hero .kind { display: flex; align-items: center; gap: 8px; font: 600 13px/18px var(--inter); color: var(--learn); }
+  .hero .glyph { width: 26px; height: 26px; border-radius: 8px; display: grid; place-items: center; background: var(--learn); color: #fff; }
+  .hero .t-h2 { margin-top: 10px; }
+  .hero .t-sub { margin-top: 3px; }
+  .hero .foot { display: flex; align-items: center; justify-content: space-between; margin-top: 14px; }
+  .steps { display: flex; gap: 4px; align-items: center; }
+  .steps span { width: 18px; height: 5px; border-radius: 3px; background: rgba(118,69,207,.22); }
+  .steps span.on { background: var(--learn); }
+  .steps em { font: 600 13px/18px var(--inter); font-style: normal; color: var(--learn); margin-left: 6px; }
+  .start { height: 44px; padding: 0 22px; border-radius: 22px; background: var(--learn); color: #fff; display: inline-flex; align-items: center; gap: 6px;
+    font: 600 17px/1 var(--inter); letter-spacing: -0.3px; box-shadow: inset 0 1px 0 rgba(255,255,255,.22), 0 6px 14px -6px rgba(118,69,207,.8); }
+  .screen[data-theme="dark"] .start { color: #160a33; }
+  .label { margin: 20px 4px 4px; font: 600 13px/18px var(--inter); color: var(--muted); }
+  .rows .r { display: flex; align-items: center; gap: 14px; padding: 9px 4px; min-height: 40px; }
+  .rows .r + .r { box-shadow: 0 -0.5px 0 var(--border); }
+  .rows .r .t-strong { font-size: 16px; line-height: 21px; }
+  .rows .r .t-sub { font-size: 14px; line-height: 19px; }
+  .ring { width: 34px; height: 34px; }
+  .done .t-strong { color: var(--muted); }
+  .chev { color: var(--muted); opacity: .6; }
+
+  /* ---------- keyboard replica ---------- */
+  .kb { position: absolute; left: 0; right: 0; bottom: 0; height: 336px; background: #d4d7dd; z-index: 40; padding-top: 6px; font-family: var(--sf); }
+  .kb .pred { height: 40px; display: flex; align-items: center; justify-content: space-around; font: 400 17px/1 var(--sf); color: #1a1c20; }
+  .kb .pred span + span { border-left: 1px solid rgba(0,0,0,.12); }
+  .kb .pred span { flex: 1; text-align: center; }
+  .kb .krow { display: flex; justify-content: center; gap: 6px; margin: 0 3px 12px; }
+  .kb .k { height: 44px; flex: 0 0 34px; border-radius: 8px; background: #fff; box-shadow: 0 1px 0 rgba(0,0,0,.28); display: grid; place-items: center; font: 400 23px/1 var(--sf); color: #111; }
+  .kb .k.mod { background: #abb0ba; flex-basis: 44px; }
+  .kb .k.space { flex: 1 1 auto; font-size: 16px; }
+  .kb .k.ret { flex-basis: 92px; font-size: 16px; background: #abb0ba; }
+
+  /* ---------- composer ---------- */
+  .compose { position: absolute; left: 76px; right: 12px; bottom: 344px; border-radius: 26px; z-index: 41; padding: 8px 6px 6px 14px; }
+  .quote { display: flex; align-items: center; gap: 8px; padding: 6px 10px; margin: 0 8px 6px 0; border-radius: 14px; background: rgba(13,16,19,.05); font: 500 13px/17px var(--inter); color: var(--muted); }
+  .quote b { color: var(--text); font-weight: 600; }
+  .typed { font: 400 17px/23px var(--inter); letter-spacing: -0.25px; padding: 4px 0 2px; }
+  .caret { display: inline-block; width: 2px; height: 20px; background: var(--accent); vertical-align: -4px; margin-left: 1px; border-radius: 1px; }
+  .send { width: 36px; height: 36px; border-radius: 18px; background: var(--accent); color: #fff; display: grid; place-items: center; }
+
+  /* ---------- Chat ---------- */
+  .chathead { position: absolute; top: 54px; left: 0; right: 0; height: 56px; padding: 0 12px; display: flex; align-items: center; justify-content: space-between; z-index: 20; }
+  .chathead .who { display: flex; flex-direction: column; align-items: center; gap: 1px; }
+  .chathead .who b { font: 600 15px/18px var(--sf); }
+  .chathead .who small { font: 400 12px/14px var(--sf); color: var(--muted); }
+  .feed { position: absolute; top: 118px; left: 0; right: 0; bottom: 96px; padding: 0 20px; display: flex; flex-direction: column; justify-content: flex-end; gap: 14px; overflow: hidden; }
+  .msg-l2 { max-width: 330px; }
+  .msg-l2 .t-body i { font-style: normal; text-decoration: underline dotted rgba(0,113,214,.55); text-underline-offset: 4px; text-decoration-thickness: 1.5px; }
+  .msg-l2 .meta { display: flex; gap: 2px; margin-top: 6px; margin-left: -8px; color: var(--muted); }
+  .msg-me { align-self: flex-end; max-width: 290px; padding: 10px 14px; border-radius: 20px 20px 6px 20px; background: var(--accent-soft); color: var(--on-accent-soft); }
+  .msg-me .t-body { color: inherit; }
+  .fix { align-self: flex-end; max-width: 290px; margin-top: -8px; font: 500 13px/18px var(--inter); color: var(--muted); display: flex; gap: 6px; align-items: baseline; }
+  .fix s { color: var(--muted); }
+  .fix b { color: #00703b; font-weight: 600; }
+  .typing { display: flex; gap: 5px; align-items: center; height: 24px; }
+  .typing span { width: 7px; height: 7px; border-radius: 4px; background: var(--muted); opacity: .5; }
+  .dock { position: absolute; left: 12px; right: 12px; bottom: 30px; height: 54px; border-radius: 27px; z-index: 30; display: flex; align-items: center; gap: 6px; padding: 0 6px; }
+  .dock .hint { flex: 1; font: 400 17px/22px var(--sf); color: var(--muted); padding-left: 4px; }
+
+  /* ---------- large-title screens ---------- */
+  .page { position: absolute; top: 54px; left: 0; right: 0; bottom: 0; overflow: hidden; }
+  .lt { display: flex; align-items: flex-end; justify-content: space-between; padding: 10px 20px 0; height: 52px; }
+  .section { margin: 26px 20px 8px; display: flex; align-items: baseline; justify-content: space-between; }
+  .section .t-h2 { font-size: 20px; line-height: 25px; }
+  .section a { font: 400 15px/20px var(--inter); color: var(--accent); text-decoration: none; }
+
+  /* practice */
+  .due { margin: 14px 16px 0; border-radius: 26px; padding: 18px; background: #12171d; color: #f8fafd; position: relative; overflow: hidden;
+    box-shadow: 0 2px 4px rgba(13,16,19,.08), 0 20px 34px -22px rgba(13,16,19,.8); }
+  .due .t-cap { color: #9ca2a9; }
+  .due .t-title { margin-top: 4px; color: #fff; }
+  .due .t-sub { color: #b6bcc3; margin-top: 2px; }
+  .deck { position: absolute; right: 14px; top: 14px; width: 96px; height: 76px; }
+  .deck div { position: absolute; width: 84px; height: 56px; border-radius: 12px; background: #fdffff; color: #0d1013; font: 700 13px/1 var(--inter);
+    display: grid; place-items: center; box-shadow: 0 8px 18px -8px rgba(0,0,0,.6); letter-spacing: -0.2px; }
+  .due .go { margin-top: 16px; display: flex; align-items: center; justify-content: space-between; }
+  .due .btn { height: 44px; padding: 0 22px; border-radius: 22px; background: #fdffff; color: #0d1013; display: inline-flex; align-items: center; font: 600 17px/1 var(--inter); }
+  .list { margin: 0 16px; border-radius: 22px; background: var(--card); box-shadow: inset 0 0 0 1px var(--border); overflow: hidden; }
+  .li { display: flex; align-items: center; gap: 14px; padding: 12px 16px; min-height: 44px; position: relative; }
+  .li + .li::before { content: ""; position: absolute; top: 0; right: 0; left: 70px; height: .5px; background: var(--border); }
+  .tok { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; flex: none; }
+  .bar i { display:block; } .bar { height: 6px; border-radius: 3px; background: var(--fill); overflow: hidden; display: flex; gap: 2px; }
+
+  /* library */
+  .search { margin: 12px 16px 0; height: 40px; border-radius: 20px; background: var(--fill); display: flex; align-items: center; gap: 8px; padding: 0 12px; color: var(--muted); font: 400 17px/1 var(--sf); }
+  .seg { margin: 12px 16px 0; height: 36px; border-radius: 18px; background: var(--fill); display: flex; padding: 3px; font: 600 14px/1 var(--sf); }
+  .seg span { flex: 1; display: grid; place-items: center; border-radius: 15px; color: var(--text); }
+  .seg span.on { background: var(--card); box-shadow: 0 1px 3px rgba(13,16,19,.12), 0 0 0 .5px rgba(13,16,19,.05); }
+  .meta-row { margin: 16px 20px 2px; display: flex; justify-content: space-between; align-items: center; }
+  .words .w { display: flex; align-items: center; gap: 12px; padding: 10px 20px; position: relative; }
+  .words .w + .w::before { content: ""; position: absolute; top: 0; left: 20px; right: 0; height: .5px; background: var(--border); }
+  .words .w .t-strong { font-size: 17px; }
+  .lvl { display: inline-flex; gap: 3px; }
+  .lvl i { display:block; width: 6px; height: 14px; border-radius: 2px; background: var(--fill); }
+  .lvl i.on { background: var(--accent); }
+  .sticky { padding: 8px 20px 6px; font: 600 13px/18px var(--inter); color: var(--muted); background: color-mix(in srgb, var(--bg) 86%, transparent);
+    -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
+  .endnote { text-align: center; padding: 18px 0 0; }
+  .inlinehead { position: absolute; top: 54px; left: 0; right: 0; height: 52px; z-index: 20; display: flex; align-items: center; justify-content: space-between; padding: 0 12px;
+    background: linear-gradient(var(--bg) 60%, transparent); }
+  .inlinehead b { font: 600 17px/22px var(--sf); }
+
+  /* sheets */
+  .dim { position: absolute; inset: 0; background: var(--sheet-dim); z-index: 50; }
+  .sheet { position: absolute; left: 8px; right: 8px; bottom: 8px; border-radius: 38px; background: var(--card); z-index: 51; padding: 8px 0 0;
+    box-shadow: 0 0 0 .5px rgba(13,16,19,.06), 0 -10px 40px -10px rgba(13,16,19,.35); }
+  .sheet.full { left: 0; right: 0; bottom: 0; top: 64px; border-radius: 38px 38px 0 0; background: #f2f5fa; }
+  .grab { width: 36px; height: 5px; border-radius: 3px; background: rgba(13,16,19,.18); margin: 0 auto; }
+  .sheethead { display: flex; align-items: center; justify-content: space-between; padding: 8px 14px 0; height: 50px; }
+  .sheethead b { font: 600 17px/22px var(--sf); }
+  .navbtn.ok { background: var(--accent); color: #fff; }
+  .num { font: 800 64px/64px var(--inter); letter-spacing: -2.4px; font-variant-numeric: tabular-nums; }
+  .chips { display: flex; gap: 8px; padding: 0 20px; overflow: hidden; }
+  .chip { height: 36px; padding: 0 14px; border-radius: 18px; background: var(--fill); display: inline-flex; align-items: center; font: 600 15px/1 var(--inter); color: var(--text); flex: none; }
+  .chip.on { background: var(--text); color: var(--bg); }
+  .round { width: 48px; height: 48px; border-radius: 24px; background: var(--fill); display: grid; place-items: center; color: var(--text); }
+  .group-title { margin: 22px 32px 6px; font: 400 13px/18px var(--sf); color: var(--muted); text-transform: uppercase; letter-spacing: .1px; }
+  .group { margin: 0 16px; border-radius: 24px; background: #fdffff; overflow: hidden; }
+  .cell { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 0 16px; position: relative; font: 400 17px/22px var(--sf); letter-spacing: -0.4px; }
+  .cell + .cell::before { content: ""; position: absolute; top: 0; right: 0; left: 16px; height: .5px; background: var(--border); }
+  .cell .val { color: var(--muted); }
+  .sq { width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center; color: #fff; flex: none; }
+  .toggle { width: 64px; height: 28px; border-radius: 14px; background: #34c759; position: relative; }
+  .toggle::after { content: ""; position: absolute; right: 2px; top: 2px; width: 38px; height: 24px; border-radius: 12px; background: #fff; box-shadow: 0 2px 6px rgba(0,0,0,.18); }
+
+  /* progress */
+  .lvbar { height: 10px; border-radius: 5px; background: var(--fill); overflow: hidden; }
+  .lvbar i { display: block; height: 100%; width: 34%; border-radius: 5px; background: var(--accent); }
+  .week { display: flex; align-items: flex-end; gap: 10px; height: 96px; padding: 0 4px; }
+  .week div { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; font: 600 12px/14px var(--inter); color: var(--muted); }
+  .week b { width: 100%; border-radius: 7px; background: var(--accent); display: block; }
+  .week b.zero { background: var(--border); height: 6px; }
+  .stack { display: flex; height: 14px; border-radius: 7px; overflow: hidden; gap: 2px; }
+  .legend { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 16px; margin-top: 14px; }
+  .legend div { display: flex; align-items: center; gap: 8px; font: 400 15px/20px var(--inter); }
+  .legend i { width: 10px; height: 10px; border-radius: 3px; }
+  .legend b { margin-left: auto; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+  /* face study */
+  .study { padding: 70px 22px 0; }
+  .pair { display: flex; gap: 14px; align-items: center; }
+  .pair .t-cap { width: 54px; }
+</style>
+</head>
+<body>
+
+<!-- one face, drawn once: rings thinner, eyes ~21% of the face each, centred -->
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <symbol id="face-happy" viewBox="0 0 100 100">
+      <circle cx="50" cy="50" r="50" fill="#338a4a"/><circle cx="50" cy="50" r="46" fill="#80c58b"/><circle cx="50" cy="50" r="42" fill="#badbbf"/>
+      <path d="M25.5 55a11 11 0 0 1 22 0z" fill="#f9fbf6"/><path d="M52.5 55a11 11 0 0 1 22 0z" fill="#f9fbf6"/>
+    </symbol>
+    <symbol id="face-listen" viewBox="0 0 100 100">
+      <circle cx="50" cy="50" r="50" fill="#338a4a"/><circle cx="50" cy="50" r="46" fill="#80c58b"/><circle cx="50" cy="50" r="42" fill="#badbbf"/>
+      <circle cx="36" cy="49" r="9.5" fill="#f9fbf6"/><circle cx="64" cy="49" r="9.5" fill="#f9fbf6"/>
+    </symbol>
+    <symbol id="face-think" viewBox="0 0 100 100">
+      <circle cx="50" cy="50" r="50" fill="#5a6fb8"/><circle cx="50" cy="50" r="46" fill="#93a6dc"/><circle cx="50" cy="50" r="42" fill="#c9d3f0"/>
+      <path d="M25.5 45h22a11 11 0 0 1-22 0z" fill="#f9fbf6"/><path d="M52.5 45h22a11 11 0 0 1-22 0z" fill="#f9fbf6"/>
+    </symbol>
+    <symbol id="face-proud" viewBox="0 0 100 100">
+      <circle cx="50" cy="50" r="50" fill="#c8601a"/><circle cx="50" cy="50" r="46" fill="#eea36a"/><circle cx="50" cy="50" r="42" fill="#f6d2b4"/>
+      <path d="M25.5 55a11 11 0 0 1 22 0z" fill="#f9fbf6"/><path d="M52.5 55a11 11 0 0 1 22 0z" fill="#f9fbf6"/>
+    </symbol>
+    <symbol id="face-old" viewBox="0 0 100 100">
+      <circle cx="50" cy="50" r="50" fill="#338a4a"/><circle cx="50" cy="50" r="45" fill="#80c58b"/><circle cx="50" cy="50" r="39.6" fill="#badbbf"/>
+      <path d="M36.5 47.4a4.9 4.9 0 0 1 9.8 0z" fill="#f9fbf6"/><path d="M53.7 47.4a4.9 4.9 0 0 1 9.8 0z" fill="#f9fbf6"/>
+    </symbol>
+
+    <!-- tab glyphs -->
+    <symbol id="i-today" viewBox="0 0 28 26"><path d="M3 21.5h22" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/><path d="M7.5 18a6.5 6.5 0 0 1 13 0" fill="currentColor"/><path d="M14 3.5v3M5.2 8.2l2.1 2.1M22.8 8.2l-2.1 2.1M2.5 15.5h2.6M22.9 15.5h2.6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+    <symbol id="i-practice" viewBox="0 0 28 26"><circle cx="14" cy="13" r="10" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="14" cy="13" r="5.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="14" cy="13" r="1.8" fill="currentColor"/></symbol>
+    <symbol id="i-library" viewBox="0 0 28 26"><rect x="4" y="3" width="5" height="20" rx="1.4" fill="none" stroke="currentColor" stroke-width="2"/><rect x="11" y="3" width="5" height="20" rx="1.4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M18.3 4.6l3.9-1 4.6 17.6-3.9 1z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></symbol>
+    <symbol id="i-today-on" viewBox="0 0 28 26"><path d="M3 21.5h22" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" fill="none"/><path d="M7.5 18a6.5 6.5 0 0 1 13 0z" fill="currentColor"/><path d="M14 3.5v3M5.2 8.2l2.1 2.1M22.8 8.2l-2.1 2.1M2.5 15.5h2.6M22.9 15.5h2.6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></symbol>
+    <symbol id="i-mic" viewBox="0 0 24 24"><rect x="8.5" y="2.5" width="7" height="12" rx="3.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M5 11.5a7 7 0 0 0 14 0M12 18.5v3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></symbol>
+    <symbol id="i-up" viewBox="0 0 24 24"><path d="M12 19V6M6.5 11.5L12 6l5.5 5.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-chev" viewBox="0 0 9 15"><path d="M1.5 1.5l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 4.5L7.5 12l7.5 7.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-speaker" viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="currentColor"/><path d="M15.5 9a4.5 4.5 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+    <symbol id="i-translate" viewBox="0 0 24 24"><path d="M3.5 5.5h9M8 3.5v2M5.5 5.5c.8 3.4 3 6 6 7.4M10.5 5.5c-.8 3.6-3.2 6.6-6.5 8" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><path d="M12.5 20.5l4-10 4 10M14 17h5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 7.5V12l3 2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+    <symbol id="i-new" viewBox="0 0 24 24"><path d="M11 4.5H6.5a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M17.5 3.8l2.7 2.7-8.2 8.2-3.4.7.7-3.4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M15.5 15.5l5 5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></symbol>
+    <symbol id="i-sort" viewBox="0 0 24 24"><path d="M4 7h16M7 12h10M10 17h4" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></symbol>
+    <symbol id="i-learn" viewBox="0 0 24 24"><path d="M12 4.5L2.5 9.5 12 14.5l9.5-5z" fill="currentColor"/><path d="M6.5 12v4.5c3.3 2.3 7.7 2.3 11 0V12" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></symbol>
+    <symbol id="i-role" viewBox="0 0 24 24"><path d="M3.5 5.5h11a1.5 1.5 0 0 1 1.5 1.5v6a1.5 1.5 0 0 1-1.5 1.5H8l-3.5 3v-3h-1A1.5 1.5 0 0 1 2 13V7a1.5 1.5 0 0 1 1.5-1.5z" fill="currentColor"/><path d="M18 9h2.5A1.5 1.5 0 0 1 22 10.5v6a1.5 1.5 0 0 1-1.5 1.5h-1v3l-3.5-3h-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
+    <symbol id="i-read" viewBox="0 0 24 24"><path d="M12 6.5C9.5 4.8 6 4.5 2.5 5v13c3.5-.5 7 0 9.5 1.5 2.5-1.5 6-2 9.5-1.5V5C18 4.5 14.5 4.8 12 6.5z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M12 6.5v13" stroke="currentColor" stroke-width="2"/></symbol>
+    <symbol id="i-scene" viewBox="0 0 24 24"><rect x="2.5" y="4.5" width="19" height="15" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="8.5" cy="9.5" r="2" fill="currentColor"/><path d="M3 17l5.5-5 4 3.5 3-2.5 5.5 4.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></symbol>
+    <symbol id="i-borgo" viewBox="0 0 24 24"><path d="M3 20.5h18M5 20.5V12l4-3 4 3v8.5M13 20.5V8l3-4 3 4v12.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M8 20.5v-4h2v4" fill="currentColor"/></symbol>
+    <symbol id="i-flag" viewBox="0 0 24 24"><path d="M5 21V4.5M5 4.5h11.5l-2 4 2 4H5" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></symbol>
+  </defs>
+</svg>
+
+<!-- ============================================================ 1. TODAY (morning) -->
+<section class="screen" data-name="today" data-kind="core" data-palette="identity" data-time="8:52">
+  <div class="scene">
+    <div class="sky-morning"></div>
+    <img class="land" src="file:///Users/farzin/MyProjects/L2/expo/assets/images/today-morning.png" alt="">
+  </div>
+  <div class="scene-head">
+    <div class="date">Wednesday 9 December</div>
+    <div class="avatar" aria-label="Account and settings">F</div>
+  </div>
+  <div class="say">
+    <svg width="52" height="52"><use href="#face-happy"/></svg>
+    <div class="bubble">
+      <div class="t-say">Raccontami del power bank, dall’inizio.</div>
+      <div class="t-sub" style="margin-top:2px">Oggi lavoriamo sul passato.</div>
+      <div class="acts">
+        <span class="pill accent">Reply</span>
+        <span class="pill ghost"><svg width="18" height="18"><use href="#i-translate"/></svg>Translate</span>
+        <span class="pill ghost" aria-label="Listen"><svg width="18" height="18"><use href="#i-speaker"/></svg></span>
+      </div>
+    </div>
+  </div>
+  <div class="dots" aria-label="Page 1 of 2"><i class="on"></i><i></i></div>
+
+  <div class="panel" data-scrolls>
+    <div class="hero">
+      <div class="kind"><span class="glyph"><svg width="16" height="16"><use href="#i-learn"/></svg></span>Learn with L2 · 20 min</div>
+      <div class="t-h2">Tell a story in the past</div>
+      <div class="t-sub">Scene, event, and what happened before.</div>
+      <div class="foot">
+        <div class="steps"><span class="on"></span><span></span><span></span><span></span><em>Lesson 1 of 4</em></div>
+        <div class="start" data-cta>Start</div>
+      </div>
+    </div>
+    <div class="label">Also today</div>
+    <div class="rows">
+      <div class="r">
+        <svg class="ring" viewBox="0 0 36 36"><circle cx="18" cy="18" r="15" fill="none" stroke="var(--fill)" stroke-width="4"/><circle cx="18" cy="18" r="15" fill="none" stroke="var(--accent)" stroke-width="4" stroke-linecap="round" stroke-dasharray="37.7 94.2" transform="rotate(-90 18 18)"/></svg>
+        <div class="grow"><div class="t-strong">Time with Italian</div><div class="t-sub">10 of 25 min</div></div>
+        <span class="pill soft">Log</span>
+      </div>
+      <div class="r">
+        <svg class="ring" viewBox="0 0 36 36"><circle cx="18" cy="18" r="15" fill="none" stroke="var(--fill)" stroke-width="4"/><circle cx="18" cy="18" r="15" fill="none" stroke="var(--accent)" stroke-width="4" stroke-linecap="round" stroke-dasharray="26.9 94.2" transform="rotate(-90 18 18)"/></svg>
+        <div class="grow"><div class="t-strong">Your day, in Italian</div><div class="t-sub">Challenge · day 2 of 7</div></div>
+        <svg class="chev" width="8" height="14"><use href="#i-chev"/></svg>
+      </div>
+      <div class="r done">
+        <svg class="ring" viewBox="0 0 36 36"><circle cx="18" cy="18" r="17" fill="var(--success)"/><path d="M11 18.5l4.5 4.5 9.5-10" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <div class="grow"><div class="t-strong">10 new words</div><div class="t-sub">Everyday 1000 · step 9 of 25</div></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="accessory glass">
+    <svg width="34" height="34"><use href="#face-happy"/></svg>
+    <div class="hint">Message L2</div>
+    <div class="iconbtn" aria-label="Talk"><svg width="22" height="22"><use href="#i-mic"/></svg></div>
+  </div>
+  <nav class="tabbar glass" data-system>
+    <div class="tab on"><svg><use href="#i-today-on"/></svg>Today</div>
+    <div class="tab"><svg><use href="#i-practice"/></svg>Practice</div>
+    <div class="tab"><svg><use href="#i-library"/></svg>Library</div>
+  </nav>
+</section>
+
+<!-- ============================================================ 2. TODAY, swiped to "This week" -->
+<section class="screen" data-name="today-week" data-kind="state" data-time="8:52">
+  <div class="scene">
+    <div class="sky-morning"></div>
+    <img class="land" src="file:///Users/farzin/MyProjects/L2/expo/assets/images/today-morning.png" alt="">
+  </div>
+  <div class="scene-head">
+    <div class="date">Wednesday 9 December</div>
+    <div class="avatar" aria-label="Account and settings">F</div>
+  </div>
+  <div class="say">
+    <div class="bubble" style="margin-left:0">
+      <div class="row" style="justify-content:space-between; align-items:baseline">
+        <div class="t-cap" style="color:#3c5a75">This week</div>
+        <div class="t-cap" style="color:var(--accent)">Progress</div>
+      </div>
+      <div class="row" style="gap:18px; margin-top:6px; align-items:flex-end">
+        <div><div style="font:800 34px/38px var(--inter); letter-spacing:-1.2px">4 <span style="font-size:17px; letter-spacing:-.3px; font-weight:600">days</span></div><div class="t-sub">1 h 50 min</div></div>
+        <div class="week grow" style="height:58px; gap:7px">
+          <div><b style="height:30px"></b>M</div><div><b style="height:44px"></b>T</div><div><b style="height:20px; background:var(--text)"></b>W</div>
+          <div><b class="zero"></b>T</div><div><b class="zero"></b>F</div><div><b style="height:12px"></b>S</div><div><b class="zero"></b>S</div>
+        </div>
+      </div>
+      <div class="row t-sub" style="margin-top:10px; gap:6px">B1, 34% of the way to B2</div>
+    </div>
+  </div>
+  <div class="dots" aria-label="Page 2 of 2"><i></i><i class="on"></i></div>
+
+  <div class="panel" data-scrolls>
+    <div class="hero">
+      <div class="kind"><span class="glyph"><svg width="16" height="16"><use href="#i-learn"/></svg></span>Learn with L2 · 20 min</div>
+      <div class="t-h2">Tell a story in the past</div>
+      <div class="t-sub">Scene, event, and what happened before.</div>
+      <div class="foot">
+        <div class="steps"><span class="on"></span><span></span><span></span><span></span><em>Lesson 1 of 4</em></div>
+        <div class="start" data-cta>Start</div>
+      </div>
+    </div>
+    <div class="label">Also today</div>
+    <div class="rows">
+      <div class="r">
+        <svg class="ring" viewBox="0 0 36 36"><circle cx="18" cy="18" r="15" fill="none" stroke="var(--fill)" stroke-width="4"/><circle cx="18" cy="18" r="15" fill="none" stroke="var(--accent)" stroke-width="4" stroke-linecap="round" stroke-dasharray="37.7 94.2" transform="rotate(-90 18 18)"/></svg>
+        <div class="grow"><div class="t-strong">Time with Italian</div><div class="t-sub">10 of 25 min</div></div>
+        <span class="pill soft">Log</span>
+      </div>
+      <div class="r">
+        <svg class="ring" viewBox="0 0 36 36"><circle cx="18" cy="18" r="15" fill="none" stroke="var(--fill)" stroke-width="4"/><circle cx="18" cy="18" r="15" fill="none" stroke="var(--accent)" stroke-width="4" stroke-linecap="round" stroke-dasharray="26.9 94.2" transform="rotate(-90 18 18)"/></svg>
+        <div class="grow"><div class="t-strong">Your day, in Italian</div><div class="t-sub">Challenge · day 2 of 7</div></div>
+        <svg class="chev" width="8" height="14"><use href="#i-chev"/></svg>
+      </div>
+      <div class="r done">
+        <svg class="ring" viewBox="0 0 36 36"><circle cx="18" cy="18" r="17" fill="var(--success)"/><path d="M11 18.5l4.5 4.5 9.5-10" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <div class="grow"><div class="t-strong">10 new words</div><div class="t-sub">Everyday 1000 · step 9 of 25</div></div>
+      </div>
+    </div>
+  </div>
+  <div class="accessory glass">
+    <svg width="34" height="34"><use href="#face-happy"/></svg>
+    <div class="hint">Message L2</div>
+    <div class="iconbtn" aria-label="Talk"><svg width="22" height="22"><use href="#i-mic"/></svg></div>
+  </div>
+  <nav class="tabbar glass" data-system>
+    <div class="tab on"><svg><use href="#i-today-on"/></svg>Today</div>
+    <div class="tab"><svg><use href="#i-practice"/></svg>Practice</div>
+    <div class="tab"><svg><use href="#i-library"/></svg>Library</div>
+  </nav>
+</section>
+
+<!-- ============================================================ 3. SIGNATURE: tap Reply, the tab bar folds, the bar becomes a composer -->
+<section class="screen" data-name="signature-compose" data-kind="state" data-time="8:53">
+  <div class="scene">
+    <div class="sky-morning"></div>
+    <img class="land" src="file:///Users/farzin/MyProjects/L2/expo/assets/images/today-morning.png" alt="">
+  </div>
+  <div class="scene-head">
+    <div class="date">Wednesday 9 December</div>
+    <div class="avatar" aria-label="Account and settings">F</div>
+  </div>
+  <div class="say">
+    <svg width="52" height="52"><use href="#face-listen"/></svg>
+    <div class="bubble" style="box-shadow: 0 0 0 2px var(--accent), 0 10px 30px -14px rgba(16,48,78,.45)">
+      <div class="t-say">Raccontami del power bank, dall’inizio.</div>
+      <div class="t-sub" style="margin-top:2px">Oggi lavoriamo sul passato.</div>
+    </div>
+  </div>
+  <div class="panel" style="opacity:.35" data-behind>
+    <div class="hero">
+      <div class="kind"><span class="glyph"><svg width="16" height="16"><use href="#i-learn"/></svg></span>Learn with L2 · 20 min</div>
+      <div class="t-h2">Tell a story in the past</div>
+      <div class="t-sub">Scene, event, and what happened before.</div>
+    </div>
+  </div>
+
+  <div class="tabmin glass" style="bottom:352px" aria-label="Today"><svg><use href="#i-today-on"/></svg></div>
+  <div class="compose glass">
+    <div class="quote"><svg width="14" height="14" style="color:var(--accent)"><use href="#i-back"/></svg><span>Replying to <b>L2</b></span></div>
+    <div class="row" style="align-items:flex-end; gap:6px">
+      <div class="typed grow">Allora, sabato ero in stazione e<span class="caret"></span></div>
+      <div class="send" aria-label="Send"><svg width="20" height="20"><use href="#i-up"/></svg></div>
+    </div>
+  </div>
+  <div class="kb" data-system>
+    <div class="pred"><span>il</span><span>ho</span><span>avevo</span></div>
+    <div class="krow"><div class="k">q</div><div class="k">w</div><div class="k">e</div><div class="k">r</div><div class="k">t</div><div class="k">y</div><div class="k">u</div><div class="k">i</div><div class="k">o</div><div class="k">p</div></div>
+    <div class="krow" style="margin-left:22px; margin-right:22px"><div class="k">a</div><div class="k">s</div><div class="k">d</div><div class="k">f</div><div class="k">g</div><div class="k">h</div><div class="k">j</div><div class="k">k</div><div class="k">l</div></div>
+    <div class="krow"><div class="k mod">⇧</div><div class="k">z</div><div class="k">x</div><div class="k">c</div><div class="k">v</div><div class="k">b</div><div class="k">n</div><div class="k">m</div><div class="k mod">⌫</div></div>
+    <div class="krow"><div class="k mod" style="font-size:16px">123</div><div class="k space">spazio</div><div class="k ret">invio</div></div>
+  </div>
+</section>
+
+<!-- ============================================================ 4. CHAT -->
+<section class="screen" data-name="chat" data-kind="core" data-time="8:55">
+  <div class="chathead">
+    <div class="navbtn glass" aria-label="Back to Today"><svg width="22" height="22"><use href="#i-back"/></svg></div>
+    <div class="who"><svg width="30" height="30"><use href="#face-happy"/></svg><b>L2</b></div>
+    <div class="navcap glass">
+      <div class="navbtn" aria-label="Conversations"><svg width="22" height="22"><use href="#i-clock"/></svg></div>
+      <div class="navbtn" aria-label="New conversation"><svg width="22" height="22"><use href="#i-new"/></svg></div>
+    </div>
+  </div>
+  <div class="feed" data-scrolls>
+    <div class="t-cap" style="text-align:center; margin-bottom:6px">Today 8:53 · from today’s check-in</div>
+    <div class="msg-l2">
+      <div class="t-body">Raccontami del power bank, dall’inizio. Oggi lavoriamo sul passato.</div>
+    </div>
+    <div class="msg-me" data-ugc><div class="t-body">Allora, sabato ero in stazione e ho dimenticato il power bank sul treno. Ho andato all’ufficio oggetti smarriti.</div></div>
+    <div class="fix"><s>Ho andato</s> <b>Sono andato</b></div>
+    <div class="msg-l2">
+      <div class="t-body">Ah, classico. E all’ufficio <i>oggetti smarriti</i>, cosa ti hanno detto? L’avevano già trovato, o hai dovuto <i>compilare</i> un modulo?</div>
+      <div class="meta">
+        <div class="iconbtn" aria-label="Listen"><svg width="20" height="20"><use href="#i-speaker"/></svg></div>
+        <div class="iconbtn" aria-label="Translate"><svg width="20" height="20"><use href="#i-translate"/></svg></div>
+      </div>
+    </div>
+  </div>
+  <div class="dock glass">
+    <div class="iconbtn" style="background:rgba(13,16,19,.06)" aria-label="Add photo or focus"><svg width="22" height="22"><use href="#i-plus"/></svg></div>
+    <div class="hint">Rispondi a L2</div>
+    <div class="iconbtn" aria-label="Talk"><svg width="22" height="22"><use href="#i-mic"/></svg></div>
+  </div>
+</section>
+
+<!-- ============================================================ 5. PRACTICE -->
+<section class="screen" data-name="practice" data-kind="core" data-palette="identity" data-time="12:10">
+  <div class="page" data-scrolls>
+    <div class="lt"><div class="t-title">Practice</div><div class="avatar" aria-label="Account and settings">F</div></div>
+    <div class="due">
+      <div class="t-cap">Word review</div>
+      <div class="t-title">12 words due</div>
+      <div class="t-sub">About 4 minutes</div>
+      <div class="deck" aria-hidden="true" data-art>
+        <div style="transform: translate(14px, 18px) rotate(7deg); opacity:.55">la ricevuta</div>
+        <div style="transform: translate(8px, 9px) rotate(3deg); opacity:.8">smarrire</div>
+        <div style="transform: translate(0, 0) rotate(-3deg)">ricordarsi</div>
+      </div>
+      <div class="go"><div class="t-sub" style="color:#9ca2a9">3 are slipping</div><div class="btn" data-cta>Review</div></div>
+    </div>
+
+    <div class="section"><div class="t-h2">Ways to practise</div></div>
+    <div class="list">
+      <div class="li"><div class="tok" style="background:var(--learn-tint); color:var(--learn)"><svg width="22" height="22"><use href="#i-learn"/></svg></div>
+        <div class="grow"><div class="t-strong">Learn with L2</div><div class="t-sub">Build one skill, step by step</div></div><svg class="chev" width="8" height="14"><use href="#i-chev"/></svg></div>
+      <div class="li"><div class="tok" style="background:var(--roleplay-tint); color:var(--roleplay)"><svg width="22" height="22"><use href="#i-role"/></svg></div>
+        <div class="grow"><div class="t-strong">Roleplay</div><div class="t-sub">Act out a scene with L2</div></div><svg class="chev" width="8" height="14"><use href="#i-chev"/></svg></div>
+      <div class="li"><div class="tok" style="background:var(--reading-tint); color:var(--reading)"><svg width="22" height="22"><use href="#i-read"/></svg></div>
+        <div class="grow"><div class="t-strong">Reading Lab</div><div class="t-sub">A text written for you</div></div><svg class="chev" width="8" height="14"><use href="#i-chev"/></svg></div>
+      <div class="li"><div class="tok" style="background:var(--describe-tint); color:var(--describe)"><svg width="22" height="22"><use href="#i-scene"/></svg></div>
+        <div class="grow"><div class="t-strong">Describe a scene</div><div class="t-sub">Say what you see</div></div><svg class="chev" width="8" height="14"><use href="#i-chev"/></svg></div>
+      <div class="li"><div class="tok" style="background:var(--borgo-tint); color:var(--borgo)"><svg width="22" height="22"><use href="#i-borgo"/></svg></div>
+        <div class="grow"><div class="t-strong">Borgo</div><div class="t-sub">Live a day in the town</div></div><svg class="chev" width="8" height="14"><use href="#i-chev"/></svg></div>
+    </div>
+
+    <div class="section"><div class="t-h2">Challenges</div><a>All 14</a></div>
+    <div class="list">
+      <div class="li"><div class="tok" style="background:var(--accent-soft); color:var(--accent)"><svg width="20" height="20"><use href="#i-flag"/></svg></div>
+        <div class="grow"><div class="t-strong">Your day, in Italian</div>
+          <div class="bar" style="margin-top:7px"><i style="flex:2; background:var(--accent)"></i><i style="flex:5"></i></div></div>
+        <div class="t-cap">2 of 7</div></div>
+    </div>
+  </div>
+  <div class="accessory glass">
+    <svg width="34" height="34"><use href="#face-happy"/></svg>
+    <div class="hint">Message L2</div>
+    <div class="iconbtn" aria-label="Talk"><svg width="22" height="22"><use href="#i-mic"/></svg></div>
+  </div>
+  <nav class="tabbar glass" data-system>
+    <div class="tab"><svg><use href="#i-today"/></svg>Today</div>
+    <div class="tab on"><svg><use href="#i-practice"/></svg>Practice</div>
+    <div class="tab"><svg><use href="#i-library"/></svg>Library</div>
+  </nav>
+</section>
+
+<!-- ============================================================ 6. LIBRARY (at rest) -->
+<section class="screen" data-name="library" data-kind="list" data-time="12:14">
+  <div class="page" data-scrolls>
+    <div class="lt">
+      <div class="t-title">Library</div>
+      <div class="navbtn glass" aria-label="Add a word or reading"><svg width="22" height="22"><use href="#i-plus"/></svg></div>
+    </div>
+    <div class="search"><svg width="18" height="18"><use href="#i-search"/></svg>Search 348 words</div>
+    <div class="seg" data-system><span class="on">Words</span><span>Readings</span></div>
+    <div class="meta-row"><div class="t-cap">Added this week</div><div class="row t-cap" style="gap:4px; color:var(--accent)"><svg width="16" height="16"><use href="#i-sort"/></svg>Newest</div></div>
+    <div class="words">
+      <div class="w"><div class="grow"><div class="t-strong">smarrire</div><div class="t-sub ell">to lose, to mislay</div></div><span class="lvl" aria-label="New"><i class="on"></i><i></i><i></i><i></i></span></div>
+      <div class="w"><div class="grow"><div class="t-strong">l’ufficio oggetti smarriti</div><div class="t-sub ell">lost and found office</div></div><span class="lvl" aria-label="New"><i class="on"></i><i></i><i></i><i></i></span></div>
+      <div class="w"><div class="grow"><div class="t-strong">ricordarsi</div><div class="t-sub ell">to remember</div></div><span class="lvl" aria-label="Learning"><i class="on"></i><i class="on"></i><i></i><i></i></span></div>
+      <div class="w"><div class="grow"><div class="t-strong">la ricevuta</div><div class="t-sub ell">the receipt</div></div><span class="lvl" aria-label="Learning"><i class="on"></i><i class="on"></i><i></i><i></i></span></div>
+      <div class="w"><div class="grow"><div class="t-strong">compilare un modulo</div><div class="t-sub ell">to fill in a form</div></div><span class="lvl" aria-label="New"><i class="on"></i><i></i><i></i><i></i></span></div>
+      <div class="w"><div class="grow"><div class="t-strong">in ritardo</div><div class="t-sub ell">late</div></div><span class="lvl" aria-label="Familiar"><i class="on"></i><i class="on"></i><i class="on"></i><i></i></span></div>
+      <div class="w"><div class="grow"><div class="t-strong">il binario</div><div class="t-sub ell">the platform (train)</div></div><span class="lvl" aria-label="Familiar"><i class="on"></i><i class="on"></i><i class="on"></i><i></i></span></div>
+    </div>
+  </div>
+  <div class="accessory glass">
+    <svg width="34" height="34"><use href="#face-happy"/></svg>
+    <div class="hint">Ask about these words</div>
+    <div class="iconbtn" aria-label="Talk"><svg width="22" height="22"><use href="#i-mic"/></svg></div>
+  </div>
+  <nav class="tabbar glass" data-system>
+    <div class="tab"><svg><use href="#i-today"/></svg>Today</div>
+    <div class="tab"><svg><use href="#i-practice"/></svg>Practice</div>
+    <div class="tab on"><svg><use href="#i-library"/></svg>Library</div>
+  </nav>
+</section>
+
+<!-- ============================================================ 7. LIBRARY scrolled: tab bar folds, title goes inline, list ends honestly -->
+<section class="screen" data-name="library-scrolled" data-kind="state" data-time="12:15">
+  <div class="inlinehead">
+    <div class="navbtn glass" aria-label="Search"><svg width="20" height="20"><use href="#i-search"/></svg></div>
+    <b>Library</b>
+    <div class="navbtn glass" aria-label="Add a word or reading"><svg width="22" height="22"><use href="#i-plus"/></svg></div>
+  </div>
+  <div class="page" style="top:106px" data-scrolls>
+    <div class="words">
+      <div class="w"><div class="grow"><div class="t-strong">il sapone</div><div class="t-sub ell">the soap</div></div><span class="lvl"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></span></div>
+      <div class="w"><div class="grow"><div class="t-strong">la spesa</div><div class="t-sub ell">the groceries</div></div><span class="lvl"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></span></div>
+    </div>
+    <div class="sticky">Earlier</div>
+    <div class="words">
+      <div class="w"><div class="grow"><div class="t-strong">avere voglia di</div><div class="t-sub ell">to feel like (doing)</div></div><span class="lvl"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></span></div>
+      <div class="w"><div class="grow"><div class="t-strong">il pomeriggio</div><div class="t-sub ell">the afternoon</div></div><span class="lvl"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></span></div>
+      <div class="w"><div class="grow"><div class="t-strong">abitare</div><div class="t-sub ell">to live (somewhere)</div></div><span class="lvl"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></span></div>
+      <div class="w"><div class="grow"><div class="t-strong">la colazione</div><div class="t-sub ell">breakfast</div></div><span class="lvl"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></span></div>
+      <div class="w"><div class="grow"><div class="t-strong">ciao</div><div class="t-sub ell">hi, bye</div></div><span class="lvl"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></span></div>
+    </div>
+    <div class="endnote">
+      <div class="t-sub">That’s all 348 words.</div>
+      <div class="t-sub" style="color:var(--accent); margin-top:4px">Add a word</div>
+    </div>
+  </div>
+  <div class="tabmin glass" aria-label="Library, tap for tabs"><svg><use href="#i-library"/></svg></div>
+  <div class="accessory glass inline">
+    <svg width="34" height="34"><use href="#face-happy"/></svg>
+    <div class="hint">Ask about these words</div>
+    <div class="iconbtn" aria-label="Talk"><svg width="22" height="22"><use href="#i-mic"/></svg></div>
+  </div>
+</section>
+
+<!-- ============================================================ 8. WORD sheet (medium detent over Library) -->
+<section class="screen" data-name="word" data-kind="detail" data-time="12:16">
+  <div class="page" data-behind>
+    <div class="lt"><div class="t-title">Library</div></div>
+    <div class="search"><svg width="18" height="18"><use href="#i-search"/></svg>Search 348 words</div>
+  </div>
+  <div class="dim"></div>
+  <div class="sheet">
+    <div class="grab"></div>
+    <div class="sheethead">
+      <div class="navbtn glass" aria-label="Close"><svg width="20" height="20"><use href="#i-x"/></svg></div>
+      <div class="navbtn glass" aria-label="More"><svg width="22" height="22" viewBox="0 0 24 24"><circle cx="5" cy="12" r="2" fill="currentColor"/><circle cx="12" cy="12" r="2" fill="currentColor"/><circle cx="19" cy="12" r="2" fill="currentColor"/></svg></div>
+    </div>
+    <div style="padding: 2px 24px 0">
+      <div class="row" style="gap:12px">
+        <div class="grow"><div class="t-title">ricordarsi</div><div class="t-sub">verb · to remember</div></div>
+        <div class="round" style="background:var(--accent-soft); color:var(--accent)" aria-label="Listen"><svg width="22" height="22"><use href="#i-speaker"/></svg></div>
+      </div>
+      <div style="margin-top:20px; padding:14px 16px; border-radius:18px; background:var(--fill)">
+        <div class="t-body">Non mi <b>ricordo</b> dove l’ho messo.</div>
+        <div class="t-sub" style="margin-top:2px">I don’t remember where I put it.</div>
+      </div>
+      <div class="row" style="margin-top:18px; gap:12px">
+        <span class="lvl" style="gap:4px"><i class="on" style="width:22px;height:8px"></i><i class="on" style="width:22px;height:8px"></i><i style="width:22px;height:8px"></i><i style="width:22px;height:8px"></i></span>
+        <div class="grow t-sub"><b style="color:var(--text); font-weight:600">Learning</b> · next review Friday</div>
+      </div>
+      <div class="t-cap" style="margin-top:12px">From your talk about the power bank, 9 Dec</div>
+      <div class="row" style="gap:10px; margin:22px 0 22px">
+        <div class="pill soft" style="height:50px; border-radius:25px; flex:1; justify-content:center; font-size:17px">Ask L2</div>
+        <div class="pill accent" style="height:50px; border-radius:25px; flex:1; justify-content:center; font-size:17px" data-cta>Practise now</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ 9. LOG TIME sheet (over Today) -->
+<section class="screen" data-name="log-time" data-kind="create" data-time="13:02">
+  <div class="scene" data-behind>
+    <div class="sky-morning" style="background: linear-gradient(180deg,#7fb6e6,#c5e2f6 60%,#eef3f2)"></div>
+    <img class="land" src="file:///Users/farzin/MyProjects/L2/expo/assets/images/today-daytime.png" alt="">
+  </div>
+  <div class="panel" data-behind>
+    <div class="hero"><div class="kind"><span class="glyph"><svg width="16" height="16"><use href="#i-learn"/></svg></span>Learn with L2 · 20 min</div>
+      <div class="t-h2">Tell a story in the past</div></div>
+  </div>
+  <div class="dim"></div>
+  <div class="sheet">
+    <div class="grab"></div>
+    <div class="sheethead">
+      <div class="navbtn glass" aria-label="Cancel"><svg width="20" height="20"><use href="#i-x"/></svg></div>
+      <b>Time with Italian</b>
+      <div class="navbtn ok" aria-label="Add 25 minutes" data-cta><svg width="22" height="22"><use href="#i-check"/></svg></div>
+    </div>
+    <div class="row" style="justify-content:center; gap:26px; margin-top:16px">
+      <div class="round" aria-label="5 minutes less"><svg width="20" height="20" viewBox="0 0 24 24"><path d="M5 12h14" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></div>
+      <div style="text-align:center"><div class="num">25</div><div class="t-cap">minutes</div></div>
+      <div class="round" aria-label="5 minutes more"><svg width="20" height="20"><use href="#i-plus"/></svg></div>
+    </div>
+    <div class="t-sub" style="text-align:center; margin-top:10px">Today goes from 10 to 35 min. Target met.</div>
+
+    <div class="t-cap" style="margin:24px 24px 8px">How closely?</div>
+    <div class="seg" style="margin:0 20px" data-system><span class="on">Focused</span><span>Casual</span><span>Background</span></div>
+
+    <div class="t-cap" style="margin:20px 24px 8px">What was it?</div>
+    <div class="chips" data-scrolls style="margin-bottom:30px">
+      <span class="chip on">Podcast</span><span class="chip">YouTube</span><span class="chip">Film / TV</span><span class="chip">Music</span><span class="chip">Audiobook</span>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ 10. SETTINGS sheet from the avatar -->
+<section class="screen" data-name="settings" data-kind="settings" data-time="21:05">
+  <div class="dim" style="background:rgba(13,16,19,.35)"></div>
+  <div class="sheet full" data-scrolls>
+    <div class="grab"></div>
+    <div class="sheethead">
+      <div style="width:44px"></div>
+      <b>Settings</b>
+      <div class="navbtn ok" aria-label="Done"><svg width="22" height="22"><use href="#i-check"/></svg></div>
+    </div>
+    <div class="group" style="margin-top:14px">
+      <div class="cell" style="min-height:76px">
+        <div class="avatar" style="width:52px; height:52px; border-radius:26px; font-size:21px; box-shadow:none">F</div>
+        <div class="grow"><div style="font:600 19px/24px var(--sf)">Farzin</div><div class="val" style="font-size:15px">Italian · B1</div></div>
+        <svg class="chev" width="8" height="14"><use href="#i-chev"/></svg>
+      </div>
+    </div>
+    <div class="group-title">Learning</div>
+    <div class="group">
+      <div class="cell"><span class="grow">Goals</span><span class="val">Conversations</span><svg class="chev" width="8" height="14"><use href="#i-chev"/></svg></div>
+      <div class="cell"><span class="grow">Interests</span><span class="val">7</span><svg class="chev" width="8" height="14"><use href="#i-chev"/></svg></div>
+      <div class="cell"><span class="grow">Daily target</span><span class="val">25 min</span><svg class="chev" width="8" height="14"><use href="#i-chev"/></svg></div>
+    </div>
+    <div class="group-title">How L2 talks</div>
+    <div class="group">
+      <div class="cell"><span class="grow">Personality</span><span class="val">Warm, direct</span><svg class="chev" width="8" height="14"><use href="#i-chev"/></svg></div>
+      <div class="cell"><span class="grow">Italian vs English</span><span class="val">Mostly Italian</span><svg class="chev" width="8" height="14"><use href="#i-chev"/></svg></div>
+      <div class="cell"><span class="grow">Voice</span><span class="val">Giulia</span><svg class="chev" width="8" height="14"><use href="#i-chev"/></svg></div>
+      <div class="cell"><span class="grow">What L2 knows</span><svg class="chev" width="8" height="14"><use href="#i-chev"/></svg></div>
+    </div>
+    <div class="group-title">App</div>
+    <div class="group">
+      <div class="cell"><span class="grow">Appearance</span><span class="val">Automatic</span><svg class="chev" width="8" height="14"><use href="#i-chev"/></svg></div>
+      <div class="cell"><span class="grow">Accent colour</span>
+        <span class="row" style="gap:6px"><i style="width:14px;height:14px;border-radius:7px;background:#0071d6;box-shadow:0 0 0 2px #fff,0 0 0 3.5px #0071d6"></i><i style="width:14px;height:14px;border-radius:7px;background:#008442"></i><i style="width:14px;height:14px;border-radius:7px;background:#e57600"></i><i style="width:14px;height:14px;border-radius:7px;background:#d5305a"></i></span></div>
+      <div class="cell"><span class="grow">Sounds</span><span class="toggle" data-system></span></div>
+    </div>
+    <div class="group" style="margin-top:24px"><div class="cell" style="justify-content:center; color:var(--danger)">Sign out</div></div>
+  </div>
+</section>
+
+<!-- ============================================================ 11. PROGRESS (pushed from the week card) -->
+<section class="screen" data-name="progress" data-kind="detail" data-time="8:54">
+  <div class="chathead" style="justify-content:flex-start">
+    <div class="navbtn glass" aria-label="Back to Today"><svg width="22" height="22"><use href="#i-back"/></svg></div>
+  </div>
+  <div class="page" style="top:110px" data-scrolls>
+    <div style="padding:0 20px"><div class="t-title">Progress</div></div>
+    <div style="margin:14px 20px 0" class="row">
+      <div class="t-hero">B1</div>
+      <div class="grow" style="padding:10px 0 0 16px">
+        <div class="t-strong">34% of the way to B2</div>
+        <div class="lvbar" style="margin-top:10px"><i></i></div>
+        <div class="t-sub" style="margin-top:8px">Strongest: listening · Weakest: past tense</div>
+      </div>
+    </div>
+    <div style="margin:16px 20px 0"><span class="pill soft" style="height:40px; border-radius:20px; padding:0 18px">Check my level</span></div>
+
+    <div class="section"><div class="t-h2">This week</div><div class="t-cap">1 h 50 min · 4 days</div></div>
+    <div style="margin:4px 20px 0" class="week">
+      <div><b style="height:44px"></b>M</div><div><b style="height:66px"></b>T</div><div><b style="height:30px; background:var(--text)"></b>W</div>
+      <div><b class="zero"></b>T</div><div><b class="zero"></b>F</div><div><b style="height:18px"></b>S</div><div><b class="zero"></b>S</div>
+    </div>
+
+    <div class="section"><div class="t-h2">Words</div><div class="t-cap">348</div></div>
+    <div style="margin:0 20px">
+      <div class="stack"><i style="flex:42; background:#c7d9ee"></i><i style="flex:118; background:#6aa8ea"></i><i style="flex:96; background:#0071d6"></i><i style="flex:92; background:#00407c"></i></div>
+      <div class="legend">
+        <div><i style="background:#c7d9ee"></i>New<b>42</b></div><div><i style="background:#6aa8ea"></i>Learning<b>118</b></div>
+        <div><i style="background:#0071d6"></i>Familiar<b>96</b></div><div><i style="background:#00407c"></i>Mastered<b>92</b></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ 12. TODAY at night, dark -->
+<section class="screen" data-name="today-dark" data-kind="core" data-theme="dark" data-palette="identity" data-time="22:14">
+  <div class="scene">
+    <div class="sky-night"></div><div class="stars"></div>
+    <img class="land" src="file:///Users/farzin/MyProjects/L2/expo/assets/images/today-night.png" alt="">
+  </div>
+  <div class="scene-head">
+    <div class="date">Wednesday 9 December</div>
+    <div class="avatar" aria-label="Account and settings">F</div>
+  </div>
+  <div class="say">
+    <svg width="52" height="52"><use href="#face-proud"/></svg>
+    <div class="bubble">
+      <div class="t-say">Bella storia, e tutta al passato.</div>
+      <div class="t-sub" style="margin-top:2px">Domani: cosa è successo dopo?</div>
+      <div class="acts">
+        <span class="pill accent">Reply</span>
+        <span class="pill ghost"><svg width="18" height="18"><use href="#i-translate"/></svg>Translate</span>
+        <span class="pill ghost" aria-label="Listen"><svg width="18" height="18"><use href="#i-speaker"/></svg></span>
+      </div>
+    </div>
+  </div>
+  <div class="dots" aria-label="Page 1 of 2"><i class="on"></i><i></i></div>
+  <div class="panel" data-scrolls style="box-shadow: 0 -12px 28px -16px rgba(0,0,0,.9)">
+    <div class="label" style="margin-top:2px">Done today</div>
+    <div class="rows">
+      <div class="r done"><svg class="ring" viewBox="0 0 36 36"><circle cx="18" cy="18" r="17" fill="var(--success)"/><path d="M11 18.5l4.5 4.5 9.5-10" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <div class="grow"><div class="t-strong">Tell a story in the past</div><div class="t-sub">Learn with L2 · 22 min</div></div></div>
+      <div class="r done"><svg class="ring" viewBox="0 0 36 36"><circle cx="18" cy="18" r="17" fill="var(--success)"/><path d="M11 18.5l4.5 4.5 9.5-10" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <div class="grow"><div class="t-strong">Time with Italian</div><div class="t-sub">35 of 25 min</div></div></div>
+      <div class="r done"><svg class="ring" viewBox="0 0 36 36"><circle cx="18" cy="18" r="17" fill="var(--success)"/><path d="M11 18.5l4.5 4.5 9.5-10" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <div class="grow"><div class="t-strong">10 new words</div><div class="t-sub">Everyday 1000 · step 9 of 25</div></div></div>
+    </div>
+    <div class="label">Still open</div>
+    <div class="rows">
+      <div class="r">
+        <svg class="ring" viewBox="0 0 36 36"><circle cx="18" cy="18" r="15" fill="none" stroke="var(--fill)" stroke-width="4"/><circle cx="18" cy="18" r="15" fill="none" stroke="var(--accent)" stroke-width="4" stroke-linecap="round" stroke-dasharray="26.9 94.2" transform="rotate(-90 18 18)"/></svg>
+        <div class="grow"><div class="t-strong">Your day, in Italian</div><div class="t-sub">Challenge · tell L2 about tonight</div></div>
+        <svg class="chev" width="8" height="14"><use href="#i-chev"/></svg>
+      </div>
+    </div>
+  </div>
+  <div class="accessory glass">
+    <svg width="34" height="34"><use href="#face-proud"/></svg>
+    <div class="hint">Message L2</div>
+    <div class="iconbtn" aria-label="Talk"><svg width="22" height="22"><use href="#i-mic"/></svg></div>
+  </div>
+  <nav class="tabbar glass" data-system>
+    <div class="tab on"><svg><use href="#i-today-on"/></svg>Today</div>
+    <div class="tab"><svg><use href="#i-practice"/></svg>Practice</div>
+    <div class="tab"><svg><use href="#i-library"/></svg>Library</div>
+  </nav>
+</section>
+
+<!-- ============================================================ 13. FACE: before and after -->
+<section class="screen" data-name="face" data-kind="state" data-time="9:41">
+  <div class="study">
+    <div class="t-title">L2’s face</div>
+    <div class="t-sub" style="margin-top:6px">Same character and colours. Thinner rings, eyes twice as big, set in the middle.</div>
+    <div class="t-cap" style="margin:28px 0 12px">Before</div>
+    <div class="pair">
+      <svg width="104" height="104"><use href="#face-old"/></svg>
+      <svg width="52" height="52"><use href="#face-old"/></svg>
+      <svg width="34" height="34"><use href="#face-old"/></svg>
+    </div>
+    <div class="t-cap" style="margin:28px 0 12px">After</div>
+    <div class="pair">
+      <svg width="104" height="104"><use href="#face-happy"/></svg>
+      <svg width="52" height="52"><use href="#face-happy"/></svg>
+      <svg width="34" height="34"><use href="#face-happy"/></svg>
+    </div>
+    <div class="t-cap" style="margin:28px 0 12px">Expressions</div>
+    <div class="pair" style="gap:20px">
+      <div style="text-align:center"><svg width="64" height="64"><use href="#face-happy"/></svg><div class="t-cap" style="margin-top:6px">Happy</div></div>
+      <div style="text-align:center"><svg width="64" height="64"><use href="#face-listen"/></svg><div class="t-cap" style="margin-top:6px">Listening</div></div>
+      <div style="text-align:center"><svg width="64" height="64"><use href="#face-think"/></svg><div class="t-cap" style="margin-top:6px">Thinking</div></div>
+      <div style="text-align:center"><svg width="64" height="64"><use href="#face-proud"/></svg><div class="t-cap" style="margin-top:6px">Proud</div></div>
+    </div>
+  </div>
+</section>
+
+<script src="file:///Users/farzin/.claude/skills/app-designer-pro/assets/device.js"></script>
+</body>
+</html>

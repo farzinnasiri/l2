@@ -26,9 +26,9 @@ export function CoachFace({ expression = 'happy', size = 104, animated = true }:
 
   return <View accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
     style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: state.colors.outer, alignItems: 'center', justifyContent: 'center' }}>
-    <View style={{ width: size * 0.9, height: size * 0.9, borderRadius: size, backgroundColor: state.colors.inner, alignItems: 'center', justifyContent: 'center' }}>
-      <View style={{ width: size * 0.792, height: size * 0.792, borderRadius: size, backgroundColor: state.colors.surface, alignItems: 'center', justifyContent: 'center' }}>
-        <Animated.View style={[{ width: size * 0.59, height: size * 0.25, marginBottom: size * 0.07 }, eyes]}>
+    <View style={{ width: size * 0.94, height: size * 0.94, borderRadius: size, backgroundColor: state.colors.inner, alignItems: 'center', justifyContent: 'center' }}>
+      <View style={{ width: size * 0.865, height: size * 0.865, borderRadius: size, backgroundColor: state.colors.surface, alignItems: 'center', justifyContent: 'center' }}>
+        <Animated.View style={[{ width: size * 0.672, height: size * 0.2835, marginBottom: size * 0.03 }, eyes]}>
           <Svg width="100%" height="100%" viewBox="0 0 64 27">
             <Defs>
               <ClipPath id={`${identity}left`}><Circle cx={18} cy={eyeY} r={eyeRadius} /></ClipPath>
