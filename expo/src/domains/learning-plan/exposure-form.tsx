@@ -61,7 +61,6 @@ export function ExposureForm({ learningProfileId, summary, onSaved, onSavingChan
   const durationMinutes = durationMinutesAtIndex(duration);
   const effective = effectiveExposureMinutes(durationMinutes, comprehensionLevel);
   const target = Math.round(summary.targetEffectiveMinutes);
-  const before = Math.round(summary.effectiveMinutes);
   const after = Math.round(summary.effectiveMinutes + effective);
   const projected = summary.targetEffectiveMinutes > 0
     ? (summary.effectiveMinutes + effective) / summary.targetEffectiveMinutes : summary.progress;
@@ -105,12 +104,11 @@ export function ExposureForm({ learningProfileId, summary, onSaved, onSavingChan
   }
 
   const projection = comprehensionLevel === undefined
-    ? <Label variant="caption">Pick one and it counts toward today’s {target} minutes.</Label>
+    ? <Label variant="caption">Pick one so this time counts toward today’s target.</Label>
     : <View style={styles.tight}>
       <View style={styles.between}>
-        <Label variant="caption" color={p.text}>{projected >= 1 && summary.progress < 1 ? 'That meets today’s target'
-          : `Today: ${before} → ${after} of ${target} min`}</Label>
-        <Label variant="caption">{Math.round(effective)} min counted</Label>
+        <Label variant="caption" color={p.text}>Counts as {Math.round(effective)} min</Label>
+        <Label variant="caption">{projected >= 1 && summary.progress < 1 ? 'Today’s target met' : `${after} of ${target} min today`}</Label>
       </View>
       <ProgressMeter label="Today’s target after this" value={Math.min(1, projected) * 100} />
     </View>;
@@ -137,7 +135,7 @@ export function ExposureForm({ learningProfileId, summary, onSaved, onSavingChan
           </Pressable>;
         })}
       </View>
-      <Label variant="caption">{EXPOSURE_ATTENTION_MODES.find(item => item.value === attentionMode)?.detail ?? 'Focused time counts most.'}</Label>
+      <Label variant="caption">{EXPOSURE_ATTENTION_MODES.find(item => item.value === attentionMode)?.detail ?? 'Pick the one closest to how you listened.'}</Label>
     </Group>
 
     <Group title="How much did you follow?">

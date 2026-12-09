@@ -148,8 +148,8 @@ So the scene uses the **existing painted landscapes** (`assets/images/today-{mor
 4. **Practice.** The word review is the dark hero (due count, minutes, slipping words, Review). Below it, the five modes, each with its own colour token, then Challenges.
 5. **Library.** Large title, search, Words · Readings, a sort menu, and dense rows with a 4-step stage meter. Rows are grouped by when you added them. When you scroll, the title goes inline, the tab bar folds into a circle, and the L2 bar sits beside it. The list says when it ends.
 6. **Word.** A sheet at the medium detent: the word, Listen, an example with its translation, the stage and next review, where it came from, then Ask L2 and Practise now.
-7. **Log time.** One sheet, not a four-step wizard: minutes with −/+, "How closely?", "What was it?" and ✓. It says what the log does to today ("Today goes from 10 to 35 min. Target met."). Comprehension, topics and a note move behind a "More" row.
-8. **Settings.** A full sheet from the avatar, as a grouped list: profile; Learning; How L2 talks; App; Sign out. No icon squares and no tabs.
+7. **Log time.** One sheet, not a four-step wizard, on every platform: minutes with −/+ and the slider, "How closely?" (three tiles, required), "How much did you follow?" (five tiles, optional), then one "Add 25 min" button. Once you pick how much you followed, it says what the log counts for ("Counts as 15 min · 22 of 30 min today", or "Today's target met"). Source, topics and a note sit behind "What was it? (optional)".
+8. **Settings.** A full sheet from the avatar (a page on desktop), as one grouped list on every platform: profile; Learning {language}; How L2 talks; App; What L2 knows; Log out. No icon squares and no tabs. Changes save as you make them; the theme previews while it saves. Profile edits open in place and come back to Settings.
 9. **Progress.** Pushed from the week page: the level as the hero, Check my level, this week's bars, and words by stage.
 10. **Today at night, dark.** The night landscape and the dark tokens. The panel switches to Done today / Still open.
 11. **Face.** Rings thinner (4% instead of 10%), eyes about twice as big and set in the middle, same colours.
@@ -157,7 +157,10 @@ So the scene uses the **existing painted landscapes** (`assets/images/today-{mor
 ## Navigation
 
 - Tabs: **Today · Practice · Library**. Progress is no longer a tab; it opens from Today's week page. You check progress now and then, and you shouldn't have to step past it every day.
-- L2 bar on every tab. Its hint depends on the tab: "Message L2", or "Ask about these words" on Library.
+- L2 bar on every tab. Its hint depends on the tab: "Message L2", or "Ask L2 about your words" on Library, where the bar also carries Search and Add. The mic was dropped from the bar; voice lives in Chat.
+- Plan isn't a tab on iPhone: Today holds the plan and the Log time sheet. Challenges moved to Practice on every platform.
+- Searching the Library folds the tab bar away, like composing does.
+- Every header uses one round button (a filled circle in a 44pt target) for close, back, history and new.
 - Native stacks with large titles; swipe back everywhere. Sheets use system detents and the iOS 26 close (×) and confirm (✓) buttons.
 - Long-press on a word, a message or a mode gives a context menu (Listen, Translate, Save, Ask L2).
 
@@ -170,10 +173,11 @@ So the scene uses the **existing painted landscapes** (`assets/images/today-{mor
 | Tap Reply / L2 bar | tab bar folds, bar grows into composer, keyboard rises together (`spring.sheet`); face blinks to Listening | light impact |
 | Send | composer content lifts into Chat (zoom transition from the bar) | soft impact |
 | Scene page swipe | paged, rubber-banded at the ends | selection on settle |
-| Plan row completes | ring fills, then crossfades to the green check | success notification |
+| Plan row completes | ring fills, then turns green with a check | success notification |
 | Log time ✓ | sheet dismisses; Today's ring animates from 10 to 35 | success notification |
-| −/+ minutes | number rolls | selection per step |
-| Face expression change | colours crossfade over 400 ms, no hard steps | none |
+| −/+ minutes, any tile or chip | value changes | selection |
+| Settings toggle, segment, swatch | applies at once | selection |
+| Face expression change | colours crossfade over 320 ms from wherever they are, no hard steps | none |
 
 With Reduce Motion on, folds and lifts become 200 ms crossfades. Haptics still fire.
 
@@ -181,4 +185,4 @@ With Reduce Motion on, folds and lifts become 200 ms crossfades. Haptics still f
 
 - The tab bar that folds while composing isn't a stock behaviour: NativeTabs minimises on scroll, but not around a composer. Build the floating layer with `expo-glass-effect` (`GlassView` inside a `GlassContainer`, which merges and splits glass shapes natively), and drive the fold with Reanimated. Screens, stacks and sheets stay native.
 - The landscape PNGs are 2172 × 724 with transparent sky; the sky gradient behind them is drawn per time of day.
-- The desktop and web layouts don't change. The shared pieces that change for everyone are the face proportions and the token tweaks (large title 34).
+- The desktop and web layouts keep their shape, but the shared pieces are now one set: the progress ring (the Library's word-stage ring: dashed when not started, green with a check when done) is used by the Library, the plan rows, time with the language and the desktop Today pill; the face proportions; the Log time form; Settings; the round header button; the mode colours (`theme/modes.ts`).

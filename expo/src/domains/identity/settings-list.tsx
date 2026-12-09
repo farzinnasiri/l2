@@ -48,7 +48,7 @@ export function SettingsRow({ icon: Icon, label, value, detail, onPress, disable
     </View>
     {!!value && <Label variant="muted" style={styles.value} numberOfLines={1}>{value}</Label>}
     {toggle && <Switch value={toggle.value} disabled={disabled} onValueChange={toggle.onChange} accessibilityLabel={label}
-      trackColor={{ true: p.accent, false: p.border }} thumbColor={Platform.OS === 'android' ? p.card : undefined} />}
+      trackColor={{ true: p.accent, false: p.border }} thumbColor={Platform.OS === 'ios' ? undefined : '#ffffff'} />}
     {onPress && <ChevronRight size={17} color={p.muted} />}
   </View>;
   const body = children ? <View style={styles.stack}>{line}{children}</View> : line;
@@ -64,7 +64,7 @@ const styles = StyleSheet.create({
   group: { gap: space.sm },
   title: { fontFamily: 'Inter-SemiBold', fontSize: 12, lineHeight: 16, letterSpacing: .4, textTransform: 'uppercase', paddingHorizontal: space.lg },
   surface: { borderRadius: radius.xl, overflow: 'hidden' },
-  separator: { height: StyleSheet.hairlineWidth, marginLeft: 58 },
+  separator: { height: StyleSheet.hairlineWidth, marginLeft: space.lg },
   footer: { paddingHorizontal: space.lg },
   row: { minHeight: 52, justifyContent: 'center', paddingHorizontal: space.lg, paddingVertical: space.sm },
   stack: { gap: space.md, paddingVertical: space.xs },

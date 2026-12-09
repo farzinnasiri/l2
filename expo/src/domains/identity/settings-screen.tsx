@@ -4,10 +4,7 @@ import { Image } from 'expo-image';
 import { useMutation } from 'convex/react';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
-import {
-  AudioLines, BellRing, BookOpen, Brain, Cake, CalendarDays, ChevronLeft, Compass, Gauge, Globe, HardDrive, LogOut,
-  MessageSquareQuote, Palette, Sparkles, SunMoon, VenetianMask, Volume2,
-} from 'lucide-react-native';
+import { ChevronLeft } from 'lucide-react-native';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { api } from '@backend/_generated/api';
 import type { Id } from '@backend/_generated/dataModel';
@@ -132,29 +129,29 @@ function SettingsList({ subpage, setSubpage }: { subpage?: Subpage; setSubpage: 
             {!!user?.email && <Label variant="caption" numberOfLines={1}>{user.email}</Label>}
           </View>
         </Pressable>
-        <SettingsRow icon={Cake} label="Birth year" value={user?.birthYear?.toString() ?? 'Add'} onPress={() => edit('birthYear')} />
+        <SettingsRow label="Birth year" value={user?.birthYear?.toString() ?? 'Add'} onPress={() => edit('birthYear')} />
       </SettingsGroup>
 
       {profile && language ? <SettingsGroup title={`Learning ${language.label}`}>
-        <SettingsRow icon={Globe} label="Language" value={`${language.flag} ${language.label}`} onPress={() => edit('language')} />
-        <SettingsRow icon={Gauge} label="Level" value={proficiencyDefinition(profile.proficiencyLevel)?.title ?? 'Not set'} onPress={() => edit('proficiencyLevel')} />
-        <SettingsRow icon={Sparkles} label={`Your ${language.label} self`} onPress={() => edit('desiredLanguageSelf')} />
-        <SettingsRow icon={Compass} label="Situations" value={count(profile.interestAreas.length)} onPress={() => edit('interestAreas')} />
-        <SettingsRow icon={BookOpen} label="Topics to read about" value={count(profile.interests.length)} onPress={() => open('interests')} />
-        <SettingsRow icon={CalendarDays} label="Language life" value={capitalise(profile.trainingRhythm)} onPress={() => edit('life')} />
+        <SettingsRow label="Language" value={`${language.flag} ${language.label}`} onPress={() => edit('language')} />
+        <SettingsRow label="Level" value={proficiencyDefinition(profile.proficiencyLevel)?.title ?? 'Not set'} onPress={() => edit('proficiencyLevel')} />
+        <SettingsRow label={`Your ${language.label} self`} onPress={() => edit('desiredLanguageSelf')} />
+        <SettingsRow label="Situations" value={count(profile.interestAreas.length)} onPress={() => edit('interestAreas')} />
+        <SettingsRow label="Topics to read about" value={count(profile.interests.length)} onPress={() => open('interests')} />
+        <SettingsRow label="Language life" value={capitalise(profile.trainingRhythm)} onPress={() => edit('life')} />
       </SettingsGroup> : <SettingsGroup title="Learning">
-        <SettingsRow icon={Globe} label="Finish setting up" onPress={() => router.replace('/onboarding')} />
+        <SettingsRow label="Finish setting up" onPress={() => router.replace('/onboarding')} />
       </SettingsGroup>}
 
       {profile && <SettingsGroup title="How L2 talks" footer="During a Challenge, L2 may write first when you miss a day or the deadline is close. Once a day at most, between 10:00 and 20:00.">
-        <SettingsRow icon={VenetianMask} label="Persona" value={coach?.title ?? 'Regular'} onPress={() => edit('coachStyle')} />
-        <SettingsRow icon={MessageSquareQuote} label="Expression style" value={archetype?.name ?? 'Open'} onPress={() => edit('languageArchetype')} />
-        <SettingsRow icon={Volume2} label="Voice" value={`${voice?.label ?? 'Default'} · ${speedLabels[speed]}`} onPress={() => open('voice')} />
+        <SettingsRow label="Persona" value={coach?.title ?? 'Regular'} onPress={() => edit('coachStyle')} />
+        <SettingsRow label="Expression style" value={archetype?.name ?? 'Open'} onPress={() => edit('languageArchetype')} />
+        <SettingsRow label="Voice" value={`${voice?.label ?? 'Default'} · ${speedLabels[speed]}`} onPress={() => open('voice')} />
         <CheckIns learningProfileId={profile.learningProfileId} enabled={profile.l2CheckIns} onError={setError} />
       </SettingsGroup>}
 
       <SettingsGroup title="App">
-        <SettingsRow icon={SunMoon} label="Appearance">
+        <SettingsRow label="Appearance">
           <Segmented label="Appearance" options={appearanceOptions} value={mode} onChange={next => {
             haptic('selection');
             const before = mode;
@@ -162,7 +159,7 @@ function SettingsList({ subpage, setSubpage }: { subpage?: Subpage; setSubpage: 
             apply({ theme: next }, () => setDraftMode(before));
           }} />
         </SettingsRow>
-        <SettingsRow icon={Palette} label="Accent colour" value={THEME_COLORS.find(item => item.id === accent)?.label}>
+        <SettingsRow label="Accent colour" value={THEME_COLORS.find(item => item.id === accent)?.label}>
           <View accessibilityRole="radiogroup" accessibilityLabel="Accent colour" style={styles.swatches}>
             {THEME_COLORS.map(({ id, label }) => {
               const selected = id === accent;
@@ -181,7 +178,7 @@ function SettingsList({ subpage, setSubpage }: { subpage?: Subpage; setSubpage: 
             })}
           </View>
         </SettingsRow>
-        <SettingsRow icon={AudioLines} label="Sound effects" toggle={{ value: sound, onChange: next => {
+        <SettingsRow label="Sound effects" toggle={{ value: sound, onChange: next => {
           haptic('selection');
           setDraftSound(next);
           if (next) play('notification.success');
@@ -191,11 +188,11 @@ function SettingsList({ subpage, setSubpage }: { subpage?: Subpage; setSubpage: 
       </SettingsGroup>
 
       {profile && <SettingsGroup footer="See, correct or forget what L2 remembers about you. Export or import it.">
-        <SettingsRow icon={Brain} label="What L2 knows" onPress={() => open('knowledge')} />
+        <SettingsRow label="What L2 knows" onPress={() => open('knowledge')} />
       </SettingsGroup>}
 
       <SettingsGroup>
-        <SettingsRow icon={LogOut} label={leaving ? 'Logging out…' : 'Log out'} tone="danger" disabled={leaving} onPress={() => {
+        <SettingsRow label={leaving ? 'Logging out…' : 'Log out'} tone="danger" disabled={leaving} onPress={() => {
           setLeaving(true);
           signOut().then(() => router.replace('/')).catch(() => { setLeaving(false); setError('Could not log out. Try again.'); });
         }} />
@@ -271,7 +268,7 @@ function CheckIns({ learningProfileId, enabled, onError }: {
 }) {
   const save = useMutation(api.domains.learning_profile.interface.update);
   const [pending, setPending] = useState<boolean | null>(null);
-  return <SettingsRow icon={BellRing} label="L2 checks in" disabled={pending !== null}
+  return <SettingsRow label="L2 checks in" disabled={pending !== null}
     toggle={{ value: pending ?? enabled, onChange: next => {
       haptic('selection');
       setPending(next);
@@ -291,7 +288,7 @@ function AudioCache() {
     return () => { active = false; };
   }, []);
   const size = stats ? `${(stats.estimatedSize / 1024 / 1024).toFixed(1)} MB` : failed ? 'Unavailable' : '…';
-  return <SettingsRow icon={HardDrive} label="Saved pronunciations"
+  return <SettingsRow label="Saved pronunciations"
     detail={stats?.count ? `${stats.count} saved · ${size}. Tap to clear.` : stats ? 'Nothing saved yet.' : undefined}
     value={clearing ? 'Clearing…' : stats?.count ? 'Clear' : undefined}
     disabled={clearing || !stats?.count}
@@ -313,7 +310,7 @@ const styles = StyleSheet.create({
   page: { gap: space.lg },
   account: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: space.lg, paddingVertical: space.md },
   name: { fontFamily: 'Inter-SemiBold', fontSize: 18, lineHeight: 24 },
-  swatches: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, paddingLeft: 42 },
+  swatches: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   swatch: { width: 36, height: 36, borderRadius: 18, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
   dot: { width: 26, height: 26, borderRadius: 13 },
   credit: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.sm },
