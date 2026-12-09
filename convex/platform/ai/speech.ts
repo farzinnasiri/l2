@@ -2,6 +2,7 @@
 
 import { Speed } from "../audio/model";
 import { SPECIALIZED_AI_MODELS, TTS_VOICES } from "./models";
+import { getOpenRouterApiKey } from "./service";
 
 const OPENROUTER_SPEECH_URL = "https://openrouter.ai/api/v1/audio/speech";
 
@@ -31,11 +32,9 @@ export async function generateSpeechWav(text: string, options: SpeechOptions) {
 }
 
 async function speak(text: string, format: "pcm" | "wav", options: SpeechOptions) {
-  const key = process.env.OPENROUTER_API_KEY;
-  if (!key) throw new Error("OPENROUTER_API_KEY is missing from the Convex environment.");
   const response = await fetch(OPENROUTER_SPEECH_URL, {
     method: "POST",
-    headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+    headers: { Authorization: `Bearer ${getOpenRouterApiKey()}`, "Content-Type": "application/json" },
     body: JSON.stringify({
       model: SPECIALIZED_AI_MODELS.speech,
       input: text,

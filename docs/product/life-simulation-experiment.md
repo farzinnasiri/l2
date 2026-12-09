@@ -264,7 +264,7 @@ NPC's authored fallback line and show the Beat's chunk cards as tap replies.
 On the phone the fallback is diegetic: "Scusi, la linea è disturbata…"
 
 **Voice.** Learner speech uses the existing recorder and `transcribeAudio`
-(`gpt-4o-transcribe`). NPC speech uses `generateSpeechAudio`
+(`mistralai/voxtral-mini-transcribe-3-0` through OpenRouter). NPC speech uses `generateSpeechAudio`
 (`gpt-4o-mini-tts`) with the available voices, distinguished by rate and
 instructions. Phone audio goes through a WebAudio band-pass filter (about
 300 to 3400 Hz) so it sounds like a phone line. This is cheap and it carries a

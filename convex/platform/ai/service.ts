@@ -51,7 +51,7 @@ export const getOpenAIApiKey = (): string => {
   return apiKey;
 };
 
-function getOpenRouterApiKey(): string {
+export function getOpenRouterApiKey(): string {
   const apiKey = process.env.OPENROUTER_API_KEY;
   if (!apiKey)
     throw new Error(
@@ -1155,12 +1155,16 @@ Return a learner-friendly meaning, grammatical context, and exactly one example 
   );
 }
 
+export function openRouterClient(options: { maxRetries?: number; timeout?: number } = {}) {
+  return new OpenAI({ apiKey: getOpenRouterApiKey(), baseURL: "https://openrouter.ai/api/v1", ...options });
+}
+
 export const transcribeAudio = async (
   base64Audio: string,
   mimeType: string,
   language: string,
 ): Promise<string> => {
-  const openai = new OpenAI({ apiKey: getOpenAIApiKey() });
+  const openai = openRouterClient();
   const audio = Buffer.from(base64Audio, "base64");
   const extension = mimeType.includes("wav")
     ? "wav"
@@ -1174,7 +1178,7 @@ export const transcribeAudio = async (
     file,
     model: SPECIALIZED_AI_MODELS.transcription,
     language: language.length === 2 ? language : undefined,
-    prompt: `Transcribe raw speech for a language learner. Learning language: ${language}. Preserve fillers, hesitations, and stutters. Do not translate.`,
+    prompt: `Transcribe raw speech for a language learner. Learning language: ${language}. Preserve fillers, hesitations, and stutters, and keep grammar mistakes exactly as spoken. Do not translate or correct.`,
   });
   return response.text.trim();
 };
