@@ -27,7 +27,7 @@ From the repository root:
 ```bash
 make build-ios-dev                  # L2 Dev for your iPhone
 make build-ios-sim                  # L2 Dev for the iOS Simulator
-make testflight NOTES="..."         # build L2 and upload it to TestFlight
+make testflight                     # build L2 and upload it to TestFlight
 make update MESSAGE="..."           # send JavaScript to the TestFlight app over the air
 make submit-build BUILD=<id>        # upload an already finished L2 build
 make builds                         # recent builds and their ids
@@ -77,8 +77,9 @@ The App Store Connect app is **L2: Personal Language Coach** (id `6844937766`).
 Its internal TestFlight group **Me** sees every build as soon as Apple has
 processed it (about ten minutes after upload), with no Beta App Review.
 
-`make testflight` builds on GitHub, then uploads the result. If the upload
-step fails, the finished build can be uploaded again with
+`make testflight` builds the pushed commit on GitHub, then downloads the
+result and uploads it from this computer. If the upload fails (Apple's upload
+host sometimes drops a connection), upload the finished build again with
 `make submit-build BUILD=<id>`.
 
 Build numbers come from the commit count (`git rev-list --count HEAD`), so

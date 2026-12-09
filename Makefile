@@ -52,8 +52,12 @@ build-ios-dev: ## Cloud-build L2 Dev for your iPhone (com.oooflabs.l2.dev)
 build-ios-sim: ## Cloud-build L2 Dev for the iOS Simulator
 	cd expo && rnd build --platform ios --profile development
 
-testflight: ## Cloud-build L2 and upload it to TestFlight: make testflight [NOTES="what to test"]
-	cd expo && rnd build --platform ios --profile production --auto-submit --non-interactive $(if $(NOTES),--what-to-test "$(NOTES)",)
+testflight: ## Cloud-build the pushed commit of L2 and upload it to TestFlight
+	@COMMIT=$$(git rev-parse @{u}) && cd expo && \
+	rnd build --platform ios --profile production --non-interactive && \
+	BUILD_ID=$$(rnd build:list --json --platform ios --build-profile production --git-commit-hash "$$COMMIT" --status finished --limit 1 \
+		| node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const b=JSON.parse(s)[0];if(!b)process.exit(1);console.log(b.id)})') && \
+	cd .. && $(MAKE) --no-print-directory submit-build BUILD="$$BUILD_ID"
 
 update: ## Send JavaScript changes to the TestFlight app over the air: make update MESSAGE="what changed"
 	@test -n "$(MESSAGE)" || { echo 'Use make update MESSAGE="what changed"'; exit 1; }
