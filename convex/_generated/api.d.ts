@@ -232,6 +232,7 @@ import type * as platform_ai_phrase_pack from "../platform/ai/phrase_pack.js";
 import type * as platform_ai_reading_import from "../platform/ai/reading_import.js";
 import type * as platform_ai_reading_lab from "../platform/ai/reading_lab.js";
 import type * as platform_ai_service from "../platform/ai/service.js";
+import type * as platform_ai_speech from "../platform/ai/speech.js";
 import type * as platform_audio_model from "../platform/audio/model.js";
 import type * as platform_observability_ai_telemetry from "../platform/observability/ai_telemetry.js";
 import type * as platform_observability_ai_telemetry_core_adapters_posthog from "../platform/observability/ai_telemetry_core/adapters/posthog.js";
@@ -475,6 +476,7 @@ declare const fullApi: ApiFromModules<{
   "platform/ai/reading_import": typeof platform_ai_reading_import;
   "platform/ai/reading_lab": typeof platform_ai_reading_lab;
   "platform/ai/service": typeof platform_ai_service;
+  "platform/ai/speech": typeof platform_ai_speech;
   "platform/audio/model": typeof platform_audio_model;
   "platform/observability/ai_telemetry": typeof platform_observability_ai_telemetry;
   "platform/observability/ai_telemetry_core/adapters/posthog": typeof platform_observability_ai_telemetry_core_adapters_posthog;
