@@ -1,0 +1,26 @@
+diff --git a/lib/module/layoutReanimation/web/componentUtils.js b/lib/module/layoutReanimation/web/componentUtils.js
+index b44c1a5522af682bcca36d66c4228af28b838abc..2722d194102b747cd75e25e90337cb7cffb88aa7 100644
+--- a/lib/module/layoutReanimation/web/componentUtils.js
++++ b/lib/module/layoutReanimation/web/componentUtils.js
+@@ -191,7 +191,7 @@ export function setElementAnimation(element, animationConfig, shouldSavePosition
+   if (!(animationName in Animations)) {
+     scheduleAnimationCleanup(animationName, duration + delay, () => {
+       if (shouldSavePosition) {
+-        setElementPosition(element, getSnapshotForElement(element));
++        saveSnapshot(element);
+       }
+       maybeRunCleanup();
+       maybeCallCallback(false);
+diff --git a/src/layoutReanimation/web/componentUtils.ts b/src/layoutReanimation/web/componentUtils.ts
+index ffa3cac8a193d9c01c0facfc65f4388a241056ba..f4782051ea3aea1e40dcada7412dd46f16077ba0 100644
+--- a/src/layoutReanimation/web/componentUtils.ts
++++ b/src/layoutReanimation/web/componentUtils.ts
+@@ -276,7 +276,7 @@ export function setElementAnimation(
+   if (!(animationName in Animations)) {
+     scheduleAnimationCleanup(animationName, duration + delay, () => {
+       if (shouldSavePosition) {
+-        setElementPosition(element, getSnapshotForElement(element));
++        saveSnapshot(element);
+       }
+ 
+       maybeRunCleanup();
