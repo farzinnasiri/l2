@@ -18,9 +18,13 @@ import type { ConfigContext, ExpoConfig } from 'expo/config';
  */
 type Variant = 'development' | 'production';
 
-const VARIANTS: Record<Variant, { name: string; id: string; scheme: string; icon: string; channel: string }> = {
-  development: { name: 'L2 Dev', id: 'com.oooflabs.l2.dev', scheme: 'l2-dev', icon: './assets/app-icon-dev.png', channel: 'development' },
-  production: { name: 'L2', id: 'com.oooflabs.l2', scheme: 'l2', icon: './assets/app-icon.png', channel: 'production' },
+// `iosIcon` is a layered Icon Composer file (scripts/l2-icon.py), so iOS can render it as glass, dark, clear and tinted.
+const VARIANTS: Record<Variant, { name: string; id: string; scheme: string; icon: string; iosIcon: string; channel: string }> = {
+  development: {
+    name: 'L2 Dev', id: 'com.oooflabs.l2.dev', scheme: 'l2-dev', icon: './assets/app-icon-dev.png', iosIcon: './assets/L2-Dev.icon',
+    channel: 'development',
+  },
+  production: { name: 'L2', id: 'com.oooflabs.l2', scheme: 'l2', icon: './assets/app-icon.png', iosIcon: './assets/L2.icon', channel: 'production' },
 };
 
 const raw = process.env.APP_VARIANT ?? 'production';
@@ -56,6 +60,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   // Dev carries a band (scripts/variant-icons.py).
   icon: variant.icon,
   ios: {
+    icon: variant.iosIcon,
     bundleIdentifier: variant.id,
     buildNumber: buildNumber(),
     appleTeamId: 'LFJY887CD3',
