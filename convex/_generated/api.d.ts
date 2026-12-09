@@ -38,6 +38,7 @@ import type * as domains_coach_access_policy from "../domains/coach_access/polic
 import type * as domains_coach_access_policy_definitions from "../domains/coach_access/policy_definitions.js";
 import type * as domains_coach_access_speaking_budget from "../domains/coach_access/speaking_budget.js";
 import type * as domains_coaching_actions_interface from "../domains/coaching/actions_interface.js";
+import type * as domains_coaching_app_guide from "../domains/coaching/app_guide.js";
 import type * as domains_coaching_cards from "../domains/coaching/cards.js";
 import type * as domains_coaching_chat_home_interface from "../domains/coaching/chat_home_interface.js";
 import type * as domains_coaching_chat_suggestions from "../domains/coaching/chat_suggestions.js";
@@ -282,6 +283,7 @@ declare const fullApi: ApiFromModules<{
   "domains/coach_access/policy_definitions": typeof domains_coach_access_policy_definitions;
   "domains/coach_access/speaking_budget": typeof domains_coach_access_speaking_budget;
   "domains/coaching/actions_interface": typeof domains_coaching_actions_interface;
+  "domains/coaching/app_guide": typeof domains_coaching_app_guide;
   "domains/coaching/cards": typeof domains_coaching_cards;
   "domains/coaching/chat_home_interface": typeof domains_coaching_chat_home_interface;
   "domains/coaching/chat_suggestions": typeof domains_coaching_chat_suggestions;
