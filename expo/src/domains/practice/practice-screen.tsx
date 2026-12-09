@@ -3,9 +3,9 @@ import { useCallback, useEffect, useRef, useState, type ComponentRef } from "rea
 import { useAction, useConvexAuth, useMutation, useQuery } from "convex/react";
 import { ConvexError } from "convex/values";
 import { useIsFocused, useLocalSearchParams, usePreventRemove, useRouter, type ErrorBoundaryProps } from "expo-router";
-import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, View } from "react-native";
-import Animated, { FadeIn, FadeInRight, ReduceMotion, useReducedMotion } from "react-native-reanimated";
-import { ArrowLeft, ChevronLeft } from "lucide-react-native";
+import { ActivityIndicator, Platform, ScrollView, StyleSheet, View } from "react-native";
+import Animated, { FadeIn, FadeInRight, ReduceMotion, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from "react-native-reanimated";
+import { ChevronLeft, X } from "lucide-react-native";
 import { api } from "@backend/_generated/api";
 import type { Id } from "@backend/_generated/dataModel";
 import { PRACTICE_MODES, type PracticeMode, type PracticeScope } from "@/domains/practice/config";
@@ -453,23 +453,14 @@ function PracticeSession({ profileId, language, proficiency, params }: {
       <View style={styles.active}>
         <CollectionPaper glyphs={false} />
         <View style={styles.header}>
-          <Pressable accessibilityRole="button" accessibilityLabel="Back to Home" hitSlop={4} disabled={saving && storageUnavailable}
-            onPress={() => setConfirmExit(true)} style={(state) => [styles.back, {
-              backgroundColor: state.pressed || ('hovered' in state && state.hovered) ? colors.mutedSurface : 'transparent',
-              opacity: saving && storageUnavailable ? .45 : 1,
-            }]}>
-            <ArrowLeft size={16} color={colors.text} />
-          </Pressable>
+          <HeaderButton icon={X} label="Leave Practice" disabled={saving && storageUnavailable} onPress={() => setConfirmExit(true)} />
           <View accessibilityRole="progressbar" accessibilityLabel="Practice progress"
             aria-valuemin={0} aria-valuemax={run.tasks.length} aria-valuenow={run.index + 1} style={styles.progress}>
-            <View style={styles.progressLabel}>
-              <Label variant="caption" style={styles.progressText}>Progress</Label>
-              <Label variant="caption" style={[styles.progressText, styles.progressCount]}>{run.index + 1} / {run.tasks.length}</Label>
-            </View>
             <View style={[styles.track, { backgroundColor: colors.accent + "33" }]}>
-              <View style={{ height: 6, backgroundColor: colors.accent, width: `${(run.index + 1) * 100 / run.tasks.length}%` }} />
+              <ProgressFill color={colors.accent} value={(run.index + 1) / run.tasks.length} />
             </View>
           </View>
+          <Label variant="caption" style={[styles.progressText, styles.progressCount]}>{run.index + 1} / {run.tasks.length}</Label>
         </View>
         <ScrollView key={currentTask.id} style={{ flex: 1 }} keyboardShouldPersistTaps="handled"
           automaticallyAdjustKeyboardInsets={Platform.OS === "ios"} contentContainerStyle={styles.effort}>
@@ -546,18 +537,27 @@ const styles = StyleSheet.create({
   active: { flex: 1, paddingHorizontal: 16 },
   preparing: { flex: 1, justifyContent: "center", alignItems: "center", gap: 16 },
   header: { width: "100%", maxWidth: 672, alignSelf: "center", flexDirection: "row", alignItems: "center",
-    gap: 16, paddingHorizontal: 8, minHeight: 60, marginTop: 16 },
-  back: { width: 36, height: 36, borderRadius: 8, alignItems: "center", justifyContent: "center" },
-  progress: { flex: 1, gap: 4 },
-  progressLabel: { flexDirection: "row", justifyContent: "space-between" },
-  progressText: { fontSize: 12, lineHeight: 16, fontFamily: "Inter-Medium" },
-  progressCount: { fontVariant: ["tabular-nums"] },
-  track: { height: 6, borderRadius: 3, overflow: "hidden" },
+    gap: 12, minHeight: 52, marginTop: 8 },
+  progress: { flex: 1 },
+  progressText: { fontSize: 13, lineHeight: 18, fontFamily: "Inter-SemiBold" },
+  progressCount: { fontVariant: ["tabular-nums"], minWidth: 40, textAlign: "right" },
+  track: { height: 8, borderRadius: 4, overflow: "hidden" },
+  fill: { height: 8, borderRadius: 4 },
   effort: { flexGrow: 1, paddingHorizontal: 8, paddingVertical: 24, justifyContent: "center" },
   task: { width: "100%", maxWidth: 656, alignSelf: "center", gap: 12 },
   taskHeading: { position: "absolute", width: 1, height: 1, overflow: "hidden" },
   unavailable: { minHeight: 360, justifyContent: "center", alignItems: "center", gap: 16 },
 });
+
+/** The bar grows to each new task instead of jumping. */
+function ProgressFill({ color, value }: { color: string; value: number }) {
+  const width = useSharedValue(value);
+  useEffect(() => {
+    width.set(withTiming(value, { duration: 320, reduceMotion: ReduceMotion.System }));
+  }, [value, width]);
+  const style = useAnimatedStyle(() => ({ width: `${width.get() * 100}%` }));
+  return <Animated.View style={[styles.fill, { backgroundColor: color }, style]} />;
+}
 
 function practiceError(cause: unknown, fallback: string) {
   return cause instanceof ConvexError && typeof cause.data === "string" ? cause.data : fallback;

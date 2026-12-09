@@ -76,7 +76,7 @@ export function EverydayJourneyCard({ learningProfileId, journey, compact = fals
         <View style={styles.copy}>
           <View style={styles.title}>
             <Route size={17} color={colors.accent} />
-            <Label color={colors.accent} style={styles.name}>Everyday 1000</Label>
+            <Label style={styles.name}>Everyday 1000</Label>
           </View>
           <Label variant="caption">{description}</Label>
         </View>
@@ -137,7 +137,7 @@ function JourneyBand({ band, color }: { band: BandProgress; color: string }) {
 const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
   title: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  name: { fontFamily: 'Inter-SemiBold', fontSize: 14, lineHeight: 20 },
+  name: { fontFamily: 'Inter-SemiBold', fontSize: 17, lineHeight: 22 },
   copy: { flex: 1, minWidth: 0, gap: 4 },
   total: { paddingHorizontal: 12, paddingVertical: 4, borderRadius: 20, fontFamily: 'Inter-SemiBold', fontVariant: ['tabular-nums'] },
   bands: { flexDirection: 'row', gap: 6 },
@@ -147,5 +147,6 @@ const styles = StyleSheet.create({
   dot: { width: 6, height: 6, borderRadius: 3 },
   link: { minHeight: 36, alignSelf: 'flex-start', marginTop: 'auto' },
   actions: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', alignItems: 'center', gap: 8 },
-  pill: { minHeight: 36, paddingHorizontal: 14, paddingVertical: 6, borderRadius: 999 },
+  // The same pill as Start on the word review card beside it.
+  pill: { minHeight: 44, paddingHorizontal: 24, paddingVertical: 8, borderRadius: 999 },
 });

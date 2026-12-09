@@ -74,7 +74,7 @@ function Challenges({ learningProfileId }: { learningProfileId: NonNullable<Retu
 
 function EverydayJourney({ learningProfileId }: { learningProfileId: NonNullable<ReturnType<typeof useL2>['learningProfileId']> }) {
   const journey = useQuery(api.domains.vocabulary.everyday_journey.get, { learningProfileId });
-  return <EverydayJourneyCard journey={journey} learningProfileId={learningProfileId} style={styles.wordsCard} />;
+  return <EverydayJourneyCard journey={journey} learningProfileId={learningProfileId} style={[styles.wordsCard, styles.journey]} />;
 }
 
 function Review() {
@@ -183,7 +183,8 @@ const styles = StyleSheet.create({
   sectionTitle: { fontFamily: 'Inter-Bold', fontSize: 20, lineHeight: 25, letterSpacing: -0.4 },
   reviewTitle: { fontSize: 28, lineHeight: 34, letterSpacing: -0.7 },
   reviewStart: { minHeight: 44, paddingHorizontal: 24, borderRadius: radius.pill, backgroundColor: '#fdffff', alignItems: 'center', justifyContent: 'center' },
-  reviewStartLabel: { fontFamily: 'Inter-SemiBold', fontSize: 17, lineHeight: 22 },
+  reviewStartLabel: { fontFamily: 'Inter-SemiBold', fontSize: 15, lineHeight: 20 },
+  journey: { borderRadius: radius.sheet, padding: space.lg + 2 },
   list: { borderWidth: StyleSheet.hairlineWidth, borderRadius: radius.xl, overflow: 'hidden' },
   listRow: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingLeft: space.lg },
   listCopy: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: 64, paddingRight: space.lg, paddingVertical: space.sm },

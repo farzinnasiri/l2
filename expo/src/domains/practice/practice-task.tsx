@@ -28,7 +28,7 @@ import { contains, sentenceInsertionIndex, type Bounds, type Point } from "./sen
 
 const holdFeedback = motionTiming("fast");
 const feedbackArrival = FadeIn.duration(holdFeedback.duration).easing(holdFeedback.easing).reduceMotion(ReduceMotion.Never);
-const instructionStyle = { textAlign: "center", fontFamily: "Inter-Bold", fontSize: 12, lineHeight: 16, letterSpacing: 2.4, textTransform: "uppercase" } as const;
+const instructionStyle = { textAlign: "center", fontFamily: "Inter-Bold", fontSize: 12, lineHeight: 16, letterSpacing: 1.2, textTransform: "uppercase" } as const;
 
 type TaskProps = {
   task: PracticeTask;
@@ -136,7 +136,7 @@ function ChoiceRecall(props: TaskProps & { task: Recall }) {
 
   return (
     <View style={{ gap: 16 }}>
-      <Label variant="caption" color={colors.muted + "66"} style={instructionStyle}>
+      <Label variant="caption" color={colors.muted} style={instructionStyle}>
         {prompt.kind === "context" ? "Choose the word that completes the sentence" : "Choose the correct term"}
       </Label>
       <Card variant="raised" style={[styles.recallCard, { padding: wide ? 32 : 20 }]}>
@@ -196,7 +196,7 @@ function TypedRecall(props: TaskProps & { task: Recall }) {
 
   return (
     <View style={{ gap: 16 }}>
-      <Label variant="caption" color={colors.muted + "66"} style={instructionStyle}>
+      <Label variant="caption" color={colors.muted} style={instructionStyle}>
         {prompt.kind === "context" ? "Type the missing word" : "Type it from memory"}
       </Label>
       <Card variant="raised" style={[styles.recallCard, { padding: wide ? 32 : 20 }]}>
@@ -309,7 +309,7 @@ function AudioRecall(props: TaskProps & { task: Listening }) {
   return (
     <View style={{ gap: 24 }}>
       <View style={{ gap: 8 }}>
-        <Label variant="caption" color={colors.muted + "66"} style={instructionStyle}>Listen, then write it</Label>
+        <Label variant="caption" color={colors.muted} style={instructionStyle}>Listen, then write it</Label>
         <Label variant="muted" style={styles.center}>Play it as many times as you need.</Label>
       </View>
       {!!spoken && <Card variant="raised" style={styles.audioCard}>
