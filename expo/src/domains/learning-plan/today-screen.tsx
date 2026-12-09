@@ -1,7 +1,7 @@
 import { useQuery } from 'convex/react';
 import { Image } from 'expo-image';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { ChevronRight } from 'lucide-react-native';
+import { ChevronRight, History } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -11,6 +11,7 @@ import type { Id } from '@backend/_generated/dataModel';
 import { Sheet } from '@/components/sheet';
 import { Label, Waiting, useColors } from '@/components/ui';
 import { CoachFace } from '@/domains/coaching/coach-face';
+import { CoachHistory } from '@/domains/coaching/coach-history';
 import { selectHomeCompanionExpression, selectHomeGreeting } from '@/domains/coaching/chat-home-model';
 import { fillGreetingPlaceholders, resolveChatHomeGreeting } from '@/domains/coaching/chat-home-greeting-copy';
 import { haptic } from '@/platform/haptics';
@@ -63,6 +64,7 @@ function Today({ learningProfileId }: { learningProfileId: Id<'learningProfiles'
   const data = useQuery(api.domains.learning_plan.today_interface.get, { learningProfileId });
   const checkIn = useQuery(api.domains.coaching.check_ins_interface.getToday, { learningProfileId });
   const [logging, setLogging] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const savingRef = useRef(false);
   useEffect(() => { if (params.view === 'activity') setLogging(true); }, [params.view]);
@@ -114,11 +116,18 @@ function Today({ learningProfileId }: { learningProfileId: Id<'learningProfiles'
             bottom: -6, opacity: p.dark && slot !== 'night' ? 0.82 : 1 }} />
         <View style={[styles.head, { marginTop: top + space.sm }]}>
           <Text style={[styles.date, { color: ink }]} accessibilityRole="header">{date}</Text>
-          <Pressable accessibilityRole="button" accessibilityLabel="Settings" hitSlop={8}
-            onPress={() => { haptic('light'); router.push('/settings'); }}
-            style={({ pressed }) => [styles.avatarRing, { opacity: pressed ? .7 : 1 }]}>
-            <Avatar size={38} />
-          </Pressable>
+          <View style={styles.headActions}>
+            <Pressable accessibilityRole="button" accessibilityLabel="Chat history" hitSlop={4}
+              onPress={() => { haptic('light'); setHistoryOpen(true); }}
+              style={({ pressed }) => [styles.avatarRing, styles.history, { opacity: pressed ? .7 : 1 }]}>
+              <History size={19} color="#ffffff" strokeWidth={2.2} />
+            </Pressable>
+            <Pressable accessibilityRole="button" accessibilityLabel="Settings" hitSlop={4}
+              onPress={() => { haptic('light'); router.push('/settings'); }}
+              style={({ pressed }) => [styles.avatarRing, { opacity: pressed ? .7 : 1 }]}>
+              <Avatar size={38} />
+            </Pressable>
+          </View>
         </View>
         <ScenePager width={width} pages={[
           <Pressable key="l2" accessibilityRole="button" accessibilityLabel={`L2 says: ${line ?? ''}. Reply`} onPress={reply}
@@ -149,6 +158,11 @@ function Today({ learningProfileId }: { learningProfileId: Id<'learningProfiles'
           : <Label variant="muted">Loading today…</Label>}
       </View>
     </ScrollView>
+    <CoachHistory open={historyOpen} learningProfileId={learningProfileId} onClose={() => setHistoryOpen(false)}
+      onOpen={coachSessionId => {
+        setHistoryOpen(false);
+        router.push({ pathname: '/chat', params: { coachSessionId, fromHome: '1' } });
+      }} />
     <Sheet open={logging} title="Log time" dismissible={!saving}
       onClose={() => { if (!savingRef.current) setLogging(false); }}
       onClosed={params.view ? () => router.setParams({ view: undefined }) : undefined}>
@@ -217,7 +231,9 @@ const styles = StyleSheet.create({
   fill: { flex: 1, minWidth: 0 },
   head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, minHeight: 44 },
   date: { fontFamily: 'Inter-Bold', fontSize: 17, lineHeight: 22, letterSpacing: -0.3 },
+  headActions: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   avatarRing: { borderRadius: 22, borderWidth: 2, borderColor: '#ffffffbf' },
+  history: { width: 42, height: 42, alignItems: 'center', justifyContent: 'center', backgroundColor: '#0b1d3333' },
   pager: { marginTop: space.md },
   say: { flexDirection: 'row', alignItems: 'flex-start', gap: space.sm + 2 },
   bubble: { flex: 1, borderRadius: 22, paddingHorizontal: space.lg, paddingTop: 14, paddingBottom: space.md,

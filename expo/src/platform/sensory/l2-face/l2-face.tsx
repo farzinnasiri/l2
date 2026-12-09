@@ -4,6 +4,7 @@ import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import styles from "./l2-face.module.css";
 import { L2_FACE_STATES } from "./expressions";
+import { L2_FACE_GEOMETRY as face } from "./geometry";
 import { L2_EXPRESSIONS, type L2Expression } from "@shared/sensory/model";
 export { L2_EXPRESSIONS, type L2Expression } from "@shared/sensory/model";
 
@@ -28,6 +29,19 @@ export const L2_EXPRESSION_LABELS: Record<L2Expression, string> = {
 
 
 type FaceStyle = CSSProperties & Record<`--${string}`, string>;
+
+const percent = (value: number) => `${(value * 100).toFixed(3)}%`;
+// The rings nest, so each is sized against its parent; the eyes are placed on the surface.
+const band = face.eyeSpacing + face.eye;
+const GEOMETRY: FaceStyle = {
+  "--inner-size": percent(face.inner / face.diameter),
+  "--surface-size": percent(face.surface / face.inner),
+  "--eye-band": percent(band / face.surface),
+  "--eye-band-left": percent((1 - band / face.surface) / 2),
+  "--eye-band-top": percent((face.surface / 2 - face.eyeRise - face.eye / 2) / face.surface),
+  "--eye-size": percent(face.eye / band),
+  "--eye-gap": percent((face.eyeSpacing - face.eye) / band),
+};
 type BlinkPattern = "single" | "double";
 
 function randomBlinkDelay(firstBlink: boolean) {
@@ -42,6 +56,7 @@ function expressionStyle(expression: L2Expression, colors?: L2FaceColors, gaze?:
   const state = L2_FACE_STATES[expression];
   const palette = colors ?? state.colors;
   return {
+    ...GEOMETRY,
     "--face-outer": palette.outer,
     "--face-inner": palette.inner,
     "--face-surface": palette.surface,

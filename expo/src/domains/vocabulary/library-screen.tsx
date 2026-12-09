@@ -9,7 +9,7 @@ import type { Doc, Id } from "@backend/_generated/dataModel";
 import { resolveAdaptivePhrase, type AdaptiveCopyId } from "@/domains/learning-profile/adaptive-copy";
 import type { OmnipresentCoachPrompt } from "@/domains/coaching/surface";
 import { captureEverydayJourneyInteraction } from "@/domains/vocabulary/everyday-journey-observability";
-import { Card, HeaderButton, IconButton, Label, Screen, useColors } from "@/components/ui";
+import { Button, Card, HeaderButton, IconButton, Label, Screen, useColors } from "@/components/ui";
 import { ActionMenu } from "@/components/action-menu";
 import { CollectionHeader, CollectionPaper } from "@/components/collection-header";
 import { useL2 } from "@/shell/l2-provider";
@@ -38,6 +38,8 @@ const SECTIONS = [
 type Section = typeof SECTIONS[number]["value"];
 
 const PAGE_SIZE = 10;
+// A phone scrolls one long list, so it asks for enough rows to fill a few screens at a time.
+const SCROLL_PAGE_SIZE = 30;
 const libraryCache = new Map<string, Doc<"terms">[]>();
 const LIBRARY_COACH_PROMPTS = [
   { label: "What should I review?", message: "Which visible term should I review first, and why?", quickAction: "terms_prioritize" },
@@ -200,7 +202,7 @@ function TermLibrary({ learningProfileId }: { learningProfileId: Id<"learningPro
     catalogOnly: activeTab === "everyday",
     sortBy,
     sortDir,
-  }, { initialNumItems: PAGE_SIZE });
+  }, { initialNumItems: wide ? PAGE_SIZE : SCROLL_PAGE_SIZE });
   const update = useMutation(api.domains.vocabulary.interface.update);
   const openActivity = useMutation(api.domains.learning_plan.interface.openActivity);
   const cacheKey = JSON.stringify([learningProfileId, querySearch, activeTab, sortBy, sortDir]);
@@ -216,6 +218,8 @@ function TermLibrary({ learningProfileId }: { learningProfileId: Id<"learningPro
   const [paging, setPaging] = useState({ key: cacheKey, page: 0 });
   const page = paging.key === cacheKey ? paging.page : 0;
   const paged = wide;
+  // Filtered pages come back sparse, so a filtered list asks for more at a time.
+  const scrollStep = querySearch || activeTab !== "all" ? 60 : SCROLL_PAGE_SIZE;
   const pageStart = page * PAGE_SIZE;
   const shownTerms = paged ? displayTerms.slice(pageStart, pageStart + PAGE_SIZE) : displayTerms;
   const hasNextPage = displayTerms.length > pageStart + PAGE_SIZE || status === "CanLoadMore";
@@ -388,13 +392,19 @@ function TermLibrary({ learningProfileId }: { learningProfileId: Id<"learningPro
           </View>}
           onViewableItemsChanged={trackViewable}
           onEndReachedThreshold={0.6}
-          onEndReached={() => { if (!paged && status === "CanLoadMore") loadMore(querySearch || activeTab !== "all" ? 60 : PAGE_SIZE); }}
+          onEndReached={() => { if (!paged && status === "CanLoadMore") loadMore(scrollStep); }}
           ListEmptyComponent={loading ? undefined : <View style={styles.empty}>
             {activeTab === "favorites" && <Star size={32} color={p.muted} />}
             <Label variant="heading">{copy(activeTab === "favorites" ? "library.emptyFavoritesTitle" : "library.emptyTermsTitle")}</Label>
             {activeTab === "favorites" && <Label variant="muted" style={{ textAlign: "center" }}>{copy("library.emptyFavoritesBody")}</Label>}
           </View>}
-          ListFooterComponent={status === "LoadingMore" && shownTerms.length < PAGE_SIZE ? <ActivityIndicator style={styles.more} color={p.muted} /> : undefined} />
+          ListFooterComponent={loading || paged ? undefined
+            : status === "LoadingMore" ? <ActivityIndicator style={styles.more} color={p.muted} />
+            : status === "CanLoadMore" ? <Button variant="ghost" label="Show more" style={styles.more}
+              onPress={() => loadMore(scrollStep)} />
+            : shownTerms.length > SCROLL_PAGE_SIZE ? <Label variant="caption" style={styles.end}>
+              {`${shownTerms.length} ${shownTerms.length === 1 ? "word" : "words"}`}
+            </Label> : undefined} />
         {!modalOpen && (
           <TermCompanion label="Ask L2 about your words" onPress={openCompanion} suspended={searching} />
         )}
@@ -515,7 +525,8 @@ const styles = StyleSheet.create({
   rows: { gap: space.sm, paddingHorizontal: uiLayout.mobileGutter },
   row: { paddingHorizontal: uiLayout.mobileGutter },
   rowGap: { height: space.sm },
-  more: { paddingVertical: space.lg },
+  more: { paddingVertical: space.lg, alignSelf: "center" },
+  end: { textAlign: "center", paddingVertical: space.lg },
   toolbar: { flexDirection: "row", alignItems: "center", gap: space.sm, paddingTop: space.sm, paddingBottom: 0 },
   pager: { marginLeft: "auto", flexDirection: "row", alignItems: "center", gap: 2 },
   pagerLabel: { fontVariant: ["tabular-nums"], marginRight: space.xs },

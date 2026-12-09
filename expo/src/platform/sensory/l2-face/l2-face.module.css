@@ -30,28 +30,27 @@
 }
 
 .innerRing {
-  width: 94%;
+  width: var(--inner-size);
   background: var(--face-inner);
 }
 
 .surface {
   position: relative;
-  width: 92%;
+  width: var(--surface-size);
   overflow: hidden;
   background: var(--face-surface);
 }
 
+/* Sizes and placement come from geometry.ts, the same numbers the native face uses. */
 .eyeStage {
-  position: relative;
+  position: absolute;
   z-index: 1;
-  --eye-size: 34%;
-  --eye-gap: 10%;
-  width: 72%;
+  left: var(--eye-band-left);
+  top: var(--eye-band-top);
+  width: var(--eye-band);
   display: grid;
   grid-template-columns: var(--eye-size) var(--eye-gap) var(--eye-size);
   grid-template-areas: "left . right";
-  justify-content: center;
-  padding-bottom: 5%;
   transform: translate3d(var(--gaze-x), var(--gaze-y), 0) rotateX(var(--face-rotation-x)) rotateY(var(--face-rotation-y)) rotateZ(var(--face-rotation-z));
   transition: transform 700ms var(--ease-expression);
 }
@@ -106,8 +105,9 @@
 
 .lidLayer {
   position: absolute;
-  /* Bleed beyond the circular clip; the lid itself is wider for rotated corners. */
-  inset: -3px;
+  /* Exactly the eye, so a lid at 40% covers 40% of it, as on native. The lid is wider for rotated corners,
+     and the eye's surface-coloured border hides the edge. */
+  inset: 0;
   transform: rotate(var(--rotation));
   transition: transform 500ms var(--ease-expression);
 }
