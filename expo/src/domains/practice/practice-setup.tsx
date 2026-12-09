@@ -3,7 +3,7 @@ import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from "re
 import Animated, { FadeIn, ReduceMotion, ZoomIn, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from "react-native-reanimated";
 import { Brain, ChevronLeft, ChevronRight, Clock, Dices, Route, Sparkles } from "lucide-react-native";
 import { PRACTICE_MODES, type PracticeMode, type PracticeScope } from "@/domains/practice/config";
-import { Card, IconButton, Label, useColors } from "@/components/ui";
+import { Card, HeaderButton, Label, useColors } from "@/components/ui";
 import { CollectionPaper } from "@/components/collection-header";
 import { useInteractionSound } from "@/platform/audio/interaction-sound";
 import { motionTiming } from "@/theme/motion";
@@ -66,10 +66,8 @@ export function PracticeSetup({ everydayEnabled, subtitle, onStart, header, chil
           <Label variant="title" style={[styles.center, styles.title]}>Review your words</Label>
           <Label variant="muted" style={[styles.center, styles.subtitle]}>{subtitle}</Label>
           <View style={[styles.carousel, wide && styles.carouselWide]}>
-            <View style={[styles.arrow, { borderColor: colors.border, backgroundColor: colors.background + "cc", opacity: index === 0 ? 0.3 : 0.8 }]}>
-              <IconButton icon={ChevronLeft} label="Previous practice mode" disabled={index === 0}
-                size={20} onPress={() => chooseMode(index - 1, "previous")} />
-            </View>
+            <HeaderButton icon={ChevronLeft} label="Previous practice mode" disabled={index === 0}
+              onPress={() => chooseMode(index - 1, "previous")} />
             <Animated.View key={mode.label} entering={!moved ? undefined : reducedMotion ? fade : modeArrival} style={styles.mode}>
               <Card variant="raised" style={styles.modeCard}>
                 <View style={[styles.emblem, { backgroundColor: colors.accent }]}>
@@ -79,10 +77,8 @@ export function PracticeSetup({ everydayEnabled, subtitle, onStart, header, chil
                 <Label variant="muted" style={[styles.center, styles.modeDescription]}>{mode.description}</Label>
               </Card>
             </Animated.View>
-            <View style={[styles.arrow, { borderColor: colors.border, backgroundColor: colors.background + "cc", opacity: index === modes.length - 1 ? 0.3 : 0.8 }]}>
-              <IconButton icon={ChevronRight} label="Next practice mode" disabled={index === modes.length - 1}
-                size={20} onPress={() => chooseMode(index + 1, "next")} />
-            </View>
+            <HeaderButton icon={ChevronRight} label="Next practice mode" disabled={index === modes.length - 1}
+              onPress={() => chooseMode(index + 1, "next")} />
           </View>
           <View style={styles.dots}>
             {modes.map((item, position) => (
@@ -135,7 +131,6 @@ const styles = StyleSheet.create({
   subtitle: { marginTop: 8, lineHeight: 20 },
   carousel: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 8, marginTop: 20, gap: 6 },
   carouselWide: { paddingHorizontal: 16 },
-  arrow: { width: 44, height: 44, alignItems: "center", justifyContent: "center", borderWidth: 1, borderRadius: 22, boxShadow: "0 1px 2px #0000001a" },
   mode: { flex: 1, maxWidth: 260 },
   modeCard: { minHeight: 234, justifyContent: "center", alignItems: "center", paddingHorizontal: 18, gap: 8 },
   emblem: { height: 64, width: 64, alignItems: "center", justifyContent: "center", borderRadius: 16, marginBottom: 4 },

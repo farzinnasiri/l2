@@ -96,7 +96,7 @@ export function EverydayJourneyStart({ learningProfileId, open, onClose }: {
     router.push({ pathname: '/practice', params: { scope: 'everyday_1000', size: '10', mode: 'smart' } });
   }
 
-  const title = phase === 'preparing' ? 'Getting your first ten ready' : phase === 'ready' ? 'You’re on your way' : 'Hi there!';
+  const title = phase === 'preparing' ? 'Getting your first ten ready' : phase === 'ready' ? 'You’re on your way' : 'The words you’ll use most';
   const [stepLabel, percent] = preparation[step];
   const timing = motionTiming('surface');
   return <Sheet open={open} title={title} variant="adaptive" dismissible={phase !== 'preparing'} onClose={dismiss} onClosed={afterExit}
@@ -111,8 +111,8 @@ export function EverydayJourneyStart({ learningProfileId, open, onClose }: {
         <Label variant="muted">Finish today’s practice and the next set unlocks. You’ll build up the 1,000 words you hear and use most often.</Label>
         {error && <Label variant="caption" color={p.danger} accessibilityLiveRegion="polite">Couldn’t start the Journey. Try again.</Label>}
         <View style={styles.actions}>
-          <Button label="Not now" variant="secondary" onPress={dismiss} />
-          <Button label="Start this Journey" onPress={() => void start()} />
+          <Button label="Not now" variant="secondary" style={styles.action} onPress={dismiss} />
+          <Button label="Start this Journey" style={styles.action} onPress={() => void start()} />
         </View>
       </>}
       {phase === 'preparing' && <>
@@ -132,8 +132,8 @@ export function EverydayJourneyStart({ learningProfileId, open, onClose }: {
           </View>)}
         </View>
         <View style={styles.actions}>
-          <Button label="Later" variant="secondary" onPress={dismiss} />
-          <Button label="Start Practice" onPress={() => {
+          <Button label="Later" variant="secondary" style={styles.action} onPress={dismiss} />
+          <Button label="Start Practice" style={styles.action} onPress={() => {
             startAfterClose.current = true;
             captureEverydayJourneyInteraction(String(learningProfileId), 'first_practice_started', { 'everyday.source': 'activation' });
             onClose();
@@ -149,7 +149,8 @@ const styles = StyleSheet.create({
   heroTitle: { flex: 1, fontFamily: 'Inter-Bold', fontSize: 22, lineHeight: 28 },
   body: { paddingHorizontal: 20, paddingTop: 12 },
   panel: { minHeight: 156, gap: 14, justifyContent: 'center' },
-  actions: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 },
+  actions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  action: { flexGrow: 1, flexBasis: 0 },
   track: { height: 8, borderRadius: 4 },
   readiness: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   path: { flexDirection: 'row', gap: 8 },
