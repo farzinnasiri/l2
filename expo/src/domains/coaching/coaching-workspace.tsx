@@ -92,11 +92,12 @@ export function CoachingWorkspace() {
   return <ProfileWorkspace key={learningProfileId} profile={profile} name={user?.displayName} />;
 }
 
-export function CoachingError({ retry }: ErrorBoundaryProps) {
+export function CoachingError({ error, retry }: ErrorBoundaryProps) {
   const colors = useColors();
   return (
     <View style={[styles.empty, { backgroundColor: colors.background }]}>
       <Label variant="heading">Couldn’t open the conversation</Label>
+      <Label variant="caption" style={{ textAlign: 'center' }}>{error.message}</Label>
       <Button label="Try again" onPress={() => void retry()} />
       <Button label="Back to Home" variant="ghost" onPress={() => { goToTab('/home'); void retry(); }} />
     </View>
