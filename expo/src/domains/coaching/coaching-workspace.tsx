@@ -3,7 +3,7 @@ import { useIsFocused, useLocalSearchParams, useNavigation, usePathname, usePrev
 import { Bookmark, BookOpen, Camera, Images, Pencil, X } from 'lucide-react-native';
 import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type ComponentRef } from 'react';
 import {
-  ActivityIndicator, AppState, BackHandler, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View, type ViewStyle,
+  ActivityIndicator, AppState, BackHandler, Keyboard, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View, type ViewStyle,
 } from 'react-native';
 import { KeyboardAvoidingView } from '@/platform/keyboard/keyboard';
 import { haptic } from '@/platform/haptics';
@@ -28,7 +28,7 @@ import { LanguageGlyphs } from '@/components/language-glyphs';
 import { CoachHome, CoachHomeBackdrop, Suggestion, useCoachHomeData } from './coach-home';
 import { desktopHomeLayout } from './home-layout';
 import { CoachHomeHeader } from './coach-home-header';
-import { CoachTurns, LatestCoachTurn, coachLayout, useCoachTranscript } from './coach-transcript';
+import { CoachTurns, LatestCoachTurn, useCoachTranscript } from './coach-transcript';
 import { conversationLayout, conversationMask } from './conversation-layout';
 import { ReadingLabSetup, ReadingLabArticle, ReadingLabDiscussion, type ReadingLabPassage } from './reading-lab';
 import { StructuredActivityEntry } from './structured-entry';
@@ -520,7 +520,6 @@ function ProfileWorkspace({ profile, name }: { profile: Profile; name?: string }
   const showPersistentWriter = Platform.OS === 'web' && !compactConversation
     && (isHome || showConversationDock && !readingOrientationPending);
   const { writer, portal } = usePersistentComposer(showPersistentWriter, isHome, composer);
-  const dockLayout = Platform.OS === 'web' ? undefined : coachLayout;
   const turnRows = <CoachTurns messages={messages} pending={pending} language={effectiveLanguage}
     onCardLaunch={launchCard} onCardPrompt={draftInChat}
     readingLabSessionId={loadedArticle?._id} readingLabParagraphs={loadedArticle?.paragraphs}
@@ -569,7 +568,7 @@ function ProfileWorkspace({ profile, name }: { profile: Profile; name?: string }
       ) : isHome ? (
         <>
         <Animated.View key="welcome" style={styles.fill} exiting={welcomeExit}>
-            <ScrollView style={styles.fill} contentContainerStyle={styles.homeContent}
+            <ScrollView style={styles.fill} contentContainerStyle={styles.homeContent} keyboardDismissMode="on-drag"
               keyboardShouldPersistTaps="handled" contentInsetAdjustmentBehavior="automatic">
               <View style={[styles.column, compactHome ? styles.homeContent : styles.desktopHomeColumn]}>
                 <CoachHome profile={profile} name={name} now={now} data={data} availability={availability} compact={compactHome}
@@ -615,6 +614,7 @@ function ProfileWorkspace({ profile, name }: { profile: Profile; name?: string }
       ) : (
         <View key="conversation" style={styles.fill}>
           <ScrollView ref={scroller} style={[styles.fill, webConversation && conversationMask, loadedArticle && !readingFocused && styles.readingScroll]} {...scrollProps} keyboardShouldPersistTaps="handled"
+            keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
             contentContainerStyle={[!loadedArticle && styles.threadContent,
               webConversation && (compactConversation ? conversationLayout.phoneHeaderClearance : conversationLayout.desktopHeaderClearance)]}>
             <View style={[styles.column, styles.thread, !loadedArticle && styles.threadEnd, loadedArticle && !compactConversation && styles.readingThreadWide,
@@ -634,7 +634,7 @@ function ProfileWorkspace({ profile, name }: { profile: Profile; name?: string }
           {away && !loadedArticle && <LatestCoachTurn unread={unread} onPress={() => follow(true)} />}
         </View>
       )}
-      {showConversationDock && <Animated.View key="conversation-composer" layout={dockLayout}
+      {showConversationDock && <View key="conversation-composer"
         style={[styles.column, compactHome ? styles.homeComposer : styles.dockContent,
           (webConversation || loadedArticle) && conversationLayout.dock, (webConversation || loadedArticle) && !compactConversation && conversationLayout.desktopDock]}>
         {!isHome && <>
@@ -661,7 +661,7 @@ function ProfileWorkspace({ profile, name }: { profile: Profile; name?: string }
           {blocked && <Label variant="muted">{activeFocus?.available ? 'This Conversation Focus isn’t available right now.'
             : generalTurn?.code === 'COACH_SESSION_BUDGET_EXHAUSTED' ? SEND_ERRORS.session_allowance : SEND_ERRORS.allowance}</Label>}
         </>}
-        <Animated.View layout={dockLayout} accessibilityRole={productionEnabled ? "group" : undefined}
+        <View accessibilityRole={productionEnabled ? "group" : undefined}
           accessibilityLabel={productionEnabled ? "Production help" : undefined}
           style={Platform.OS === 'web' && (productionEnabled || loadedArticle) ? [conversationLayout.productionSurface, {
           backgroundColor: colors.background, borderColor: colors.accent + '33',
@@ -683,8 +683,8 @@ function ProfileWorkspace({ profile, name }: { profile: Profile; name?: string }
             template={template} onTemplateChange={setTemplate} hideDisplayFace={isReadingLab} insert={(text, options) => composerRef.current?.insertAfterCursor(text, options) ?? false}
             replace={text => composerRef.current?.replace(text)} />}
           {!readingOrientationPending && writer}
-        </Animated.View>
-      </Animated.View>}
+        </View>
+      </View>}
       {portal}
       <Sheet open={toolsOpen} title="Bring into this talk" variant="adaptive" anchor={toolsAnchor} anchorWidth={340} onClose={() => setToolsOpen(false)}
         onClosed={() => {
@@ -1001,7 +1001,8 @@ function ChatStart({ starters, disabled, hidden, onPrompt }: {
   starters: { message: string }[]; disabled: boolean; hidden: boolean; onPrompt: (content: string) => void;
 }) {
   const colors = useColors();
-  return <View style={chatStart.wrap}>
+  // Tapping anywhere that isn't a starter puts the keyboard away, as in Messages.
+  return <Pressable accessible={false} onPress={Keyboard.dismiss} style={chatStart.wrap}>
     <View style={chatStart.hello}>
       <CoachFace size={72} expression="happy" />
       <Label variant="heading" style={chatStart.title}>What’s on your mind?</Label>
@@ -1014,7 +1015,7 @@ function ChatStart({ starters, disabled, hidden, onPrompt }: {
         <Label numberOfLines={2} style={chatStart.starterLabel}>{starter.message}</Label>
       </Pressable>)}
     </View>}
-  </View>;
+  </Pressable>;
 }
 
 const chatStart = StyleSheet.create({

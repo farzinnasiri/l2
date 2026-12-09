@@ -13,11 +13,11 @@ export type { SheetAnchor, SheetProps } from './sheet-types';
 const FULL = ['100%'];
 
 export function Sheet(props: SheetProps) {
-  const { open, title, onClose, onClosed, children, variant = 'content', anchor, heading, closeLabel, dismissible = true,
+  const { open, title, onClose, onClosed, children, variant = 'content', tall = false, anchor, heading, closeLabel, dismissible = true,
     sound = variant !== 'workspace', soundVolume = 1, bodyStyle, headerStyle, footer, footerStyle } = props;
   const p = useColors();
   const { height } = useWindowDimensions();
-  const { bottom } = useSafeAreaInsets();
+  const { bottom, top } = useSafeAreaInsets();
   const play = useInteractionSound();
   const [mounted, setMounted] = useState(open);
   const sheet = useRef<BottomSheet>(null);
@@ -50,9 +50,10 @@ export function Sheet(props: SheetProps) {
   if (!mounted) return null;
 
   const workspace = variant === 'workspace';
+  const fixed = workspace || tall;
   const requestClose = () => { if (dismissible) onClose(); };
   return (
-    <BottomSheet ref={sheet} snapPoints={workspace ? FULL : undefined} enablePanDownToClose={dismissible}
+    <BottomSheet ref={sheet} snapPoints={fixed ? FULL : undefined} enablePanDownToClose={dismissible}
       backgroundStyle={{ backgroundColor: p.background }}
       onDismiss={() => {
         const requestedClose = closing.current;
@@ -60,9 +61,10 @@ export function Sheet(props: SheetProps) {
         setMounted(false);
         if (open && !requestedClose) onClose();
       }}>
-      <View style={workspace ? { flex: 1 } : undefined} accessibilityViewIsModal accessibilityLabel={title}>
+      {/* A sheet that fits its content never grows past the screen: the body scrolls, the title and footer stay. */}
+      <View style={fixed ? { flex: 1 } : { maxHeight: height - top - 56 }} accessibilityViewIsModal accessibilityLabel={title}>
         <SheetHeader title={title} heading={heading} dismissible={dismissible} closeLabel={closeLabel} onClose={requestClose} style={headerStyle} />
-        <ScrollView style={workspace ? { flex: 1 } : { maxHeight: height * 0.78 }} keyboardShouldPersistTaps="handled"
+        <ScrollView style={fixed ? { flex: 1 } : { flexGrow: 0, flexShrink: 1 }} keyboardShouldPersistTaps="handled"
           automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive"
           contentContainerStyle={[sheetBody.body, workspace && sheetBody.workspace, { paddingBottom: footer ? 16 : 16 + bottom }, bodyStyle]}>
           {children}

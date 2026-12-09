@@ -14,6 +14,8 @@ export type SheetProps = {
   onClosed?: () => void;
   children: ReactNode;
   variant?: 'content' | 'workspace' | 'adaptive' | 'dialog';
+  /** On a phone, open at full height and stay there, for a list that loads, searches and filters, so the sheet never resizes under the finger. */
+  tall?: boolean;
   maxWidth?: number;
   anchor?: SheetAnchor;
   anchorWidth?: number;

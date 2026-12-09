@@ -7,7 +7,7 @@ import Animated from 'react-native-reanimated';
 import { useInteractionSound } from '@/platform/audio/interaction-sound';
 import type { SoundRole } from '@/platform/sensory/sound-roles';
 import { useColors } from '@/theme/appearance';
-import { X as CloseGlyph } from 'lucide-react-native';
+import { Search, X as CloseGlyph } from 'lucide-react-native';
 import { cssEasing, duration } from '@/theme/motion';
 import { control, radius, space, type } from '@/theme/tokens';
 
@@ -179,6 +179,39 @@ export function Field({ label, ...props }: TextInputProps & { label: string }) {
   );
 }
 
+/** A search box as iOS draws it: a quiet filled capsule with a magnifier, cleared with the system's own button on iPhone. */
+export function SearchField({ ref, value, onChangeText, placeholder, ...props }: Omit<TextInputProps, 'style'> & {
+  ref?: Ref<ComponentRef<typeof TextInput>>; value: string; onChangeText: (text: string) => void; placeholder: string;
+}) {
+  const p = useColors();
+  return <View style={[styles.search, { backgroundColor: p.text + (p.dark ? '1f' : '0d') }]}>
+    <Search size={17} color={p.muted} />
+    <TextInput ref={ref} accessibilityLabel={placeholder} placeholder={placeholder} placeholderTextColor={p.muted}
+      value={value} onChangeText={onChangeText} autoCapitalize="none" autoCorrect={false} returnKeyType="search"
+      clearButtonMode="while-editing" {...props}
+      style={[type.body, styles.searchInput, { color: p.text }, Platform.OS === 'web' && { outlineWidth: 0 }]} />
+    {!!value && Platform.OS !== 'ios' && <Pressable accessibilityRole="button" accessibilityLabel="Clear search" hitSlop={6}
+      onPress={() => onChangeText('')}>
+      <CloseGlyph size={16} color={p.muted} />
+    </Pressable>}
+  </View>;
+}
+
+/** One choice in a row of filters. A filter narrows what's shown; it never starts an action. */
+export function FilterChip({ label, selected, onPress, disabled }: { label: string; selected: boolean; onPress: () => void; disabled?: boolean }) {
+  const p = useColors();
+  const play = useInteractionSound();
+  return <Pressable accessibilityRole="tab" accessibilityLabel={label} accessibilityState={{ selected, disabled }} disabled={disabled}
+    onPress={() => { if (selected) return; play('interaction.toggle'); onPress(); }}
+    style={({ pressed }) => [styles.chip, {
+      backgroundColor: selected ? p.text : phone ? roundFill(p, pressed) : p.card,
+      borderColor: selected ? p.text : phone ? 'transparent' : p.border,
+      opacity: disabled ? .45 : pressed && !phone ? .78 : 1,
+    }]}>
+    <Label variant="caption" color={selected ? p.background : p.text} style={styles.chipLabel}>{label}</Label>
+  </Pressable>;
+}
+
 export function Card({ children, style, variant = 'plain' }: {
   children: ReactNode;
   style?: StyleProp<ViewStyle>;
@@ -257,5 +290,9 @@ const styles = StyleSheet.create({
   raisedCard: { boxShadow: '0 1px 3px #0d10131a, 0 1px 2px #0d101312' },
   field: { gap: 6 },
   input: { minHeight: control.regular, borderRadius: radius.md, borderWidth: 1, paddingHorizontal: space.md, paddingVertical: 9 },
+  search: { minHeight: 38, borderRadius: radius.pill, flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 12 },
+  searchInput: { flex: 1, minWidth: 0, minHeight: 38, paddingVertical: 0 },
+  chip: { minHeight: 34, justifyContent: 'center', paddingHorizontal: 14, borderRadius: radius.pill, borderWidth: 1 },
+  chipLabel: { fontFamily: 'Inter-SemiBold' },
   waiting: { flex: 1, justifyContent: 'center', alignItems: 'center', gap: space.md, padding: space.xl },
 });

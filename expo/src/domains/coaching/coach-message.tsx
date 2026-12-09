@@ -1,11 +1,10 @@
-import { MenuView } from '@expo/ui/community/menu';
 import { useAction, useMutation, useQuery } from 'convex/react';
 import { setStringAsync } from 'expo-clipboard';
 import { Image } from 'expo-image';
 import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { Bookmark, BookmarkCheck, Languages, Sparkles } from 'lucide-react-native';
-import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View, type ViewStyle } from 'react-native';
-import Animated, { ZoomIn, useReducedMotion } from 'react-native-reanimated';
+import { ActionSheetIOS, ActivityIndicator, Alert, Keyboard, Platform, Pressable, StyleSheet, Text, View, type ViewStyle } from 'react-native';
+import Animated, { FadeIn, ZoomIn, useReducedMotion } from 'react-native-reanimated';
 import { api } from '@backend/_generated/api';
 import type { Id } from '@backend/_generated/dataModel';
 import { Button, IconButton, Label, useColors } from '@/components/ui';
@@ -38,8 +37,11 @@ export type CoachSelectionOptions = CoachCardActions & {
   readingLabParagraphs?: ReadingParagraph[];
 };
 
-export function SelectableCoachText({ text, children, language, selectionContext, readingLabSessionId, readingLabParagraphs }: {
-  text: string; children: ReactNode;
+/** Extra choices a bubble adds to the long-press menu on a phone, before Look up words and Copy. */
+export type BubbleMenuItem = { title: string; run: () => void };
+
+export function SelectableCoachText({ text, children, language, selectionContext, readingLabSessionId, readingLabParagraphs, menu = [] }: {
+  text: string; children: ReactNode; menu?: BubbleMenuItem[];
 } & CoachSelectionOptions) {
   const colors = useColors();
   const { learningProfileId } = useL2();
@@ -91,17 +93,25 @@ export function SelectableCoachText({ text, children, language, selectionContext
     setSelecting(true);
   }
 
+  // The system action sheet, not a SwiftUI context menu: a SwiftUI host around each bubble sized the bubbles wrongly.
+  function openMenu() {
+    haptic('light');
+    const items: BubbleMenuItem[] = [...menu, { title: 'Look up words', run: beginSelection },
+      { title: 'Copy', run: () => void setStringAsync(readingMarkdownToPlainText(text)) }];
+    if (Platform.OS === 'ios') {
+      ActionSheetIOS.showActionSheetWithOptions({
+        options: [...items.map(item => item.title), 'Cancel'], cancelButtonIndex: items.length,
+        userInterfaceStyle: colors.dark ? 'dark' : 'light',
+      }, index => items[index]?.run());
+    } else {
+      Alert.alert('', undefined, [...items.map(item => ({ text: item.title, onPress: item.run })), { text: 'Cancel', style: 'cancel' }]);
+    }
+  }
+
   return <>
     {phone && learningProfileId && text.trim()
-      ? <MenuView shouldOpenOnLongPress colorScheme={colors.dark ? 'dark' : 'light'}
-        actions={[{ id: 'select', title: 'Look up words', image: 'text.magnifyingglass' }, { id: 'copy', title: 'Copy', image: 'doc.on.doc' }]}
-        onOpenMenu={() => haptic('light')}
-        onPressAction={({ nativeEvent }) => {
-          if (nativeEvent.event === 'select') beginSelection();
-          else void setStringAsync(readingMarkdownToPlainText(text));
-        }}>
-        <View accessible accessibilityHint="Long press to look up words or copy">{children}</View>
-      </MenuView>
+      ? <Pressable onPress={Keyboard.dismiss} onLongPress={openMenu} delayLongPress={320} accessibilityHint="Long press for more"
+        accessibilityActions={[{ name: 'longpress', label: 'More' }]} onAccessibilityAction={openMenu}>{children}</Pressable>
       : <View ref={host}>{children}</View>}
     {selectorMounted && <CoachPhraseSelector text={text} open={selecting} onClose={() => setSelecting(false)}
       onSelect={text => { nextSelection.current = text; setSelecting(false); }}
@@ -168,9 +178,9 @@ function ReactionBadge({ reaction, createdAt }: { reaction: string; createdAt: n
   </Animated.View>;
 }
 
-export function TurnBubble({ mine, content, images, thinking, failed, hideAvatar, compact, waitingLabel = 'L2 is replying', trailing, reaction, children, ...selection }: {
+export function TurnBubble({ mine, content, images, thinking, failed, hideAvatar, compact, waitingLabel = 'L2 is replying', trailing, reaction, menu, children, ...selection }: {
   mine?: boolean; content?: string; images?: PendingTurn['previews']; thinking?: boolean; failed?: boolean; hideAvatar?: boolean; compact?: boolean; waitingLabel?: string;
-  trailing?: ReactNode; reaction?: ReactNode; children?: ReactNode;
+  trailing?: ReactNode; reaction?: ReactNode; menu?: BubbleMenuItem[]; children?: ReactNode;
 } & CoachSelectionOptions) {
   const colors = useColors();
   const reduced = useReducedMotion();
@@ -201,9 +211,9 @@ export function TurnBubble({ mine, content, images, thinking, failed, hideAvatar
       <Image source={activeImage.uri} alt={activeImage.name} contentFit="contain" style={styles.fullImage} />
     </Sheet>}
     {trailing ? <View style={styles.trailingRow}>
-      {!!content && <View style={styles.trailingText}><SelectableCoachText text={content} {...selection}>{text}</SelectableCoachText></View>}
+      {!!content && <View style={styles.trailingText}><SelectableCoachText text={content} menu={menu} {...selection}>{text}</SelectableCoachText></View>}
       {trailing}
-    </View> : !!content && <SelectableCoachText text={content} {...selection}>{text}</SelectableCoachText>}
+    </View> : !!content && <SelectableCoachText text={content} menu={menu} {...selection}>{text}</SelectableCoachText>}
     {thinking && <View accessible accessibilityRole="progressbar" accessibilityLabel={waitingLabel} accessibilityLiveRegion="polite"
       style={[styles.thinking, compact && styles.compactThinking]}>
       {[0, 1, 2].map(index => <Animated.View key={index} style={[styles.dot, { backgroundColor: colors.muted },
@@ -215,10 +225,8 @@ export function TurnBubble({ mine, content, images, thinking, failed, hideAvatar
   </View>;
 }
 
-export function MessageBubble({ message, hideAvatar, onTranslate, onCardLaunch, onCardPrompt, turnText, ...selection }: {
+export function MessageBubble({ message, hideAvatar, onTranslate, onCardLaunch, onCardPrompt, ...selection }: {
   message: CoachMessage; hideAvatar?: boolean; onTranslate?: () => void;
-  /** On a phone, the last bubble of an L2 turn carries Listen and Translate for the whole turn. */
-  turnText?: string;
 } & CoachSelectionOptions) {
   const colors = useColors();
   const { learningProfileId } = useL2();
@@ -241,12 +249,10 @@ export function MessageBubble({ message, hideAvatar, onTranslate, onCardLaunch, 
     </View>;
   }
   if (phone && !ui) {
+    if (!mine && message.content.trim()) return <PhoneReply message={message} images={images} onTranslate={onTranslate} {...selection} />;
     return <View style={mine ? styles.phoneMineTurn : styles.phoneTurn}>
       <TurnBubble mine={mine} content={message.content} {...selection} images={images}
         reaction={mine && message.reaction ? <ReactionBadge reaction={message.reaction} createdAt={message.createdAt} /> : undefined} />
-      {!mine && !!turnText?.trim() && <View style={styles.phoneRow}>
-        <CoachReplyActions inline text={turnText} language={selection.language} allowTranslate onTranslate={onTranslate} />
-      </View>}
     </View>;
   }
   const replyText = !mine && !ui ? message.content.trim() : '';
@@ -265,21 +271,16 @@ export function MessageBubble({ message, hideAvatar, onTranslate, onCardLaunch, 
   </TurnBubble>;
 }
 
-export function CoachReplyActions({ text, translation: supplied, allowTranslate = false, onTranslate, speedControls, onExplain, language, inline = false }: {
-  inline?: boolean;
-  text: string; translation?: string; language?: LanguageCode; allowTranslate?: boolean; onTranslate?: () => void; speedControls?: boolean; onExplain?: () => void;
-}) {
-  const colors = useColors();
-  const { profile } = useL2();
+function useReplyTranslation(text: string, supplied?: string, onTranslate?: () => void) {
   const translate = useAction(api.platform.ai.interface.translateCoachText);
   const [cached, setCached] = useState<{ text: string; translation: string }>();
   const [open, setOpen] = useState(false);
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(false);
   const translation = supplied || (cached?.text === text ? cached.translation : undefined);
-  const canTranslate = !!supplied || (allowTranslate && text.length <= 4000);
 
-  async function toggleTranslation() {
+  async function toggle() {
+    if (busy) return;
     if (open && !failed) { setOpen(false); return; }
     setOpen(true);
     setFailed(false);
@@ -292,10 +293,66 @@ export function CoachReplyActions({ text, translation: supplied, allowTranslate 
     finally { setBusy(false); }
   }
 
+  const message = failed ? 'Couldn’t translate this. Tap Translate to try again.' : translation;
+  return { open, busy, failed, toggle, shown: open && !busy && message ? message : undefined };
+}
+
+type ReplyTranslation = ReturnType<typeof useReplyTranslation>;
+
+function TranslateButton({ state }: { state: ReplyTranslation }) {
+  const colors = useColors();
+  const { open, busy, failed, toggle } = state;
+  return <Pressable accessibilityRole="button"
+    accessibilityLabel={busy ? 'Translating…' : failed ? 'Retry translation' : open ? 'Hide translation' : 'Translate'}
+    accessibilityState={{ expanded: open, busy, disabled: busy }}
+    disabled={busy} onPress={() => void toggle()} hitSlop={6}
+    style={({ pressed }) => [styles.translateTarget, { backgroundColor: pressed ? colors.mutedSurface : 'transparent' }]}>
+    {busy ? <ActivityIndicator size="small" color={colors.accent} />
+      : <Languages size={16} color={open ? colors.accent : colors.muted} />}
+  </Pressable>;
+}
+
+/**
+ * One L2 bubble on a phone, with its own Listen and Translate underneath. Its translation opens inside the bubble,
+ * under its own words, so each bubble translates on its own.
+ */
+function PhoneReply({ message, images, onTranslate, ...selection }: {
+  message: CoachMessage; images?: PendingTurn['previews']; onTranslate?: () => void;
+} & CoachSelectionOptions) {
+  const colors = useColors();
+  const { profile } = useL2();
+  const translation = useReplyTranslation(message.content, undefined, onTranslate);
+  const canTranslate = message.content.length <= 4000;
+  return <View style={styles.phoneTurn}>
+    <TurnBubble content={message.content} images={images} {...selection}
+      menu={canTranslate ? [{ title: translation.open && !translation.failed ? 'Hide translation' : 'Translate', run: () => void translation.toggle() }] : undefined}>
+      {!!translation.shown && <Animated.View entering={translationEnter}>
+        <Text selectable accessibilityLiveRegion="polite" style={[styles.phoneTranslation, {
+          color: translation.failed ? colors.danger : colors.muted, borderTopColor: colors.text + '1a',
+        }]}>{translation.shown}</Text>
+      </Animated.View>}
+    </TurnBubble>
+    <View style={styles.phoneTools}>
+      {profile && <PronunciationButton text={message.content} language={selection.language ?? profile.learningLanguage}
+        label="Listen" compact quiet />}
+      {canTranslate && <TranslateButton state={translation} />}
+    </View>
+  </View>;
+}
+
+export function CoachReplyActions({ text, translation: supplied, allowTranslate = false, onTranslate, speedControls, onExplain, language, inline = false }: {
+  inline?: boolean;
+  text: string; translation?: string; language?: LanguageCode; allowTranslate?: boolean; onTranslate?: () => void; speedControls?: boolean; onExplain?: () => void;
+}) {
+  const colors = useColors();
+  const { profile } = useL2();
+  const translation = useReplyTranslation(text, supplied, onTranslate);
+  const canTranslate = !!supplied || (allowTranslate && text.length <= 4000);
+
   return <>
-    {open && !busy && !!(translation || failed) && <Text selectable accessibilityLiveRegion="polite"
-      style={[styles.translation, { color: colors.muted }]}>
-      {failed ? 'Couldn’t translate this reply. Tap Translate to try again.' : translation}
+    {!!translation.shown && <Text selectable accessibilityLiveRegion="polite"
+      style={[styles.translation, { color: translation.failed ? colors.danger : colors.muted }]}>
+      {translation.shown}
     </Text>}
     {Platform.OS === 'web' && <style href="l2-coach-reply-actions" precedence="default">{replyActionsWebCss}</style>}
     <View {...(Platform.OS === 'web' ? { dataSet: { coachReplyActions: '' } } : {})} style={[styles.tools, inline && styles.toolsInline, Platform.OS === 'web' && {
@@ -303,14 +360,7 @@ export function CoachReplyActions({ text, translation: supplied, allowTranslate 
     } as ViewStyle]}>
       {profile && <PronunciationButton text={text} language={language ?? profile.learningLanguage}
         label="Listen" compact quiet speedControls={speedControls} />}
-      {canTranslate && <Pressable accessibilityRole="button"
-        accessibilityLabel={busy ? 'Translating…' : failed ? 'Retry translation' : open ? 'Hide translation' : 'Translate'}
-        accessibilityState={{ expanded: open, busy, disabled: busy }}
-        disabled={busy} onPress={() => void toggleTranslation()} hitSlop={6}
-        style={({ pressed }) => [styles.translateTarget, { backgroundColor: pressed ? colors.mutedSurface : 'transparent' }]}>
-        {busy ? <ActivityIndicator size="small" color={colors.accent} />
-          : <Languages size={16} color={open ? colors.accent : colors.muted} />}
-      </Pressable>}
+      {canTranslate && <TranslateButton state={translation} />}
       {onExplain && <Pressable accessibilityRole="button" accessibilityLabel="Explain with L2" onPress={onExplain} hitSlop={6}
         style={({ pressed }) => [styles.translateTarget, styles.explainTarget, { backgroundColor: pressed ? colors.mutedSurface : 'transparent' }]}>
         <Sparkles size={16} color={colors.muted} />
@@ -371,6 +421,8 @@ function PhrasePackCard({ messageId, pack }: { messageId: Id<'chatMessages'>; pa
   );
 }
 
+const translationEnter = FadeIn.duration(180);
+
 const thinkingPulse = {
   '0%, 58%, 100%': { opacity: 0.45, transform: [{ translateY: 0 }] },
   '28%': { opacity: 0.75, transform: [{ translateY: -3 }] },
@@ -415,6 +467,8 @@ const styles = StyleSheet.create({
   phoneMine: { borderBottomRightRadius: 6 },
   phoneReply: { borderTopLeftRadius: 20, borderBottomLeftRadius: 6 },
   phoneText: { fontSize: 17, lineHeight: 23 },
+  phoneTranslation: { fontFamily: 'Inter-Regular', fontSize: 15, lineHeight: 21, marginTop: 6, paddingTop: 6, borderTopWidth: StyleSheet.hairlineWidth },
+  phoneTools: { flexDirection: 'row', alignItems: 'center', gap: 2, marginLeft: 2 },
   compactBubble: { borderWidth: 0, borderRadius: 16, paddingHorizontal: 14, paddingVertical: 10, boxShadow: 'none' },
   compactReply: { borderTopLeftRadius: 16, borderBottomLeftRadius: 4 },
   compactText: { fontSize: 14, lineHeight: 20 },

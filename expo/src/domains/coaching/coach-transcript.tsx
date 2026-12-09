@@ -109,16 +109,9 @@ function PhoneTurns({ messages, pending, error, waitingLabel, onTranslate, ...se
       speaker: message.role === 'user' ? 'Learner' : 'L2',
       previous: previous ? `${previous.role === 'user' ? 'Learner' : 'L2'}: ${previous.content}` : undefined,
     } as const;
-    // The last bubble of an L2 turn carries Listen and Translate for everything L2 said in that turn.
-    let turnText: string | undefined;
-    if (message.role === 'assistant' && messages[index + 1]?.role !== 'assistant') {
-      let start = index;
-      while (start > 0 && messages[start - 1].role === 'assistant' && !messages[start - 1].ui) start -= 1;
-      turnText = messages.slice(start, index + 1).filter(item => !item.ui).map(item => item.content.trim()).join('\n');
-    }
     return {
       key: keys[index], role: message.role === 'user' ? 'user' : 'assistant',
-      bubble: <MessageBubble message={message} hideAvatar onTranslate={onTranslate} turnText={turnText} {...selection} selectionContext={selectionContext} />,
+      bubble: <MessageBubble message={message} hideAvatar onTranslate={onTranslate} {...selection} selectionContext={selectionContext} />,
     };
   });
   const pendingUserKey = pending && pendingKey('user', pending);

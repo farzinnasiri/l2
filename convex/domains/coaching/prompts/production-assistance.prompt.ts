@@ -29,15 +29,30 @@ const generatedSuggestionSchema = z.union([
     slot: z.object({
       prompt: z.string(),
       instruction: z.string(),
-      hints: z.array(z.string()).min(2).max(3),
+      // Counts are trimmed in code (see fitOptions): Gemini's decoder ignores minItems/maxItems, so a strict count here
+      // turned an extra option or a single hint into a failed request.
+      hints: z.array(z.string()),
     }),
   }),
 ]);
 
 const nextStepSchema = z.object({
   kind: z.literal("next_step"),
-  options: z.array(generatedSuggestionSchema).min(2).max(5),
+  options: z.array(generatedSuggestionSchema),
 });
+
+const MAX_OPTIONS = 5;
+const MAX_HINTS = 3;
+
+/** Keep at most five options and three distinct hints, and drop a slot option left with nothing to suggest. */
+function fitOptions<T extends { text: string; slot: { hints: string[] } | null }>(options: T[]): T[] {
+  return options
+    .map((option) => option.slot
+      ? { ...option, slot: { ...option.slot, hints: [...new Set(option.slot.hints.filter(Boolean))].slice(0, MAX_HINTS) } }
+      : option)
+    .filter((option) => option.text.length > 0 && (!option.slot || option.slot.hints.length > 0))
+    .slice(0, MAX_OPTIONS);
+}
 
 const checkSchema = z.object({
   kind: z.literal("check"),
@@ -51,7 +66,7 @@ const checkSchema = z.object({
 const expressMeaningSchema = z.object({
   kind: z.literal("express_meaning"),
   insertion: z.enum(["append", "replace"]),
-  options: z.array(generatedSuggestionSchema).min(2).max(5),
+  options: z.array(generatedSuggestionSchema),
 });
 
 const LEVEL_GUIDANCE: Record<number, string> = {
@@ -143,7 +158,7 @@ Write labels, slot prompts, and slot instructions in concise natural English. Wr
 
   return {
     ...result,
-    options: result.options.map((option) => {
+    options: fitOptions(result.options.map((option) => {
       const text = hasDraft
         ? extractProductionContinuation(input.draft, option.text)
         : option.text.trim();
@@ -157,11 +172,10 @@ Write labels, slot prompts, and slot instructions in concise natural English. Wr
         text,
         slot: {
           ...option.slot,
-          hints: [...new Set(option.slot.hints.map((hint) => extractProductionSlotHint(text, hint)))],
+          hints: option.slot.hints.map((hint) => extractProductionSlotHint(text, hint)),
         },
       };
-    })
-      .filter((option) => option.text.length > 0),
+    })),
   };
 }
 
@@ -226,7 +240,7 @@ Required-input text must connect naturally to the learner's answer, contain no t
   const insertion = hasDraft ? generated.insertion : "replace" as const;
   return {
     kind: "express_meaning",
-    options: generated.options.map((option) => {
+    options: fitOptions(generated.options.map((option) => {
       const text = insertion === "append"
         ? extractProductionContinuation(input.draft, option.text)
         : option.text.trim();
@@ -246,9 +260,9 @@ Required-input text must connect naturally to the learner's answer, contain no t
         assistanceDepth: "rescue" as const,
         slot: {
           ...option.slot,
-          hints: [...new Set(option.slot.hints.map((hint) => extractProductionSlotHint(text, hint)))],
+          hints: option.slot.hints.map((hint) => extractProductionSlotHint(text, hint)),
         },
       };
-    }).filter((option) => option.text.length > 0),
+    })),
   };
 }
