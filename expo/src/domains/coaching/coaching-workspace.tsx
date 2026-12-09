@@ -979,7 +979,7 @@ const styles = StyleSheet.create({
   column: { width: '100%', maxWidth: 672, alignSelf: 'center', paddingHorizontal: 16 },
   desktopHomeColumn: { flexGrow: 1, maxWidth: desktopHomeLayout.contentWidth + 32 },
   overlayHeader: { position: 'absolute', top: 0, left: 0, right: 0, zIndex: 5 },
-  setupCompact: { paddingTop: 144 },
+  setupCompact: { paddingTop: 84 },
   setupWide: { paddingTop: 160 },
   homeContent: { flexGrow: 1 },
   homeComposer: { paddingTop: 6, paddingBottom: Platform.OS === 'web' ? 18 : 2 },

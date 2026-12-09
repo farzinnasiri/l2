@@ -26,7 +26,7 @@ export function StructuredPage({ children, resetOn, setup }: { children: ReactNo
     if (resetOn) scroll.current?.scrollTo({ y: 0, animated: false });
   }, [resetOn]);
   return <ScrollView ref={scroll} style={styles.fill}
-    contentContainerStyle={[styles.column, setup && styles.setupLane, setup && width >= 640 && styles.setupLaneWide]} keyboardShouldPersistTaps="handled"
+    contentContainerStyle={[styles.column, setup && styles.setupLane, setup && (width >= 640 ? styles.setupLaneWide : styles.grow)]} keyboardShouldPersistTaps="handled"
     contentInsetAdjustmentBehavior="automatic">{children}</ScrollView>;
 }
 
@@ -44,10 +44,12 @@ export function SetupStage({ stage, progress, onExit, children }: {
   const colors = useColors();
   const play = useInteractionSound();
   const step = progress?.activeStep ?? -1;
+  // On a phone the screen's header already has Back, and the stage is the page itself, not a card on it.
+  const compact = useWindowDimensions().width < 640;
   const [previous, setPrevious] = useState({ stage, step, direction: 0 });
   if (previous.stage !== stage) setPrevious({ stage, step, direction: step < previous.step ? -1 : 1 });
-  return <View style={styles.setup}>
-    {onExit && <Pressable accessibilityRole="button" onPress={() => { play('navigation.backward'); onExit(); }} style={styles.setupExit}>
+  return <View style={[styles.setup, compact && styles.grow]}>
+    {onExit && !compact && <Pressable accessibilityRole="button" onPress={() => { play('navigation.backward'); onExit(); }} style={styles.setupExit}>
       <ArrowLeft size={16} color={colors.muted} />
       <Label variant="muted" style={styles.setupExitLabel}>Back to Home</Label>
     </Pressable>}
@@ -59,8 +61,10 @@ export function SetupStage({ stage, progress, onExit, children }: {
           style={styles.setupStepLabel}>{step}</Label>
       </View>)}
     </View>}
-    <Animated.View key={stage} entering={previous.direction < 0 ? stageBackward : previous.direction > 0 ? stageForward : stageEntrance}>
-      <Card variant="raised" style={styles.setupContent}>{children}</Card>
+    <Animated.View key={stage} entering={previous.direction < 0 ? stageBackward : previous.direction > 0 ? stageForward : stageEntrance}
+      style={compact && styles.grow}>
+      {compact ? <View style={[styles.setupPage, styles.grow]}>{children}</View>
+        : <Card variant="raised" style={styles.setupContent}>{children}</Card>}
     </Animated.View>
   </View>;
 }
@@ -85,7 +89,9 @@ export function SetupActions({ onBack, onContinue, label = 'Continue', disabled 
   onBack?: () => void; onContinue: () => void; label?: string; disabled?: boolean;
 }) {
   const colors = useColors();
-  return <View style={[styles.setupActions, { borderTopColor: colors.border + '99' }]}>
+  // On a phone Back and Continue sit at the bottom, under the thumb.
+  const compact = useWindowDimensions().width < 640;
+  return <View style={compact ? styles.setupActionsCompact : [styles.setupActions, { borderTopColor: colors.border + '99' }]}>
     {onBack && <Button label="Back" variant="secondary" style={styles.setupActionButton} onPress={onBack} />}
     <Button label={label} disabled={disabled} style={styles.setupActionButton} onPress={onContinue} />
   </View>;
@@ -391,7 +397,9 @@ export const styles = StyleSheet.create({
   setupStepTrack: { height: 4, borderRadius: 2 },
   setupStepLabel: { fontFamily: 'Inter-Medium', fontSize: 11, lineHeight: 16 },
   setupContent: { gap: 8, padding: 20, borderRadius: 16 },
-  setupTitle: { fontFamily: 'Inter-Bold', fontSize: 20, lineHeight: 28, letterSpacing: -.4 },
+  setupPage: { gap: 8, paddingTop: 8 },
+  // Focus moves to the heading for screen readers; it isn't a control, so it shows no ring.
+  setupTitle: { fontFamily: 'Inter-Bold', fontSize: 26, lineHeight: 32, letterSpacing: -.6, outlineWidth: 0 },
   setupIntro: { fontSize: 14, lineHeight: 20, marginBottom: 12 },
   introChoices: { gap: 8, marginTop: 12 },
   setupGrid: { gap: 8, marginTop: 12 },
@@ -400,7 +408,9 @@ export const styles = StyleSheet.create({
     : { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 },
   setupGridCell: Platform.OS === 'web' ? { minWidth: 0 } : { width: '48%', flexGrow: 1 },
   setupActions: { flexDirection: 'row', gap: 8, marginTop: 16, paddingTop: 16, borderTopWidth: 1 },
+  setupActionsCompact: { flexDirection: 'row', gap: 8, marginTop: 'auto', paddingTop: 24 },
   setupActionButton: { flex: 1, minHeight: 44, borderRadius: 22 },
+  grow: { flexGrow: 1 },
   floatingReference: { position: 'absolute', top: 6, left: 16, right: 16, alignItems: 'center' },
   sideReference: { position: 'absolute', top: 32, right: 24, alignItems: 'flex-end' },
   threadColumn: { paddingBottom: 32, gap: 24 },
