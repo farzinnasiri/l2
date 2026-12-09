@@ -62,6 +62,8 @@ export function CoachComposer({ value, onChange, onSend, disabled, readOnly, att
   const desktopHome = !!homeLanguage && !stacked;
   const standaloneHome = desktopHome && !embedded;
   const wideEmbedded = !!embedded && !stacked && Platform.OS === 'web';
+  // On a phone the composer is one row, as in Messages: + beside a pill that holds the text, the mic and Send.
+  const phone = Platform.OS !== 'web' && stacked;
   const play = useInteractionSound();
   const surface = useRef<ComponentRef<typeof View>>(null);
   const attachTrigger = useRef<ComponentRef<typeof Pressable>>(null);
@@ -245,7 +247,7 @@ export function CoachComposer({ value, onChange, onSend, disabled, readOnly, att
     }} {...webControl} style={[styles.control, { marginLeft: desktopHome ? 6 : 0 }]}>
     <Plus size={20} color={colors.text} />
   </Pressable>;
-  const writingHeight = Math.max(desktopHome || wideEmbedded ? 54 : 48, value ? inputHeight : 0);
+  const writingHeight = Math.max(phone ? 38 : desktopHome || wideEmbedded ? 54 : 48, value ? inputHeight : 0);
   const input = template ? (
     <View style={[styles.writing, stacked && styles.stackedWriting, styles.slotRow]}>
       <Pressable accessibilityRole="button" accessibilityLabel="Edit the whole draft" disabled={slotDisabled} onPress={leaveTemplate}>
@@ -309,9 +311,9 @@ export function CoachComposer({ value, onChange, onSend, disabled, readOnly, att
         onFocus={() => setFocused(true)}
         onBlur={() => setFocused(false)}
         onContentSizeChange={Platform.OS === 'web' ? undefined : ({ nativeEvent }) => {
-          setInputHeight(Math.min(200, Math.max(48, nativeEvent.contentSize.height)));
+          setInputHeight(Math.min(phone ? 140 : 200, Math.max(phone ? 38 : 48, nativeEvent.contentSize.height + (phone ? 16 : 0))));
         }}
-        style={[styles.inputText, (desktopHome || wideEmbedded) && styles.desktopHomeInput,
+        style={[styles.inputText, (desktopHome || wideEmbedded) && styles.desktopHomeInput, phone && styles.phoneInput,
           styles.input, Platform.OS === 'web' && webInput,
           { color: colors.text, height: writingHeight }]}
         onKeyPress={(event) => {
@@ -347,7 +349,7 @@ export function CoachComposer({ value, onChange, onSend, disabled, readOnly, att
         accessibilityState={{ disabled: !canSend }}
         disabled={!canSend}
         onPress={sendDraft}
-        style={({ pressed }) => [styles.send, {
+        style={({ pressed }) => [styles.send, phone && styles.phoneSend, {
           backgroundColor: canSend ? colors.accent : colors.accentSoft,
           opacity: pressed ? 0.8 : 1,
         }]}
@@ -403,6 +405,7 @@ export function CoachComposer({ value, onChange, onSend, disabled, readOnly, att
             backgroundColor: embedded ? 'transparent' : colors.background,
             borderColor: focused ? colors.focus : colors.border,
           },
+          phone && styles.phoneSurface,
           standaloneHome && {
             borderRadius: writingHeight > 58 ? 28 : 34,
             boxShadow: colors.dark ? '0 1px 3px #00000033' : '0 1px 3px #1118270d',
@@ -411,7 +414,18 @@ export function CoachComposer({ value, onChange, onSend, disabled, readOnly, att
             '--composer-control-hover': colors.mutedSurface, '--composer-focus': colors.focus + '55',
           } as ViewStyle,
         ]}>
-        {stacked ? <>
+        {phone ? <View style={styles.phoneRow}>
+          {!dictating && <View style={[styles.phonePlus, { backgroundColor: colors.text + (colors.dark ? '1f' : '0f') }]}>{attachButton}</View>}
+          <View style={[styles.phonePill, dictating && styles.spacer, { backgroundColor: colors.card, borderColor: focused ? colors.accent + '80' : colors.border }]}>
+            {!dictating && <View style={styles.writing}>{input}</View>}
+            <View style={styles.phoneActions}>
+              {!dictating && characterButton}
+              {!dictating && !hasDraft && speak && <Pressable accessibilityRole="button" accessibilityLabel="Speak with L2" onPress={speak}
+                disabled={disabled} style={styles.phoneControl}><AudioLines size={19} color={colors.muted} /></Pressable>}
+              {dictation}{!dictating && send}
+            </View>
+          </View>
+        </View> : stacked ? <>
           {!dictating && input}
           <View style={styles.toolbar}>
             {!dictating && <>{attachButton}<View style={styles.spacer} /></>}
@@ -523,4 +537,14 @@ const styles = StyleSheet.create({
   input: { width: '100%', flexShrink: 0, textAlignVertical: 'top' },
   send: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   control: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+  phoneSurface: { borderWidth: 0, borderRadius: 0, padding: 0, paddingHorizontal: 0, paddingTop: 0, paddingBottom: 0,
+    backgroundColor: 'transparent', boxShadow: 'none' },
+  phoneRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 8 },
+  phonePlus: { width: 38, height: 38, borderRadius: 19, marginBottom: 1, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  phonePill: { flex: 1, minWidth: 0, minHeight: 40, flexDirection: 'row', alignItems: 'flex-end', borderRadius: 20,
+    borderWidth: StyleSheet.hairlineWidth, paddingLeft: 4, paddingRight: 4 },
+  phoneInput: { fontSize: 17, lineHeight: 22, paddingTop: 8, paddingBottom: 8, paddingHorizontal: 10 },
+  phoneActions: { flexDirection: 'row', alignItems: 'center', minHeight: 38, gap: 0 },
+  phoneControl: { width: 34, height: 38, alignItems: 'center', justifyContent: 'center' },
+  phoneSend: { width: 30, height: 30, borderRadius: 15, margin: 4 },
 });

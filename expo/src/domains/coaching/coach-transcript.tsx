@@ -1,7 +1,7 @@
 import { ArrowDown } from 'lucide-react-native';
 import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type ComponentRef, type ReactNode, type RefObject } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
-import Animated, { FadeIn, FadeInUp, LinearTransition, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
+import Animated, { FadeIn, FadeInDown, FadeInUp, LinearTransition, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useQuery } from 'convex/react';
 import { api } from '@backend/_generated/api';
 import { Label, useColors } from '@/components/ui';
@@ -32,7 +32,131 @@ function MeasuredReply({ children }: { children: ReactNode }) {
   </Animated.View>;
 }
 
+const REVEAL_STEP = 450;
+const phoneArrive = FadeInDown.withInitialValues({ opacity: 0, transform: [{ translateY: 10 }] }).duration(240).easing(timing.easing);
+
+/**
+ * On a phone, rows that arrive together come in one at a time, each a beat after the last, with L2's typing
+ * dots in between. Nothing is laid out before it shows, so the thread never opens a gap and then fills it.
+ * Rows already there when the thread opens, and older rows loaded above, show at once.
+ */
+function useRevealedRows(keys: string[], enabled: boolean) {
+  const seen = useRef<Set<string> | null>(null);
+  if (seen.current === null) seen.current = new Set(keys);
+  const [shown, setShown] = useState<ReadonlySet<string>>(() => new Set(keys));
+  const [arrived, setArrived] = useState<ReadonlySet<string>>(() => new Set());
+  const queue = useRef<string[]>([]);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const last = useRef(0);
+  const signature = keys.join('|');
+  useLayoutEffect(() => {
+    const known = seen.current!;
+    const lastKnown = keys.reduce((found, key, index) => known.has(key) ? index : found, -1);
+    const fresh = keys.filter(key => !known.has(key));
+    fresh.forEach(key => known.add(key));
+    // A whole thread arriving (a different conversation, the first load) or older rows above show at once.
+    const immediate = !enabled || fresh.length > 4 ? fresh : fresh.filter(key => keys.indexOf(key) < lastKnown);
+    const queued = fresh.filter(key => !immediate.includes(key));
+    if (immediate.length) setShown(current => new Set([...current, ...immediate]));
+    queue.current.push(...queued);
+    const pump = () => {
+      timer.current = null;
+      const next = queue.current.shift();
+      if (!next) return;
+      last.current = Date.now();
+      setShown(current => new Set(current).add(next));
+      setArrived(current => new Set(current).add(next));
+      if (queue.current.length) timer.current = setTimeout(pump, REVEAL_STEP);
+    };
+    if (queue.current.length && !timer.current) {
+      const wait = last.current + REVEAL_STEP - Date.now();
+      if (wait <= 0) pump();
+      else timer.current = setTimeout(pump, wait);
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [signature, enabled]);
+  useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
+  return { shown, arrived, waiting: keys.some(key => !shown.has(key)) };
+}
+
 export function CoachTurns({ messages, pending, error, hideAvatar, waitingLabel, onTranslate, ...selection }: {
+  messages: CoachMessage[]; pending: PendingTurn | null; error?: ReactNode; hideAvatar?: boolean; waitingLabel?: string; onTranslate?: () => void;
+} & Omit<CoachSelectionOptions, 'selectionContext'>) {
+  if (!web) return <PhoneTurns messages={messages} pending={pending} error={error} waitingLabel={waitingLabel} onTranslate={onTranslate} {...selection} />;
+  return <DesktopTurns messages={messages} pending={pending} error={error} hideAvatar={hideAvatar} waitingLabel={waitingLabel} onTranslate={onTranslate} {...selection} />;
+}
+
+function turnKeys(messages: CoachMessage[]) {
+  const activeKeys = new Set<string>();
+  return messages.map(message => {
+    const turnKey = message.clientTurnId && `${message.role}:${message.clientTurnId}`;
+    const key = turnKey && !activeKeys.has(turnKey) ? turnKey : message._id;
+    activeKeys.add(key);
+    return key;
+  });
+}
+
+function PhoneTurns({ messages, pending, error, waitingLabel, onTranslate, ...selection }: {
+  messages: CoachMessage[]; pending: PendingTurn | null; error?: ReactNode; waitingLabel?: string; onTranslate?: () => void;
+} & Omit<CoachSelectionOptions, 'selectionContext'>) {
+  const reduced = useReducedMotion();
+  const keys = turnKeys(messages);
+  type Row = { key: string; role: 'user' | 'assistant'; bubble: ReactNode; pending?: boolean };
+  const [wasPending, setWasPending] = useState<ReadonlySet<string>>(() => new Set());
+  const rows: Row[] = messages.map((message, index) => {
+    const previous = messages[index - 1];
+    const selectionContext = {
+      speaker: message.role === 'user' ? 'Learner' : 'L2',
+      previous: previous ? `${previous.role === 'user' ? 'Learner' : 'L2'}: ${previous.content}` : undefined,
+    } as const;
+    // The last bubble of an L2 turn carries Listen and Translate for everything L2 said in that turn.
+    let turnText: string | undefined;
+    if (message.role === 'assistant' && messages[index + 1]?.role !== 'assistant') {
+      let start = index;
+      while (start > 0 && messages[start - 1].role === 'assistant' && !messages[start - 1].ui) start -= 1;
+      turnText = messages.slice(start, index + 1).filter(item => !item.ui).map(item => item.content.trim()).join('\n');
+    }
+    return {
+      key: keys[index], role: message.role === 'user' ? 'user' : 'assistant',
+      bubble: <MessageBubble message={message} hideAvatar onTranslate={onTranslate} turnText={turnText} {...selection} selectionContext={selectionContext} />,
+    };
+  });
+  const pendingUserKey = pending && pendingKey('user', pending);
+  const pendingReplyKey = pending && pendingKey('assistant', pending);
+  if (pending && pendingUserKey && !keys.includes(pendingUserKey)) rows.push({
+    key: pendingUserKey, role: 'user', bubble: <TurnBubble mine content={pending.content} images={pending.previews} hideAvatar {...selection} />,
+  });
+  if (pending && pendingReplyKey && !keys.includes(pendingReplyKey)) rows.push({
+    key: pendingReplyKey, role: 'assistant', pending: true,
+    bubble: <PendingReply pending={pending} hideAvatar waitingLabel={waitingLabel} error={error} />,
+  });
+  useLayoutEffect(() => {
+    if (pendingReplyKey) setWasPending(current => current.has(pendingReplyKey) ? current : new Set(current).add(pendingReplyKey));
+  }, [pendingReplyKey]);
+  const { shown, arrived, waiting } = useRevealedRows(rows.map(row => row.key), !reduced);
+  const visible = rows.filter(row => shown.has(row.key));
+  const typing = waiting && visible.at(-1)?.key !== pendingReplyKey;
+  // While L2's reply is still on its way, the dots hold its place under its key, so the reply lands where they were.
+  const hiddenPending = rows.find(row => row.pending && !shown.has(row.key));
+  const typingKey = hiddenPending?.key ?? 'typing';
+  if (!visible.length && !typing) return null;
+  const latestReplyKey = visible.findLast(row => row.role === 'assistant')?.key;
+  // One list, so the dots standing in for L2's reply and the reply itself are the same row.
+  const items = [...visible, ...(typing ? [{ key: typingKey, role: 'assistant' as const, pending: true,
+    bubble: hiddenPending?.bubble ?? <TurnBubble hideAvatar thinking waitingLabel={waitingLabel} /> }] : [])];
+  return <View style={styles.phoneTurns}>
+    {items.map((row, index) => <Animated.View key={row.key} collapsable={false}
+      entering={row.pending ? appear : arrived.has(row.key) ? (reduced ? appear : phoneArrive) : undefined}
+      accessibilityLiveRegion={row.key === latestReplyKey ? 'polite' : undefined}
+      style={{ marginTop: index === 0 ? 0 : items[index - 1].role === row.role ? 3 : 14 }}>
+      {row.role === 'assistant'
+        ? <CoachReplyEntrance key={row.pending ? 'waiting' : 'reply'} enter={!row.pending && wasPending.has(row.key)}>{row.bubble}</CoachReplyEntrance>
+        : row.bubble}
+    </Animated.View>)}
+  </View>;
+}
+
+function DesktopTurns({ messages, pending, error, hideAvatar, waitingLabel, onTranslate, ...selection }: {
   messages: CoachMessage[]; pending: PendingTurn | null; error?: ReactNode; hideAvatar?: boolean; waitingLabel?: string; onTranslate?: () => void;
 } & Omit<CoachSelectionOptions, 'selectionContext'>) {
   const reduced = useReducedMotion();
@@ -170,16 +294,21 @@ export function useCoachTranscript(list: RefObject<ComponentRef<typeof ScrollVie
     scrollFrame.current = null;
   }, [visible]);
 
-  const resize = () => {
+  const settledHeight = useRef(0);
+  const resize = (_width?: unknown, height?: unknown) => {
     if (!visible || !following.current) return;
     if (web && !jumpingToEnd.current) {
       list.current?.scrollToEnd({ animated: false });
       return;
     }
+    // On a phone, a new bubble glides into view; a whole thread loading lands at its end without a long scroll.
+    const grew = typeof height === 'number' ? height - settledHeight.current : 0;
+    if (typeof height === 'number') settledHeight.current = height;
+    const glide = !web && !reduced && settledHeight.current > 0 && grew > 0 && grew < 400 && lastScroll.current.contentHeight > 0;
     if (scrollFrame.current !== null) cancelAnimationFrame(scrollFrame.current);
     scrollFrame.current = requestAnimationFrame(() => {
       scrollFrame.current = null;
-      if (following.current) list.current?.scrollToEnd({ animated: false });
+      if (following.current) list.current?.scrollToEnd({ animated: glide });
     });
   };
 
@@ -200,7 +329,7 @@ export function useCoachTranscript(list: RefObject<ComponentRef<typeof ScrollVie
 
   return {
     follow, away: visible && away, unread,
-    scrollProps: { onScroll, onScrollBeginDrag: () => { jumpingToEnd.current = false; }, onContentSizeChange: resize, onLayout: resize, scrollEventThrottle: 32 } as const,
+    scrollProps: { onScroll, onScrollBeginDrag: () => { jumpingToEnd.current = false; }, onContentSizeChange: resize, onLayout: () => resize(), scrollEventThrottle: 32 } as const,
   };
 }
 
@@ -217,6 +346,7 @@ export function LatestCoachTurn({ unread, onPress }: { unread: number; onPress: 
 
 const styles = StyleSheet.create({
   turns: { gap: 12, flexShrink: 0 },
+  phoneTurns: { flexShrink: 0 },
   measuredReply: { overflow: 'hidden' },
   latestAnchor: { position: 'absolute', bottom: 6, left: 0, right: 0, alignItems: 'center' },
   latest: { height: 44, minWidth: 44, paddingHorizontal: 12, borderRadius: 22, borderWidth: 1,

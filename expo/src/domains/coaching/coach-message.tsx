@@ -1,7 +1,9 @@
+import { MenuView } from '@expo/ui/community/menu';
 import { useAction, useMutation, useQuery } from 'convex/react';
+import { setStringAsync } from 'expo-clipboard';
 import { Image } from 'expo-image';
 import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
-import { Bookmark, BookmarkCheck, Languages, ScanText, Sparkles } from 'lucide-react-native';
+import { Bookmark, BookmarkCheck, Languages, Sparkles } from 'lucide-react-native';
 import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View, type ViewStyle } from 'react-native';
 import Animated, { ZoomIn, useReducedMotion } from 'react-native-reanimated';
 import { api } from '@backend/_generated/api';
@@ -24,6 +26,10 @@ import { readingWords } from '@/domains/reading/reader-model';
 import { extractSelectionContext } from '@/domains/reading/selection';
 import { ChatCardRenderer, type CoachCardActions } from './chat-card-renderer';
 import { PlanChangeNote } from '@/domains/learning-plan/plan-change-note';
+import { haptic } from '@/platform/haptics';
+
+/** On a phone, Chat reads like Messages: plain bubbles, no avatars, long press for more. */
+const phone = Platform.OS !== 'web';
 
 export type CoachSelectionOptions = CoachCardActions & {
   language?: LanguageCode;
@@ -35,6 +41,7 @@ export type CoachSelectionOptions = CoachCardActions & {
 export function SelectableCoachText({ text, children, language, selectionContext, readingLabSessionId, readingLabParagraphs }: {
   text: string; children: ReactNode;
 } & CoachSelectionOptions) {
+  const colors = useColors();
   const { learningProfileId } = useL2();
   const host = useRef<ComponentRef<typeof View>>(null);
   const [word, setWord] = useState<{ word: ReadingWord; labId?: Id<'readingLabPieces'> } | null>(null);
@@ -85,11 +92,16 @@ export function SelectableCoachText({ text, children, language, selectionContext
   }
 
   return <>
-    {Platform.OS !== 'web' && learningProfileId && text.trim()
-      ? <>
-        <Pressable accessible={false} onLongPress={beginSelection}>{children}</Pressable>
-        <IconButton icon={ScanText} label="Select words in this message" size={16} onPress={beginSelection} />
-      </>
+    {phone && learningProfileId && text.trim()
+      ? <MenuView shouldOpenOnLongPress colorScheme={colors.dark ? 'dark' : 'light'}
+        actions={[{ id: 'select', title: 'Look up words', image: 'text.magnifyingglass' }, { id: 'copy', title: 'Copy', image: 'doc.on.doc' }]}
+        onOpenMenu={() => haptic('light')}
+        onPressAction={({ nativeEvent }) => {
+          if (nativeEvent.event === 'select') beginSelection();
+          else void setStringAsync(readingMarkdownToPlainText(text));
+        }}>
+        <View accessible accessibilityHint="Long press to look up words or copy">{children}</View>
+      </MenuView>
       : <View ref={host}>{children}</View>}
     {selectorMounted && <CoachPhraseSelector text={text} open={selecting} onClose={() => setSelecting(false)}
       onSelect={text => { nextSelection.current = text; setSelecting(false); }}
@@ -163,16 +175,21 @@ export function TurnBubble({ mine, content, images, thinking, failed, hideAvatar
   const colors = useColors();
   const reduced = useReducedMotion();
   const [activeImage, setActiveImage] = useState<NonNullable<PendingTurn['previews']>[number] | null>(null);
+  const plain = phone && !compact;
+  const ink = (compact || plain) && mine ? colors.onAccent : colors.text;
   const text = content ? mine
-    ? <Text selectable style={[styles.text, compact && styles.compactText, { color: compact ? colors.onAccent : colors.text }]}>{content}</Text>
+    ? <Text selectable={!phone} style={[styles.text, plain && styles.phoneText, compact && styles.compactText, { color: ink }]}>{content}</Text>
     : <MessageMarkdown text={content} compact={compact} /> : null;
-  return <View style={[styles.row, mine ? styles.mineRow : styles.replyRow, compact && { maxWidth: mine ? '72%' : '78%' }, !!reaction && styles.reactedRow]}>
-    {!mine && !hideAvatar && !compact && <View style={styles.avatar}><CoachFace size={29} expression={thinking ? 'thinking' : 'neutral'} animated={false} /></View>}
+  return <View style={[styles.row, mine ? styles.mineRow : styles.replyRow, plain && styles.phoneRow,
+    compact && { maxWidth: mine ? '72%' : '78%' }, !!reaction && styles.reactedRow]}>
+    {!mine && !hideAvatar && !compact && !plain && <View style={styles.avatar}><CoachFace size={29} expression={thinking ? 'thinking' : 'neutral'} animated={false} /></View>}
     <View style={[styles.bubble, mine ? styles.mine : styles.reply, {
     backgroundColor: failed ? colors.danger + '14' : colors.dark
       ? `${colors.card}${mine ? 'e6' : ''}` : mine ? '#ffffffe6' : '#ffffff',
     borderColor: failed ? colors.danger + '40' : colors.dark ? '#ffffff1a' : mine ? '#ffffff80' : '#0000000d',
-  }, compact && [styles.compactBubble, mine ? styles.mine : styles.compactReply, { backgroundColor: mine ? colors.accent : colors.mutedSurface }]]}>
+  }, plain && [styles.phoneBubble, mine ? styles.phoneMine : styles.phoneReply, {
+    backgroundColor: failed ? colors.danger + '1a' : mine ? colors.accent : colors.text + (colors.dark ? '1f' : '0f'),
+  }], compact && [styles.compactBubble, mine ? styles.mine : styles.compactReply, { backgroundColor: mine ? colors.accent : colors.mutedSurface }]]}>
     {!!images?.length && <View style={styles.imageGrid}>
       {images.map(image => <Pressable key={image.id} accessibilityRole="button" accessibilityLabel={`Enlarge ${image.name}`}
         onPress={() => setActiveImage(image)} style={[styles.imageTile, { width: images.length === 1 ? '100%' : '48%',
@@ -198,7 +215,11 @@ export function TurnBubble({ mine, content, images, thinking, failed, hideAvatar
   </View>;
 }
 
-export function MessageBubble({ message, hideAvatar, onTranslate, onCardLaunch, onCardPrompt, ...selection }: { message: CoachMessage; hideAvatar?: boolean; onTranslate?: () => void } & CoachSelectionOptions) {
+export function MessageBubble({ message, hideAvatar, onTranslate, onCardLaunch, onCardPrompt, turnText, ...selection }: {
+  message: CoachMessage; hideAvatar?: boolean; onTranslate?: () => void;
+  /** On a phone, the last bubble of an L2 turn carries Listen and Translate for the whole turn. */
+  turnText?: string;
+} & CoachSelectionOptions) {
   const colors = useColors();
   const { learningProfileId } = useL2();
   const mine = message.role === 'user';
@@ -217,6 +238,15 @@ export function MessageBubble({ message, hideAvatar, onTranslate, onCardLaunch, 
     return <View style={styles.cardReply}>
       <TurnBubble content={message.content} hideAvatar={hideAvatar} images={images} {...selection} />
       <View style={styles.partIndent}><PlanChangeNote change={message.planChange} /></View>
+    </View>;
+  }
+  if (phone && !ui) {
+    return <View style={mine ? styles.phoneMineTurn : styles.phoneTurn}>
+      <TurnBubble mine={mine} content={message.content} {...selection} images={images}
+        reaction={mine && message.reaction ? <ReactionBadge reaction={message.reaction} createdAt={message.createdAt} /> : undefined} />
+      {!mine && !!turnText?.trim() && <View style={styles.phoneRow}>
+        <CoachReplyActions inline text={turnText} language={selection.language} allowTranslate onTranslate={onTranslate} />
+      </View>}
     </View>;
   }
   const replyText = !mine && !ui ? message.content.trim() : '';
@@ -378,6 +408,13 @@ const styles = StyleSheet.create({
   mine: { borderBottomRightRadius: 4 },
   reply: { borderTopLeftRadius: 4 },
   text: { fontFamily: 'Inter-Regular', fontSize: 15, lineHeight: 24.375 },
+  phoneRow: { maxWidth: '80%' },
+  phoneTurn: { width: '100%', alignItems: 'flex-start', gap: 2 },
+  phoneMineTurn: { width: '100%', alignItems: 'flex-end' },
+  phoneBubble: { borderWidth: 0, borderRadius: 20, paddingHorizontal: 14, paddingVertical: 8, boxShadow: 'none' },
+  phoneMine: { borderBottomRightRadius: 6 },
+  phoneReply: { borderTopLeftRadius: 20, borderBottomLeftRadius: 6 },
+  phoneText: { fontSize: 17, lineHeight: 23 },
   compactBubble: { borderWidth: 0, borderRadius: 16, paddingHorizontal: 14, paddingVertical: 10, boxShadow: 'none' },
   compactReply: { borderTopLeftRadius: 16, borderBottomLeftRadius: 4 },
   compactText: { fontSize: 14, lineHeight: 20 },

@@ -13,5 +13,5 @@ const MESSAGE_L2 = { id: -1, label: 'Message L2', expression: 'happy' as const, 
 export function L2Bar({ inline }: { inline: boolean }) {
   const dock = useCoachDock();
   const coach = dock.coach ? { ...dock.coach, press: () => { haptic('light'); dock.coach?.press(); } } : MESSAGE_L2;
-  return <CoachDockBar dock={{ coach, actions: dock.actions }} bare inline={inline} />;
+  return <CoachDockBar dock={{ coach }} bare inline={inline} />;
 }

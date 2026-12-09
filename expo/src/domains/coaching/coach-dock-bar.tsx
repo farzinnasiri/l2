@@ -6,7 +6,7 @@ import { CoachFace } from './coach-face';
 
 export function CoachDockBar({ dock, bare = false, inline = false }: { dock: CoachDock; bare?: boolean; inline?: boolean }) {
   const colors = useColors();
-  const { coach, actions } = dock;
+  const { coach } = dock;
   const surface = !bare && [blur, {
     backgroundColor: colors.card + 'f2', borderColor: colors.border, borderWidth: StyleSheet.hairlineWidth,
     boxShadow: colors.dark ? '0 8px 24px #00000055' : '0 8px 24px #1118271a',
@@ -18,11 +18,6 @@ export function CoachDockBar({ dock, bare = false, inline = false }: { dock: Coa
       <CoachFace size={inline ? 26 : 32} expression={coach.expression} />
       {!inline && <Label numberOfLines={1} color={colors.muted} style={styles.label}>{coach.label}</Label>}
     </Pressable> : <View style={styles.fill} />}
-    {actions.map(({ key, label, icon: Icon, onPress }) => <Pressable key={key} accessibilityRole="button" accessibilityLabel={label}
-      onPress={onPress} hitSlop={4}
-      style={({ pressed }) => [styles.action, surface, bare && { backgroundColor: colors.text + '12' }, { opacity: pressed ? .7 : 1 }]}>
-      <Icon size={22} color={colors.text} />
-    </Pressable>)}
   </View>;
 }
 
@@ -34,5 +29,4 @@ const styles = StyleSheet.create({
   coach: { flex: 1, minHeight: 48, borderRadius: radius.pill, flexDirection: 'row', alignItems: 'center', gap: space.md,
     paddingLeft: space.sm, paddingRight: space.md },
   label: { flex: 1, minWidth: 0, fontSize: 15, lineHeight: 20 },
-  action: { width: 48, height: 48, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
 });

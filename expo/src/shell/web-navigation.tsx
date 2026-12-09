@@ -45,7 +45,7 @@ export function WebTabBar({ active }: { active: TabName }) {
   const dock = useCoachDock();
   return (
     <View style={[styles.barRow, { paddingBottom: Math.max(bottom, space.sm), backgroundColor: colors.background }]}>
-      {(dock.coach || dock.actions.length > 0) && <View style={styles.dock}><CoachDockBar dock={dock} /></View>}
+      {dock.coach && <View style={styles.dock}><CoachDockBar dock={dock} /></View>}
       <View accessibilityRole="navigation" accessibilityLabel="Main" style={[styles.bar, blur, {
         backgroundColor: colors.card + 'f2', borderColor: colors.border,
         boxShadow: colors.dark ? '0 10px 30px #00000066' : '0 10px 30px #1118271f',

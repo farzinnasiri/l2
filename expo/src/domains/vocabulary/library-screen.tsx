@@ -14,11 +14,6 @@ import { ActionMenu } from "@/components/action-menu";
 import { CollectionHeader, CollectionPaper } from "@/components/collection-header";
 import { useL2 } from "@/shell/l2-provider";
 import { useInteractionSound } from "@/platform/audio/interaction-sound";
-import { KeyboardStickyView } from "@/platform/keyboard/keyboard";
-import { useBottomChrome } from "@/shell/bottom-chrome";
-import { useHideTabBar } from "@/shell/tab-chrome";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useDockActions, useDocksActions } from "@/shell/coach-dock";
 import { openCoachSurface } from "@/domains/coaching/surface-handoff";
 import { uiLayout } from "@/theme/layout";
 import { duration, easing, enter, exit } from "@/theme/motion";
@@ -86,7 +81,6 @@ function LibraryCollection({ learningProfileId, section }: {
 }) {
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const focused = useIsFocused();
-  const docks = useDocksActions();
   const [filter, setFilter] = useState<ReadingFilter>("all");
   const [importing, setImporting] = useState(false);
   const readings = useLibraryReadings(learningProfileId, filter);
@@ -95,12 +89,11 @@ function LibraryCollection({ learningProfileId, section }: {
   const companion = filter === "saved_lab"
     ? { kind: "reading_lab_list" as const, readingLabSessionIds: ids("lab_piece") as Id<"readingLabPieces">[] }
     : { kind: "reading_list" as const, filter: filter === "bookmarks" ? "bookmarked" as const : filter, readingIds: ids("reader_item") as Id<"digestItems">[] };
-  useDockActions([{ key: "import", label: "Import a reading", icon: Plus, onPress: () => setImporting(true) }], docks && focused && !importing);
   return <View style={styles.screen}>
     <CollectionPaper />
     <CollectionHeader title="Library" actions={<>
       <ReadingFilterMenu value={filter} onChange={setFilter} />
-      {!docks && <HeaderButton icon={Plus} label="Import a reading" onPress={() => setImporting(true)} />}
+      <HeaderButton icon={Plus} label="Import a reading" onPress={() => setImporting(true)} />
     </>} />
     <LibrarySections section={section} />
     {(readings.index > 0 || readings.hasNext) && <View style={[styles.sectionLane, styles.toolbar]}>
@@ -156,15 +149,6 @@ function TermLibrary({ learningProfileId }: { learningProfileId: Id<"learningPro
   const { profile } = useL2();
   const params = useLocalSearchParams<{ activity?: string; view?: string }>();
   const { wide } = useLayoutClass();
-  const focused = useIsFocused();
-  const docks = useDocksActions();
-  const chrome = useBottomChrome(true);
-  const { bottom: safeBottom } = useSafeAreaInsets();
-  const [searching, setSearching] = useState(false);
-  // On iPhone the tab bar folds away while you search, so the field sits right on the keyboard.
-  const foldTabs = searching && Platform.OS === "ios";
-  useHideTabBar(foldTabs);
-  const dockBottom = Platform.OS === "web" ? 0 : foldTabs ? safeBottom : chrome;
   const [tab, setTab] = useState<Tab>(() => params.view === "favorites" || params.view === "everyday" ? params.view : "all");
   const [filters, setFilters] = useState(() => filtersByProfile.get(learningProfileId) ?? defaultFilters);
   const { search, sortBy, sortDir } = filters;
@@ -331,32 +315,27 @@ function TermLibrary({ learningProfileId }: { learningProfileId: Id<"learningPro
   }
 
   const modalOpen = adding || deleteOpen;
-  useDockActions([
-    { key: "search", label: "Search your words", icon: Search, onPress: () => setSearching(true) },
-    { key: "add", label: "Add a word or phrase", icon: Plus, onPress: openAdd },
-  ], docks && focused && !searching && !modalOpen);
   const filtered = activeTab !== "all";
-  const searchBox = (bottom: boolean) => <View style={[styles.searchBox, bottom && styles.searchBoxDocked,
-    { backgroundColor: bottom ? p.card : p.mutedSurface, borderColor: bottom ? p.accent : p.border }]}>
+  // Search sits under the title, where iOS and the web both put it.
+  const searchBox = <View style={[styles.searchBox, { backgroundColor: p.mutedSurface, borderColor: p.border }]}>
     <Search size={18} color={p.muted} />
     <TextInput ref={searchField} accessibilityLabel="Search your words" placeholder="Search your words" placeholderTextColor={p.muted}
-      value={search} onChangeText={value => changeFilters({ search: value })} autoCapitalize="none" autoCorrect={false} autoFocus={bottom}
+      value={search} onChangeText={value => changeFilters({ search: value })} autoCapitalize="none" autoCorrect={false}
       returnKeyType="search" clearButtonMode="while-editing"
-      style={[styles.search, { color: p.text }, bottom && Platform.OS === "web" && styles.webField]} />
+      style={[styles.search, { color: p.text }, Platform.OS === "web" && styles.webField]} />
     {!!search && Platform.OS !== "ios" && <Pressable accessibilityRole="button" accessibilityLabel="Clear search" hitSlop={6}
       onPress={() => { changeFilters({ search: "" }); searchField.current?.focus(); }}>
       <X size={16} color={p.muted} />
     </Pressable>}
   </View>;
   const showPager = paged && !loading && (page > 0 || hasNextPage);
-  const toolbar = (!docks || showPager) && <View style={[styles.sectionLane, styles.toolbar]}>
-    {!docks && searchBox(false)}
+  const toolbar = <View style={[styles.sectionLane, styles.toolbar]}>
+    {searchBox}
     {showPager && <Pager page={page} hasNext={hasNextPage} onPage={turnPage} />}
   </View>;
   const header = <View style={styles.listHeader}>
-    {(filtered || (docks && !!search && !searching)) && <View style={styles.activeRow}>
+    {filtered && <View style={styles.activeRow}>
       {filtered && <ActiveFilter label={TABS.find(item => item.value === activeTab)!.label} onClear={() => selectTab("all")} />}
-      {docks && !!search && !searching && <ActiveFilter label={`“${search}”`} onClear={() => changeFilters({ search: "" })} />}
     </View>}
     {loading && <View accessibilityRole="progressbar" accessibilityLabel="Loading your words" style={styles.rows}>
       {[0, 1, 2].map(key => <View key={key} style={[styles.skeleton, { backgroundColor: p.mutedSurface }]} />)}
@@ -369,13 +348,13 @@ function TermLibrary({ learningProfileId }: { learningProfileId: Id<"learningPro
       <View style={styles.screen} accessibilityElementsHidden={modalOpen} importantForAccessibility={modalOpen ? "no-hide-descendants" : "auto"}>
         <CollectionHeader title="Library" actions={<>
           <WordFilterMenu tabs={visibleTabs} tab={activeTab} onTab={selectTab} sortBy={sortBy} sortDir={sortDir} onSort={changeFilters} />
-          {!docks && <HeaderButton icon={Plus} label="Add a word or phrase" onPress={openAdd} />}
+          <HeaderButton icon={Plus} label="Add a word or phrase" onPress={openAdd} />
         </>} />
         <LibrarySections section="words" />
         {toolbar}
         <Animated.FlatList ref={list} data={loading ? [] : shownTerms} keyExtractor={term => term._id}
           itemLayoutAnimation={rowLayout}
-          style={styles.screen} contentContainerStyle={[styles.listContent, searching && { paddingBottom: 96 }]}
+          style={styles.screen} contentContainerStyle={styles.listContent}
           keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" contentInsetAdjustmentBehavior="automatic"
           automaticallyAdjustKeyboardInsets={Platform.OS === "ios"}
           ListHeaderComponent={header}
@@ -406,15 +385,8 @@ function TermLibrary({ learningProfileId }: { learningProfileId: Id<"learningPro
               {`${shownTerms.length} ${shownTerms.length === 1 ? "word" : "words"}`}
             </Label> : undefined} />
         {!modalOpen && (
-          <TermCompanion label="Ask L2 about your words" onPress={openCompanion} suspended={searching} />
+          <TermCompanion label="Ask L2 about your words" onPress={openCompanion} />
         )}
-        {searching && <KeyboardStickyView offset={{ closed: 0, opened: dockBottom }}
-          style={[styles.searchDock, { bottom: dockBottom }]}>
-          {searchBox(true)}
-          <Pressable accessibilityRole="button" onPress={() => setSearching(false)} hitSlop={6} style={styles.searchDone}>
-            <Label color={p.accent} style={styles.strong}>Done</Label>
-          </Pressable>
-        </KeyboardStickyView>}
         {notice && <Animated.View entering={enter.rise} exiting={exit.fade} pointerEvents="none"
           accessibilityRole={notice.error ? "alert" : undefined} accessibilityLiveRegion="polite" style={styles.notice}>
           <Card variant="raised" style={styles.noticeCard}>
@@ -512,12 +484,7 @@ const styles = StyleSheet.create({
   sectionLabel: { ...type.label, fontSize: 14, flexShrink: 1 },
   activeRow: { flexDirection: "row", flexWrap: "wrap", gap: space.sm, paddingHorizontal: uiLayout.mobileGutter },
   menuTrigger: { width: 44, height: 44, borderRadius: radius.pill, borderWidth: StyleSheet.hairlineWidth, alignItems: "center", justifyContent: "center" },
-  searchBoxDocked: { minHeight: 52, borderRadius: radius.pill, borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: space.lg },
-  searchDock: { position: "absolute", left: uiLayout.mobileGutter, right: uiLayout.mobileGutter, flexDirection: "row", alignItems: "center",
-    gap: space.md, paddingBottom: space.sm },
-  searchDone: { minHeight: 44, justifyContent: "center" },
   webField: { outlineWidth: 0 } as object,
-  strong: { fontFamily: "Inter-SemiBold" },
   chip: { minHeight: 34, flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: space.md, borderRadius: radius.pill, borderWidth: 1 },
   chipLabel: { ...type.label, fontSize: 13, lineHeight: 18 },
   searchBox: { flex: 1, minWidth: 0, minHeight: 40, borderRadius: radius.md, flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 10 },

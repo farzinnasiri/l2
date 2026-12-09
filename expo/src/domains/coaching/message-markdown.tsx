@@ -1,5 +1,5 @@
 import { Children, createContext, memo, useContext } from 'react';
-import { Linking, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Linking, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import ReactMarkdown, { type Components } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { useColors } from '@/components/ui';
@@ -9,7 +9,7 @@ const CompactMarkdown = createContext(false);
 function Paragraph({ children, style }: Pick<React.ComponentProps<typeof Text>, 'children' | 'style'>) {
   const colors = useColors();
   const compact = useContext(CompactMarkdown);
-  return <Text selectable style={[styles.text, compact && styles.compact, { color: colors.text }, style]}>{children}</Text>;
+  return <Text selectable={Platform.OS === 'web'} style={[styles.text, compact && styles.compact, { color: colors.text }, style]}>{children}</Text>;
 }
 
 function List({ children, start }: { children: React.ReactNode; start?: number }) {
@@ -91,7 +91,8 @@ export const MessageMarkdown = memo(function MessageMarkdown({ text, compact = f
 
 const styles = StyleSheet.create({
   markdown: { gap: 8, minWidth: 0 },
-  text: { fontFamily: 'Inter-Regular', fontSize: 15, lineHeight: 24.375 },
+  // A phone reads Chat at the iOS body size.
+  text: Platform.OS === 'web' ? { fontFamily: 'Inter-Regular', fontSize: 15, lineHeight: 24.375 } : { fontFamily: 'Inter-Regular', fontSize: 17, lineHeight: 23 },
   compact: { fontSize: 14, lineHeight: 20 },
   title: { fontFamily: 'Inter-SemiBold', fontSize: 18, lineHeight: 25 },
   heading: { fontFamily: 'Inter-SemiBold', fontSize: 16 },

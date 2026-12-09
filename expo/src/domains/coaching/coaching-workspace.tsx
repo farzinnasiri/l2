@@ -112,7 +112,7 @@ function ProfileWorkspace({ profile, name }: { profile: Profile; name?: string }
   const focused = useIsFocused();
   const colors = useColors();
   const params = useLocalSearchParams<{ coachSessionId?: string; sessionId?: string; readingLab?: string; readingFocus?: string; mode?: string; activity?: string;
-    fromHome?: string; chatDraft?: string; chatSend?: string; compose?: string }>();
+    fromHome?: string; chatDraft?: string; chatSend?: string; compose?: string; attach?: string }>();
   const { readingLab, mode: requestedMode, activity: requestedActivity, fromHome } = params;
   const requestedSessionId = parseSessionId(params.coachSessionId) ?? parseSessionId(params.sessionId);
   const setupMode = structuredMode(requestedMode);
@@ -453,6 +453,15 @@ function ProfileWorkspace({ profile, name }: { profile: Profile; name?: string }
   useEffect(() => {
     if (focused && params.compose === '1' && canSend) consumeCompose();
   }, [canSend, focused, params.compose]);
+  // The quick composer's + arrives with attach: open the same "Bring into this talk" menu as Chat's own +.
+  const consumeAttach = useEffectEvent(() => {
+    router.setParams({ attach: undefined });
+    setToolsAnchor(undefined);
+    setToolsOpen(true);
+  });
+  useEffect(() => {
+    if (focused && params.attach === '1' && canSend && (canAttach || showFocusPicker)) consumeAttach();
+  }, [canAttach, canSend, focused, params.attach, showFocusPicker]);
 
   const newConversation = !isHome && !mode && !isReadingLab && !cardSessionSetup && fullCoachAccess;
   const turnStatus = roleplay && roleplay.maxTurns > 0
@@ -654,7 +663,7 @@ function ProfileWorkspace({ profile, name }: { profile: Profile; name?: string }
         </>}
         <Animated.View layout={dockLayout} accessibilityRole={productionEnabled ? "group" : undefined}
           accessibilityLabel={productionEnabled ? "Production help" : undefined}
-          style={productionEnabled || loadedArticle ? [conversationLayout.productionSurface, {
+          style={Platform.OS === 'web' && (productionEnabled || loadedArticle) ? [conversationLayout.productionSurface, {
           backgroundColor: colors.background, borderColor: colors.accent + '33',
         }] : undefined}>
           {loadedArticle && <ReadingLabDiscussion articleId={loadedArticle._id} article={loadedArticle} open={readingDiscussionOpen}
