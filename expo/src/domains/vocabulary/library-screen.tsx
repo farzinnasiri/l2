@@ -9,7 +9,7 @@ import type { Doc, Id } from "@backend/_generated/dataModel";
 import { resolveAdaptivePhrase, type AdaptiveCopyId } from "@/domains/learning-profile/adaptive-copy";
 import type { OmnipresentCoachPrompt } from "@/domains/coaching/surface";
 import { captureEverydayJourneyInteraction } from "@/domains/vocabulary/everyday-journey-observability";
-import { Button, Card, HeaderButton, IconButton, Label, Screen, useColors } from "@/components/ui";
+import { Button, Card, HeaderButton, IconButton, Label, RoundTrigger, Screen, useColors } from "@/components/ui";
 import { ActionMenu } from "@/components/action-menu";
 import { CollectionHeader, CollectionPaper } from "@/components/collection-header";
 import { useL2 } from "@/shell/l2-provider";
@@ -449,10 +449,7 @@ function ReadingFilterMenu({ value, onChange }: { value: ReadingFilter; onChange
 }
 
 function MenuTrigger({ changed }: { changed: boolean }) {
-  const p = useColors();
-  return <View style={[styles.menuTrigger, { borderColor: p.border, backgroundColor: changed ? p.accentSoft : p.card }]}>
-    <SlidersHorizontal size={19} color={changed ? p.accent : p.text} />
-  </View>;
+  return <RoundTrigger icon={SlidersHorizontal} accented={changed} />;
 }
 
 function ActiveFilter({ label, onClear }: { label: string; onClear: () => void }) {
@@ -483,7 +480,6 @@ const styles = StyleSheet.create({
   sectionIcon: { alignItems: "center", justifyContent: "center" },
   sectionLabel: { ...type.label, fontSize: 14, flexShrink: 1 },
   activeRow: { flexDirection: "row", flexWrap: "wrap", gap: space.sm, paddingHorizontal: uiLayout.mobileGutter },
-  menuTrigger: { width: 44, height: 44, borderRadius: radius.pill, borderWidth: StyleSheet.hairlineWidth, alignItems: "center", justifyContent: "center" },
   webField: { outlineWidth: 0 } as object,
   chip: { minHeight: 34, flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: space.md, borderRadius: radius.pill, borderWidth: 1 },
   chipLabel: { ...type.label, fontSize: 13, lineHeight: 18 },

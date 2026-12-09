@@ -122,10 +122,27 @@ export function CircleButton({ ref, label, onPress, disabled, icon: Icon }: {
   const Glyph = Icon ?? CloseGlyph;
   return <Pressable ref={ref} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled }}
     disabled={disabled} onPress={onPress} hitSlop={6} style={[styles.closeTarget, { opacity: disabled ? .45 : 1 }]}>
-    {({ pressed }) => <View style={[styles.closeCircle, { backgroundColor: p.text + (pressed ? '1f' : p.dark ? '17' : '0d') }]}>
+    {({ pressed }) => <View style={[styles.closeCircle, { backgroundColor: roundFill(p, pressed) }]}>
       <Glyph size={17} color={p.text} strokeWidth={2.4} />
     </View>}
   </Pressable>;
+}
+
+/** The look of a round control without its own press handling, for the trigger inside a menu. */
+export function RoundTrigger({ icon: Icon, accented, children }: {
+  icon?: ComponentType<{ size: number; color: string }>; accented?: boolean; children?: ReactNode;
+}) {
+  const p = useColors();
+  return <View style={styles.closeTarget}>
+    <View style={[styles.closeCircle, { backgroundColor: accented ? p.accentSoft : roundFill(p) }]}>
+      {children ?? (Icon && <Icon size={17} color={accented ? p.accent : p.text} />)}
+    </View>
+  </View>;
+}
+
+/** The one fill every round control uses, so a header's buttons, a listen button and a menu trigger all match. */
+export function roundFill(p: { text: string; dark: boolean }, pressed = false) {
+  return p.text + (pressed ? '1f' : p.dark ? '17' : '0d');
 }
 
 export function HeaderButton({ ref, icon: Icon, label, onPress, disabled, accented, children, expanded }: {
@@ -139,11 +156,13 @@ export function HeaderButton({ ref, icon: Icon, label, onPress, disabled, accent
   children?: ReactNode;
 }) {
   const p = useColors();
-  return <PressableScale ref={ref} accessibilityRole="button" accessibilityLabel={label} disabled={disabled}
-    accessibilityState={{ disabled, expanded }} onPress={onPress} hitSlop={2}
-    contentStyle={[styles.headerButton, { borderColor: p.border, backgroundColor: p.card, opacity: disabled ? 0.45 : 1 }]}>
-    {children ?? (Icon && <Icon size={20} color={accented ? p.accent : p.text} />)}
-  </PressableScale>;
+  // Looks exactly like CircleButton; it also takes children (a flag, an avatar) and an accent.
+  return <Pressable ref={ref} accessibilityRole="button" accessibilityLabel={label} disabled={disabled}
+    accessibilityState={{ disabled, expanded }} onPress={onPress} hitSlop={6} style={[styles.closeTarget, { opacity: disabled ? 0.45 : 1 }]}>
+    {({ pressed }) => <View style={[styles.closeCircle, { backgroundColor: accented ? p.accentSoft : roundFill(p, pressed) }]}>
+      {children ?? (Icon && <Icon size={17} color={accented ? p.accent : p.text} />)}
+    </View>}
+  </Pressable>;
 }
 
 export function Field({ label, ...props }: TextInputProps & { label: string }) {
@@ -227,10 +246,8 @@ const styles = StyleSheet.create({
   iconLabel: { flexDirection: 'row', gap: space.sm },
   buttonLabel: { ...type.label, fontSize: 15, textAlign: 'center' },
   closeTarget: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  closeCircle: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
+  closeCircle: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   iconButton: { width: control.icon, height: control.icon, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
-  headerButton: { width: control.icon, height: control.icon, borderRadius: radius.pill, borderWidth: StyleSheet.hairlineWidth,
-    alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   card: { borderWidth: 1, borderRadius: radius.lg, padding: space.lg, gap: 10 },
   raisedCard: { boxShadow: '0 1px 3px #0d10131a, 0 1px 2px #0d101312' },
   field: { gap: 6 },

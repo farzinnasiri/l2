@@ -6,7 +6,7 @@ import { Platform, ScrollView, StyleSheet, Text, View } from "react-native";
 import { api } from "@backend/_generated/api";
 import type { Doc, Id } from "@backend/_generated/dataModel";
 import { ActionMenu } from "@/components/action-menu";
-import { Button, Card, HeaderButton, Label, useColors } from "@/components/ui";
+import { Button, Card, HeaderButton, Label, RoundTrigger, useColors } from "@/components/ui";
 import { openCoachSurface } from "@/domains/coaching/surface-handoff";
 import { useInteractionSound } from "@/platform/audio/interaction-sound";
 import { uiLayout } from "@/theme/layout";
@@ -74,7 +74,7 @@ export function TermView({ term, learningProfileId, onBack, onEdit, onRemoved }:
         <HeaderButton icon={Pencil} label="Edit" onPress={onEdit} />
         <ActionMenu label="More" items={[{ id: "delete", title: removeLabel, sf: "trash", destructive: true }]}
           onSelect={() => setDeleting(true)}>
-          <View style={[styles.round, { borderColor: p.border, backgroundColor: p.card }]}><Ellipsis size={20} color={p.text} /></View>
+          <RoundTrigger icon={Ellipsis} />
         </ActionMenu>
       </View>
     </View>
@@ -149,7 +149,6 @@ const styles = StyleSheet.create({
   bar: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", width: "100%", maxWidth: uiLayout.collectionWidth,
     alignSelf: "center", paddingHorizontal: uiLayout.mobileGutter, paddingVertical: space.sm },
   barEnd: { flexDirection: "row", gap: space.sm },
-  round: { width: 44, height: 44, borderRadius: radius.pill, borderWidth: StyleSheet.hairlineWidth, alignItems: "center", justifyContent: "center" },
   content: { paddingHorizontal: uiLayout.mobileGutter, paddingBottom: 120 },
   lane: { width: "100%", maxWidth: uiLayout.collectionWidth - 2 * uiLayout.mobileGutter, alignSelf: "center", gap: space.xl },
   hero: { gap: space.md, paddingTop: space.sm },

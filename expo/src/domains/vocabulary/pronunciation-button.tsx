@@ -9,7 +9,7 @@ import { Pause, RotateCcw, Volume2 } from "lucide-react-native";
 import { api } from "@backend/_generated/api";
 import { LANGUAGES, type LanguageCode } from "@shared/learning-profile/languages";
 import { DEFAULT_VOICE } from "@/platform/audio/tts-config";
-import { Button, Label, useColors } from "@/components/ui";
+import { Button, Label, roundFill, useColors } from "@/components/ui";
 import { useL2 } from "@/shell/l2-provider";
 import { loadSpeech, speechWav } from "./speech-wav";
 
@@ -154,10 +154,11 @@ export function PronunciationButton({ text, language, label, preload = false, di
           minHeight: quiet ? 32 : 44, minWidth: quiet ? 36 : 44, alignItems: "center", justifyContent: "center",
           opacity: pressed || disabled ? 0.65 : 1,
           ...(showLabel && styles.labeledControl),
-          ...(circle && { minWidth: inline ? 20 : 36, minHeight: inline ? 20 : 36, borderRadius: 18,
-            backgroundColor: loading || status.playing || pressed ? colors.accentSoft : colors.mutedSurface + "99" }),
+          // The same round control as every header button, tinted while it plays.
+          ...(circle && { minWidth: inline ? 20 : 34, minHeight: inline ? 20 : 34, borderRadius: 17,
+            backgroundColor: loading || status.playing ? colors.accentSoft : roundFill(colors, pressed) }),
         })}>
-        {loading ? <ActivityIndicator color={colors.accent} /> : <Icon size={circle || quiet ? 16 : 20} color={failed ? colors.danger : !status.playing && quiet ? colors.muted : circle && !status.playing ? colors.text : colors.accent} />}
+        {loading ? <ActivityIndicator color={colors.accent} /> : <Icon size={circle ? 17 : quiet ? 16 : 20} color={failed ? colors.danger : !status.playing && quiet ? colors.muted : circle && !status.playing ? colors.text : colors.accent} />}
         {showLabel && <Label variant="caption" style={styles.inlineLabel}>{buttonLabel}</Label>}
       </Pressable>
     );

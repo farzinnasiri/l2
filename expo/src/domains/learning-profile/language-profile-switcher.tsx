@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { LANGUAGES, LANGUAGE_CODES, type LanguageCode } from '@shared/learning-profile/languages';
 import { ActionMenu } from '@/components/action-menu';
-import { Label, useColors } from '@/components/ui';
+import { Label, RoundTrigger, useColors } from '@/components/ui';
 import { useInteractionSound } from '@/platform/audio/interaction-sound';
 import { useL2 } from '@/shell/l2-provider';
 import { control, radius, space, type } from '@/theme/tokens';
@@ -73,9 +73,7 @@ export function LanguageProfileSwitcher({ style, appearance, onSelect, disabled 
         <Label style={styles.flag}>{language.flag}</Label>
         <Label numberOfLines={1} style={styles.fieldLabel}>{language.label}</Label>
         <ChevronDown size={16} color={p.muted} />
-      </View> : <View style={[styles.round, { borderColor: p.border, backgroundColor: p.card }]}>
-        <Label style={styles.flag}>{language.flag}</Label>
-      </View>}
+      </View> : <RoundTrigger><Label style={styles.flag}>{language.flag}</Label></RoundTrigger>}
     </ActionMenu>
     {error && <Label variant="caption" color={p.danger} accessibilityLiveRegion="polite" style={[styles.error, field && styles.fieldError]}>
       Couldn’t switch. Try again.
@@ -84,8 +82,6 @@ export function LanguageProfileSwitcher({ style, appearance, onSelect, disabled 
 }
 
 const styles = StyleSheet.create({
-  round: { width: control.icon, height: control.icon, borderRadius: radius.pill, borderWidth: StyleSheet.hairlineWidth,
-    alignItems: 'center', justifyContent: 'center' },
   field: { minHeight: control.min, borderRadius: radius.md, borderWidth: 1, paddingHorizontal: space.md, gap: space.sm,
     flexDirection: 'row', alignItems: 'center' },
   fieldLabel: { ...type.body, flex: 1 },
