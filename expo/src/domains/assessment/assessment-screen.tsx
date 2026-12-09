@@ -8,7 +8,7 @@ import { api } from "@backend/_generated/api";
 import type { Id } from "@backend/_generated/dataModel";
 import { EXAM_SECTIONS, type ExamResponse } from "@shared/assessment/model";
 import { proficiencyDefinition } from "@shared/learning-profile/proficiency";
-import { Button, Label, Screen, Waiting, useColors } from "@/components/ui";
+import { Button, HeaderButton, Label, Screen, Waiting, useColors } from "@/components/ui";
 import { Sheet } from "@/components/sheet";
 import { useL2 } from "@/shell/l2-provider";
 import { adjacentQuestion, displayTime, examinationError, isTaskAnswered, questionCount, sectionIcons, sectionLabel } from "./examination-model";
@@ -242,7 +242,9 @@ const setupStyles = StyleSheet.create({
   skill: { flex: 1, alignItems: "center", gap: 7 },
   skillName: { fontSize: 11, textAlign: "center" },
   level: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 8 },
-  begin: { flexDirection: "row", minHeight: 44, alignItems: "center", justifyContent: "center", gap: 8, borderRadius: 12, marginTop: 8 },
+  // The same capsule as every primary button on iPhone.
+  begin: { flexDirection: "row", minHeight: Platform.OS === "web" ? 44 : 50, alignItems: "center", justifyContent: "center", gap: 8,
+    borderRadius: Platform.OS === "web" ? 12 : 999, marginTop: 8 },
   history: { flexDirection: "row", alignItems: "center", minHeight: 32, paddingTop: 8, gap: 6 },
   historyRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8,
     minHeight: 44, borderBottomWidth: 1, paddingVertical: 7 },
@@ -326,16 +328,9 @@ function ExaminationWorkspace({ examinationId }: { examinationId: Id<"examinatio
         <Label variant="caption" color={colors.text} style={workspaceStyles.title}>{title}</Label>
         {active && width >= 640 && <Label variant="caption" accessibilityLabel={`Time on task ${displayTime(elapsed)}`}
           style={[workspaceStyles.caption, workspaceStyles.time]}>{displayTime(elapsed)}</Label>}
-        {active && <Pressable accessibilityRole="button" accessibilityLabel="Pause examination" disabled={locked} hitSlop={4}
-          onPress={() => void act(() => setPaused(true), "Could not save your answers. Try again.")}
-          style={(state) => [workspaceStyles.headerAction, { backgroundColor: state.pressed || ('hovered' in state && state.hovered) ? colors.mutedSurface : "transparent", opacity: locked ? .5 : 1 }]}>
-          <Pause size={16} color={colors.text} />
-        </Pressable>}
-        <Pressable accessibilityRole="button" accessibilityLabel="Close examination" disabled={locked} hitSlop={4}
-          onPress={() => active ? confirmExit(home) : home()}
-          style={(state) => [workspaceStyles.headerAction, { backgroundColor: state.pressed || ('hovered' in state && state.hovered) ? colors.mutedSurface : "transparent", opacity: locked ? .5 : 1 }]}>
-          <X size={20} color={colors.text} />
-        </Pressable>
+        {active && <HeaderButton icon={Pause} label="Pause examination" disabled={locked}
+          onPress={() => void act(() => setPaused(true), "Could not save your answers. Try again.")} />}
+        <HeaderButton icon={X} label="Close examination" disabled={locked} onPress={() => active ? confirmExit(home) : home()} />
       </View>
     </View>
   );
@@ -491,7 +486,6 @@ const workspaceStyles = StyleSheet.create({
     alignSelf: "center", paddingHorizontal: 16, gap: 4 },
   headerWide: { paddingHorizontal: 24 },
   title: { flex: 1, fontFamily: "Inter-SemiBold", fontSize: 14, lineHeight: 20 },
-  headerAction: { width: 36, height: 36, borderRadius: 8, alignItems: "center", justifyContent: "center" },
   caption: { fontSize: 12, lineHeight: 16 },
   stepCount: { fontVariant: ["tabular-nums"] },
   time: { marginRight: 8, fontVariant: ["tabular-nums"] },

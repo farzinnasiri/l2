@@ -1,12 +1,12 @@
 import { useMutation, useQuery } from 'convex/react';
 import * as Clipboard from 'expo-clipboard';
 import { useEffect, useId, useMemo, useState } from 'react';
-import { ArrowLeft, Check, Copy } from 'lucide-react-native';
+import { Check, ChevronLeft, Copy } from 'lucide-react-native';
 import { Modal, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { api } from '@backend/_generated/api';
 import type { Id } from '@backend/_generated/dataModel';
-import { Button, Label, Waiting, useColors } from '@/components/ui';
+import { Button, HeaderButton, Label, Waiting, useColors } from '@/components/ui';
 import { EXTERNAL_SPEAKING_RESULT_LIMIT, parseExternalSpeakingConversation } from '@shared/speaking/external_conversation';
 import type { ActivityEntry, CoachProfile, SpeakingAvailability } from './structured-model';
 import { useStructuredOperation } from './structured-session-state';
@@ -115,7 +115,7 @@ function ExternalSpeaking({ profileId, activityId, onBack, onExit }: {
       {saved ? <SpeakingSession id={saved} onExit={goBack} /> : <ScrollView keyboardShouldPersistTaps="handled"
         contentContainerStyle={externalStyles.scroll} automaticallyAdjustKeyboardInsets>
         <View style={externalStyles.column}>
-          <Button label="Back" icon={ArrowLeft} variant="ghost" onPress={goBack} disabled={operation.busy} style={externalStyles.back} />
+          <HeaderButton icon={ChevronLeft} label="Back" onPress={goBack} disabled={operation.busy} />
           <View style={externalStyles.title}>
             <CoachFace size={56} expression="happy" />
             <Label variant="heading">Take L2 with you</Label>
@@ -151,10 +151,10 @@ function ExternalSpeaking({ profileId, activityId, onBack, onExit }: {
 }
 
 const externalStyles = StyleSheet.create({
-  screen: { flex: 1 },
-  scroll: { paddingHorizontal: 20, paddingTop: 64, paddingBottom: 64 },
-  column: { width: '100%', maxWidth: 512, alignSelf: 'center', gap: 12 },
   back: { alignSelf: 'flex-start' },
+  screen: { flex: 1 },
+  scroll: { paddingHorizontal: 20, paddingTop: 8, paddingBottom: 64 },
+  column: { width: '100%', maxWidth: 512, alignSelf: 'center', gap: 12 },
   title: { flexDirection: 'row', alignItems: 'center', gap: 16, marginTop: 4 },
   pill: { borderRadius: 24 },
   prompt: { height: 192, textAlignVertical: 'top' },

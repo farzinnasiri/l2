@@ -1,12 +1,12 @@
 import { Image } from 'expo-image';
-import { ArrowLeft, ArrowRight, BatteryCharging, Check, Compass, ListTodo, MapPin, Moon, Phone, PhoneOff, ShoppingBag, Sun, Sunset, Volume2, VolumeX } from 'lucide-react-native';
+import { ArrowRight, ChevronLeft, BatteryCharging, Check, Compass, ListTodo, MapPin, Moon, Phone, PhoneOff, ShoppingBag, Sun, Sunset, Volume2, VolumeX } from 'lucide-react-native';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import Animated, { cancelAnimation, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
 import { formatGameClock, timeSlotForMinutes, timeSlotLabel, venueOpenAtMinutes } from '@shared/life-episode/clock';
 import { interpolateLifeText } from '@shared/life-episode/game_engine';
 import type { LifeAvatar, LifeGameState } from '@shared/life-episode/game_model';
-import { Button, Card, Field, IconButton, Label, useColors } from '@/components/ui';
+import { Button, Card, Field, HeaderButton, IconButton, Label, useColors } from '@/components/ui';
 import { Sheet } from '@/components/sheet';
 import { useInteractionSound } from '@/platform/audio/interaction-sound';
 import { AvatarArt, travertine } from './life-art';
@@ -25,7 +25,7 @@ export function LifeIntro({ game, defaultName, leave }: { game: LifeGame; defaul
     <Image alt="" source={travertine} contentFit="cover" style={[StyleSheet.absoluteFill, { opacity: .55 }]} />
     <ScrollView contentContainerStyle={styles.intro} keyboardShouldPersistTaps="handled">
       <Card variant="raised" style={styles.welcome}>
-        <IconButton icon={ArrowLeft} label="Back to Home" onPress={leave} />
+        <HeaderButton icon={ChevronLeft} label="Back to Home" onPress={leave} />
         <View style={styles.group}>
           <Label variant="caption" color={p.accent}>L2 Life</Label>
           <Label variant="title">{game.pack.name}</Label>
@@ -65,7 +65,7 @@ export function LifeTopBar({ game, state, leave, overlay }: {
   const charge = Math.round(game.engagement?.batteryGainEstimate ?? 0);
   const minutes = Math.floor((game.engagement?.activeSeconds ?? 0) / 60);
   return <View style={[styles.topBar, { backgroundColor: p.card, borderColor: p.border }, overlay && styles.floatingTop]}>
-    <IconButton icon={ArrowLeft} label="Back to Home" onPress={leave} />
+    <HeaderButton icon={ChevronLeft} label="Back to Home" onPress={leave} />
     <View style={styles.clock}>
       <View style={[styles.pill, { backgroundColor: p.accentSurface, alignSelf: 'flex-start' }]}>
         <Clock size={15} color={p.accent} />
