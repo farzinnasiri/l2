@@ -73,7 +73,7 @@ the image and document pickers, the file system and updates.
 
 ## TestFlight
 
-The App Store Connect app is **L2: Live Language Coach** (id `6844937766`).
+The App Store Connect app is **L2: Personal Language Coach** (id `6844937766`).
 Its internal TestFlight group **Me** sees every build as soon as Apple has
 processed it (about ten minutes after upload), with no Beta App Review.
 
