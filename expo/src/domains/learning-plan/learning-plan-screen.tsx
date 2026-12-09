@@ -36,7 +36,7 @@ function LearningPlan({ learningProfileId, params }: { learningProfileId: Id<'le
   if (!profile) return <Waiting label="Opening your Learning Profile…" />;
   return <>
     <PlanTab learningProfileId={learningProfileId} overview={overview} onAddTime={() => setAddTime(true)} />
-    <Sheet open={addTime} title="Add time" variant="adaptive" dismissible={!savingExposure}
+    <Sheet open={addTime} title="Log time" variant="adaptive" dismissible={!savingExposure}
       onClose={() => { if (!exposureWrite.current) setAddTime(false); }}
       onClosed={linkedAddTime ? () => router.setParams({ view: undefined }) : undefined}>
       {overview ? <ExposureForm learningProfileId={learningProfileId} summary={overview.outsideL2} onSavingChange={onSavingChange} onSaved={() => setAddTime(false)} />

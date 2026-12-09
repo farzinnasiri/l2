@@ -257,7 +257,7 @@ export function CoachHome({ profile, data, name, now, availability, composer, co
       <ReadingImport open={importing} learningProfileId={profileId} onClose={() => setImporting(false)} onDismissDraft={() => { captureNext.current = null; }} onImported={id => {
         setImporting(false); router.push({ pathname: '/reading/[id]', params: { id } });
       }} />
-      <Sheet open={addTime} title="Add time" variant="adaptive" dismissible={!savingTime}
+      <Sheet open={addTime} title="Log time" variant="adaptive" dismissible={!savingTime}
         onClose={() => { if (!savingTimeRef.current) setAddTime(false); }}>
         {data && <ExposureForm learningProfileId={profileId} summary={data.learningPlan.outsideL2}
           onSavingChange={saving => { savingTimeRef.current = saving; setSavingTime(saving); }} onSaved={() => setAddTime(false)} />}

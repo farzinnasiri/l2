@@ -149,7 +149,7 @@ function Today({ learningProfileId }: { learningProfileId: Id<'learningProfiles'
           : <Label variant="muted">Loading today…</Label>}
       </View>
     </ScrollView>
-    <Sheet open={logging} title={`Time with ${language.label}`} dismissible={!saving}
+    <Sheet open={logging} title="Log time" dismissible={!saving}
       onClose={() => { if (!savingRef.current) setLogging(false); }}
       onClosed={params.view ? () => router.setParams({ view: undefined }) : undefined}>
       {data ? <ExposureForm learningProfileId={learningProfileId} summary={data.learningPlan.outsideL2}
