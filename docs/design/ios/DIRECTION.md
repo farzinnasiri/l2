@@ -140,6 +140,8 @@ So the scene uses the **existing painted landscapes** (`assets/images/today-{mor
 
 **Colour roles:** the accent marks interactive things and progress. Mode hues appear only on that mode's token and its hero card. Green is "done". Nothing else is coloured.
 
+**Controls (9 Dec):** every round control is one thing: a 34pt filled circle in a 44pt target (`HeaderButton`, `CircleButton`, `RoundTrigger`, the speaker on a word). Back is a chevron, leaving a session or an editor is X; no text links for either. On iPhone a `Button` is a capsule, 50pt tall, and a secondary one is a quiet fill, not an outline. A screen that already has an Ask L2 button doesn't also float L2's face. Setup flows (roleplay, scene, Learn with L2, Reading Lab) on a phone are the page itself, not a card on it, with Back and Continue at the bottom.
+
 ## Screens (`mockup.html`, shots in `shots/r2/`)
 
 1. **Today.** The scene is the header. It holds the date, the avatar, and L2 with its line in a speech bubble (Reply · Translate · Listen). You can swipe it to a second page, This week (days, minutes, level), which opens Progress. Below the scene: the next activity as the one hero card, then "Also today" as three rows. The whole day fits without scrolling.
