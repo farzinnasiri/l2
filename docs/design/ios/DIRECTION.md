@@ -143,7 +143,7 @@ So the scene uses the **existing painted landscapes** (`assets/images/today-{mor
 ## Screens (`mockup.html`, shots in `shots/r2/`)
 
 1. **Today.** The scene is the header. It holds the date, the avatar, and L2 with its line in a speech bubble (Reply · Translate · Listen). You can swipe it to a second page, This week (days, minutes, level), which opens Progress. Below the scene: the next activity as the one hero card, then "Also today" as three rows. The whole day fits without scrolling.
-2. **Composing (the signature).** Tap Reply or the Message L2 bar. The tab bar folds into a single glass circle (the current tab), the bar grows into a composer above the keyboard, and the face switches to Listening. Reply attaches L2's line as the thing you're answering. Send opens Chat.
+2. **Composing (the signature).** Tap Reply or the Message L2 bar. The tab bar folds away and a composer rises above the keyboard: + on the left (opens Chat's "Bring into this talk" menu) and a solid pill with the text and Send. It is solid because glass over a busy card was unreadable on the phone (9 Dec). Reply attaches L2's line as the thing you're answering. Send opens Chat.
 3. **Chat.** A glass back button, L2 in the title, and Conversations and New in one glass capsule. L2 writes as plain text and you write in accent-soft bubbles. A correction shows as a small line under your message. Words L2 wants you to learn get a dotted underline; tap one for its meaning and Save. Listen and Translate sit under each L2 message.
 4. **Practice.** The word review is the dark hero (due count, minutes, slipping words, Review). Below it, the five modes, each with its own colour token, then Challenges.
 5. **Library.** Large title, search, Words · Readings, a sort menu, and dense rows with a 4-step stage meter. Rows are grouped by when you added them. When you scroll, the title goes inline, the tab bar folds into a circle, and the L2 bar sits beside it. The list says when it ends.
@@ -157,9 +157,9 @@ So the scene uses the **existing painted landscapes** (`assets/images/today-{mor
 ## Navigation
 
 - Tabs: **Today · Practice · Library**. Progress is no longer a tab; it opens from Today's week page. You check progress now and then, and you shouldn't have to step past it every day.
-- L2 bar on every tab. Its hint depends on the tab: "Message L2", or "Ask L2 about your words" on Library, where the bar also carries Search and Add. The mic was dropped from the bar; voice lives in Chat.
+- L2 bar on every tab. Its hint depends on the tab: "Message L2", or "Ask L2 about your words" on Library. The bar only ever holds L2: Search sits under the Library title and Add is a + in the header (9 Dec: search in the bar read as part of the composer). The mic was dropped from the bar; voice lives in Chat.
 - Plan isn't a tab on iPhone: Today holds the plan and the Log time sheet. Challenges moved to Practice on every platform.
-- Searching the Library folds the tab bar away, like composing does.
+- Chat on iPhone reads like Messages: L2 in grey bubbles on the left, you in the accent on the right, no avatars, 17 pt text. One Listen/Translate row under each L2 turn; long press a bubble to look up words or copy. Bubbles that arrive together come in one at a time with typing dots between. The composer is one row: + and a pill with the mic or Send; writing help is a row of small chips above it.
 - Every header uses one round button (a filled circle in a 44pt target) for close, back, history and new.
 - Native stacks with large titles; swipe back everywhere. Sheets use system detents and the iOS 26 close (×) and confirm (✓) buttons.
 - Long-press on a word, a message or a mode gives a context menu (Listen, Translate, Save, Ask L2).
