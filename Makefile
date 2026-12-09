@@ -61,7 +61,7 @@ testflight: ## Cloud-build the pushed commit of L2 and upload it to TestFlight
 
 update: ## Send JavaScript changes to the TestFlight app over the air: make update MESSAGE="what changed"
 	@test -n "$(MESSAGE)" || { echo 'Use make update MESSAGE="what changed"'; exit 1; }
-	cd expo && env $(PRODUCTION_ENV) $(EAS) update --channel production --platform ios --message "$(MESSAGE)" --non-interactive
+	cd expo && env $(PRODUCTION_ENV) $(EAS) update --channel production --environment production --platform ios --message "$(MESSAGE)" --non-interactive
 
 # A named build, never "the latest": the newest finished build can be from
 # another branch or commit than the one meant for review.
