@@ -134,7 +134,7 @@ function ProfileWorkspace({ profile, name }: { profile: Profile; name?: string }
   const [dictating, setDictating] = useState(false);
   const [toolsOpen, setToolsOpen] = useState(false);
   const [toolsAnchor, setToolsAnchor] = useState<SheetAnchor>();
-  const openFocusAfterTools = useRef(false);
+  const afterTools = useRef<'library' | 'camera' | 'focus' | null>(null);
   const focusPickerTrigger = useRef<HTMLElement | null>(null);
   const [focusReadingOpen, setFocusReadingOpen] = useState(false);
   const [focusPickerOpen, setFocusPickerOpen] = useState(false);
@@ -664,19 +664,24 @@ function ProfileWorkspace({ profile, name }: { profile: Profile; name?: string }
       {portal}
       <Sheet open={toolsOpen} title="Bring into this talk" variant="adaptive" anchor={toolsAnchor} anchorWidth={340} onClose={() => setToolsOpen(false)}
         onClosed={() => {
-          if (!openFocusAfterTools.current) return;
-          openFocusAfterTools.current = false;
-          setFocusPickerOpen(true);
+          const next = afterTools.current;
+          afterTools.current = null;
+          if (next === 'focus') setFocusPickerOpen(true);
+          else if (next) void attachments.pick(next);
         }}>
         {canAttach && <ToolRow Icon={Images} title="Add images" detail="JPEG, PNG or WebP. Up to 4."
           disabled={attachments.images.length >= 4 || attachments.busy}
-          onPress={() => { setToolsOpen(false); void attachments.pick(); }} />}
+          onPress={() => {
+            if (Platform.OS === 'web') void attachments.pick();
+            else afterTools.current = 'library';
+            setToolsOpen(false);
+          }} />}
         {canAttach && Platform.OS !== 'web' && <ToolRow Icon={Camera} title="Take a photo" detail="A menu, a sign, a label. L2 helps you read it."
           disabled={attachments.images.length >= 4 || attachments.busy}
-          onPress={() => { setToolsOpen(false); void attachments.pick('camera'); }} />}
+          onPress={() => { afterTools.current = 'camera'; setToolsOpen(false); }} />}
         {showFocusPicker && <ToolRow Icon={Bookmark} title="Choose a Conversation Focus" detail="Bring in some of your words or a reading."
           onPress={() => {
-            openFocusAfterTools.current = true;
+            afterTools.current = 'focus';
             setToolsOpen(false);
           }} />}
       </Sheet>
