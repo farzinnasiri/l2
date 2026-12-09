@@ -1,5 +1,6 @@
 import type { Doc } from "../../_generated/dataModel";
 import { shuffleRandomly } from "../../platform/random/shuffle";
+import { srsDueAt } from "../vocabulary/policy";
 
 export const PRACTICE_SELECTION_LIMITS = {
   fairnessCandidates: 200,
@@ -7,7 +8,6 @@ export const PRACTICE_SELECTION_LIMITS = {
   cooldownHours: 12,
   recoveryCooldownHours: 1,
   freshWindowHours: 48,
-  srsIntervalsDays: [0, 1, 3, 7, 30],
 } as const;
 
 export type PracticeMode = "smart" | "newest" | "hardest" | "random";
@@ -51,10 +51,7 @@ function isFreshlyAdded(term: TermDoc, now: number): boolean {
 }
 
 function isOverdue(term: TermDoc, now: number): boolean {
-  if (term.lastReviewedAt === null) return true;
-  const daysSinceReview = (now - term.lastReviewedAt) / 86_400_000;
-  const interval = PRACTICE_SELECTION_LIMITS.srsIntervalsDays[term.status] ?? 0;
-  return daysSinceReview >= interval;
+  return now >= dueAt(term);
 }
 
 function selectHardestTerms(eligible: TermDoc[], sessionSize: number): TermDoc[] {
@@ -113,9 +110,7 @@ function selectSmartTerms(eligible: TermDoc[], sessionSize: number, now: number)
 }
 
 function dueAt(term: TermDoc): number {
-  if (term.lastReviewedAt === null) return Number.NEGATIVE_INFINITY;
-  const intervalDays = PRACTICE_SELECTION_LIMITS.srsIntervalsDays[term.status] ?? 0;
-  return term.lastReviewedAt + intervalDays * 86_400_000;
+  return srsDueAt(term.status, term.lastReviewedAt);
 }
 
 function compareCoveragePriority(left: TermDoc, right: TermDoc): number {

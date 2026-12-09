@@ -9,11 +9,15 @@ export async function applyPracticeReview(
     term: Doc<"terms">;
     userId: Id<"users">;
     outcome: ReviewOutcome;
+    recalled: boolean;
     practiceSessionId: Id<"practiceSessions">;
     reviewedAt: number;
   },
 ) {
-  const nextLevel = nextSrsLevel(args.term.status, args.outcome);
+  const { level: nextLevel, held } = nextSrsLevel(
+    { level: args.term.status, lastReviewedAt: args.term.lastReviewedAt },
+    { outcome: args.outcome, recalled: args.recalled, reviewedAt: args.reviewedAt },
+  );
   const everydayTransition = await applyEverydayMasteryTransition(
     ctx,
     args.term,
@@ -27,7 +31,7 @@ export async function applyPracticeReview(
   await ctx.db.patch(args.term._id, {
     status: nextLevel,
     reviewCount: args.term.reviewCount + 1,
-    lastReviewedAt: args.reviewedAt,
+    lastReviewedAt: held === "not_due" ? args.term.lastReviewedAt : args.reviewedAt,
     lastReviewOutcome: args.outcome,
     lastPracticeSessionId: args.practiceSessionId,
     updatedAt: args.reviewedAt,
@@ -37,6 +41,7 @@ export async function applyPracticeReview(
     previousLevel: args.term.status,
     nextLevel,
     promoted: nextLevel > args.term.status,
+    held,
     journeyCompleted: everydayTransition.journeyCompleted,
     journeyPriority: everydayTransition.priority,
     journeyMastered: everydayTransition.mastered,

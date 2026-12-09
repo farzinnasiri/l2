@@ -221,6 +221,7 @@ const recordResult = mutation({
     sessionId: v.id("practiceSessions"),
     termId: v.id("terms"),
     outcome: v.union(v.literal("promote"), v.literal("review")),
+    recalled: v.optional(v.boolean()),
     needsReview: v.boolean(),
   },
   returns: v.object({
@@ -228,6 +229,7 @@ const recordResult = mutation({
     previousLevel: srsLevelValidator,
     nextLevel: srsLevelValidator,
     promoted: v.boolean(),
+    held: v.union(v.literal("not_due"), v.literal("needs_recall"), v.null()),
     needsReview: v.boolean(),
     sessionCompleted: v.boolean(),
     journeyCompleted: v.boolean(),
@@ -246,6 +248,7 @@ const recordResult = mutation({
       term,
       userId,
       outcome: args.outcome,
+      recalled: args.recalled === true,
       practiceSessionId: session._id,
       reviewedAt: now,
     });
@@ -324,6 +327,7 @@ const recordResult = mutation({
       previousLevel: transition.previousLevel,
       nextLevel: transition.nextLevel,
       promoted: transition.promoted,
+      held: transition.held,
       needsReview: args.needsReview,
       sessionCompleted: sessionResult.sessionCompleted,
       journeyCompleted: session.everydayJourneyCompleted === true || transition.journeyCompleted,

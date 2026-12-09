@@ -80,21 +80,53 @@ export function PracticeTaskView({ nextTask, ...props }: TaskProps & { nextTask?
       : <AudioRecall {...props} task={task} />;
   }
   if (task.type === "sentence-scramble") return <Reconstruction {...props} task={task} prompt={task.prompt} />;
-  return <ChoiceRecall {...props} task={task} />;
+  return task.response === "typing" ? <TypedRecall {...props} task={task} /> : <ChoiceRecall {...props} task={task} />;
+}
+
+function recallPrompt(task: Recall) {
+  const meaning = task.term.meanings[task.meaningIndex];
+  const example = meaning?.examples[task.exampleIndex];
+  return {
+    example,
+    prompt: createRecallPrompt({
+      context: task.type === "context-inference" ? example?.text : undefined,
+      term: task.term.term,
+      translation: meaning?.translation ?? "",
+    }),
+  };
+}
+
+function RecallPrompt({ task, language }: { task: Recall; language: LanguageCode }) {
+  const colors = useColors();
+  const { prompt, example } = recallPrompt(task);
+  return (
+    <>
+      {prompt.kind === "context" ? (
+        <Label accessibilityLanguage={language} accessibilityLabel={prompt.parts.map((part) => part.isHidden ? " missing word " : part.text).join("")}
+          style={styles.recallPrompt}>
+          {prompt.parts.map((part, index) => part.isHidden
+            ? Platform.OS === "web" ? <span key={index} role="img" aria-label="Missing word" style={{
+                display: "inline-block", verticalAlign: "middle", height: 40, minWidth: `${Math.max(3, Array.from(part.text).length)}ch`,
+                borderRadius: 8, backgroundColor: colors.text + "d9", boxShadow: "inset 0 1px 2px #00000019",
+              }} /> : <Label key={index} color={colors.text} style={{ backgroundColor: colors.text, fontSize: 22 }}>{" ".repeat(Math.min(12, Math.max(3, Array.from(part.text).length)))}</Label>
+            : part.text)}
+        </Label>
+      ) : <Label color={colors.muted} style={styles.center}>How do you say &quot;{prompt.translation}&quot;?</Label>}
+      {prompt.kind === "context" && !!example?.translation && (
+        <View style={[styles.recallTranslation, { backgroundColor: colors.accent + "08", borderColor: colors.border }]}>
+          <Label variant="muted" style={{ textAlign: "center", fontStyle: "italic" }}>{example.translation}</Label>
+        </View>
+      )}
+    </>
+  );
 }
 
 function ChoiceRecall(props: TaskProps & { task: Recall }) {
-  const { task, saving } = props;
+  const { task, saving, language } = props;
   const play = useInteractionSound();
   const colors = useColors();
   const wide = useWindowDimensions().width >= 640;
-  const meaning = task.term.meanings[task.meaningIndex];
-  const example = meaning?.examples[task.exampleIndex];
-  const prompt = createRecallPrompt({
-    context: task.type === "context-inference" ? example?.text : undefined,
-    term: task.term.term,
-    translation: meaning?.translation ?? "",
-  });
+  const { prompt } = recallPrompt(task);
   const [selected, setSelected] = useState<string | null>(null);
   const settled = useResultHold(selected !== null);
   const success = selected?.toLocaleLowerCase() === task.term.term.toLocaleLowerCase();
@@ -108,22 +140,7 @@ function ChoiceRecall(props: TaskProps & { task: Recall }) {
         {prompt.kind === "context" ? "Choose the word that completes the sentence" : "Choose the correct term"}
       </Label>
       <Card variant="raised" style={[styles.recallCard, { padding: wide ? 32 : 20 }]}>
-      {prompt.kind === "context" ? (
-        <Label accessibilityLanguage={props.language} accessibilityLabel={prompt.parts.map((part) => part.isHidden ? " missing word " : part.text).join("")}
-          style={styles.recallPrompt}>
-          {prompt.parts.map((part, index) => part.isHidden
-            ? Platform.OS === "web" ? <span key={index} role="img" aria-label="Missing word" style={{
-                display: "inline-block", verticalAlign: "middle", height: 40, minWidth: `${Math.max(3, Array.from(part.text).length)}ch`,
-                borderRadius: 8, backgroundColor: colors.text + "d9", boxShadow: "inset 0 1px 2px #00000019",
-              }} /> : <Label key={index} color={colors.text} style={{ backgroundColor: colors.text, fontSize: 22 }}>{" ".repeat(Math.min(12, Math.max(3, Array.from(part.text).length)))}</Label>
-            : part.text)}
-        </Label>
-      ) : <Label color={colors.muted} style={styles.center}>How do you say &quot;{prompt.translation}&quot;?</Label>}
-      {prompt.kind === "context" && !!example?.translation && (
-        <View style={[styles.recallTranslation, { backgroundColor: colors.accent + "08", borderColor: colors.border }]}>
-          <Label variant="muted" style={{ textAlign: "center", fontStyle: "italic" }}>{example.translation}</Label>
-        </View>
-      )}
+      <RecallPrompt task={task} language={language} />
       <View accessibilityLiveRegion="polite" style={{ gap: 12 }}>
         {(task.options ?? []).map((option) => (
           <PracticeTile
@@ -148,6 +165,113 @@ function ChoiceRecall(props: TaskProps & { task: Recall }) {
   );
 }
 
+function TypedRecall(props: TaskProps & { task: Recall }) {
+  const { task, saving, language } = props;
+  const play = useInteractionSound();
+  const colors = useColors();
+  const wide = useWindowDimensions().width >= 640;
+  const { prompt } = recallPrompt(task);
+  const [attempt, setAttempt] = useState("");
+  const [match, setMatch] = useState<AnswerMatch | null>(null);
+  const [revealed, setRevealed] = useState(false);
+  const settled = useResultHold(match !== null);
+  if (settled || revealed) {
+    return (
+      <Feedback
+        {...props}
+        answer={task.term.term}
+        attempted={attempt.trim()}
+        title={revealed ? "Here it is" : match === "exact" ? "From memory" : match === "close" ? "Close enough" : "We’ll keep this one close"}
+        evidence={{ success: !revealed && match !== "incorrect", peeked: revealed, recalled: true, mistakeCount: revealed || match === "incorrect" ? 1 : 0 }}
+      />
+    );
+  }
+
+  function check() {
+    if (match || !attempt.trim() || saving) return;
+    const outcome = matchPracticeAnswer(attempt, task.term.term);
+    setMatch(outcome);
+    play(outcome === "incorrect" ? "notification.warning" : "notification.success");
+  }
+
+  return (
+    <View style={{ gap: 16 }}>
+      <Label variant="caption" color={colors.muted + "66"} style={instructionStyle}>
+        {prompt.kind === "context" ? "Type the missing word" : "Type it from memory"}
+      </Label>
+      <Card variant="raised" style={[styles.recallCard, { padding: wide ? 32 : 20 }]}>
+        <RecallPrompt task={task} language={language} />
+        <TypedAnswer language={language} placeholder="Type the word" attempt={attempt} onChange={setAttempt}
+          match={match} disabled={saving} onSubmit={check} />
+      </Card>
+      <Button label="Check" style={styles.checkAudio} disabled={!attempt.trim() || !!match || saving} onPress={check} />
+      <Button label="Show the word" variant="ghost" icon={Eye} style={styles.audioAction} disabled={!!match || saving} onPress={() => {
+        play("overlay.expand"); setRevealed(true);
+      }} />
+      <TaskCoach {...props} attempt={attempt} outcome={match ? match !== "incorrect" ? "correct" : "incorrect" : undefined} />
+    </View>
+  );
+}
+
+function TypedAnswer({ language, placeholder, attempt, onChange, match, disabled, onSubmit }: {
+  language: LanguageCode;
+  placeholder: string;
+  attempt: string;
+  onChange: (attempt: string) => void;
+  match: AnswerMatch | null;
+  disabled: boolean;
+  onSubmit: () => void;
+}) {
+  const colors = useColors();
+  const [cursor, setCursor] = useState<{ start: number; end: number } | undefined>();
+  const selection = useRef({ start: 0, end: 0 });
+  const input = useRef<ComponentRef<typeof TextInput>>(null);
+
+  function insertCharacter(character: string) {
+    const start = Math.min(selection.current.start, attempt.length);
+    const end = Math.min(selection.current.end, attempt.length);
+    const position = start + character.length;
+    selection.current = { start: position, end: position };
+    onChange(attempt.slice(0, start) + character + attempt.slice(end));
+    setCursor(selection.current);
+    input.current?.focus();
+  }
+
+  return (
+    <View>
+      <TextInput
+        ref={input}
+        accessibilityLabel={placeholder}
+        accessibilityLanguage={language}
+        placeholder={placeholder}
+        placeholderTextColor={colors.muted}
+        value={attempt}
+        onChangeText={(next) => { setCursor(undefined); onChange(next); }}
+        selection={cursor}
+        onSelectionChange={({ nativeEvent }) => {
+          selection.current = nativeEvent.selection;
+          if (cursor && cursor.start === selection.current.start && cursor.end === selection.current.end) setCursor(undefined);
+        }}
+        autoComplete="off"
+        autoCorrect={false}
+        autoCapitalize="none"
+        spellCheck={false}
+        editable={!match && !disabled}
+        onSubmitEditing={onSubmit}
+        returnKeyType="done"
+        style={[styles.transcription, {
+          borderColor: match ? match === "incorrect" ? colors.warning : colors.success : colors.border,
+          backgroundColor: match ? match === "incorrect" ? colors.warningSoft : colors.successSoft : colors.background,
+          color: match ? match === "incorrect" ? colors.onWarningSoft : colors.onSuccessSoft : colors.text,
+        }]}
+      />
+      <View style={styles.keyboard}>
+        <LanguageCharacterKeyboard language={language} disabled={!!match || disabled} onInsert={insertCharacter} />
+      </View>
+    </View>
+  );
+}
+
 function AudioRecall(props: TaskProps & { task: Listening }) {
   const { task, language, saving, onContinue } = props;
   const colors = useColors();
@@ -158,9 +282,6 @@ function AudioRecall(props: TaskProps & { task: Listening }) {
   const [attempt, setAttempt] = useState("");
   const [match, setMatch] = useState<AnswerMatch | null>(null);
   const [revealed, setRevealed] = useState(false);
-  const [cursor, setCursor] = useState<{ start: number; end: number } | undefined>();
-  const selection = useRef({ start: 0, end: 0 });
-  const input = useRef<ComponentRef<typeof TextInput>>(null);
   const settled = useResultHold(match !== null);
   if (settled || revealed) {
     return (
@@ -185,16 +306,6 @@ function AudioRecall(props: TaskProps & { task: Listening }) {
     if (outcome !== "incorrect") void speak(spoken);
   }
 
-  function insertCharacter(character: string) {
-    const start = Math.min(selection.current.start, attempt.length);
-    const end = Math.min(selection.current.end, attempt.length);
-    const position = start + character.length;
-    selection.current = { start: position, end: position };
-    setAttempt(attempt.slice(0, start) + character + attempt.slice(end));
-    setCursor(selection.current);
-    input.current?.focus();
-  }
-
   return (
     <View style={{ gap: 24 }}>
       <View style={{ gap: 8 }}>
@@ -206,37 +317,8 @@ function AudioRecall(props: TaskProps & { task: Listening }) {
         <Label variant="muted" style={[styles.center, styles.audioLabel]}>{speech.failed && speech.clip === spoken ? "Couldn’t play the audio. Try again." : "Hear it"}</Label>
       </Card>}
       <View style={{ gap: 12 }}>
-        <View>
-          <TextInput
-        ref={input}
-        accessibilityLabel="Type what you hear"
-        accessibilityLanguage={language}
-        placeholder="Type what you hear"
-        placeholderTextColor={colors.muted}
-        value={attempt}
-        onChangeText={(next) => { setCursor(undefined); setAttempt(next); }}
-        selection={cursor}
-        onSelectionChange={({ nativeEvent }) => {
-          selection.current = nativeEvent.selection;
-          if (cursor && cursor.start === selection.current.start && cursor.end === selection.current.end) setCursor(undefined);
-        }}
-        autoComplete="off"
-        autoCorrect={false}
-        autoCapitalize="none"
-        spellCheck={false}
-        editable={!match && !saving}
-        onSubmitEditing={check}
-        returnKeyType="done"
-        style={[styles.transcription, {
-          borderColor: match ? match === "incorrect" ? colors.warning : colors.success : colors.border,
-          backgroundColor: match ? match === "incorrect" ? colors.warningSoft : colors.successSoft : colors.background,
-          color: match ? match === "incorrect" ? colors.onWarningSoft : colors.onSuccessSoft : colors.text,
-        }]}
-          />
-          <View style={styles.keyboard}>
-            <LanguageCharacterKeyboard language={language} disabled={!!match || saving} onInsert={insertCharacter} />
-          </View>
-        </View>
+        <TypedAnswer language={language} placeholder="Type what you hear" attempt={attempt} onChange={setAttempt}
+          match={match} disabled={saving} onSubmit={check} />
       <Button label="Check what I heard" style={styles.checkAudio} disabled={!attempt.trim() || !!match || saving} onPress={check} />
       {!!match && <Animated.View entering={feedbackArrival}>
         <Label accessibilityLiveRegion="polite" color={match === "incorrect" ? colors.onWarningSoft : colors.onSuccessSoft} style={styles.center}>

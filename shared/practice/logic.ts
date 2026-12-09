@@ -9,6 +9,7 @@ import {
 
 type RecallTaskType = 'context-inference' | 'meaning-recall';
 export type AudioRecallResponse = 'typing' | 'scramble';
+export const TYPED_RECALL_FROM_LEVEL = 2;
 
 interface PracticeTaskBase {
     id: string;
@@ -20,6 +21,7 @@ interface PracticeTaskBase {
 export type PracticeTask =
     | (PracticeTaskBase & {
         type: RecallTaskType;
+        response?: 'typing';
         options?: string[];
     })
     | (PracticeTaskBase & {
@@ -40,6 +42,7 @@ export interface PracticeTaskEvidence {
     success: boolean;
     peeked: boolean;
     usedOptions?: boolean;
+    recalled?: boolean;
     skipped?: boolean;
     mistakeCount?: number;
 }
@@ -76,7 +79,8 @@ export function generateTasks(terms: Term[], sessionSeed: string): PracticeTask[
         const firstMeaningIndex = first?.meaningIndex ?? 0;
         const firstExampleIndex = first?.exampleIndex ?? 0;
         const firstExample = first?.example;
-        const useAudioTyping = longSession ? termIndex % 3 === 0 : termIndex === 0;
+        const typedRecall = term.status >= TYPED_RECALL_FROM_LEVEL;
+        const useAudioTyping = !typedRecall && (longSession ? termIndex % 3 === 0 : termIndex === 0);
         tasks.push(useAudioTyping ? {
             id: `${term.id}-1`,
             term,
@@ -93,7 +97,8 @@ export function generateTasks(terms: Term[], sessionSeed: string): PracticeTask[
             type: firstExample && canMaskTermInContext(
                 firstExample.text,
                 term.term,
-            ) ? 'context-inference' : 'meaning-recall'
+            ) ? 'context-inference' : 'meaning-recall',
+            ...(typedRecall ? { response: 'typing' as const } : {}),
         });
         const secondMeaningIndex = second?.meaningIndex ?? 0;
         const secondExampleIndex = second?.exampleIndex ?? 0;
@@ -131,7 +136,8 @@ export function generateTasks(terms: Term[], sessionSeed: string): PracticeTask[
 export function practiceTaskVariation(task: PracticeTask): string {
     if (task.type === 'sentence-scramble') return task.variation;
     if (task.type === 'audio-recall') return task.response;
-    return task.type === 'context-inference' ? 'context' : 'meaning';
+    const kind = task.type === 'context-inference' ? 'context' : 'meaning';
+    return task.response === 'typing' ? `${kind}-typing` : kind;
 }
 
 export function withRecallOptions(task: PracticeTask, distractors: string[]): PracticeTask {
@@ -147,6 +153,7 @@ export function withRecallOptions(task: PracticeTask, distractors: string[]): Pr
     if (unique.size > 1) {
         return { ...task, options: shuffleDeterministically([...unique.values()].slice(0, 4), `${task.id}:options`) };
     }
+    if (task.response === "typing") return task;
     const example = task.term.meanings[task.meaningIndex].examples[task.exampleIndex];
     return {
         id: task.id,

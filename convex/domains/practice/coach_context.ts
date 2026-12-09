@@ -44,8 +44,9 @@ function taskPrompt(task: ReturnType<typeof generateTasks>[number]) {
     term: task.term.term,
     translation: meaning.translation,
   });
-  if (prompt.kind === "meaning") return `Recall the term for: ${prompt.translation}`;
-  return `Infer the hidden term from: ${prompt.parts.map((part) => part.isHidden ? "___" : part.text).join("")}`;
+  const how = task.response === "typing" ? "type it from memory" : "choose it from options";
+  if (prompt.kind === "meaning") return `Recall the term for: ${prompt.translation} (${how})`;
+  return `Infer the hidden term from: ${prompt.parts.map((part) => part.isHidden ? "___" : part.text).join("")} (${how})`;
 }
 
 export async function resolvePracticeCoachContext(

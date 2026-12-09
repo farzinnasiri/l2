@@ -1,10 +1,10 @@
 import { useEffect, type ReactNode } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
 import Animated, { FadeIn, FadeInDown, ReduceMotion, ZoomIn, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withTiming } from "react-native-reanimated";
-import { CircleAlert, CircleCheck, TrendingUp } from "lucide-react-native";
+import { CircleAlert, CircleCheck, Clock, TrendingUp } from "lucide-react-native";
 import { Button, Card, Label, useColors } from "@/components/ui";
 import { motionTiming } from "@/theme/motion";
-import type { PracticeCheckpoint } from "./practice-checkpoint";
+import type { PracticeCheckpoint, PracticeResult } from "./practice-checkpoint";
 
 const timing = motionTiming("surface");
 const fade = FadeIn.duration(timing.duration).easing(timing.easing).reduceMotion(ReduceMotion.Never);
@@ -36,9 +36,13 @@ export function PracticeSummary({ summary, animate, onHome, onLibrary, onRestart
   const terms = new Map(session.terms.map(({ _id, term }) => [_id, term]));
   const groups = [
     { label: "Moved forward", items: results.filter((r) => r.promoted), tint: colors.successSoft,
-      ink: colors.onSuccessSoft, border: colors.success, Icon: TrendingUp, promoted: true },
+      ink: colors.onSuccessSoft, border: colors.success, Icon: TrendingUp, promoted: true, aside: "" },
+    { label: "Holding steady", items: results.filter((r) => !r.promoted && !r.needsReview), tint: colors.mutedSurface,
+      ink: colors.text, border: colors.border, Icon: Clock, promoted: false,
+      aside: heldAside(results.filter((r) => !r.promoted && !r.needsReview)) },
     { label: "Keeping close", items: results.filter((r) => r.needsReview), tint: colors.warningSoft,
-      ink: colors.onWarningSoft, border: colors.warning, Icon: CircleAlert, promoted: false },
+      ink: colors.onWarningSoft, border: colors.warning, Icon: CircleAlert, promoted: false,
+      aside: "These will return sooner, while they are still useful to revisit." },
   ];
   const journeyCompleted = results.some((result) => result.journeyCompleted);
   return (
@@ -54,7 +58,7 @@ export function PracticeSummary({ summary, animate, onHome, onLibrary, onRestart
           <Label variant="muted" style={styles.center}>I’ll bring them back when your memory needs them.</Label>
         </View>
         <Animated.View entering={animate ? reducedMotion ? fade : arrive.delay(100) : undefined} style={styles.groups}>
-          {groups.filter(({ items }) => items.length > 0).map(({ label, tint, ink, border, items, Icon, promoted }) => (
+          {groups.filter(({ items }) => items.length > 0).map(({ label, tint, ink, border, items, Icon, promoted, aside }) => (
             <Card key={label} style={{ backgroundColor: tint, borderColor: border + "38" }}>
               <View style={styles.groupHeading}>
                 <Icon size={17} color={ink} />
@@ -69,7 +73,7 @@ export function PracticeSummary({ summary, animate, onHome, onLibrary, onRestart
                   </View>
                 ))}
               </View>
-              {!promoted && <Label variant="caption" color={ink} style={styles.aside}>These will return sooner, while they are still useful to revisit.</Label>}
+              {!!aside && <Label variant="caption" color={ink} style={styles.aside}>{aside}</Label>}
             </Card>
           ))}
         </Animated.View>
@@ -84,6 +88,14 @@ export function PracticeSummary({ summary, animate, onHome, onLibrary, onRestart
       </View>
     </ScrollView>
   );
+}
+
+function heldAside(results: PracticeResult[]) {
+  const recall = results.some((result) => result.held === "needs_recall");
+  const spacing = results.some((result) => result.held !== "needs_recall");
+  if (recall && spacing) return "Right again. Words move up when you still know them after a gap, and past Practicing only when you type them from memory.";
+  if (recall) return "Right again. Type them from memory to move them past Practicing.";
+  return "Right again. They move up when you still know them after a longer gap.";
 }
 
 const styles = StyleSheet.create({

@@ -384,7 +384,7 @@ describe("Everyday 1000 Journey", () => {
         isArchived: false,
         status: 3,
         reviewCount: 4,
-        lastReviewedAt: now,
+        lastReviewedAt: now - 8 * 86_400_000,
         catalogTrack: "everyday_1000",
         catalogPriority: 4,
         catalogRank: 1000,
@@ -415,6 +415,7 @@ describe("Everyday 1000 Journey", () => {
       sessionId,
       termId,
       outcome: "promote",
+      recalled: true,
       needsReview: false,
     });
     const journey = await learner.query(api.domains.vocabulary.everyday_journey.get, {

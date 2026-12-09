@@ -346,12 +346,14 @@ function PracticeSession({ profileId, language, proficiency, params }: {
           .map((item) => evidence[item.id])
           .filter((item) => item && !item.skipped);
         const clean = assessed.length > 0 && assessed.every((item) => item.success && !item.peeked);
+        const recalled = assessed.some((item) => item.recalled && item.success && !item.peeked);
         const term = session.terms.find((item) => String(item._id) === task.term.id);
         if (!term) throw new Error("Practice term is unavailable");
         const result = await record({
           sessionId: session.id,
           termId: term._id,
           outcome: clean ? "promote" : "review",
+          recalled,
           needsReview: !clean,
         });
         if (detached.current) return;

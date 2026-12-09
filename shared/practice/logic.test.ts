@@ -24,6 +24,21 @@ function makeTerm(index: number): Term {
 }
 
 describe("practice task generation", () => {
+  it("asks for typed recall from Practicing onward, and offers choices before that", () => {
+    const tasks = generateTasks([makeTerm(0), makeTerm(1), makeTerm(2), makeTerm(3), makeTerm(4)], "typed-recall");
+    const first = (status: number) => tasks.find((task) => task.id === `${makeTerm(status).id}-1`)!;
+    for (const status of [2, 3, 4]) {
+      const task = first(status);
+      expect(task.type === "meaning-recall" || task.type === "context-inference").toBe(true);
+      expect("response" in task && task.response).toBe("typing");
+    }
+    expect(withRecallOptions(first(2), [])).toEqual(first(2));
+    for (const status of [0, 1]) {
+      const task = first(status);
+      expect(task.type !== "audio-recall" && "response" in task && task.response === "typing").toBe(false);
+    }
+  });
+
   it("can exercise two situations saved under the same Meaning", () => {
     const term = makeTerm(0);
     term.meanings[0].examples.push({
