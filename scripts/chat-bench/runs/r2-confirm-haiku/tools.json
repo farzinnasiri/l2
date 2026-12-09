@@ -1,0 +1,589 @@
+[
+  {
+    "type": "function",
+    "function": {
+      "name": "inspect",
+      "description": "Read up to three owned Plan activity, Challenge, Library pack or Active Focus candidates, or the app guide (view: app). At most two reads. Use returned handles verbatim this turn; nothing is shown to the learner.",
+      "parameters": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "request": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "view": {
+                    "type": "string",
+                    "const": "plan"
+                  }
+                },
+                "required": [
+                  "view"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "view": {
+                    "type": "string",
+                    "const": "challenge"
+                  },
+                  "key": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 160
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "view"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "view": {
+                    "type": "string",
+                    "const": "phrases"
+                  },
+                  "label": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 24
+                  }
+                },
+                "required": [
+                  "view",
+                  "label"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "view": {
+                    "type": "string",
+                    "const": "focus"
+                  }
+                },
+                "required": [
+                  "view"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "view": {
+                    "type": "string",
+                    "const": "app"
+                  }
+                },
+                "required": [
+                  "view"
+                ],
+                "additionalProperties": false
+              }
+            ]
+          }
+        },
+        "required": [
+          "request"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "offer",
+      "description": "Stage one preview card. Activity requires an inspected candidate (or 'practice' / 'life'); existing_pack requires an inspected handle; challenge requires an inspected challengeKey. make_challenge has L2 write a new Challenge for the learner's goal and shows it to start; nothing starts until they confirm. A Challenge offer returns its lastDay if started today: when you mention when it ends, use lastDay exactly and never work out a date yourself.",
+      "parameters": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "request": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "activity"
+                  },
+                  "candidate": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 160
+                  }
+                },
+                "required": [
+                  "kind",
+                  "candidate"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "roleplay"
+                  },
+                  "channel": {
+                    "type": "string",
+                    "enum": [
+                      "in_person",
+                      "text_messages",
+                      "call"
+                    ]
+                  },
+                  "situation": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
+                  },
+                  "outcomeKey": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 160
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "kind",
+                  "channel",
+                  "situation"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "news"
+                  },
+                  "region": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80
+                  },
+                  "topic": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 140
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "kind",
+                  "region"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "pack"
+                  },
+                  "place": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 300
+                  },
+                  "label": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 24
+                  },
+                  "count": {
+                    "type": "integer",
+                    "minimum": 6,
+                    "maximum": 16
+                  }
+                },
+                "required": [
+                  "kind",
+                  "place",
+                  "label",
+                  "count"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "existing_pack"
+                  },
+                  "handle": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 160
+                  }
+                },
+                "required": [
+                  "kind",
+                  "handle"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "challenge"
+                  },
+                  "key": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 160
+                  }
+                },
+                "required": [
+                  "kind",
+                  "key"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "make_challenge"
+                  },
+                  "goal": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 600
+                  },
+                  "days": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 3,
+                        "maximum": 21
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "depth": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "short",
+                          "full"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "kind",
+                  "goal"
+                ],
+                "additionalProperties": false
+              }
+            ]
+          }
+        },
+        "required": [
+          "request"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "apply",
+      "description": "Apply one visible card only when this learner message explicitly authorizes that card and action. Use an exact message ID and item keys. Ask which card on ambiguous assent.",
+      "parameters": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "request": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "cardMessageId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 160
+                  },
+                  "choice": {
+                    "type": "string",
+                    "const": "primary"
+                  }
+                },
+                "required": [
+                  "cardMessageId",
+                  "choice"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "cardMessageId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 160
+                  },
+                  "choice": {
+                    "type": "string",
+                    "const": "save_selection"
+                  },
+                  "itemKeys": {
+                    "minItems": 1,
+                    "maxItems": 32,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 32
+                    }
+                  }
+                },
+                "required": [
+                  "cardMessageId",
+                  "choice",
+                  "itemKeys"
+                ],
+                "additionalProperties": false
+              }
+            ]
+          }
+        },
+        "required": [
+          "request"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "change_plan",
+      "description": "Change one inspected activity on today's Plan in the way its change field allows. swap replaces it with the planner's best activity in the family you name (null keeps its family). light_day drops a Challenge's learn part so today is lighter; the Challenge allows light days, and family is ignored. Use it when the learner's state clearly calls for different or less work today, such as being tired, short on time, or stuck. Give a one-line note the learner will see with Undo. Activities whose change is null never change here.",
+      "parameters": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "request": {
+            "type": "object",
+            "properties": {
+              "candidate": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160
+              },
+              "family": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "retrieval",
+                      "input",
+                      "production",
+                      "repair",
+                      "capture"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "note": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 240
+              }
+            },
+            "required": [
+              "candidate",
+              "note"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "request"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "respond",
+      "description": "Finish the turn with the learner-facing response after required tools have succeeded.",
+      "parameters": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "move": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "react",
+                  "ask",
+                  "follow_thread",
+                  "tease",
+                  "opinion",
+                  "share",
+                  "callback",
+                  "celebrate",
+                  "comfort",
+                  "challenge",
+                  "teach",
+                  "help",
+                  "wrap_up"
+                ],
+                "description": "The conversational move this reply makes. Decide it before writing."
+              },
+              "note": {
+                "type": "string",
+                "maxLength": 200,
+                "description": "Private, one short line: why this move fits this moment. Never shown."
+              }
+            },
+            "required": [
+              "kind",
+              "note"
+            ],
+            "additionalProperties": false,
+            "description": "Choose the move first, then write the bubbles to perform it."
+          },
+          "bubbles": {
+            "minItems": 1,
+            "maxItems": 4,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "description": "What L2 sends, as chat bubbles in order. One bubble is often right, and a bubble can be a single word or emoji; split into 2-4 short bubbles when that is how a person would text this. Reference material the learner asked for stays in one bubble. Never include JSON, phrase lists, or expression metadata."
+          },
+          "expression": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "neutral",
+                  "happy",
+                  "sad",
+                  "angry",
+                  "confused",
+                  "suspicious",
+                  "wideEyed",
+                  "pokerFace",
+                  "oneEyeClosed",
+                  "sideEye",
+                  "playful",
+                  "surprised",
+                  "sleepy",
+                  "winking",
+                  "thinking",
+                  "excited"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A new visible L2 face expression, or null when the face should remain unchanged."
+          },
+          "reaction": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "❤️",
+                  "😂",
+                  "🔥",
+                  "👀",
+                  "👏",
+                  "😮",
+                  "🤔",
+                  "🥲"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "An emoji reaction on the learner's latest message, the way a friend reacts in a messaging app. Use it when the message earns a feeling: something funny, a real effort, news, a surprise. Null on most turns, and always null on practice answers you are correcting."
+          },
+          "suggestions": {
+            "anyOf": [
+              {
+                "minItems": 2,
+                "maxItems": 4,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                }
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Optional 2-4 distinct short replies the learner can tap to send verbatim when choosing or authorizing a next action. Include a defer or change-direction option. Null for ordinary conversation, practice answers, or while gathering. Never include tool instructions, hidden actions, or claims on the learner's behalf."
+          }
+        },
+        "required": [
+          "move",
+          "bubbles",
+          "expression",
+          "reaction",
+          "suggestions"
+        ],
+        "additionalProperties": false
+      }
+    }
+  }
+]

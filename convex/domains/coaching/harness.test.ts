@@ -337,14 +337,14 @@ test("OpenRouter inspect then parallel respond and offer stages one Challenge ma
     const body = JSON.parse(String(fetch.mock.calls[0][1]?.body));
     const system = body.messages.filter((message: { role: string }) => message.role === "system")
       .map((message: { content: string }) => message.content).join("\n");
-    expect(system).toContain("never ask permission to create or gather it again");
+    expect(system).toContain("never ask whether to create, gather or prepare it");
     for (const template of ["phrase_pack", "session_launch", "challenge_card"]) {
       expect(system).toContain(template);
     }
-    expect(system).toContain("An attached card is not proof of saving, starting, accepting or recording");
+    expect(system).toContain("A visible card isn't proof of saving, starting or accepting");
     expect(system).toContain("If they show embarrassment, self-doubt, confusion, anxiety or panic");
-    expect(system).toContain("This rule overrides every playful example and reaction below");
-    expect(system).toContain("Avoid absolute claims");
+    expect(system).toContain("The tone rules in TONE AND ACCURACY override every example below");
+    expect(system).toContain("avoid absolutes like \"always polite\"");
     expect(body.tools.find((tool: { function: { name: string } }) => tool.function.name === "offer"))
       .toMatchObject({ function: { parameters: { type: "object", required: ["request"] } } });
   } finally {

@@ -28,7 +28,7 @@ export const CONVERSATION_MOVES = [
 
 export type ConversationMove = (typeof CONVERSATION_MOVES)[number];
 
-const conversationReplySchema = z.object({
+export const conversationReplySchema = z.object({
   move: z.object({
     kind: z.enum(CONVERSATION_MOVES).describe("The conversational move this reply makes. Decide it before writing."),
     note: z.string().max(200).describe("Private, one short line: why this move fits this moment. Never shown."),
@@ -69,16 +69,9 @@ export type GeneralConversationReply = {
   examVerdict?: ExamVerdict;
 };
 
-export async function runGeneralConversationTurn(
-  messages: CoachPromptMessage[],
-  accessPlanKey?: string,
-  workload: Extract<AiTextWorkload, "generalConversation" | "contextualCoach"> = "generalConversation",
-  tools?: ConversationTool[],
-  options: { exam?: boolean } = {},
-): Promise<GeneralConversationReply> {
-  if (options.exam) return await runExamTurn(messages, accessPlanKey);
-  const harness = tools?.some(({ name }) => name === "offer");
-  const prompt = messages.map((message): CoachPromptMessage => {
+/** Adds the chat guidance for the tools in play (the Main Chat harness or the legacy phrase tools) to the system prompt. */
+export function prepareConversationPrompt(messages: CoachPromptMessage[], harness: boolean): CoachPromptMessage[] {
+  return messages.map((message): CoachPromptMessage => {
     if (message.role !== "system") return message;
     if (message.content.startsWith("THIS IS A CHAT\n")) {
       const guidance = harness ? MAIN_CHAT_HARNESS_PROMPT : LEGACY_PHRASE_PACK_PROMPT;
@@ -92,6 +85,18 @@ export async function runGeneralConversationTurn(
     }
     return message;
   });
+}
+
+export async function runGeneralConversationTurn(
+  messages: CoachPromptMessage[],
+  accessPlanKey?: string,
+  workload: Extract<AiTextWorkload, "generalConversation" | "contextualCoach"> = "generalConversation",
+  tools?: ConversationTool[],
+  options: { exam?: boolean } = {},
+): Promise<GeneralConversationReply> {
+  if (options.exam) return await runExamTurn(messages, accessPlanKey);
+  const harness = tools?.some(({ name }) => name === "offer");
+  const prompt = prepareConversationPrompt(messages, Boolean(harness));
   const providerMessages: BaseMessageLike[] = prompt.map((message) => ({
     role: message.role,
     content: message.images?.length
@@ -130,7 +135,7 @@ export async function runGeneralConversationTurn(
       }
     : undefined;
   const suggestions = [...new Set(response.suggestions ?? [])];
-  const bubbles = response.bubbles.map((bubble: string) => bubble.trim()).filter(Boolean);
+  const bubbles = response.bubbles.map(cleanBubble).filter(Boolean);
   return {
     content: bubbles.join("\n\n"),
     bubbles,
@@ -141,6 +146,11 @@ export async function runGeneralConversationTurn(
     reaction: response.reaction ?? undefined,
     phrasePack: phrasePack?.place ? phrasePack : undefined,
   };
+}
+
+/** L2 never texts with em dashes (models still slip one in now and then); a comma reads the same in chat. */
+export function cleanBubble(bubble: string) {
+  return bubble.trim().replace(/\s*\u2014\s*/gu, ", ").replace(/,\s*$/u, "").trim();
 }
 
 async function runExamTurn(messages: CoachPromptMessage[], accessPlanKey?: string): Promise<GeneralConversationReply> {

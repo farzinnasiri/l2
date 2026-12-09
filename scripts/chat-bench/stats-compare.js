@@ -1,0 +1,17 @@
+const fs=require("fs");
+const load=(f,re)=>fs.readFileSync(f,"utf8").trim().split("\n").map(JSON.parse).filter(r=>!re||re.test(r.model));
+const sets={Neon:load("runs/neon-full-baseline/results.jsonl"),Hydrogen:load("runs/sweep-hydrogen-confirm/results.jsonl"),GLM:load("runs/confirm-glm-kimi/results.jsonl",/glm/),Kimi:load("runs/confirm-glm-kimi/results.jsonl",/kimi/)};
+const q=(a,p)=>{a=[...a].sort((x,y)=>x-y);return a[Math.min(a.length-1,Math.floor(p*a.length))]};
+const mean=a=>a.reduce((s,x)=>s+x,0)/a.length;
+const turn=r=>{const s=r.steps||[];const sum=k=>s.reduce((t,x)=>t+(x[k]||0),0);const gen=s.reduce((t,x)=>t+Math.max(1,x.endMs-x.firstChunkMs),0);
+ return {ok:r.ok,total:r.totalMs,ttft:s[0]?.firstChunkMs,calls:s.length,prompt:sum("promptTokens"),cached:sum("cachedTokens"),out:sum("completionTokens"),reason:sum("reasoningTokens"),cost:sum("cost"),tps:sum("completionTokens")/(gen/1000)}};
+const names=Object.keys(sets);const T={};for(const n of names)T[n]=sets[n].map(turn);
+console.log("| | "+names.join(" | ")+" |\n|---|"+names.map(()=>"---:").join("|")+"|");
+const line=(l,f)=>console.log(`| ${l} | ${names.map(n=>f(T[n])).join(" | ")} |`);
+const okT=t=>t.filter(x=>x.ok);
+line("Valid replies",t=>`${okT(t).length}/${t.length}`);
+for(const[l,k,p,fmt]of[["Turn time p50","total",.5,v=>(v/1000).toFixed(1)+" s"],["Turn time p90","total",.9,v=>(v/1000).toFixed(1)+" s"],["First token p50","ttft",.5,v=>(v/1000).toFixed(1)+" s"],["Output tok/s p50","tps",.5,v=>Math.round(v)],["Output tokens p50","out",.5,Math.round],["Reasoning tokens p50","reason",.5,Math.round],["Prompt tokens p50","prompt",.5,Math.round],["Cached tokens p50","cached",.5,Math.round]])line(l,t=>fmt(q(okT(t).map(x=>x[k]).filter(x=>x!=null),p)));
+line("Turn time mean",t=>(mean(okT(t).map(x=>x.total))/1000).toFixed(1)+" s");
+line("Cost / turn (mean)",t=>"$"+mean(t.map(x=>x.cost)).toFixed(4));
+line("Cost / 1,000 turns",t=>"$"+Math.round(mean(t.map(x=>x.cost))*1000));
+console.log("\nspent this run: GLM $"+T.GLM.reduce((s,x)=>s+x.cost,0).toFixed(3)+" Kimi $"+T.Kimi.reduce((s,x)=>s+x.cost,0).toFixed(3));

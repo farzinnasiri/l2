@@ -9,6 +9,7 @@ import { useL2 } from '@/shell/l2-provider';
 import { motionTiming } from '@/theme/motion';
 import { MessageBubble, TurnBubble, type CoachSelectionOptions } from './coach-message';
 import type { CoachMessage, PendingTurn } from './use-coach-conversation';
+import { useThinkingLine } from './thinking-lines';
 
 const timing = motionTiming('ui');
 export const coachLayout = LinearTransition.duration(timing.duration).easing(timing.easing).reduceMotion(timing.reduceMotion);
@@ -223,8 +224,12 @@ function PendingReply({ pending, hideAvatar, waitingLabel, error }: {
   const work = useQuery(api.domains.coaching.runs_interface.getCurrentWork,
     !failed && learningProfileId ? { learningProfileId } : 'skip');
   const line = work && work.activity !== 'replying' && work.clientTurnId === pending.clientTurnId ? `${work.line}…` : undefined;
+  // Uploads keep their own label; otherwise a slow reply shows what L2 is "thinking", unless real work has a line.
+  const thinkingLine = useThinkingLine(!failed && !line && !waitingLabel);
+  const shown = line ?? (thinkingLine ? `${thinkingLine}…` : undefined);
+  // Only real work is announced; the rotating lines would make a screen reader talk every few seconds.
   return <TurnBubble hideAvatar={hideAvatar} thinking={!failed} failed={failed} waitingLabel={line ?? waitingLabel}>
-    {failed ? error : line ? <Animated.View key={line} entering={appear}><Label variant="muted">{line}</Label></Animated.View> : null}
+    {failed ? error : shown ? <Animated.View key={shown} entering={appear}><Label variant="muted">{shown}</Label></Animated.View> : null}
   </TurnBubble>;
 }
 

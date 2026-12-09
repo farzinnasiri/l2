@@ -53,6 +53,8 @@ export type AiModelPolicy = {
   key: string;
   version: number;
   textFallback: AiModelRoute;
+  /** A workload whose primary is the text fallback itself needs a different model to fall back to. */
+  workloadFallbacks?: Partial<Record<AiTextWorkload, AiModelRoute>>;
   workloads: Record<AiTextWorkload, AiModelRoute>;
   imageWorkloads: Record<AiImageWorkload, AiModelRoute>;
 };
@@ -92,10 +94,13 @@ const DEEPSEEK_FLASH_FAST = {
 
 export const STANDARD_AI_MODEL_POLICY = {
   key: "standard",
-  version: 18,
+  version: 19,
   textFallback: GEMINI_4_HYDROGEN_LOW,
-  workloads: {
+  workloadFallbacks: {
     generalConversation: GEMINI_4_NEON_LOW,
+  },
+  workloads: {
+    generalConversation: GEMINI_4_HYDROGEN_LOW,
     learnerPortrait: DEEPSEEK_FLASH_LOW,
     learningPlan: GEMINI_4_NEON_MEDIUM,
     contextualCoach: GEMINI_4_NEON_LOW,
@@ -168,7 +173,7 @@ export function aiModelRoute(
   const policy = aiModelPolicyForAccessPlan(accessPlanKey);
   return {
     primary: policy.workloads[workload],
-    fallback: policy.textFallback,
+    fallback: policy.workloadFallbacks?.[workload] ?? policy.textFallback,
   };
 }
 

@@ -35,7 +35,7 @@ describe("voice prompt rotation", () => {
       const prompt = buildNaturalSpeechPrompt("it", conversationRotation(chat(window * ROTATION_LEARNER_TURNS), "x"))!;
       const rules = prompt.match(/^\d+\. /gm) ?? [];
       expect(rules).toHaveLength(10);
-      expect(prompt).toContain("che (23 per 1,000 words)");
+      expect(prompt).toContain("- che [easy]:");
       expect(prompt).toContain("For this stretch of the chat, keep");
     }
   });

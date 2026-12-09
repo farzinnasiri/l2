@@ -319,7 +319,7 @@ export async function observeLangChainCall<T>(
   );
 }
 
-function geminiDecodingSchema(schema: Record<string, unknown>): Record<string, unknown> {
+export function geminiDecodingSchema(schema: Record<string, unknown>): Record<string, unknown> {
   const omitted = new Set([
     "minLength", "maxLength", "minItems", "maxItems", "minimum", "maximum",
     "exclusiveMinimum", "exclusiveMaximum", "multipleOf", "pattern", "format",

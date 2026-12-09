@@ -57,3 +57,7 @@ public/worker-*.js
 
 # Design renders (regenerate with the app-designer-pro shoot script)
 /docs/design/**/shots/
+scripts/chat-bench/.build/
+scripts/chat-bench/runs/*/prompts/
+!scripts/chat-bench/runs/neon-full-baseline/prompts/
+!scripts/chat-bench/runs/hydrogen-trim-2/prompts/

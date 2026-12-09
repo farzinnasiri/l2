@@ -51,7 +51,7 @@ it("sends Gemini 4 Neon reasoning and structured output through OpenRouter", asy
 
   expect(requests).toHaveLength(1);
   expect(requests[0]).toMatchObject({
-    model: "google/gemini-4-neon",
+    model: "google/gemini-4-hydrogen",
     reasoning: { effort: "low" },
     max_tokens: 2048,
     response_format: { type: "json_schema", json_schema: { name: "chat_general_turn", strict: true } },
@@ -180,7 +180,8 @@ it("aborts a hanging conversation provider, then completes with the fallback", a
   await vi.advanceTimersByTimeAsync(30_000);
   await expect(pending).resolves.toEqual(reply);
   expect(firstSignal?.aborted).toBe(true);
-  expect(JSON.parse(String(fetch.mock.calls[1][1]?.body)).model).toBe("google/gemini-4-hydrogen");
+  expect(JSON.parse(String(fetch.mock.calls[0][1]?.body)).model).toBe("google/gemini-4-hydrogen");
+  expect(JSON.parse(String(fetch.mock.calls[1][1]?.body)).model).toBe("google/gemini-4-neon");
 });
 
 it("bounds the whole turn including slow tools and stops processing after timeout", async () => {
@@ -276,5 +277,5 @@ it("completes inspect, a slow Plan draft and respond within the turn budget with
   await vi.advanceTimersByTimeAsync(115_000);
   await expect(pending).resolves.toEqual(reply);
   expect(execute).toHaveBeenCalledTimes(1);
-  expect(requests.map((request) => request.model)).toEqual(Array(3).fill("google/gemini-4-neon"));
+  expect(requests.map((request) => request.model)).toEqual(Array(3).fill("google/gemini-4-hydrogen"));
 });

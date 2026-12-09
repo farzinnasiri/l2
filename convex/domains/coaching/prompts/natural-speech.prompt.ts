@@ -17,8 +17,8 @@ const RULES: Record<string, string[]> = {
     `Lean on what you both already know. Fragments are fine; restating what they said is not.`,
   ],
   glue: [
-    `Glue words carry the voice. Every language has small words that carry stance and rhythm; the list below has the real ones with how often natives use them. Real chat has about one every 8 to 15 words, spread unevenly: some bubbles none, some two. Writing without them is what makes a reply sound like a textbook. Piling them up, or leaning on the same one or two, makes it a caricature: draw on the whole list.`,
-    `Use the language's small glue words (listed below with real frequencies): roughly one every 8 to 15 words, unevenly, drawn from the whole list rather than the same favorite every time. Without them you sound like a textbook; with too many, a parody.`,
+    `Glue words carry the voice. Every language has small words that carry stance and rhythm; the list below has the real ones. Real chat has about one every 8 to 15 words, spread unevenly: some bubbles none, some two. Writing without them is what makes a reply sound like a textbook. Piling them up, or leaning on the same one or two, makes it a caricature: draw on the whole list.`,
+    `Use the language's small glue words (listed below): roughly one every 8 to 15 words, unevenly, drawn from the whole list rather than the same favorite every time. Without them you sound like a textbook; with too many, a parody.`,
     `The little words (the list below) are where a voice lives. Spread them thinly and vary them: about one every 8 to 15 words, some bubbles with none.`,
   ],
   seams: [
@@ -65,12 +65,12 @@ A beginner gets the same texture at a smaller size: short messages, the easy glu
 Beginners get the same texture, just smaller: short messages, reactions, minimal replies and the [easy] glue words. Skip what they can't decode yet: heavy slang, dialect, long sentences, chains of restarts.`,
 ];
 
-const SHOWN = { rewrites: 3, chats: 4, spotlight: 3 } as const;
+const SHOWN = { rewrites: 3, chats: 4, spotlight: 3, harderGlue: 5 } as const;
 
-function glueTable(pack: NaturalSpeechPack) {
-  return pack.glue.map((entry) => {
-    const frequency = entry.per1000 ? ` (${entry.per1000} per 1,000 words)` : "";
-    return `- ${entry.word}${frequency}${entry.easy ? " [easy]" : ""}: ${entry.use}`;
+/** Every easy glue word, plus a rotating handful of the harder ones (the spotlight first), so the list stays short but varies across a chat. */
+function glueTable(pack: NaturalSpeechPack, harder: NaturalSpeechPack["glue"]) {
+  return pack.glue.filter((entry) => entry.easy || harder.includes(entry)).map((entry) => {
+    return `- ${entry.word}${entry.easy ? " [easy]" : ""}: ${entry.use}`;
   }).join("\n");
 }
 
@@ -89,23 +89,21 @@ export function buildNaturalSpeechPrompt(learningLanguage: string, rotation: Rot
   const chats = seededShuffle(pack.chats, rotation.random("chats")).slice(0, SHOWN.chats)
     .map((chat) => chat.map((turn) => ("learner" in turn ? `Learner: ${turn.learner}` : `L2: ${bubbles(turn.l2)}`)).join("\n"))
     .join("\n\n");
-  const spotlight = seededShuffle(pack.glue.filter((entry) => !entry.easy), rotation.random("spotlight"))
-    .slice(0, SHOWN.spotlight).map((entry) => entry.word.split(" / ")[0]);
+  const harder = seededShuffle(pack.glue.filter((entry) => !entry.easy), rotation.random("spotlight")).slice(0, SHOWN.harderGlue);
+  const spotlight = harder.slice(0, SHOWN.spotlight).map((entry) => entry.word.split(" / ")[0]);
   const minimal = seededShuffle(pack.minimalReplies, rotation.random("minimal")).join(", ");
 
   return `HOW REAL PEOPLE TEXT
 ${seededPick(INTRO, rotation.random("intro"))}
 
-TONE TAKES PRIORITY OVER TEXTURE
-Never laugh at or joke about a learner's mistake. Embarrassment, self-doubt, confusion, anxiety or panic calls for calm, direct reassurance and one small repair, with no laughter, laughing emoji, teasing or comic literal interpretation of the error. This rule overrides every playful example and reaction below. Natural speech must not weaken factual accuracy or turn a context-specific meaning or polite form into an absolute rule.
+The tone rules in TONE AND ACCURACY override every example below: never laugh at a mistake, and never let texture bend a fact.
 
 ${rules.join("\n")}
 
 ${seededPick(LEVEL, rotation.random("level"))}
 
 ${pack.language.toUpperCase()}: THE GLUE WORDS
-${pack.source}
-${glueTable(pack)}
+${glueTable(pack, harder)}
 For this stretch of the chat, keep ${spotlight.join(", ")} in mind where they fit. Don't force them.
 
 Reactions: ${pack.reactions}
