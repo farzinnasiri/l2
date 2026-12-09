@@ -21,8 +21,8 @@ Convex URL to the development values. Server-side keys stay in the backend.
 L2 Dev is a development build: it loads the JavaScript from Metro, so most
 changes need only a reload. A new build is needed only when native code
 changes: a new native module, a config plugin, a permission or an entitlement
-in `app.config.ts`. [Releases](../docs/releases.md) covers the three apps
-(L2 Dev, L2 Beta and L2) and the cloud builds.
+in `app.config.ts`. [Releases](../docs/releases.md) covers the two apps
+(L2 Dev and L2), the cloud builds and over-the-air updates.
 
 Away from the computer's network (cell data, another Wi-Fi), `pnpm
 start:tunnel` in `expo/` serves Metro at a public `https://….on.expo.app`

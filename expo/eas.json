@@ -35,34 +35,6 @@
         "EXPO_PUBLIC_POSTHOG_HOST": "https://eu.i.posthog.com"
       }
     },
-    "preview": {
-      "extends": "base",
-      "distribution": "internal",
-      "ios": {
-        "buildConfiguration": "Release"
-      },
-      "env": {
-        "EXPO_PUBLIC_CONVEX_URL": "https://impressive-jay-592.eu-west-1.convex.cloud",
-        "EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY": "pk_test_c3RpbGwta2l0LTgwLmNsZXJrLmFjY291bnRzLmRldiQ",
-        "APP_VARIANT": "beta",
-        "EXPO_PUBLIC_POSTHOG_PROJECT_TOKEN": "phc_yHhsPWeDvS8UeDZyyCviE4PAaXgWP7XsHBbUspx3z56N",
-        "EXPO_PUBLIC_POSTHOG_HOST": "https://eu.i.posthog.com"
-      }
-    },
-    "beta": {
-      "extends": "base",
-      "distribution": "store",
-      "ios": {
-        "buildConfiguration": "Release"
-      },
-      "env": {
-        "EXPO_PUBLIC_CONVEX_URL": "https://impressive-jay-592.eu-west-1.convex.cloud",
-        "EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY": "pk_test_c3RpbGwta2l0LTgwLmNsZXJrLmFjY291bnRzLmRldiQ",
-        "APP_VARIANT": "beta",
-        "EXPO_PUBLIC_POSTHOG_PROJECT_TOKEN": "phc_yHhsPWeDvS8UeDZyyCviE4PAaXgWP7XsHBbUspx3z56N",
-        "EXPO_PUBLIC_POSTHOG_HOST": "https://eu.i.posthog.com"
-      }
-    },
     "production": {
       "extends": "base",
       "distribution": "store",
@@ -79,22 +51,14 @@
     }
   },
   "submit": {
-    "beta": {
-      "ios": {
-        "bundleIdentifier": "com.oooflabs.l2.beta",
-        "appleTeamId": "LFJY887CD3",
-        "ascApiKeyPath": "$HOME/.config/oooflabs/apple/AuthKey_Q6F666S4RG.p8",
-        "ascApiKeyId": "Q6F666S4RG",
-        "ascApiKeyIssuerId": "f282a20b-2313-4ca7-b771-69e0ea111692"
-      }
-    },
     "production": {
       "ios": {
         "bundleIdentifier": "com.oooflabs.l2",
         "appleTeamId": "LFJY887CD3",
         "ascApiKeyPath": "$HOME/.config/oooflabs/apple/AuthKey_Q6F666S4RG.p8",
         "ascApiKeyId": "Q6F666S4RG",
-        "ascApiKeyIssuerId": "f282a20b-2313-4ca7-b771-69e0ea111692"
+        "ascApiKeyIssuerId": "f282a20b-2313-4ca7-b771-69e0ea111692",
+        "ascAppId": "6844937766"
       }
     }
   }

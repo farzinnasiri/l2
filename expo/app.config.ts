@@ -1,32 +1,46 @@
+import { execSync } from 'node:child_process';
 import type { ConfigContext, ExpoConfig } from 'expo/config';
 
 /**
- * Three apps that install side by side, each with its own data:
+ * Two apps that install side by side, each with its own data:
  *
  * - development: L2 Dev. The dev client that loads live code from Metro.
  *   Installed straight from the build page (ad hoc), never on App Store Connect.
- * - beta: L2 Beta. TestFlight. Its own App Store Connect app.
- * - production: L2. App Review and the App Store.
+ * - production: L2. TestFlight (internal only for now), later the App Store.
  *
  * eas.json sets APP_VARIANT per build profile. Unset means production, so the
  * web export and anything unconfigured get the real app. See docs/releases.md.
  *
  * The native modules below are installed ahead of the features that use them,
- * so adding those features is a Metro reload, not a new build. Adding a native
- * module or changing a plugin here still needs a new build of every app.
+ * so adding those features is a Metro reload or an over-the-air update, not a
+ * new build. Adding a native module or changing a plugin here still needs a
+ * new build of both apps.
  */
-type Variant = 'development' | 'beta' | 'production';
+type Variant = 'development' | 'production';
 
-const VARIANTS: Record<Variant, { name: string; id: string; scheme: string; icon: string; buildNumber: string }> = {
-  development: { name: 'L2 Dev', id: 'com.oooflabs.l2.dev', scheme: 'l2-dev', icon: './assets/app-icon-dev.png', buildNumber: '1' },
-  // Each App Store Connect app counts its own builds: raise before every upload.
-  beta: { name: 'L2 Beta', id: 'com.oooflabs.l2.beta', scheme: 'l2-beta', icon: './assets/app-icon-beta.png', buildNumber: '1' },
-  production: { name: 'L2', id: 'com.oooflabs.l2', scheme: 'l2', icon: './assets/app-icon.png', buildNumber: '1' },
+const VARIANTS: Record<Variant, { name: string; id: string; scheme: string; icon: string; channel: string }> = {
+  development: { name: 'L2 Dev', id: 'com.oooflabs.l2.dev', scheme: 'l2-dev', icon: './assets/app-icon-dev.png', channel: 'development' },
+  production: { name: 'L2', id: 'com.oooflabs.l2', scheme: 'l2', icon: './assets/app-icon.png', channel: 'production' },
 };
 
 const raw = process.env.APP_VARIANT ?? 'production';
-if (!(raw in VARIANTS)) throw new Error(`APP_VARIANT must be development, beta or production, not "${raw}"`);
+if (!(raw in VARIANTS)) throw new Error(`APP_VARIANT must be development or production, not "${raw}"`);
 const variant = VARIANTS[raw as Variant];
+
+/** The EAS project (expo.dev, account farzin.nasiri). Over-the-air updates go through it; builds run on GitHub. */
+const projectId = 'c885d831-f18b-4fcf-9fd0-956f3ede76be';
+
+/**
+ * App Store Connect wants a higher build number on every upload. The commit
+ * count on main only grows, so each pushed commit builds with a new one.
+ */
+function buildNumber() {
+  try {
+    return execSync('git rev-list --count HEAD', { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim();
+  } catch {
+    return '1';
+  }
+}
 
 /** Paths that open in the app from https://myl2.app links on Android. */
 const APP_LINK_PATHS = ['/home', '/chat', '/life', '/plan', '/catch-up', '/feed', '/term/', '/practice', '/assessment'];
@@ -39,11 +53,11 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   scheme: variant.scheme,
   orientation: 'portrait',
   userInterfaceStyle: 'automatic',
-  // Dev and Beta carry a band (scripts/variant-icons.py).
+  // Dev carries a band (scripts/variant-icons.py).
   icon: variant.icon,
   ios: {
     bundleIdentifier: variant.id,
-    buildNumber: variant.buildNumber,
+    buildNumber: buildNumber(),
     appleTeamId: 'LFJY887CD3',
     // iPhone only for now; iPads run it in the iPhone window.
     supportsTablet: false,
@@ -70,9 +84,18 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     output: 'server',
     favicon: './assets/l2-face.png',
   },
+  // Over-the-air updates carry JavaScript and assets only. The fingerprint
+  // changes with native code, so an update never reaches a binary it can't run.
+  runtimeVersion: { policy: 'fingerprint' },
+  updates: {
+    url: `https://u.expo.dev/${projectId}`,
+    // Set here rather than by the builder: builds run on GitHub, not EAS.
+    requestHeaders: { 'expo-channel-name': variant.channel },
+  },
   extra: {
     // Read at runtime with expo-constants.
     variant: raw,
+    eas: { projectId },
   },
   plugins: [
     'expo-router',

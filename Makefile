@@ -2,8 +2,7 @@ SHELL := /bin/bash
 .DEFAULT_GOAL := help
 
 .PHONY: help install dev dev-client lint boundaries test typecheck check build \
-	build-ios-dev build-ios-sim build-ios-preview build-ios-beta submit-beta \
-	build-ios-release submit-release submit-build builds credentials
+	build-ios-dev build-ios-sim testflight update submit-build builds credentials
 
 help: ## List available commands
 	@awk 'BEGIN {FS = ":.*## "} /^[a-zA-Z0-9_-]+:.*## / {printf "make %-20s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -41,8 +40,11 @@ build: ## Export the Expo web app into expo/dist/web
 	cd expo && pnpm build:web
 
 # --- iOS builds (React Native Deploy on GitHub Actions) ---------------------
-# Three apps install side by side; see docs/releases.md.
+# Two apps install side by side; see docs/releases.md.
 # Builds run the pushed commit of the current branch, not your working tree.
+
+EAS := EXPO_NO_DOTENV=1 pnpm dlx eas-cli@25.2.0
+PRODUCTION_ENV = $(shell node -e 'const e=require("./expo/eas.json").build.production.env;console.log(Object.entries(e).map(([k,v])=>k+"="+v).join(" "))')
 
 build-ios-dev: ## Cloud-build L2 Dev for your iPhone (com.oooflabs.l2.dev)
 	cd expo && rnd build --platform ios --profile development-device
@@ -50,32 +52,23 @@ build-ios-dev: ## Cloud-build L2 Dev for your iPhone (com.oooflabs.l2.dev)
 build-ios-sim: ## Cloud-build L2 Dev for the iOS Simulator
 	cd expo && rnd build --platform ios --profile development
 
-build-ios-preview: ## Cloud-build an ad-hoc L2 Beta to install without TestFlight
-	cd expo && rnd build --platform ios --profile preview
+testflight: ## Cloud-build L2 and upload it to TestFlight: make testflight [NOTES="what to test"]
+	cd expo && rnd build --platform ios --profile production --auto-submit --non-interactive $(if $(NOTES),--what-to-test "$(NOTES)",)
 
-build-ios-beta: ## Cloud-build L2 Beta for TestFlight (com.oooflabs.l2.beta)
-	cd expo && rnd build --platform ios --profile beta
-
-submit-beta: ## Upload one L2 Beta build to TestFlight: make submit-beta BUILD=<id from make builds>
-	@$(MAKE) --no-print-directory submit-build PROFILE=beta
-
-build-ios-release: ## Cloud-build L2 for App Review and the App Store (com.oooflabs.l2)
-	cd expo && rnd build --platform ios --profile production
-
-submit-release: ## Upload one L2 build to App Store Connect: make submit-release BUILD=<id from make builds>
-	@$(MAKE) --no-print-directory submit-build PROFILE=production
+update: ## Send JavaScript changes to the TestFlight app over the air: make update MESSAGE="what changed"
+	@test -n "$(MESSAGE)" || { echo 'Use make update MESSAGE="what changed"'; exit 1; }
+	cd expo && env $(PRODUCTION_ENV) $(EAS) update --channel production --platform ios --message "$(MESSAGE)" --non-interactive
 
 # A named build, never "the latest": the newest finished build can be from
 # another branch or commit than the one meant for review.
-submit-build:
-	@test -n "$(PROFILE)" || { echo "PROFILE is required"; exit 1; }
+submit-build: ## Upload one finished L2 build to TestFlight: make submit-build BUILD=<id from make builds>
 	@test -n "$(BUILD)" || { echo "BUILD is required: pick the build id from 'make builds' (check its commit)"; exit 1; }
 	@cd expo && BUILD_ID="$(BUILD)"; \
 	rm -rf build && mkdir -p build && \
 	rnd build:download --build-id "$$BUILD_ID" --non-interactive && \
 	(cd build && unzip -o -q "$$BUILD_ID.zip") && \
 	IPA=$$(find build -name '*.ipa' | head -1) && test -n "$$IPA" && \
-	rnd submit --platform ios --profile $(PROFILE) --path "$$IPA" --non-interactive
+	rnd submit --platform ios --profile production --path "$$IPA" --non-interactive
 
 builds: ## List recent cloud builds
 	cd expo && rnd build:list

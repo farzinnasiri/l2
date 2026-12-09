@@ -1,10 +1,10 @@
-"""Make the L2 Dev and L2 Beta icons: the L2 icon with a DEV or BETA band, so
-the three apps are easy to tell apart on the Home Screen.
+"""Make the L2 Dev icon: the L2 icon with a DEV band, so the two apps are
+easy to tell apart on the Home Screen.
 
     uv run --with pillow python expo/scripts/variant-icons.py
 
-Reads expo/assets/app-icon.png and writes app-icon-dev.png and
-app-icon-beta.png next to it. Run it again whenever the L2 icon changes.
+Reads expo/assets/app-icon.png and writes app-icon-dev.png next to it. Run it
+again whenever the L2 icon changes.
 """
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
@@ -13,7 +13,6 @@ ASSETS = Path(__file__).resolve().parent.parent / "assets"
 SIZE = 1024
 VARIANTS = {
     "dev": {"label": "DEV", "band": (45, 106, 196), "ink": (255, 255, 255)},
-    "beta": {"label": "BETA", "band": (214, 169, 79), "ink": (22, 16, 9)},
 }
 FONTS = ["/System/Library/Fonts/SFNS.ttf", "/System/Library/Fonts/Helvetica.ttc"]
 
