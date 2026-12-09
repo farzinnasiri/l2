@@ -1,9 +1,8 @@
-import { X } from 'lucide-react-native';
 import type { ComponentRef, ReactNode, Ref } from 'react';
 import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { useColors } from '@/theme/appearance';
 import { space } from '@/theme/tokens';
-import { IconButton, Label } from './ui';
+import { CircleButton, Label } from './ui';
 
 export function SheetHeader({ title, heading, dismissible, closeLabel, onClose, style, closeRef }: {
   title: string;
@@ -17,7 +16,7 @@ export function SheetHeader({ title, heading, dismissible, closeLabel, onClose, 
   return <View style={[styles.header, Boolean(heading) && styles.customHeader, style]}>
     <View style={styles.heading}>{heading ?? <Label variant="heading">{title}</Label>}</View>
     {dismissible
-      ? <IconButton ref={closeRef} icon={X} label={closeLabel ?? `Close ${title}`} onPress={onClose} size={19} />
+      ? <CircleButton ref={closeRef} label={closeLabel ?? `Close ${title}`} onPress={onClose} />
       : <View style={styles.closeSpace} />}
   </View>;
 }
@@ -33,7 +32,7 @@ export const sheetBody = StyleSheet.create({
 });
 
 const styles = StyleSheet.create({
-  header: { flexDirection: 'row', alignItems: 'center', paddingLeft: space.lg, paddingRight: space.sm - 2, paddingTop: space.xs },
+  header: { flexDirection: 'row', alignItems: 'center', paddingLeft: space.lg, paddingRight: space.sm, paddingTop: space.sm },
   customHeader: { alignItems: 'flex-start' },
   heading: { flex: 1, paddingVertical: 6 },
   closeSpace: { width: 44, height: 44 },

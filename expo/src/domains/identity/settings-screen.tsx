@@ -6,7 +6,7 @@ import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import {
   AudioLines, BellRing, BookOpen, Brain, Cake, CalendarDays, ChevronLeft, Compass, Gauge, Globe, HardDrive, LogOut,
-  MessageSquareQuote, Palette, Sparkles, SunMoon, VenetianMask, Volume2, X,
+  MessageSquareQuote, Palette, Sparkles, SunMoon, VenetianMask, Volume2,
 } from 'lucide-react-native';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { api } from '@backend/_generated/api';
@@ -19,7 +19,7 @@ import { languageArchetypeFor } from '@shared/learning-profile/language_archetyp
 import { isProfileEditSection, type ProfileEditSection } from '@/domains/learning-profile/onboarding-flow';
 import { Segmented } from '@/components/segmented';
 import { palette, type Appearance } from '@/theme/appearance';
-import { Button, IconButton, Label, useColors } from '@/components/ui';
+import { Button, CircleButton, Label, useColors } from '@/components/ui';
 import { uiLayout } from '@/theme/layout';
 import { space, type } from '@/theme/tokens';
 import { EditProfileSection } from '@/domains/learning-profile/profile-settings';
@@ -103,10 +103,10 @@ function SettingsList({ subpage, setSubpage }: { subpage?: Subpage; setSubpage: 
 
   const title = subpage === 'voice' ? 'Voice' : subpage === 'interests' ? 'Topics to read about' : subpage === 'knowledge' ? 'What L2 knows' : 'Settings';
   const header = <View style={styles.header}>
-    {subpage ? <IconButton icon={ChevronLeft} label="Back to Settings" onPress={() => { play('navigation.backward'); setSubpage(); }} />
+    {subpage ? <CircleButton icon={ChevronLeft} label="Back to Settings" onPress={() => { play('navigation.backward'); setSubpage(); }} />
       : <Label variant="title" style={styles.title}>{title}</Label>}
     {subpage && <Label variant="heading" style={styles.subTitle} numberOfLines={1}>{title}</Label>}
-    {!subpage && <IconButton icon={X} label="Close Settings" onPress={close} />}
+    {!subpage && <CircleButton label="Close Settings" onPress={close} />}
   </View>;
 
   let body: ReactNode;

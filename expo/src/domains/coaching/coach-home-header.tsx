@@ -7,7 +7,8 @@ import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { LANGUAGES } from '@shared/learning-profile/languages';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 import Animated, { cancelAnimation, useAnimatedStyle, useReducedMotion, useSharedValue, withSequence, withTiming } from 'react-native-reanimated';
-import { HeaderButton, Label, PressableScale, useColors } from '@/components/ui';
+import { CircleButton, HeaderButton, Label, PressableScale, useColors } from '@/components/ui';
+import { CoachFace } from './coach-face';
 import type { Palette } from '@/theme/appearance';
 import { LanguageProfileSwitcher } from '@/domains/learning-profile/language-profile-switcher';
 import { proficiencyBand } from '@shared/learning-profile/proficiency';
@@ -168,7 +169,19 @@ export function CoachHomeHeader({ onBack, onExit, data, onHistory, historyDisabl
   const back = onBack && <HeaderButton icon={ChevronLeft} label="Back" onPress={onBack} />;
   const wideBack = back || (onExit && <HeaderButton icon={ChevronLeft} label="Back to Home" onPress={onExit} />);
   const leave = back || (onHome && <HeaderButton icon={HomeIcon} label={homeLabel} onPress={onHome} />);
-  const header = compact ? <View style={styles.header}>
+  // On iPhone a conversation is a pushed page: back, who you're talking to, and the two things you do here.
+  const nativeChat = Platform.OS !== 'web' && onBack;
+  const header = nativeChat ? <View style={styles.chatBar}>
+    <View style={styles.chatSide}><CircleButton icon={ChevronLeft} label="Back" onPress={onBack} /></View>
+    <View style={styles.chatTitle} accessible accessibilityRole="header" accessibilityLabel="L2">
+      <CoachFace size={30} animated={false} />
+      <Text style={[styles.chatName, { color: colors.text }]}>L2</Text>
+    </View>
+    <View style={[styles.chatSide, styles.chatActions]}>
+      <CircleButton icon={Clock3} label="Session history" disabled={historyDisabled} onPress={onHistory} />
+      {newConversation && onHome && <CircleButton icon={Plus} label="New conversation" onPress={onHome} />}
+    </View>
+  </View> : compact ? <View style={styles.header}>
     {leave || <LanguageProfileSwitcher />}
     {today}
     {avatar}
@@ -221,6 +234,11 @@ function MenuAction({ Icon, label, onPress, danger, disabled }: { Icon: typeof S
 }
 
 const styles = StyleSheet.create({
+  chatBar: { flexDirection: 'row', alignItems: 'center', minHeight: 52, paddingHorizontal: space.sm },
+  chatTitle: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.sm },
+  chatName: { fontFamily: 'Inter-SemiBold', fontSize: 17, lineHeight: 22 },
+  chatSide: { width: 88, flexDirection: 'row', alignItems: 'center' },
+  chatActions: { justifyContent: 'flex-end' },
   fill: { flex: 1, minWidth: 0 },
   header: { paddingHorizontal: space.lg, paddingVertical: space.sm, flexDirection: 'row', alignItems: 'flex-start', gap: space.sm },
   headerWide: { width: '100%', alignSelf: 'center', alignItems: 'center',

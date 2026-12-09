@@ -7,6 +7,7 @@ import Animated from 'react-native-reanimated';
 import { useInteractionSound } from '@/platform/audio/interaction-sound';
 import type { SoundRole } from '@/platform/sensory/sound-roles';
 import { useColors } from '@/theme/appearance';
+import { X as CloseGlyph } from 'lucide-react-native';
 import { cssEasing, duration } from '@/theme/motion';
 import { control, radius, space, type } from '@/theme/tokens';
 
@@ -103,6 +104,27 @@ export function IconButton({ ref, icon: Icon, label, onPress, disabled, selected
       opacity: disabled ? 0.45 : 1,
     }]}>
     <Icon size={size} color={color ?? (selected ? p.accent : p.muted)} />
+  </Pressable>;
+}
+
+/**
+ * The round chrome button: a small filled circle inside a 44pt target. With no `icon` it closes (X);
+ * pages also use it for back, history and new, so every header's controls look alike.
+ */
+export function CircleButton({ ref, label, onPress, disabled, icon: Icon }: {
+  ref?: Ref<ComponentRef<typeof Pressable>>;
+  label: string;
+  onPress: () => void;
+  disabled?: boolean;
+  icon?: ComponentType<{ size: number; color: string; strokeWidth?: number }>;
+}) {
+  const p = useColors();
+  const Glyph = Icon ?? CloseGlyph;
+  return <Pressable ref={ref} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled }}
+    disabled={disabled} onPress={onPress} hitSlop={6} style={[styles.closeTarget, { opacity: disabled ? .45 : 1 }]}>
+    {({ pressed }) => <View style={[styles.closeCircle, { backgroundColor: p.text + (pressed ? '1f' : p.dark ? '17' : '0d') }]}>
+      <Glyph size={17} color={p.text} strokeWidth={2.4} />
+    </View>}
   </Pressable>;
 }
 
@@ -204,6 +226,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center', alignItems: 'center' },
   iconLabel: { flexDirection: 'row', gap: space.sm },
   buttonLabel: { ...type.label, fontSize: 15, textAlign: 'center' },
+  closeTarget: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  closeCircle: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
   iconButton: { width: control.icon, height: control.icon, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
   headerButton: { width: control.icon, height: control.icon, borderRadius: radius.pill, borderWidth: StyleSheet.hairlineWidth,
     alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },

@@ -2,7 +2,7 @@ import { useMutation } from 'convex/react';
 import { ConvexError } from 'convex/values';
 import { BookOpenText, ChevronDown, CircleEllipsis, Clapperboard, Ear, Focus, Music2, Podcast, Radio, Smartphone, SquarePlay } from 'lucide-react-native';
 import { useRef, useState, type ComponentType, type ReactNode } from 'react';
-import { Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import { api } from '@backend/_generated/api';
 import type { Id } from '@backend/_generated/dataModel';
@@ -57,7 +57,6 @@ export function ExposureForm({ learningProfileId, summary, onSaved, onSavingChan
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const writing = useRef(false);
-  const { height } = useWindowDimensions();
 
   const durationMinutes = durationMinutesAtIndex(duration);
   const effective = effectiveExposureMinutes(durationMinutes, comprehensionLevel);
@@ -206,10 +205,7 @@ export function ExposureForm({ learningProfileId, summary, onSaved, onSavingChan
   </View>;
 
   return <View style={styles.form}>
-    {Platform.OS === 'web' ? content : <ScrollView nestedScrollEnabled keyboardShouldPersistTaps="handled"
-      style={{ flexGrow: 0, maxHeight: Math.max(240, height * 0.62) }}>
-      {content}
-    </ScrollView>}
+    {content}
     {error ? <Label color={p.danger} accessibilityLiveRegion="polite">{error}</Label> : null}
     <Button label={busy ? 'Adding…' : attentionMode ? `Add ${formatExposureDuration(durationMinutes)}` : 'Choose how closely first'}
       disabled={busy || !attentionMode} onPress={() => void save()} />

@@ -1,7 +1,7 @@
 import { useRouter } from 'expo-router';
 import { ChevronLeft } from 'lucide-react-native';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { Button, Label, Waiting, useColors } from '@/components/ui';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Button, CircleButton, Label, Waiting, useColors } from '@/components/ui';
 import { haptic } from '@/platform/haptics';
 import { goBack } from '@/shell/navigation';
 import { useL2 } from '@/shell/l2-provider';
@@ -37,10 +37,7 @@ function Progress({ learningProfileId }: { learningProfileId: Id<'learningProfil
   ];
   return <View style={[styles.fill, { backgroundColor: p.background }]}>
     <View style={styles.nav}>
-      <Pressable accessibilityRole="button" accessibilityLabel="Back" hitSlop={8} onPress={() => goBack('/home')}
-        style={({ pressed }) => [styles.back, { backgroundColor: p.card, borderColor: p.border, opacity: pressed ? .7 : 1 }]}>
-        <ChevronLeft size={24} color={p.text} />
-      </Pressable>
+      <CircleButton icon={ChevronLeft} label="Back" onPress={() => goBack('/home')} />
     </View>
     <ScrollView style={styles.fill} contentContainerStyle={styles.content} contentInsetAdjustmentBehavior="automatic">
       <Label variant="title" style={styles.title}>Progress</Label>
@@ -95,7 +92,6 @@ function Progress({ learningProfileId }: { learningProfileId: Id<'learningProfil
 const styles = StyleSheet.create({
   fill: { flex: 1, minWidth: 0 },
   nav: { height: 52, paddingHorizontal: space.md, justifyContent: 'center' },
-  back: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', borderWidth: StyleSheet.hairlineWidth },
   content: { paddingHorizontal: 20, paddingBottom: 48, gap: space.lg, width: '100%', maxWidth: 672, alignSelf: 'center' },
   title: { fontSize: 34, lineHeight: 41, letterSpacing: -0.9 },
   levelRow: { flexDirection: 'row', alignItems: 'center', gap: space.lg },
