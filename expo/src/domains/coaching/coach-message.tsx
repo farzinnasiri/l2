@@ -2,8 +2,8 @@ import { useAction, useMutation, useQuery } from 'convex/react';
 import { setStringAsync } from 'expo-clipboard';
 import { Image } from 'expo-image';
 import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
-import { Bookmark, BookmarkCheck, Languages, Sparkles } from 'lucide-react-native';
-import { ActionSheetIOS, ActivityIndicator, Alert, Keyboard, Platform, Pressable, StyleSheet, Text, View, type ViewStyle } from 'react-native';
+import { Bookmark, BookmarkCheck, Check, Copy, Languages, Sparkles } from 'lucide-react-native';
+import { ActivityIndicator, Keyboard, Platform, Pressable, StyleSheet, Text, View, type ViewStyle } from 'react-native';
 import Animated, { FadeIn, ZoomIn, useReducedMotion } from 'react-native-reanimated';
 import { api } from '@backend/_generated/api';
 import type { Id } from '@backend/_generated/dataModel';
@@ -17,7 +17,8 @@ import type { CoachMessage, PendingTurn } from './use-coach-conversation';
 import { useL2 } from '@/shell/l2-provider';
 import { PronunciationButton } from '@/domains/vocabulary/pronunciation-button';
 import { ReadingGloss, type ReadingWord } from '@/domains/reading/reading-gloss';
-import { readableSelection, useSettledWebSelection } from '@/platform/browser/text-selection';
+import { WordLookup, type LookupSource } from './word-lookup';
+import { useSettledWebSelection } from '@/platform/browser/text-selection';
 import type { LanguageCode } from '@shared/learning-profile/languages';
 import { readingMarkdownToPlainText } from '@shared/reading/markdown';
 import type { ReadingParagraph } from '@shared/reading/model';
@@ -37,26 +38,20 @@ export type CoachSelectionOptions = CoachCardActions & {
   readingLabParagraphs?: ReadingParagraph[];
 };
 
-/** Extra choices a bubble adds to the long-press menu on a phone, before Look up words and Copy. */
-export type BubbleMenuItem = { title: string; run: () => void };
-
-export function SelectableCoachText({ text, children, language, selectionContext, readingLabSessionId, readingLabParagraphs, menu = [] }: {
-  text: string; children: ReactNode; menu?: BubbleMenuItem[];
+export function SelectableCoachText({ text, children, language, selectionContext, readingLabSessionId, readingLabParagraphs }: {
+  text: string; children: ReactNode;
 } & CoachSelectionOptions) {
-  const colors = useColors();
-  const { learningProfileId } = useL2();
+  const { learningProfileId, profile } = useL2();
   const host = useRef<ComponentRef<typeof View>>(null);
   const [word, setWord] = useState<{ word: ReadingWord; labId?: Id<'readingLabPieces'> } | null>(null);
   const [open, setOpen] = useState(false);
-  const [selecting, setSelecting] = useState(false);
-  const [selectorMounted, setSelectorMounted] = useState(false);
-  const nextSelection = useRef<string | null>(null);
+  const [lookingUp, setLookingUp] = useState(false);
+  const [lookupMounted, setLookupMounted] = useState(false);
   const clearHighlight = useRef<(() => void) | null>(null);
 
   useEffect(() => () => clearHighlight.current?.(), []);
 
-  function show(selected: string, fallbackContext: string, anchor?: ReadingWord['anchor']) {
-    if (!readingWords(selected).length) return;
+  function source(selected: string, fallbackContext = extractSelectionContext(readingMarkdownToPlainText(text), selected)): LookupSource {
     const sourceSentence = readingLabSessionId && readingLabParagraphs
       ?.flatMap(paragraph => paragraph.sentences)
       .find(sentence => sentence.text.replace(/\s+/g, ' ').toLocaleLowerCase().includes(selected.toLocaleLowerCase()));
@@ -64,11 +59,7 @@ export function SelectableCoachText({ text, children, language, selectionContext
     const context = sourceContext
       ? sourceContext.length <= 1600 ? sourceContext : selected
       : attributedContext(text, fallbackContext, selectionContext);
-    setWord({
-      word: { sentence: context, wordIndex: 0, exact: { text: selected, context }, anchor },
-      labId: sourceSentence ? readingLabSessionId : undefined,
-    });
-    setOpen(true);
+    return { context, readingLabSessionId: sourceSentence ? readingLabSessionId : undefined };
   }
 
   useSettledWebSelection(Boolean(learningProfileId && !word), (range, selection) => {
@@ -84,43 +75,28 @@ export function SelectableCoachText({ text, children, language, selectionContext
       };
     }
     window.getSelection()?.removeAllRanges();
-    const context = extractSelectionContext(element.textContent ?? text, selection);
-    show(selection, context.includes(selection) ? context : selection, { x, y, width, height, align: 'center', placement: 'above' });
+    const fallback = extractSelectionContext(element.textContent ?? text, selection);
+    const { context, readingLabSessionId: labId } = source(selection, fallback.includes(selection) ? fallback : selection);
+    setWord({ word: { sentence: context, wordIndex: 0, exact: { text: selection, context }, anchor: { x, y, width, height, align: 'center', placement: 'above' } }, labId });
+    setOpen(true);
   });
 
-  function beginSelection() {
-    setSelectorMounted(true);
-    setSelecting(true);
-  }
-
-  // The system action sheet, not a SwiftUI context menu: a SwiftUI host around each bubble sized the bubbles wrongly.
-  function openMenu() {
+  // Holding a bubble is for looking words up; Listen, Translate and Copy sit under the bubble.
+  function openLookup() {
     haptic('light');
-    const items: BubbleMenuItem[] = [...menu, { title: 'Look up words', run: beginSelection },
-      { title: 'Copy', run: () => void setStringAsync(readingMarkdownToPlainText(text)) }];
-    if (Platform.OS === 'ios') {
-      ActionSheetIOS.showActionSheetWithOptions({
-        options: [...items.map(item => item.title), 'Cancel'], cancelButtonIndex: items.length,
-        userInterfaceStyle: colors.dark ? 'dark' : 'light',
-      }, index => items[index]?.run());
-    } else {
-      Alert.alert('', undefined, [...items.map(item => ({ text: item.title, onPress: item.run })), { text: 'Cancel', style: 'cancel' }]);
-    }
+    Keyboard.dismiss();
+    setLookupMounted(true);
+    setLookingUp(true);
   }
 
   return <>
     {phone && learningProfileId && text.trim()
-      ? <Pressable onPress={Keyboard.dismiss} onLongPress={openMenu} delayLongPress={320} accessibilityHint="Long press for more"
-        accessibilityActions={[{ name: 'longpress', label: 'More' }]} onAccessibilityAction={openMenu}>{children}</Pressable>
+      ? <Pressable onPress={Keyboard.dismiss} onLongPress={openLookup} delayLongPress={320} accessibilityHint="Hold to look up words"
+        accessibilityActions={[{ name: 'longpress', label: 'Look up words' }]} onAccessibilityAction={openLookup}>{children}</Pressable>
       : <View ref={host}>{children}</View>}
-    {selectorMounted && <CoachPhraseSelector text={text} open={selecting} onClose={() => setSelecting(false)}
-      onSelect={text => { nextSelection.current = text; setSelecting(false); }}
-      onClosed={() => {
-        const selected = nextSelection.current;
-        nextSelection.current = null;
-        setSelectorMounted(false);
-        if (selected) show(selected, extractSelectionContext(readingMarkdownToPlainText(text), selected));
-      }} />}
+    {lookupMounted && learningProfileId && <WordLookup text={text} open={lookingUp} learningProfileId={learningProfileId}
+      language={language ?? profile?.learningLanguage ?? 'it'} source={selected => source(selected)}
+      onClose={() => setLookingUp(false)} onClosed={() => setLookupMounted(false)} />}
     {word && learningProfileId && <ReadingGloss word={word.word} open={open} learningProfileId={learningProfileId}
       language={language} readingLabSessionId={word.labId}
       onClose={() => setOpen(false)} onClosed={() => { clearHighlight.current?.(); setWord(null); }} />}
@@ -136,37 +112,6 @@ function attributedContext(text: string, excerpt: string, context?: CoachSelecti
   return context.previous ? `${context.previous.slice(0, 1599 - currentExcerpt.length)}\n${currentExcerpt}` : currentExcerpt;
 }
 
-function CoachPhraseSelector({ text, open, onClose, onClosed, onSelect }: {
-  text: string; open: boolean; onClose: () => void; onClosed: () => void; onSelect: (selected: string) => void;
-}) {
-  const colors = useColors();
-  const plain = readingMarkdownToPlainText(text);
-  const words = readingWords(plain);
-  const [anchor, setAnchor] = useState<number>();
-  const [end, setEnd] = useState<number>();
-  const first = anchor === undefined ? -1 : Math.min(anchor, end ?? anchor);
-  const last = anchor === undefined ? -1 : Math.max(anchor, end ?? anchor);
-  const selected = first >= 0 ? readableSelection(plain.slice(words[first].start, words[last].end)) : '';
-  return <Sheet open={open} title="Select words" variant="adaptive" onClose={onClose} onClosed={onClosed}
-    footer={<Button label={selected ? `Use “${selected.length > 42 ? selected.slice(0, 42) + '…' : selected}”` : 'Use selection'}
-      disabled={!selected} onPress={() => onSelect(selected)} />}>
-    <Label variant="muted">{first >= 0 && !selected ? 'Choose a shorter phrase.' : 'Tap a word, then tap another to select a phrase.'}</Label>
-    <Text style={[styles.text, { color: colors.text }]}>
-      {words.map(({ start, end: wordEnd }, index) => <Text key={start}>
-        {plain.slice(index === 0 ? 0 : words[index - 1].end, start)}
-        <Text accessibilityRole="button" accessibilityState={{ selected: index >= first && index <= last }}
-          onPress={() => {
-            if (anchor === undefined || end !== undefined) { setAnchor(index); setEnd(undefined); }
-            else setEnd(index);
-          }} style={index >= first && index <= last ? { backgroundColor: colors.accentSoft, color: colors.accent } : undefined}>
-          {plain.slice(start, wordEnd)}
-        </Text>
-      </Text>)}
-      {plain.slice(words.at(-1)?.end ?? 0)}
-    </Text>
-  </Sheet>;
-}
-
 function ReactionBadge({ reaction, createdAt }: { reaction: string; createdAt: number }) {
   const colors = useColors();
   const reduced = useReducedMotion();
@@ -178,9 +123,9 @@ function ReactionBadge({ reaction, createdAt }: { reaction: string; createdAt: n
   </Animated.View>;
 }
 
-export function TurnBubble({ mine, content, images, thinking, failed, hideAvatar, compact, waitingLabel = 'L2 is replying', trailing, reaction, menu, children, ...selection }: {
+export function TurnBubble({ mine, content, images, thinking, failed, hideAvatar, compact, waitingLabel = 'L2 is replying', trailing, reaction, children, ...selection }: {
   mine?: boolean; content?: string; images?: PendingTurn['previews']; thinking?: boolean; failed?: boolean; hideAvatar?: boolean; compact?: boolean; waitingLabel?: string;
-  trailing?: ReactNode; reaction?: ReactNode; menu?: BubbleMenuItem[]; children?: ReactNode;
+  trailing?: ReactNode; reaction?: ReactNode; children?: ReactNode;
 } & CoachSelectionOptions) {
   const colors = useColors();
   const reduced = useReducedMotion();
@@ -211,9 +156,9 @@ export function TurnBubble({ mine, content, images, thinking, failed, hideAvatar
       <Image source={activeImage.uri} alt={activeImage.name} contentFit="contain" style={styles.fullImage} />
     </Sheet>}
     {trailing ? <View style={styles.trailingRow}>
-      {!!content && <View style={styles.trailingText}><SelectableCoachText text={content} menu={menu} {...selection}>{text}</SelectableCoachText></View>}
+      {!!content && <View style={styles.trailingText}><SelectableCoachText text={content} {...selection}>{text}</SelectableCoachText></View>}
       {trailing}
-    </View> : !!content && <SelectableCoachText text={content} menu={menu} {...selection}>{text}</SelectableCoachText>}
+    </View> : !!content && <SelectableCoachText text={content} {...selection}>{text}</SelectableCoachText>}
     {thinking && <View accessible accessibilityRole="progressbar" accessibilityLabel={waitingLabel} accessibilityLiveRegion="polite"
       style={[styles.thinking, compact && styles.compactThinking]}>
       {[0, 1, 2].map(index => <Animated.View key={index} style={[styles.dot, { backgroundColor: colors.muted },
@@ -249,7 +194,7 @@ export function MessageBubble({ message, hideAvatar, onTranslate, onCardLaunch, 
     </View>;
   }
   if (phone && !ui) {
-    if (!mine && message.content.trim()) return <PhoneReply message={message} images={images} onTranslate={onTranslate} {...selection} />;
+    if (message.content.trim()) return <PhoneBubble mine={mine} message={message} images={images} onTranslate={onTranslate} {...selection} />;
     return <View style={mine ? styles.phoneMineTurn : styles.phoneTurn}>
       <TurnBubble mine={mine} content={message.content} {...selection} images={images}
         reaction={mine && message.reaction ? <ReactionBadge reaction={message.reaction} createdAt={message.createdAt} /> : undefined} />
@@ -313,31 +258,52 @@ function TranslateButton({ state }: { state: ReplyTranslation }) {
 }
 
 /**
- * One L2 bubble on a phone, with its own Listen and Translate underneath. Its translation opens inside the bubble,
- * under its own words, so each bubble translates on its own.
+ * One bubble on a phone, L2's or yours, with Listen, Translate and Copy right under it on its own side. Its
+ * translation opens inside the bubble, under its own words, so each bubble translates on its own.
  */
-function PhoneReply({ message, images, onTranslate, ...selection }: {
-  message: CoachMessage; images?: PendingTurn['previews']; onTranslate?: () => void;
+function PhoneBubble({ mine, message, images, onTranslate, ...selection }: {
+  mine: boolean; message: CoachMessage; images?: PendingTurn['previews']; onTranslate?: () => void;
 } & CoachSelectionOptions) {
   const colors = useColors();
   const { profile } = useL2();
   const translation = useReplyTranslation(message.content, undefined, onTranslate);
   const canTranslate = message.content.length <= 4000;
-  return <View style={styles.phoneTurn}>
-    <TurnBubble content={message.content} images={images} {...selection}
-      menu={canTranslate ? [{ title: translation.open && !translation.failed ? 'Hide translation' : 'Translate', run: () => void translation.toggle() }] : undefined}>
+  return <View style={mine ? styles.phoneMineTurn : styles.phoneTurn}>
+    <TurnBubble mine={mine} content={message.content} images={images} {...selection}
+      reaction={mine && message.reaction ? <ReactionBadge reaction={message.reaction} createdAt={message.createdAt} /> : undefined}>
       {!!translation.shown && <Animated.View entering={translationEnter}>
         <Text selectable accessibilityLiveRegion="polite" style={[styles.phoneTranslation, {
-          color: translation.failed ? colors.danger : colors.muted, borderTopColor: colors.text + '1a',
+          color: translation.failed ? (mine ? colors.onAccent : colors.danger) : mine ? colors.onAccent + 'cc' : colors.muted,
+          borderTopColor: (mine ? colors.onAccent : colors.text) + '26',
         }]}>{translation.shown}</Text>
       </Animated.View>}
     </TurnBubble>
-    <View style={styles.phoneTools}>
+    <View style={[styles.phoneTools, mine && styles.phoneToolsMine]}>
       {profile && <PronunciationButton text={message.content} language={selection.language ?? profile.learningLanguage}
         label="Listen" compact quiet />}
       {canTranslate && <TranslateButton state={translation} />}
+      <CopyButton text={message.content} />
     </View>
   </View>;
+}
+
+function CopyButton({ text }: { text: string }) {
+  const colors = useColors();
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    if (!copied) return;
+    const timer = setTimeout(() => setCopied(false), 1400);
+    return () => clearTimeout(timer);
+  }, [copied]);
+  return <Pressable accessibilityRole="button" accessibilityLabel={copied ? 'Copied' : 'Copy'} hitSlop={6}
+    onPress={() => {
+      void setStringAsync(readingMarkdownToPlainText(text));
+      haptic('success');
+      setCopied(true);
+    }}
+    style={({ pressed }) => [styles.translateTarget, { backgroundColor: pressed ? colors.mutedSurface : 'transparent' }]}>
+    {copied ? <Check size={16} color={colors.accent} /> : <Copy size={16} color={colors.muted} />}
+  </Pressable>;
 }
 
 export function CoachReplyActions({ text, translation: supplied, allowTranslate = false, onTranslate, speedControls, onExplain, language, inline = false }: {
@@ -469,6 +435,7 @@ const styles = StyleSheet.create({
   phoneText: { fontSize: 17, lineHeight: 23 },
   phoneTranslation: { fontFamily: 'Inter-Regular', fontSize: 15, lineHeight: 21, marginTop: 6, paddingTop: 6, borderTopWidth: StyleSheet.hairlineWidth },
   phoneTools: { flexDirection: 'row', alignItems: 'center', gap: 2, marginLeft: 2 },
+  phoneToolsMine: { alignSelf: 'flex-end', marginLeft: 0, marginRight: 2 },
   compactBubble: { borderWidth: 0, borderRadius: 16, paddingHorizontal: 14, paddingVertical: 10, boxShadow: 'none' },
   compactReply: { borderTopLeftRadius: 16, borderBottomLeftRadius: 4 },
   compactText: { fontSize: 14, lineHeight: 20 },

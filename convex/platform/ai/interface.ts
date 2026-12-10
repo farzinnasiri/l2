@@ -79,7 +79,7 @@ const translateCoachText = action({
     const text = boundedText(args.text, "Text", 4000);
     const language = LANGUAGES[profile.learningLanguage].label;
     const prompt = `
-Translate the following ${language} text into English.
+If the following text is in English, translate it into natural ${language}. Otherwise translate it into English.
 Provide only the translation, nothing else.
 
 Text: "${text}"
