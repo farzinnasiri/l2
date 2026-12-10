@@ -164,6 +164,18 @@ it("repairs an invalid respond after a rejected effect and accepts a valid text 
     .toEqual(expect.arrayContaining([expect.objectContaining({ tool_call_id: "respond", content: expect.stringContaining("required tool failed") })]));
 });
 
+it("asks for respond again as a user turn so the retry never ends on the model's own message", async () => {
+  vi.stubEnv("OPENROUTER_API_KEY", "test-key");
+  const fetch = vi.fn()
+    .mockResolvedValueOnce(completion({ content: "Oh dio, davvero?" }))
+    .mockResolvedValueOnce(completion({ content: null, tool_calls: [toolCall("respond", reply)] }));
+  vi.stubGlobal("fetch", fetch);
+  await expect(conversationToolOutput(replySchema, [{ role: "user", content: "Oh dio" }], [], { model: "generalConversation" }))
+    .resolves.toEqual(reply);
+  const retry = JSON.parse(String(fetch.mock.calls[1][1].body)) as { messages: Array<{ role: string }> };
+  expect(retry.messages.at(-1)?.role).toBe("user");
+});
+
 it("aborts a hanging conversation provider, then completes with the fallback", async () => {
   vi.useFakeTimers();
   vi.stubEnv("OPENROUTER_API_KEY", "test-key");

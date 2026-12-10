@@ -470,6 +470,11 @@ export type ConversationTool = {
   execute: (input: unknown) => Promise<unknown>;
 };
 
+const RESPOND_NUDGE_AS_USER_TURN_SINCE_GEMINI_REJECTS_ENDING_ON_THE_MODEL: BaseMessageLike = {
+  role: "user",
+  content: "[System note, not from the learner] Finish by calling respond with your reply. Do not claim a save or lookup unless its tool succeeded.",
+};
+
 export async function conversationToolOutput<T extends z.ZodType>(
   schema: T,
   prompt: BaseMessageLike[],
@@ -516,7 +521,7 @@ export async function conversationToolOutput<T extends z.ZodType>(
       if (!calls.length) {
         const parsed = parseStructuredResponse(schema, response, "respond");
         if (parsed.success) return parsed.data;
-        messages.push({ role: "system", content: "Finish by calling respond with your reply. Do not claim a save or lookup unless its tool succeeded." });
+        messages.push(RESPOND_NUDGE_AS_USER_TURN_SINCE_GEMINI_REJECTS_ENDING_ON_THE_MODEL);
         continue;
       }
       let toolsSucceeded = true;
