@@ -1,13 +1,13 @@
-import { BlurView } from 'expo-blur';
 import { useRouter } from 'expo-router';
 import { Bookmark, CornerUpLeft, X } from 'lucide-react-native';
-import { useRef, useState, useSyncExternalStore, type ComponentRef } from 'react';
-import { Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { useEffect, useRef, useState, useSyncExternalStore, type ComponentRef } from 'react';
+import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { Id } from '@backend/_generated/dataModel';
+import { liquidGlass } from '@/components/glass';
 import { Label, useColors } from '@/components/ui';
-import { bringIntoTalkItems, CoachAttachmentPreview, handImagesToChat, MAX_COACH_ATTACHMENTS, useCoachAttachments } from '@/domains/coaching/coach-attachments';
+import { bringIntoTalkItems, type BringIntoTalk, CoachAttachmentPreview, handImagesToChat, MAX_COACH_ATTACHMENTS, useCoachAttachments } from '@/domains/coaching/coach-attachments';
 import { ConversationFocusPicker } from '@/domains/coaching/conversation-focus-picker';
 import { PhoneComposerRow, PhoneSend, phoneComposerText } from '@/domains/coaching/phone-composer';
 import { haptic } from '@/platform/haptics';
@@ -20,14 +20,15 @@ import { LANGUAGES } from '@shared/learning-profile/languages';
  * composer above the keyboard. Sending opens Chat with the message on its way.
  */
 type ReplyTo = { coachSessionId: Id<'coachSessions'>; text: string };
-type ComposerState = { open: boolean; replyTo?: ReplyTo };
+type ComposerState = { open: boolean; replyTo?: ReplyTo; bringIn?: BringIntoTalk };
 
 let state: ComposerState = { open: false };
 const listeners = new Set<() => void>();
 const emit = (next: ComposerState) => { state = next; listeners.forEach(listener => listener()); };
 
-export function openComposer({ replyTo }: { replyTo?: ReplyTo }) {
-  emit({ open: true, replyTo });
+/** `bringIn` is what the L2 bar's + picked: the composer opens with that picker already up. */
+export function openComposer({ replyTo, bringIn }: { replyTo?: ReplyTo; bringIn?: BringIntoTalk }) {
+  emit({ open: true, replyTo, bringIn });
 }
 
 export function closeComposer() {
@@ -43,12 +44,14 @@ export function QuickComposer() {
   const composer = useQuickComposer();
   const { profile } = useL2();
   if (!composer.open || !profile) return null;
-  return <Composer replyTo={composer.replyTo} profileId={profile.learningProfileId} language={LANGUAGES[profile.learningLanguage].label} />;
+  return <Composer replyTo={composer.replyTo} startWith={composer.bringIn} profileId={profile.learningProfileId} language={LANGUAGES[profile.learningLanguage].label} />;
 }
 
 type Focus = { coachSessionId: Id<'coachSessions'>; label: string };
 
-function Composer({ replyTo, profileId, language }: { replyTo?: ReplyTo; profileId: Id<'learningProfiles'>; language: string }) {
+function Composer({ replyTo, startWith, profileId, language }: {
+  replyTo?: ReplyTo; startWith?: BringIntoTalk; profileId: Id<'learningProfiles'>; language: string;
+}) {
   const p = useColors();
   const router = useRouter();
   const { bottom } = useSafeAreaInsets();
@@ -82,16 +85,22 @@ function Composer({ replyTo, profileId, language }: { replyTo?: ReplyTo; profile
     input.current?.focus();
   }
 
+  const startedWith = useRef(false);
+  useEffect(() => {
+    if (!startWith || startedWith.current) return;
+    startedWith.current = true;
+    void bringIn(startWith);
+  });
+
   return <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
     <Animated.View entering={FadeIn.duration(180)} exiting={FadeOut.duration(140)} style={StyleSheet.absoluteFill}>
-      {Platform.OS !== 'web' && <BlurView tint={p.dark ? 'dark' : 'light'} intensity={40} style={StyleSheet.absoluteFill} />}
       <Pressable accessibilityRole="button" accessibilityLabel="Close the composer" onPress={close}
         style={[StyleSheet.absoluteFill, { backgroundColor: p.dark ? '#0000008c' : '#0d101352' }]} />
     </Animated.View>
-    {/* The same glass row as the L2 bar it replaces and the composer in Chat. Liquid Glass shows what's behind it,
-        so Today is blurred under the scrim: a sharp card title would read straight through the text field. */}
+    {/* The same glass row as the L2 bar it replaces and the composer in Chat. Glass never sits over a blur or inside
+        a fade, since iOS drops the material in both; a tint keeps a card title behind it from reading through. */}
     <KeyboardStickyView style={[styles.dock, { bottom: Math.max(bottom, 12) }]} offset={{ opened: Math.max(bottom, 12) - 8 }}>
-      <Animated.View entering={FadeIn.duration(200)} style={styles.stack}>
+      <View style={styles.stack}>
         {replyTo && <View style={[styles.quote, { backgroundColor: p.card }]}>
           <CornerUpLeft size={14} color={p.accent} />
           <Label variant="caption" numberOfLines={1} style={styles.fill}>Replying to L2: {replyTo.text}</Label>
@@ -105,17 +114,17 @@ function Composer({ replyTo, profileId, language }: { replyTo?: ReplyTo; profile
         {(attachments.images.length > 0 || !!attachments.error) && <View style={[styles.images, { backgroundColor: p.card }]}>
           <CoachAttachmentPreview attachments={attachments} />
         </View>}
-        <PhoneComposerRow plusLabel="Add photos or a Conversation Focus" plusMenu={{
+        <PhoneComposerRow tint={liquidGlass ? p.card + '8c' : undefined} plusLabel="Add photos or a Conversation Focus" plusMenu={{
           items: bringIntoTalkItems({ images: true, focus: !replyTo && !focus,
             full: attachments.images.length >= MAX_COACH_ATTACHMENTS || attachments.busy }),
           onSelect: id => void bringIn(id),
         }}>
-          <TextInput ref={input} autoFocus multiline value={text} onChangeText={setText} maxLength={4000}
+          <TextInput ref={input} autoFocus={!startWith} multiline value={text} onChangeText={setText} maxLength={4000}
             placeholder={`Say anything in ${language}…`} placeholderTextColor={p.muted}
             accessibilityLabel="Message L2" style={[phoneComposerText, styles.input, { color: p.text }]} />
           <PhoneSend visible={ready} enabled={ready && !attachments.busy} onPress={send} />
         </PhoneComposerRow>
-      </Animated.View>
+      </View>
     </KeyboardStickyView>
     <ConversationFocusPicker open={choosingFocus} profileId={profileId} sessionId={null} focus={null}
       onClose={() => setChoosingFocus(false)} onClosed={() => input.current?.focus()}

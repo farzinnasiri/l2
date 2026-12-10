@@ -14,30 +14,32 @@ export const PHONE_COMPOSER_HEIGHT = 44;
  * composer over Today and the composer in Chat are both this row, so they look the same.
  * The + is always there (dimmed when it can't be used), so nothing appears or shifts as a conversation loads.
  */
-export function PhoneComposerRow({ plusRef, onPlus, plusMenu, plusDisabled, plusLabel = 'Add images or a focus', hidePlus, children }: {
+export function PhoneComposerRow({ plusRef, onPlus, plusMenu, plusDisabled, plusLabel = 'Add images or a focus', hidePlus, tint, children }: {
   plusRef?: Ref<ComponentRef<typeof Pressable>>;
   onPlus?: () => void;
   plusMenu?: { items: ActionMenuItem[]; onSelect: (id: string) => void };
   plusDisabled?: boolean;
   plusLabel?: string;
   hidePlus?: boolean;
+  /** Tints the glass where what's behind it is busy enough to fight the text. */
+  tint?: string;
   children: ReactNode;
 }) {
   const p = useColors();
   const disabled = plusDisabled || (!onPlus && !plusMenu);
   return <View style={styles.row}>
     {!hidePlus && plusMenu && !disabled && <ActionMenu label={plusLabel} items={plusMenu.items} onSelect={plusMenu.onSelect}>
-      <Glass interactive style={styles.plus}>
+      <Glass interactive tint={tint} style={styles.plus}>
         <View style={styles.plusTarget}><Plus size={22} strokeWidth={2.2} color={p.text} /></View>
       </Glass>
     </ActionMenu>}
-    {!hidePlus && !(plusMenu && !disabled) && <Glass interactive style={styles.plus}>
+    {!hidePlus && !(plusMenu && !disabled) && <Glass interactive tint={tint} style={styles.plus}>
       <Pressable ref={plusRef} accessibilityRole="button" accessibilityLabel={plusLabel} accessibilityState={{ disabled }}
         disabled={disabled} onPress={onPlus} hitSlop={4} style={[styles.plusTarget, { opacity: disabled ? .4 : 1 }]}>
         <Plus size={22} strokeWidth={2.2} color={p.text} />
       </Pressable>
     </Glass>}
-    <Glass style={styles.pill}>{children}</Glass>
+    <Glass tint={tint} style={styles.pill}>{children}</Glass>
   </View>;
 }
 

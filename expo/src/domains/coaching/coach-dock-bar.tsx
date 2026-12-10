@@ -1,10 +1,13 @@
+import type { ReactNode } from 'react';
 import { Platform, Pressable, StyleSheet, View, type ViewStyle } from 'react-native';
 import { Label, useColors } from '@/components/ui';
 import type { CoachDock } from '@/shell/coach-dock';
 import { radius, space } from '@/theme/tokens';
 import { CoachFace } from './coach-face';
 
-export function CoachDockBar({ dock, bare = false, inline = false }: { dock: CoachDock; bare?: boolean; inline?: boolean }) {
+export function CoachDockBar({ dock, bare = false, inline = false, leading }: {
+  dock: CoachDock; bare?: boolean; inline?: boolean; leading?: ReactNode;
+}) {
   const colors = useColors();
   const { coach } = dock;
   const surface = !bare && [blur, {
@@ -12,6 +15,7 @@ export function CoachDockBar({ dock, bare = false, inline = false }: { dock: Coa
     boxShadow: colors.dark ? '0 8px 24px #00000055' : '0 8px 24px #1118271a',
   } as ViewStyle];
   return <View style={styles.row}>
+    {leading}
     {coach ? <Pressable accessibilityRole="button" accessibilityLabel={coach.open ? 'Close L2 coach' : coach.label}
       accessibilityState={{ expanded: coach.open, disabled: coach.disabled }} disabled={coach.disabled} onPress={coach.press}
       style={({ pressed }) => [styles.coach, surface, { opacity: pressed || coach.disabled ? .8 : 1 }]}>
