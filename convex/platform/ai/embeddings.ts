@@ -2,6 +2,7 @@
 
 import { SPECIALIZED_AI_MODELS } from "./models";
 import { openRouterClient } from "./service";
+import { openRouterCostUsd } from "./openrouter_cost";
 import { observeGeneration } from "../observability/ai_telemetry_core";
 
 export const CONVERSATION_RECALL_EMBEDDING_VERSION = 1;
@@ -33,7 +34,7 @@ export async function embedConversationRecallText(text: string) {
       value: embedding,
       output: { dimensions: embedding.length },
       model: response.model,
-      usage: { inputTokens: response.usage.prompt_tokens },
+      usage: { inputTokens: response.usage.prompt_tokens, costUsd: openRouterCostUsd(response.usage) },
       providerMetadata: { total_tokens: response.usage.total_tokens },
     };
   });

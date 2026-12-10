@@ -476,7 +476,7 @@ const sendTurn = action({
       }) : undefined;
 
       event.startTiming("ai_call");
-      const aiResponse = await withL2AiTrace({
+      const aiResponse = await withL2AiTrace(ctx, {
         actorId: String(profile._id),
         feature,
         sessionId: String(generalConversationId),
@@ -732,7 +732,7 @@ const openFocusedGeneral = action({
       event
         .set("daily_mood.status", dailyMood ? "available" : "none")
         .set("daily_mood.value", dailyMood?.mood ?? "none");
-      const response = await withL2AiTrace({
+      const response = await withL2AiTrace(ctx, {
         actorId: String(profile._id),
         feature: "general_chat_focus_opening",
         sessionId: String(generalConversationId),
@@ -802,7 +802,7 @@ const completePhrasePack = internalAction({
       .set("phrase_pack.message_id", String(args.gatheringMessageId))
       .startTiming("total");
     try {
-      const pack = await withL2AiTrace({ actorId: String(args.userId), feature: "phrase_pack_generation", sessionId: String(args.generalConversationId), correlationId: String(args.gatheringMessageId) }, async (trace) => {
+      const pack = await withL2AiTrace(ctx, { actorId: String(args.userId), feature: "phrase_pack_generation", sessionId: String(args.generalConversationId), correlationId: String(args.gatheringMessageId) }, async (trace) => {
         event.set("ai.trace_id", trace.traceId);
         return await generatePhrasePack({
         place: args.place,

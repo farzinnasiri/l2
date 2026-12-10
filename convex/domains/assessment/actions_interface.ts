@@ -137,7 +137,7 @@ export const listeningAudio = action({
         100,
         examination.learningProfileId,
       );
-      const bytes = await withL2AiTrace(
+      const bytes = await withL2AiTrace(ctx,
         {
           actorId: String(userId),
           contentPolicy: "metadata_only",
@@ -215,7 +215,7 @@ export const review = internalAction({
           )
             text = response.transcript;
           else {
-            text = await withL2AiTrace(
+            text = await withL2AiTrace(ctx,
               { ...traceContext, feature: "examination_transcription" },
               async () =>
                 await transcribeAudio(
@@ -245,7 +245,7 @@ export const review = internalAction({
           });
         else production.push({ task, response: text });
       }
-      const assessment = await withL2AiTrace(
+      const assessment = await withL2AiTrace(ctx,
         { ...traceContext, feature: "examination_review" },
         async () =>
           await structuredOutput(

@@ -17,6 +17,7 @@ export type AiUsage = {
   cacheReadInputTokens?: number;
   cacheCreationInputTokens?: number;
   webSearchCount?: number;
+  costUsd?: number;
 };
 
 export type AiGenerationRequest = {

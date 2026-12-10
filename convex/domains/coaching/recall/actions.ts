@@ -46,7 +46,7 @@ export const indexCompletedTurn = internalAction({
         return null;
       }
       event.setUser(String(source.learningProfileId));
-      const embedding = await withL2AiTrace({
+      const embedding = await withL2AiTrace(ctx, {
         actorId: String(source.learningProfileId),
         feature: "conversation_recall_index",
         sessionId: String(args.sourceConversationId),

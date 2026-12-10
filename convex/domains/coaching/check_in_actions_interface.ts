@@ -29,7 +29,7 @@ export const write = internalAction({
     let text = checkInFallback(claim.facts);
     let traceId: string | undefined;
     try {
-      const written = await withL2AiTrace({
+      const written = await withL2AiTrace(ctx, {
         actorId: String(claim.learningProfileId),
         feature: "l2_check_in",
         correlationId: args.runId,

@@ -110,7 +110,7 @@ const generate = action({
       }
       const activeSession = pending;
 
-      const generated = await withL2AiTrace({
+      const generated = await withL2AiTrace(ctx, {
         actorId: String(profile._id),
         feature: "scene_description_generation",
         sessionId: String(activeSession._id),
@@ -274,7 +274,7 @@ const generateReview = action({
       .set("scene.id", String(args.sceneDescriptionSessionId))
       .startTiming("total");
     try {
-      const result = await withL2AiTrace({
+      const result = await withL2AiTrace(ctx, {
         actorId: String(claim.session?.learningProfileId ?? "unknown"),
         feature: "scene_description_review",
         sessionId: String(args.sceneDescriptionSessionId),

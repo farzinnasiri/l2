@@ -59,7 +59,7 @@ const getQuickGloss = action({
     if (cached) return projectGloss(cached);
 
     const profile = await requireAiAccess(ctx, "meaning", 100, context.learningProfileId);
-    const result = await withL2AiTrace({
+    const result = await withL2AiTrace(ctx, {
       actorId: String(profile._id),
       feature: "reading_lab_quick_gloss",
       sessionId: String(args.readingLabSessionId),

@@ -39,7 +39,7 @@ export async function draftCustomChallenge(ctx: Pick<ActionCtx, "runQuery" | "ru
   const prompt = makeChallengePrompt({
     languageName, proficiencyBand: proficiencyBand(profile.proficiencyLevel), goal, days, depth: input.depth, existingLabels,
   });
-  const draft = await withL2AiTrace({
+  const draft = await withL2AiTrace(ctx, {
     actorId: String(profile._id),
     feature: "make_challenge",
     correlationId: input.correlationId ?? challengeKey,

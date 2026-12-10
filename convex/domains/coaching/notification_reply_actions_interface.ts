@@ -57,7 +57,7 @@ export const answer = internalAction({
         ctx.runQuery(internal.domains.learning_profile.clock_interface.getTimeZone, { learningProfileId: args.learningProfileId }),
       ]);
       const history: CoachMessage[] = thread.history.map((message) => ({ ...message, createdAt: new Date(message.createdAt) }));
-      const reply = await withL2AiTrace({
+      const reply = await withL2AiTrace(ctx, {
         actorId: String(profile._id),
         feature: "notification_reply",
         sessionId: String(thread.generalConversationId),

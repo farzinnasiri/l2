@@ -109,7 +109,7 @@ const generate = action({
       const activeSession = pendingSession;
       const { domainId, ...storedInput } = activeSession.request;
       let newsEvidence: GroundedNewsEvidence | undefined;
-      const generated = await withL2AiTrace({
+      const generated = await withL2AiTrace(ctx, {
         actorId: String(profile._id),
         feature: "reading_lab_generation",
         sessionId: String(args.generalConversationId),

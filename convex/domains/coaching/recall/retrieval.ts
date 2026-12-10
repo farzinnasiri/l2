@@ -59,7 +59,7 @@ export async function retrieveConversationRecall(
   let vectorResults: Array<{ _id: Id<"conversationRecallChunks">; _score: number }> = [];
   let embeddingFailed = false;
   try {
-    const embedding = await withL2AiTrace({
+    const embedding = await withL2AiTrace(ctx, {
       actorId: String(input.learningProfileId),
       feature: "conversation_recall_retrieval",
       sessionId: String(input.currentConversationId),

@@ -33,7 +33,7 @@ export const phonetics = action({
     if (!pronunciationPracticeEnabled()) throw new ConvexError("Pronunciation practice is off.");
     if (!isShortPronunciationTarget(term)) throw new ConvexError("Use one sound, word, or short phrase.");
     const profile = await requireAiAccess(ctx, "pronunciation_phonetics", 40, learningProfileId);
-    return await withL2AiTrace({ actorId: String(profile._id), feature: "pronunciation_phonetics" }, async () => {
+    return await withL2AiTrace(ctx, { actorId: String(profile._id), feature: "pronunciation_phonetics" }, async () => {
       const { pronunciation } = await structuredOutput(z.object({ pronunciation: z.string().nullable() }),
         pronunciationPrompt(term.trim(), LANGUAGES[profile.learningLanguage].label, format ?? "ipa"), {
           name: "pronunciation_phonetics", model: "translation", temperature: 0, accessPlanKey: profile.accessPlanKey,

@@ -1,5 +1,6 @@
 import { aiImageModelRoute } from "./models";
 import { observeGeneration, type AiUsage } from "../observability/ai_telemetry_core";
+import { openRouterCostUsd } from "./openrouter_cost";
 
 const OPENROUTER_IMAGES_URL = "https://openrouter.ai/api/v1/images";
 
@@ -50,6 +51,7 @@ function usage(result: OpenRouterImageResponse): AiUsage | undefined {
   return {
     inputTokens: result.usage.prompt_tokens,
     outputTokens: result.usage.completion_tokens,
+    costUsd: openRouterCostUsd(result.usage),
   };
 }
 

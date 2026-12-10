@@ -84,7 +84,7 @@ async function runRefresh(
         content: message.content.slice(0, 2_000),
       };
     });
-    const updated = await withL2AiTrace({
+    const updated = await withL2AiTrace(ctx, {
       actorId: String(args.learningProfileId),
       feature: "learner_portrait",
       contentPolicy: "metadata_only",

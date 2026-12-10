@@ -4,10 +4,9 @@ import {
     type MessageContentImageUrl,
     type MessageContentText,
 } from "@langchain/core/messages";
-import { ChatOpenRouter } from "@langchain/openrouter";
 import { z } from "zod";
 import type { LanguageCode } from "../../../shared/learning-profile/languages";
-import { observeLangChainCall } from "./service";
+import { observeLangChainCall, PricedChatOpenRouter } from "./service";
 import { aiModelRoute } from "./models";
 import {
     assertImportPreserved,
@@ -71,7 +70,7 @@ function model(accessPlanKey?: string, maxTokens = 16_000) {
     if (route.provider !== "openrouter") {
         throw new Error("PDF reading import currently requires an OpenRouter model route.");
     }
-    return new ChatOpenRouter({
+    return new PricedChatOpenRouter({
         apiKey: openRouterKey(),
         model: route.model,
         temperature: 0.1,

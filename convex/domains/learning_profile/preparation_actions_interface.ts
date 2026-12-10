@@ -31,7 +31,7 @@ const run = internalAction({
     try {
       let preparedTerms: PreparedTerm[] = [];
       if (!claim.termsPrepared) {
-        const generated = await withL2AiTrace({
+        const generated = await withL2AiTrace(ctx, {
           actorId: String(claim.userId),
           feature: "initial_term_preparation",
           sessionId: `term-preparation:${args.learningProfileId}:${claim.attemptCount}`,

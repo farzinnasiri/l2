@@ -48,6 +48,7 @@ export function createPostHogAiTelemetryAdapter(
             ["l2.feature", record.feature],
             ["l2.correlation_id", record.correlationId],
             ["l2.started_at", record.startedAt],
+            ["$ai_total_cost_usd", record.usage?.costUsd],
           ]),
         },
       });

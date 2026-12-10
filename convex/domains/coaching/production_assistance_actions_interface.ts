@@ -132,7 +132,7 @@ const request = action({
         })
         .startTiming("ai_call");
 
-      const result = await withL2AiTrace({
+      const result = await withL2AiTrace(ctx, {
         actorId: String(profile._id),
         feature: "production_assistance",
         correlationId: requestId,

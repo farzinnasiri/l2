@@ -15,7 +15,7 @@ export const enrichSavedPhrase = internalAction({
     if (!context) return null;
     const translation = args.translation ?? context.term.meanings[0]?.translation ?? "";
     try {
-      const meaning = await withL2AiTrace({
+      const meaning = await withL2AiTrace(ctx, {
         actorId: String(context.userId), feature: "phrase_pack_meaning", sessionId: String(args.termId),
       }, async () => await getContextAwareMeaning(
         context.term.term,

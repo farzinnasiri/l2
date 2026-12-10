@@ -194,7 +194,7 @@ const generateScenario = action({
         briefGoals: activePending.briefGoals,
         retryContext,
       };
-      const { scenario, prompt, briefGoals } = await withL2AiTrace({
+      const { scenario, prompt, briefGoals } = await withL2AiTrace(ctx, {
         actorId: String(profile._id),
         feature: "roleplay_setup",
         sessionId: String(activePending._id),
@@ -296,7 +296,7 @@ const suggestSituation = action({
       .startTiming("total");
 
     try {
-      const suggestion = await withL2AiTrace({
+      const suggestion = await withL2AiTrace(ctx, {
         actorId: String(profile._id),
         feature: "roleplay_suggestion",
         properties: {
@@ -411,7 +411,7 @@ const sendRoleplayTurn = action({
 
     let output;
     try {
-      output = await withL2AiTrace({
+      output = await withL2AiTrace(ctx, {
         actorId: String(profile._id),
         feature: "roleplay_turn",
         sessionId: String(args.roleplaySessionId),
@@ -531,7 +531,7 @@ const sendCoachMessage = action({
       const coachMessages = await ctx.runQuery(api.domains.roleplay.interface.listCoachMessages, {
         roleplaySessionId: args.roleplaySessionId,
       }) as Doc<"roleplayCoachMessages">[];
-      const coachContent = await withL2AiTrace({
+      const coachContent = await withL2AiTrace(ctx, {
         actorId: String(profile._id),
         feature: "roleplay_coach",
         sessionId: String(args.roleplaySessionId),
@@ -612,7 +612,7 @@ const readSituation = action({
       const roleplayMessages = await ctx.runQuery(api.domains.roleplay.interface.listMessages, {
         roleplaySessionId: args.roleplaySessionId,
       }) as Doc<"roleplayMessages">[];
-      const content = await withL2AiTrace({
+      const content = await withL2AiTrace(ctx, {
         actorId: String(profile._id),
         feature: "roleplay_situation_read",
         sessionId: String(args.roleplaySessionId),
@@ -779,7 +779,7 @@ const generateReview = action({
     if (learningProfile) event.setUser(String(learningProfile.userId));
     try {
       const result = claim.session
-        ? await withL2AiTrace({
+        ? await withL2AiTrace(ctx, {
             actorId: String(learningProfile?.userId ?? claim.session.learningProfileId),
             feature: "roleplay_review",
             sessionId: String(args.roleplaySessionId),

@@ -952,6 +952,47 @@ export default defineSchema({
     .index("by_speakingSessionId_and_sequence", ["speakingSessionId", "sequence"])
     .index("by_speakingSessionId_and_batchId", ["speakingSessionId", "batchId"]),
 
+  aiGenerationCosts: defineTable({
+    userId: v.optional(v.id("users")),
+    learningProfileId: v.optional(v.id("learningProfiles")),
+    bucket: v.string(),
+    feature: v.string(),
+    sessionId: v.optional(v.string()),
+    operation: v.string(),
+    provider: v.string(),
+    model: v.string(),
+    inputTokens: v.number(),
+    cachedInputTokens: v.number(),
+    outputTokens: v.number(),
+    reasoningTokens: v.number(),
+    costUsd: v.optional(v.number()),
+    costSource: v.union(v.literal("provider"), v.literal("estimate"), v.literal("unpriced")),
+    failed: v.boolean(),
+    latencyMs: v.number(),
+    createdAt: v.number(),
+  })
+    .index("by_userId_and_createdAt", ["userId", "createdAt"])
+    .index("by_bucket_and_createdAt", ["bucket", "createdAt"]),
+
+  aiCostBuckets: defineTable({
+    userId: v.optional(v.id("users")),
+    bucket: v.string(),
+    kind: v.union(v.literal("conversation"), v.literal("speaking"), v.literal("other")),
+    chatSessionId: v.optional(v.id("chatSessions")),
+    speakingSessionId: v.optional(v.id("speakingSessions")),
+    featureCosts: v.record(v.string(), v.number()),
+    costUsd: v.number(),
+    calls: v.number(),
+    unpricedCalls: v.number(),
+    inputTokens: v.number(),
+    outputTokens: v.number(),
+    firstAt: v.number(),
+    lastAt: v.number(),
+  })
+    .index("by_userId_and_lastAt", ["userId", "lastAt"])
+    .index("by_userId_and_bucket", ["userId", "bucket"])
+    .index("by_lastAt", ["lastAt"]),
+
   speakingBackendUsage: defineTable({
     speakingSessionId: v.id("speakingSessions"),
     responseId: v.string(),

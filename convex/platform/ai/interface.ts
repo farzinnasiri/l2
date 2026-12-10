@@ -23,7 +23,7 @@ const translate = action({
   },
   handler: async (ctx, args) => {
     const profile = await requireAiAccess(ctx, "translation", 200);
-    return await withL2AiTrace({
+    return await withL2AiTrace(ctx, {
       actorId: String(profile._id),
       feature: "translation",
     }, async () => await translateText(
@@ -40,7 +40,7 @@ const generateMeanings = action({
   },
   handler: async (ctx, args) => {
     const profile = await requireAiAccess(ctx, "meaning", 100);
-    return await withL2AiTrace({
+    return await withL2AiTrace(ctx, {
       actorId: String(profile._id),
       feature: "term_meanings",
     }, async () => await generateMeaningSuggestions(
@@ -58,7 +58,7 @@ const getTermMeaning = action({
   },
   handler: async (ctx, args) => {
     const profile = await requireAiAccess(ctx, "meaning", 100);
-    return await withL2AiTrace({
+    return await withL2AiTrace(ctx, {
       actorId: String(profile._id),
       feature: "term_meaning",
     }, async () => await getContextAwareMeaning(
@@ -85,7 +85,7 @@ Provide only the translation, nothing else.
 Text: "${text}"
 `.trim();
 
-    const result = await withL2AiTrace({
+    const result = await withL2AiTrace(ctx, {
       actorId: String(profile._id),
       feature: "chat_translation",
     }, async () => await textOutput([{ role: "user", content: prompt }], {

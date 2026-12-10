@@ -92,7 +92,7 @@ const processImport = internalAction({
         };
       }
 
-      const reading = await withL2AiTrace({
+      const reading = await withL2AiTrace(ctx, {
         actorId: String(args.userId),
         feature: "reading_import",
         properties: {

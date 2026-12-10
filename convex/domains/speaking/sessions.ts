@@ -12,6 +12,7 @@ import {
   speakingBudgetProjection,
 } from "../coach_access/speaking_budget";
 import { recordActivityEvidence } from "../learning_plan/activity_evidence";
+import { recordAiCost, speakingCostEntry } from "../../platform/observability/ai_costs";
 import {
   IMPORTED_SPEAKING_ACTIVITY_CREDITS,
   speakingActivityCredits,
@@ -528,6 +529,7 @@ export async function recordBackendUsage(
     estimatedCostUsd,
     createdAt: now,
   });
+  await recordAiCost(ctx, speakingCostEntry(session, { ...input, estimatedCostUsd, createdAt: now }));
   await ctx.db.patch(session._id, {
     delegatedSpendUsd,
     delegatedResponseCount: (session.delegatedResponseCount ?? 0) + 1,

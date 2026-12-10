@@ -118,7 +118,7 @@ const generatePracticeTasks = action({
     }));
 
     const result = termDocs[0]
-      ? await withL2AiTrace({
+      ? await withL2AiTrace(ctx, {
           actorId: preparation.userId,
           feature: "practice_preparation",
           properties: {

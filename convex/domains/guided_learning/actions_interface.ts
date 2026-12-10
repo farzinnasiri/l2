@@ -181,7 +181,7 @@ const start = action({
         practiceReminder: { score: number | null; passed: boolean; repairRequirementIds: string[]; nextStep: string } | null;
         usedContextKeys: string[];
       };
-      const opening = await withL2AiTrace({
+      const opening = await withL2AiTrace(ctx, {
         actorId: String(profile._id),
         feature: "guided_learning",
         sessionId: String(activePending._id),
@@ -295,7 +295,7 @@ const sendTurn = action({
       .startTiming("total");
 
     try {
-      const turn = await withL2AiTrace({
+      const turn = await withL2AiTrace(ctx, {
         actorId: String(profile._id),
         feature: "guided_learning",
         sessionId: String(args.sessionId),
@@ -607,7 +607,7 @@ const generateReview = action({
       .set("curriculum.attempt", claim.session?.request.attemptNumber ?? 1)
       .startTiming("total");
     try {
-      const result = await withL2AiTrace({
+      const result = await withL2AiTrace(ctx, {
         actorId: String(claim.session?.learningProfileId ?? "unknown"),
         feature: "guided_learning_review",
         sessionId: String(args.sessionId),

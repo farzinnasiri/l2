@@ -1,6 +1,7 @@
 import { ToolMessage, type BaseMessageLike } from "@langchain/core/messages";
 import { ChatOpenAI, tools } from "@langchain/openai";
 import { ChatOpenRouter } from "@langchain/openrouter";
+import { openRouterCostUsd } from "./openrouter_cost";
 import { toJsonSchema } from "@langchain/core/utils/json_schema";
 import OpenAI, { toFile } from "openai";
 import { z } from "zod";
@@ -169,6 +170,20 @@ function openAiModelOptions(
   };
 }
 
+/** OpenRouter prices each call in its response; LangChain drops that, so the price rides on the message. */
+export class PricedChatOpenRouter extends ChatOpenRouter {
+  override async _generate(...args: Parameters<ChatOpenRouter["_generate"]>) {
+    const result = await super._generate(...args);
+    const usage = result.llmOutput?.tokenUsage;
+    if (usage) {
+      for (const generation of result.generations) {
+        generation.message.response_metadata = { ...generation.message.response_metadata, openrouter_usage: usage };
+      }
+    }
+    return result;
+  }
+}
+
 function createModel(
   route: AiModelRoute,
   options: {
@@ -182,7 +197,7 @@ function createModel(
 ) {
   if (route.provider === "openrouter") {
     const effort = options.reasoningEffort ?? route.reasoningEffort;
-    return new ChatOpenRouter(route.model, {
+    return new PricedChatOpenRouter(route.model, {
       apiKey: getOpenRouterApiKey(),
       ...(route.providerSort
         ? { provider: { sort: route.providerSort, require_parameters: true } }
@@ -263,6 +278,7 @@ function langChainUsage(response: LangChainResponse): AiUsage | undefined {
   const usage = response.usage_metadata;
   if (!usage) return undefined;
   return {
+    costUsd: openRouterCostUsd(response.response_metadata?.openrouter_usage),
     inputTokens: usage.input_tokens,
     outputTokens: usage.output_tokens,
     reasoningTokens: usage.output_token_details?.reasoning,

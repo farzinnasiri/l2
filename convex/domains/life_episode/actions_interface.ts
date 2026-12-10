@@ -54,7 +54,7 @@ export const turn = action({
     });
     if (!reservation.acquired) throw new ConvexError("This reply was already handled. Send a new reply.");
     try {
-      const result = await withL2AiTrace({
+      const result = await withL2AiTrace(ctx, {
         actorId: String(profile.userId), feature: "life_encounter_turn", sessionId: episodeId,
         properties: { "life.learning_profile_id": String(profile._id), "life.encounter": args.encounterId, "life.beat": args.beat },
       }, async () => await structuredOutput(encounterTurnSchema, encounterTurnPrompt({
@@ -109,7 +109,7 @@ export const talkTurn = action({
       const dialogue = state.dialogue;
       const character = pack?.characters.find(entry => entry.id === dialogue?.characterId);
       if (!pack || !dialogue || !character) throw new ConvexError("Life character is unavailable");
-      const result = await withL2AiTrace({
+      const result = await withL2AiTrace(ctx, {
         actorId: String(prepared.userId), feature: "life_encounter_turn", sessionId: dialogue.id,
         properties: {
           "life.learning_profile_id": String(turn.learningProfileId), "life.pack_id": pack.id,
@@ -141,7 +141,7 @@ export const writeMemory = internalAction({
     try {
       const character = lifeWorldPackById(source.packId)?.characters.find(entry => entry.id === source.characterId);
       if (!character) throw new ConvexError("Life character is unavailable");
-      const { candidates } = await withL2AiTrace({
+      const { candidates } = await withL2AiTrace(ctx, {
         actorId: String(source.userId), feature: "life_memory", sessionId: String(args.runId),
         properties: {
           "life.learning_profile_id": String(source.learningProfileId), "life.pack_id": source.packId,

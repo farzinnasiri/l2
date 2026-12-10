@@ -30,8 +30,9 @@ import { Avatar } from '@/shell/account-menu';
 import { useL2 } from '@/shell/l2-provider';
 import { goBack } from '@/shell/navigation';
 import { SettingsGroup, SettingsRow } from './settings-list';
+import { UsageCosts } from './usage-costs';
 
-type Subpage = 'voice' | 'interests' | 'knowledge';
+type Subpage = 'voice' | 'interests' | 'knowledge' | 'costs';
 const appearanceOptions = [
   { value: 'system', label: 'System' },
   { value: 'light', label: 'Light' },
@@ -99,7 +100,7 @@ function SettingsList({ subpage, setSubpage }: { subpage?: Subpage; setSubpage: 
   function edit(section: ProfileEditSection) { haptic('light'); router.setParams({ edit: section }); }
   function open(next: Subpage) { haptic('light'); play('navigation.forward'); setError(''); setSubpage(next); }
 
-  const title = subpage === 'voice' ? 'Voice' : subpage === 'interests' ? 'Topics to read about' : subpage === 'knowledge' ? 'What L2 knows' : 'Settings';
+  const title = subpage === 'voice' ? 'Voice' : subpage === 'interests' ? 'Topics to read about' : subpage === 'knowledge' ? 'What L2 knows' : subpage === 'costs' ? 'Usage & costs' : 'Settings';
   const header = <View style={styles.header}>
     {subpage ? <CircleButton icon={ChevronLeft} label="Back to Settings" onPress={() => { play('navigation.backward'); setSubpage(); }} />
       : <Label variant="title" style={styles.title}>{title}</Label>}
@@ -108,7 +109,9 @@ function SettingsList({ subpage, setSubpage }: { subpage?: Subpage; setSubpage: 
   </View>;
 
   let body: ReactNode;
-  if (subpage === 'knowledge' && profile) {
+  if (subpage === 'costs') {
+    body = <UsageCosts />;
+  } else if (subpage === 'knowledge' && profile) {
     body = <WhatL2Knows learningProfileId={profile.learningProfileId} />;
   } else if (subpage === 'interests' && profile) {
     body = <InterestsPage learningProfileId={profile.learningProfileId} initial={profile.interests} onDone={() => setSubpage()} />;
@@ -191,6 +194,10 @@ function SettingsList({ subpage, setSubpage }: { subpage?: Subpage; setSubpage: 
       {profile && <SettingsGroup footer="See, correct or forget what L2 remembers about you. Export or import it.">
         <SettingsRow label="What L2 knows" onPress={() => open('knowledge')} />
       </SettingsGroup>}
+
+      <SettingsGroup footer="What the AI behind L2 has cost, per conversation and in total.">
+        <SettingsRow label="Usage & costs" onPress={() => open('costs')} />
+      </SettingsGroup>
 
       <SettingsGroup>
         <SettingsRow label={leaving ? 'Logging out…' : 'Log out'} tone="danger" disabled={leaving} onPress={() => {

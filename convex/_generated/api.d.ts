@@ -103,6 +103,7 @@ import type * as domains_guided_learning_scoped_review from "../domains/guided_l
 import type * as domains_guided_learning_sessions from "../domains/guided_learning/sessions.js";
 import type * as domains_identity_interface from "../domains/identity/interface.js";
 import type * as domains_identity_settings_interface from "../domains/identity/settings_interface.js";
+import type * as domains_identity_usage_costs_interface from "../domains/identity/usage_costs_interface.js";
 import type * as domains_learner_state_battery from "../domains/learner_state/battery.js";
 import type * as domains_learner_state_interface from "../domains/learner_state/interface.js";
 import type * as domains_learner_state_model from "../domains/learner_state/model.js";
@@ -240,6 +241,7 @@ import type * as platform_ai_image_generation from "../platform/ai/image_generat
 import type * as platform_ai_interface from "../platform/ai/interface.js";
 import type * as platform_ai_live from "../platform/ai/live.js";
 import type * as platform_ai_models from "../platform/ai/models.js";
+import type * as platform_ai_openrouter_cost from "../platform/ai/openrouter_cost.js";
 import type * as platform_ai_phrase_pack from "../platform/ai/phrase_pack.js";
 import type * as platform_ai_reading_import from "../platform/ai/reading_import.js";
 import type * as platform_ai_reading_lab from "../platform/ai/reading_lab.js";
@@ -247,6 +249,7 @@ import type * as platform_ai_service from "../platform/ai/service.js";
 import type * as platform_ai_speech from "../platform/ai/speech.js";
 import type * as platform_audio_model from "../platform/audio/model.js";
 import type * as platform_features from "../platform/features.js";
+import type * as platform_observability_ai_costs from "../platform/observability/ai_costs.js";
 import type * as platform_observability_ai_telemetry from "../platform/observability/ai_telemetry.js";
 import type * as platform_observability_ai_telemetry_core_adapters_posthog from "../platform/observability/ai_telemetry_core/adapters/posthog.js";
 import type * as platform_observability_ai_telemetry_core_index from "../platform/observability/ai_telemetry_core/index.js";
@@ -361,6 +364,7 @@ declare const fullApi: ApiFromModules<{
   "domains/guided_learning/sessions": typeof domains_guided_learning_sessions;
   "domains/identity/interface": typeof domains_identity_interface;
   "domains/identity/settings_interface": typeof domains_identity_settings_interface;
+  "domains/identity/usage_costs_interface": typeof domains_identity_usage_costs_interface;
   "domains/learner_state/battery": typeof domains_learner_state_battery;
   "domains/learner_state/interface": typeof domains_learner_state_interface;
   "domains/learner_state/model": typeof domains_learner_state_model;
@@ -498,6 +502,7 @@ declare const fullApi: ApiFromModules<{
   "platform/ai/interface": typeof platform_ai_interface;
   "platform/ai/live": typeof platform_ai_live;
   "platform/ai/models": typeof platform_ai_models;
+  "platform/ai/openrouter_cost": typeof platform_ai_openrouter_cost;
   "platform/ai/phrase_pack": typeof platform_ai_phrase_pack;
   "platform/ai/reading_import": typeof platform_ai_reading_import;
   "platform/ai/reading_lab": typeof platform_ai_reading_lab;
@@ -505,6 +510,7 @@ declare const fullApi: ApiFromModules<{
   "platform/ai/speech": typeof platform_ai_speech;
   "platform/audio/model": typeof platform_audio_model;
   "platform/features": typeof platform_features;
+  "platform/observability/ai_costs": typeof platform_observability_ai_costs;
   "platform/observability/ai_telemetry": typeof platform_observability_ai_telemetry;
   "platform/observability/ai_telemetry_core/adapters/posthog": typeof platform_observability_ai_telemetry_core_adapters_posthog;
   "platform/observability/ai_telemetry_core/index": typeof platform_observability_ai_telemetry_core_index;
