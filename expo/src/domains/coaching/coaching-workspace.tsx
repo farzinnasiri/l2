@@ -39,7 +39,7 @@ import { SpeakingSetup } from './structured-speaking';
 import { SpeakingSession } from './structured-speaking-transcript';
 import { StructuredError, StructuredPage } from './structured-ui';
 import { MAX_MESSAGE_LENGTH, newClientTurnId, useCoachConversation, type TurnInput } from './use-coach-conversation';
-import { CoachAttachmentPreview, useCoachAttachments } from './coach-attachments';
+import { bringIntoTalkItems, CoachAttachmentPreview, MAX_COACH_ATTACHMENTS, takeImagesHandedToChat, useCoachAttachments, type ImageDraft } from './coach-attachments';
 import { ProductionAssistance } from './production-assistance';
 import { usePersistentComposer } from './persistent-composer';
 import { ReadingText } from '@/domains/reading/reading-text';
@@ -112,7 +112,7 @@ function ProfileWorkspace({ profile, name }: { profile: Profile; name?: string }
   const focused = useIsFocused();
   const colors = useColors();
   const params = useLocalSearchParams<{ coachSessionId?: string; sessionId?: string; readingLab?: string; readingFocus?: string; mode?: string; activity?: string;
-    fromHome?: string; chatDraft?: string; chatSend?: string; compose?: string; attach?: string }>();
+    fromHome?: string; chatDraft?: string; chatSend?: string; compose?: string }>();
   const { readingLab, mode: requestedMode, activity: requestedActivity, fromHome } = params;
   const requestedSessionId = parseSessionId(params.coachSessionId) ?? parseSessionId(params.sessionId);
   const setupMode = structuredMode(requestedMode);
@@ -384,13 +384,15 @@ function ProfileWorkspace({ profile, name }: { profile: Profile; name?: string }
     }
   }, [isHome]);
 
-  function send(input: TurnInput, fromComposer = false) {
-    const attach = fromComposer && hasAttachments;
+  function send(input: TurnInput, fromComposer = false, handedImages: ImageDraft[] = []) {
+    const images = handedImages.length ? handedImages : fromComposer && hasAttachments ? attachments.images : [];
+    const attach = images.length > 0;
     if (!canSend || dictating || attachments.busy || (!input.content.trim() && !attach)) return;
     const restoreFocus = fromComposer && isHome && width >= 640 && composerRef.current?.isFocused();
     if (isReadingLab && readingPassage) input = { ...input, readingLabSelection: readingPassage };
-    const started = conversation.submit(attach ? { ...input, clientTurnId: attachments.turnId() } : input,
-      undefined, attach ? preparedAttachments() : undefined);
+    if (handedImages.length) attachments.adopt(handedImages);
+    const started = conversation.submit(attach ? { ...input, clientTurnId: attachments.turnId() } : input, undefined, attach
+      ? { previews: images, prepare: () => attachments.upload(images), onSent: () => attachments.clear(true) } : undefined);
     if (!started) return;
     if (isHome) startHomeCompanionFlight();
     restoreComposerFocus.current = !!restoreFocus;
@@ -439,12 +441,13 @@ function ProfileWorkspace({ profile, name }: { profile: Profile; name?: string }
   // A message written in the quick composer arrives with chatSend: send it once the conversation can take it.
   const consumeChatSend = useEffectEvent((content: string) => {
     router.setParams({ chatDraft: undefined, chatSend: undefined });
-    send({ content: content.slice(0, MAX_MESSAGE_LENGTH) });
+    send({ content: content.slice(0, MAX_MESSAGE_LENGTH) }, false, canAttach ? takeImagesHandedToChat() : []);
   });
   useEffect(() => {
-    if (!focused || cardSessionSetup || typeof params.chatDraft !== 'string' || !params.chatDraft.trim()) return;
-    if (params.chatSend === '1') { if (canSend) consumeChatSend(params.chatDraft.trim()); }
-    else consumeChatDraft(params.chatDraft.trim());
+    if (!focused || cardSessionSetup) return;
+    const content = typeof params.chatDraft === 'string' ? params.chatDraft.trim() : '';
+    if (params.chatSend === '1') { if (canSend) consumeChatSend(content); }
+    else if (content) consumeChatDraft(content);
   }, [canSend, cardSessionSetup, focused, params.chatDraft, params.chatSend]);
   const consumeCompose = useEffectEvent(() => {
     router.setParams({ compose: undefined });
@@ -453,15 +456,6 @@ function ProfileWorkspace({ profile, name }: { profile: Profile; name?: string }
   useEffect(() => {
     if (focused && params.compose === '1' && canSend) consumeCompose();
   }, [canSend, focused, params.compose]);
-  // The quick composer's + arrives with attach: open the same "Bring into this talk" menu as Chat's own +.
-  const consumeAttach = useEffectEvent(() => {
-    router.setParams({ attach: undefined });
-    setToolsAnchor(undefined);
-    setToolsOpen(true);
-  });
-  useEffect(() => {
-    if (focused && params.attach === '1' && canSend && (canAttach || showFocusPicker)) consumeAttach();
-  }, [canAttach, canSend, focused, params.attach, showFocusPicker]);
 
   const newConversation = !isHome && !mode && !isReadingLab && !cardSessionSetup && fullCoachAccess;
   const turnStatus = roleplay && roleplay.maxTurns > 0
@@ -508,6 +502,13 @@ function ProfileWorkspace({ profile, name }: { profile: Profile; name?: string }
     speak={!mode && !activityId && !isReadingLab && structuredEnabled('speaking', profile)
       ? () => openMode('speaking') : undefined}
     disabled={!canSend || attachments.busy} attach={canAttach || showFocusPicker ? anchor => { rememberFocusPickerTrigger(); setToolsAnchor(anchor); setToolsOpen(true); } : undefined}
+    attachMenu={{
+      items: bringIntoTalkItems({ images: canAttach, focus: showFocusPicker, full: attachments.images.length >= MAX_COACH_ATTACHMENTS || attachments.busy }),
+      onSelect: id => {
+        if (id === 'focus') { rememberFocusPickerTrigger(); setFocusPickerOpen(true); }
+        else void attachments.pick(id === 'camera' ? 'camera' : 'library');
+      },
+    }}
     onDropImages={canAttach ? files => void attachments.addDroppedImages(files) : undefined}
     hasAttachments={hasAttachments} attachments={canAttach && !pending?.previews?.length ? <CoachAttachmentPreview attachments={attachments} /> : undefined} />;
   const suggestions = latest?.role === 'assistant' && !latestTurnCardDecided(messages) ? latest.suggestions ?? [] : [];

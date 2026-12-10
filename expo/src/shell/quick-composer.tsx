@@ -1,12 +1,14 @@
 import { BlurView } from 'expo-blur';
 import { useRouter } from 'expo-router';
-import { CornerUpLeft } from 'lucide-react-native';
-import { useRef, useState, useSyncExternalStore } from 'react';
+import { Bookmark, CornerUpLeft, X } from 'lucide-react-native';
+import { useRef, useState, useSyncExternalStore, type ComponentRef } from 'react';
 import { Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { Id } from '@backend/_generated/dataModel';
 import { Label, useColors } from '@/components/ui';
+import { bringIntoTalkItems, CoachAttachmentPreview, handImagesToChat, MAX_COACH_ATTACHMENTS, useCoachAttachments } from '@/domains/coaching/coach-attachments';
+import { ConversationFocusPicker } from '@/domains/coaching/conversation-focus-picker';
 import { PhoneComposerRow, PhoneSend, phoneComposerText } from '@/domains/coaching/phone-composer';
 import { haptic } from '@/platform/haptics';
 import { KeyboardStickyView } from '@/platform/keyboard/keyboard';
@@ -39,20 +41,25 @@ export function useQuickComposer() {
 
 export function QuickComposer() {
   const composer = useQuickComposer();
-  if (!composer.open) return null;
-  return <Composer replyTo={composer.replyTo} />;
+  const { profile } = useL2();
+  if (!composer.open || !profile) return null;
+  return <Composer replyTo={composer.replyTo} profileId={profile.learningProfileId} language={LANGUAGES[profile.learningLanguage].label} />;
 }
 
-function Composer({ replyTo }: { replyTo?: ReplyTo }) {
+type Focus = { coachSessionId: Id<'coachSessions'>; label: string };
+
+function Composer({ replyTo, profileId, language }: { replyTo?: ReplyTo; profileId: Id<'learningProfiles'>; language: string }) {
   const p = useColors();
   const router = useRouter();
-  const { profile } = useL2();
   const { bottom } = useSafeAreaInsets();
   const [text, setText] = useState('');
+  const [focus, setFocus] = useState<Focus | null>(null);
+  const [choosingFocus, setChoosingFocus] = useState(false);
+  const input = useRef<ComponentRef<typeof TextInput>>(null);
   const sent = useRef(false);
-  const language = profile ? LANGUAGES[profile.learningLanguage].label : 'Italian';
-  const ready = text.trim().length > 0;
-  const session = replyTo ? { coachSessionId: replyTo.coachSessionId } : {};
+  const attachments = useCoachAttachments(profileId);
+  const ready = text.trim().length > 0 || attachments.images.length > 0;
+  const coachSessionId = focus?.coachSessionId ?? replyTo?.coachSessionId;
 
   function close() {
     haptic('selection');
@@ -61,21 +68,18 @@ function Composer({ replyTo }: { replyTo?: ReplyTo }) {
 
   function send() {
     const content = text.trim();
-    if (!content || sent.current) return;
+    if (!ready || attachments.busy || sent.current) return;
     sent.current = true;
     haptic('soft');
+    handImagesToChat(attachments.images);
     closeComposer();
-    router.push({ pathname: '/chat', params: { chatDraft: content, chatSend: '1', ...session } });
+    router.push({ pathname: '/chat', params: { chatDraft: content, chatSend: '1', ...(coachSessionId ? { coachSessionId } : {}) } });
   }
 
-  // Images, the camera and a Conversation Focus live in Chat; + takes what's written there and opens that menu.
-  function attach() {
-    if (sent.current) return;
-    sent.current = true;
-    haptic('light');
-    closeComposer();
-    const content = text.trim();
-    router.push({ pathname: '/chat', params: { attach: '1', ...(content ? { chatDraft: content } : {}), ...session } });
+  async function bringIn(id: string) {
+    if (id === 'focus') { setChoosingFocus(true); return; }
+    await attachments.pick(id === 'camera' ? 'camera' : 'library');
+    input.current?.focus();
   }
 
   return <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
@@ -92,14 +96,30 @@ function Composer({ replyTo }: { replyTo?: ReplyTo }) {
           <CornerUpLeft size={14} color={p.accent} />
           <Label variant="caption" numberOfLines={1} style={styles.fill}>Replying to L2: {replyTo.text}</Label>
         </View>}
-        <PhoneComposerRow onPlus={attach}>
-          <TextInput autoFocus multiline value={text} onChangeText={setText} maxLength={4000}
+        {focus && <View style={[styles.quote, { backgroundColor: p.card }]}>
+          <Bookmark size={14} color={p.accent} />
+          <Label variant="caption" numberOfLines={1} style={styles.fill}>{focus.label}</Label>
+          <Pressable accessibilityRole="button" accessibilityLabel="Remove the Conversation Focus" hitSlop={12}
+            onPress={() => setFocus(null)}><X size={14} color={p.muted} /></Pressable>
+        </View>}
+        {(attachments.images.length > 0 || !!attachments.error) && <View style={[styles.images, { backgroundColor: p.card }]}>
+          <CoachAttachmentPreview attachments={attachments} />
+        </View>}
+        <PhoneComposerRow plusLabel="Add photos or a Conversation Focus" plusMenu={{
+          items: bringIntoTalkItems({ images: true, focus: !replyTo && !focus,
+            full: attachments.images.length >= MAX_COACH_ATTACHMENTS || attachments.busy }),
+          onSelect: id => void bringIn(id),
+        }}>
+          <TextInput ref={input} autoFocus multiline value={text} onChangeText={setText} maxLength={4000}
             placeholder={`Say anything in ${language}…`} placeholderTextColor={p.muted}
             accessibilityLabel="Message L2" style={[phoneComposerText, styles.input, { color: p.text }]} />
-          <PhoneSend visible={ready} enabled={ready} onPress={send} />
+          <PhoneSend visible={ready} enabled={ready && !attachments.busy} onPress={send} />
         </PhoneComposerRow>
       </Animated.View>
     </KeyboardStickyView>
+    <ConversationFocusPicker open={choosingFocus} profileId={profileId} sessionId={null} focus={null}
+      onClose={() => setChoosingFocus(false)} onClosed={() => input.current?.focus()}
+      onCreated={(id, label) => setFocus({ coachSessionId: id, label })} />
   </View>;
 }
 
@@ -110,4 +130,5 @@ const styles = StyleSheet.create({
   quote: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', maxWidth: '100%',
     borderRadius: 14, paddingHorizontal: 12, paddingVertical: 7 },
   input: { flex: 1, minWidth: 0, maxHeight: 132 },
+  images: { alignSelf: 'flex-start', borderRadius: 18, paddingBottom: 8, paddingRight: 8 },
 });

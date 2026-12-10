@@ -3,6 +3,7 @@ import { useEffect, useEffectEvent, useImperativeHandle, useId, useRef, useState
 import { Platform, Pressable, StyleSheet, Text, TextInput, View, useWindowDimensions, type TextStyle, type ViewStyle } from 'react-native';
 import Animated, { FadeIn, FadeOut, LinearTransition, ReduceMotion, useReducedMotion } from 'react-native-reanimated';
 import { Button, IconButton, Label, useColors } from '@/components/ui';
+import type { ActionMenuItem } from '@/components/action-menu';
 import type { SheetAnchor } from '@/components/sheet';
 import { SPECIAL_CHARACTERS } from '@/domains/learning-profile/language-characters';
 import type { LanguageCode } from '@shared/learning-profile/languages';
@@ -46,6 +47,7 @@ type Props = {
   placeholder?: string;
   accessibilityLabel?: string;
   attach?: (anchor?: SheetAnchor) => void;
+  attachMenu?: { items: ActionMenuItem[]; onSelect: (id: string) => void };
   stacked?: boolean;
   language?: LanguageCode;
   homeLanguage?: LanguageCode;
@@ -55,7 +57,7 @@ type Props = {
   onDropImages?: (files: File[]) => void;
 };
 
-export function CoachComposer({ value, onChange, onSend, disabled, readOnly, attach, attachments,
+export function CoachComposer({ value, onChange, onSend, disabled, readOnly, attach, attachMenu, attachments,
   ref, embedded, compactSurface, onDictatingChange, template, onTemplateChange, onHintRevealed, onDropImages, hasAttachments = false,
   placeholder = 'Chat with L2…', accessibilityLabel = 'Message to L2', stacked = false, language, homeLanguage, speak }: Props) {
   const colors = useColors();
@@ -416,7 +418,8 @@ export function CoachComposer({ value, onChange, onSend, disabled, readOnly, att
             '--composer-control-hover': colors.mutedSurface, '--composer-focus': colors.focus + '55',
           } as ViewStyle,
         ]}>
-        {phone ? <PhoneComposerRow plusRef={attachTrigger} onPlus={attach ? () => attach() : undefined} plusDisabled={disabled || dictating}
+        {phone ? <PhoneComposerRow plusRef={attachTrigger} onPlus={attach ? () => attach() : undefined} plusMenu={attachMenu?.items.length ? attachMenu : undefined}
+          plusDisabled={disabled || dictating}
           plusLabel="Bring something into the conversation">
           {!dictating && <View style={styles.writing}>{input}</View>}
           <View style={[styles.phoneActions, dictating && styles.spacer]}>

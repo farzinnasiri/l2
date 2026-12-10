@@ -2,6 +2,7 @@ import { ArrowUp, Plus } from 'lucide-react-native';
 import type { ComponentRef, ReactNode, Ref } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import Animated, { FadeIn, FadeOut, ReduceMotion } from 'react-native-reanimated';
+import { ActionMenu, type ActionMenuItem } from '@/components/action-menu';
 import { Glass } from '@/components/glass';
 import { useColors } from '@/components/ui';
 
@@ -13,18 +14,24 @@ export const PHONE_COMPOSER_HEIGHT = 44;
  * composer over Today and the composer in Chat are both this row, so they look the same.
  * The + is always there (dimmed when it can't be used), so nothing appears or shifts as a conversation loads.
  */
-export function PhoneComposerRow({ plusRef, onPlus, plusDisabled, plusLabel = 'Add images or a focus', hidePlus, children }: {
+export function PhoneComposerRow({ plusRef, onPlus, plusMenu, plusDisabled, plusLabel = 'Add images or a focus', hidePlus, children }: {
   plusRef?: Ref<ComponentRef<typeof Pressable>>;
   onPlus?: () => void;
+  plusMenu?: { items: ActionMenuItem[]; onSelect: (id: string) => void };
   plusDisabled?: boolean;
   plusLabel?: string;
   hidePlus?: boolean;
   children: ReactNode;
 }) {
   const p = useColors();
-  const disabled = plusDisabled || !onPlus;
+  const disabled = plusDisabled || (!onPlus && !plusMenu);
   return <View style={styles.row}>
-    {!hidePlus && <Glass interactive style={styles.plus}>
+    {!hidePlus && plusMenu && !disabled && <ActionMenu label={plusLabel} items={plusMenu.items} onSelect={plusMenu.onSelect}>
+      <Glass interactive style={styles.plus}>
+        <View style={styles.plusTarget}><Plus size={22} strokeWidth={2.2} color={p.text} /></View>
+      </Glass>
+    </ActionMenu>}
+    {!hidePlus && !(plusMenu && !disabled) && <Glass interactive style={styles.plus}>
       <Pressable ref={plusRef} accessibilityRole="button" accessibilityLabel={plusLabel} accessibilityState={{ disabled }}
         disabled={disabled} onPress={onPlus} hitSlop={4} style={[styles.plusTarget, { opacity: disabled ? .4 : 1 }]}>
         <Plus size={22} strokeWidth={2.2} color={p.text} />

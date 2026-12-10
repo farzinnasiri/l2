@@ -10,15 +10,38 @@ import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import { api } from '@backend/_generated/api';
 import type { Id } from '@backend/_generated/dataModel';
 import { compressConversationImage } from '@/domains/coaching/conversation-image-compression';
+import type { ActionMenuItem } from '@/components/action-menu';
 import { Label, useColors } from '@/components/ui';
 import { scaledJpeg } from '@/platform/media/scaled-jpeg';
 import { newClientTurnId } from './use-coach-conversation';
 
-type ImageDraft = { id: string; name: string; uri: string; width: number; height: number };
+export type ImageDraft = { id: string; name: string; uri: string; width: number; height: number };
 type Upload = { storageId?: Id<'_storage'>; imageId?: Id<'conversationImages'> };
 export const MAX_COACH_ATTACHMENTS = 4;
 const maxDimension = 1600;
 const supportedTypes = ['image/jpeg', 'image/png', 'image/webp'];
+
+export type BringIntoTalk = 'library' | 'camera' | 'focus';
+
+export function bringIntoTalkItems({ images, focus, full }: { images: boolean; focus: boolean; full: boolean }): ActionMenuItem[] {
+  return [
+    ...(images ? [{ id: 'library', title: 'Photo Library', sf: 'photo.on.rectangle' as const, disabled: full }] : []),
+    ...(images && Platform.OS !== 'web' ? [{ id: 'camera', title: 'Camera', sf: 'camera' as const, disabled: full }] : []),
+    ...(focus ? [{ id: 'focus', title: 'Conversation Focus', sf: 'bookmark' as const }] : []),
+  ];
+}
+
+let imagesForChat: ImageDraft[] = [];
+
+export function handImagesToChat(images: ImageDraft[]) {
+  imagesForChat = images.slice(0, MAX_COACH_ATTACHMENTS);
+}
+
+export function takeImagesHandedToChat() {
+  const images = imagesForChat;
+  imagesForChat = [];
+  return images;
+}
 
 export function useCoachAttachments(profileId: Id<'learningProfiles'>) {
   const generateUrl = useMutation(api.domains.coaching.conversation_images_interface.generateUploadUrl);
@@ -98,13 +121,13 @@ export function useCoachAttachments(profileId: Id<'learningProfiles'>) {
 
   function turnId() { return turn.current ??= newClientTurnId(); }
 
-  async function upload() {
-    if (working.current || !images.length) return null;
+  async function upload(list = images) {
+    if (working.current || !list.length) return null;
     working.current = true; setBusy(true); setError('');
     const clientTurnId = turnId();
     const imageIds: Id<'conversationImages'>[] = [];
     try {
-      for (const photo of images) {
+      for (const photo of list) {
         const cached = uploaded.current.get(photo.id);
         let storageId = cached?.storageId;
         if (!storageId) {
@@ -153,7 +176,11 @@ export function useCoachAttachments(profileId: Id<'learningProfiles'>) {
     setImages([]);
   }
 
-  return { images, busy, error, pick, addDroppedImages, upload, turnId, remove, clear, resetUploads };
+  function adopt(list: ImageDraft[]) {
+    setImages(list.slice(0, MAX_COACH_ATTACHMENTS));
+  }
+
+  return { images, busy, error, pick, addDroppedImages, upload, turnId, remove, clear, resetUploads, adopt };
 }
 
 async function prepareWebImage(source: globalThis.File): Promise<ImageDraft> {

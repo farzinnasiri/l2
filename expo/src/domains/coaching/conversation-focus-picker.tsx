@@ -22,7 +22,7 @@ export function ConversationFocusPicker({ open, profileId, sessionId, focus, onC
   sessionId: Id<'coachSessions'> | null;
   focus: ConversationFocusPreview | null;
   onClose: () => void;
-  onCreated: (id: Id<'coachSessions'>) => void;
+  onCreated: (id: Id<'coachSessions'>, label: string) => void;
   onClosed?: () => void;
 }) {
   const [mounted, setMounted] = useState(open);
@@ -36,7 +36,7 @@ function FocusChoices({ open, profileId, sessionId, focus, onClose, onCreated, o
   sessionId: Id<'coachSessions'> | null;
   focus: ConversationFocusPreview | null;
   onClose: () => void;
-  onCreated: (id: Id<'coachSessions'>) => void;
+  onCreated: (id: Id<'coachSessions'>, label: string) => void;
   onClosed: () => void;
 }) {
   const colors = useColors();
@@ -94,6 +94,12 @@ function FocusChoices({ open, profileId, sessionId, focus, onClose, onCreated, o
     setError('');
   }
 
+  function focusLabel(request: ConversationFocusRequest) {
+    if (request.kind === 'reading') return selectedReading?.title ?? 'A reading';
+    const names = request.termIds.map(id => selectedNames.get(id)).filter(Boolean);
+    return names.length ? names.join(', ') : `${request.termIds.length} words`;
+  }
+
   async function apply(request: ConversationFocusRequest) {
     if (lock.current) return;
     lock.current = true;
@@ -101,7 +107,7 @@ function FocusChoices({ open, profileId, sessionId, focus, onClose, onCreated, o
     setError('');
     try {
       if (sessionId) await setFocus({ coachSessionId: sessionId, focus: request });
-      else onCreated((await create({ learningProfileId: profileId, focus: request })).id);
+      else onCreated((await create({ learningProfileId: profileId, focus: request })).id, focusLabel(request));
       onClose();
     } catch { setError('Couldn’t bring this into the conversation. Try again.'); }
     finally { setWorking(false); lock.current = false; }
