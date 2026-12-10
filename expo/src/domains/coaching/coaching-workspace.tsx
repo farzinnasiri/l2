@@ -1,7 +1,7 @@
 import { useAction, useMutation, useQuery } from 'convex/react';
 import { useIsFocused, useLocalSearchParams, useNavigation, usePathname, usePreventRemove, useRouter, type ErrorBoundaryProps } from 'expo-router';
 import { Bookmark, BookOpen, Camera, Images, Pencil, X } from 'lucide-react-native';
-import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type ComponentRef } from 'react';
+import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import {
   ActivityIndicator, AppState, BackHandler, Keyboard, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View, type ViewStyle,
 } from 'react-native';
@@ -25,7 +25,8 @@ import { CoachComposer, type ComposerHandle, type ComposerTemplate } from './coa
 import { CoachHistory } from './coach-history';
 import { registerHistoryWorkspace } from './history-handoff';
 import { LanguageGlyphs } from '@/components/language-glyphs';
-import { CoachHome, CoachHomeBackdrop, Suggestion, useCoachHomeData } from './coach-home';
+import { CoachHome, CoachHomeBackdrop, Suggestion as CardSuggestion, useCoachHomeData } from './coach-home';
+import { ChipRail, GlassChip } from './chip-rail';
 import { desktopHomeLayout } from './home-layout';
 import { CoachHomeHeader } from './coach-home-header';
 import { CoachTurns, LatestCoachTurn, useCoachTranscript } from './coach-transcript';
@@ -645,8 +646,7 @@ function ProfileWorkspace({ profile, name }: { profile: Profile; name?: string }
             onChange={showFocusPicker ? () => { rememberFocusPickerTrigger(); setFocusPickerOpen(true); } : undefined} />}
           {canSend && !dictating && !draft.trim() && !hasAttachments && !template &&
             !isReadingLab && (activeFocus || suggestions.length > 0) && (
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled"
-              style={styles.suggestions} contentContainerStyle={styles.actions}>
+            <SuggestionRail>
               {activeFocus ? focusActions.map(({ id, label }) => <Suggestion key={id} label={label}
                 onPress={() => send({ content: FOCUS_QUICK_ACTION_MESSAGES[id], quickAction: id })} />)
               : suggestions.length > 0 ? suggestions.map((suggestion, index) => <Suggestion key={suggestion} label={suggestion}
@@ -657,7 +657,7 @@ function ProfileWorkspace({ profile, name }: { profile: Profile; name?: string }
                 }} />)
               : GENERAL_CONVERSATION_QUICK_ACTIONS.map(({ id, label }) => <Suggestion key={id} label={label}
                 onPress={() => send({ content: GENERAL_CONVERSATION_QUICK_ACTION_MESSAGES[id], quickAction: id })} />)}
-            </ScrollView>
+            </SuggestionRail>
           )}
           {blocked && <Label variant="muted">{activeFocus?.available ? 'This Conversation Focus isn’t available right now.'
             : generalTurn?.code === 'COACH_SESSION_BUDGET_EXHAUSTED' ? SEND_ERRORS.session_allowance : SEND_ERRORS.allowance}</Label>}
@@ -969,6 +969,18 @@ function ToolRow({ Icon, title, detail, disabled, onPress }: {
       <Label variant="caption">{detail}</Label>
     </View>
   </Pressable>;
+}
+
+/** Taps that send a whole message: glass chips on a phone, the card-style pills on the web. */
+function Suggestion({ label, onPress }: { label: string; onPress: () => void }) {
+  if (Platform.OS === 'web') return <CardSuggestion label={label} onPress={onPress} />;
+  return <GlassChip label={label} onPress={onPress} />;
+}
+
+function SuggestionRail({ children }: { children: ReactNode }) {
+  if (Platform.OS !== 'web') return <ChipRail>{children}</ChipRail>;
+  return <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled"
+    style={styles.suggestions} contentContainerStyle={styles.actions}>{children}</ScrollView>;
 }
 
 const styles = StyleSheet.create({

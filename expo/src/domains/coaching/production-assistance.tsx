@@ -14,6 +14,7 @@ import {
   productionAssistanceAutoCheckCandidate, productionAssistanceCheckKey, productionAssistanceTextKey,
   type ProductionAssistanceIntent, type ProductionAssistanceResult, type ProductionAssistanceSurface, type ProductionSuggestion,
 } from '@shared/coaching/production_assistance';
+import { ChipRail, GlassChip } from './chip-rail';
 import { CoachDictation } from './coach-dictation';
 import { CoachFace } from './coach-face';
 import { CoachFaceFlight } from './coach-face-flight';
@@ -258,6 +259,9 @@ export function ProductionAssistance({
     const active = open === intent && !waiting;
     const unavailable = disabled || !!waiting;
     const hasIssue = intent === 'check' && issue;
+    if (!web && !faceOverride) return <GlassChip key={intent} label={label} icon={Icon} active={active} warning={!!hasIssue}
+      busy={intent === 'check' && checking} disabled={unavailable} expanded={active} onPress={() => toggle(intent)}
+      accessibilityLabel={hasIssue ? `${label}, suggestion available` : label} />;
     return <Pressable accessibilityRole="button" accessibilityLabel={intent === 'check' && issue ? `${label}, suggestion available` : label}
       accessibilityState={{ expanded: active, disabled: unavailable }}
       disabled={unavailable} onPress={() => toggle(intent)} style={({ pressed }) => [styles.target, { opacity: unavailable ? 0.48 : pressed ? 0.78 : 1 }]}>
@@ -355,8 +359,7 @@ export function ProductionAssistance({
             disabled={disabled || open === 'check' && !value.trim()} onPress={() => void request(open)} />}
       </ScrollView>
     </Animated.View>}
-    {!web && !faceOverride ? <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled"
-      contentContainerStyle={styles.phoneRail}>
+    {!web && !faceOverride ? <ChipRail>
       {/* On a phone the help is a slim row of chips above the composer; the face is already in the header. */}
       {(!checkOnly || readingWording) && button('express_meaning', template?.instruction ?? 'Help me say it', Lightbulb, false)}
       {leadingActions}
@@ -364,7 +367,7 @@ export function ProductionAssistance({
         {!checkOnly && button('next_step', nextLabel, NextIcon, !value.trim())}
         {button('check', 'Check my words', issue ? AlertCircle : check ? Check : ScanText, issue)}
       </>}
-    </ScrollView> : <View style={[styles.rail, wide && styles.railWide, template && styles.railTemplate, { borderColor: colors.border + '8c' }]}>
+    </ChipRail> : <View style={[styles.rail, wide && styles.railWide, template && styles.railTemplate, { borderColor: colors.border + '8c' }]}>
       {faceOverride ?? (checkOnly ? (hideDisplayFace ? null : <View style={styles.face}>{face}</View>)
         : <Pressable accessibilityRole="button" accessibilityLabel={template ? `Help me say it. ${template.instruction}` : 'Help me say it'}
           accessibilityState={{ expanded: open === 'express_meaning' && !waiting, disabled: disabled || !!waiting }} disabled={disabled || waiting}
@@ -400,7 +403,6 @@ const webPillTransition = { transition: 'background-color 160ms ease-out, border
 const panelEnter = FadeIn.duration(timing.duration).easing(timing.easing);
 const panelExit = FadeOut.duration(motionTiming('fast').duration);
 const styles = StyleSheet.create({
-  phoneRail: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingBottom: 8 },
   rail: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between',
     columnGap: 10, rowGap: 8, minHeight: 64, paddingHorizontal: 12, paddingVertical: 10, borderBottomWidth: 1 },
   railWide: { columnGap: 12, paddingHorizontal: 16 },
