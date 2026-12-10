@@ -1622,20 +1622,28 @@ export const sceneDescriptionPlanValidator = v.object({
   openingQuestion: v.string(),
 });
 
-export const checkInReasonValidator = v.union(v.literal("deadline_near"), v.literal("missed_day"));
+export const checkInReasonValidator = v.union(v.literal("deadline_near"), v.literal("missed_day"), v.literal("away"));
 
-export const checkInFactsValidator = v.object({
-  kind: v.literal("check_in"),
-  reason: checkInReasonValidator,
-  challengeTitle: v.string(),
-  day: v.number(),
-  days: v.number(),
-  daysLeft: v.number(),
-  dailyMinutes: v.number(),
-  finalTestMet: v.boolean(),
-  doneYesterday: v.boolean(),
-  ignoredInARow: v.number(),
-});
+export const checkInFactsValidator = v.union(
+  v.object({
+    kind: v.literal("check_in"),
+    reason: v.union(v.literal("deadline_near"), v.literal("missed_day")),
+    challengeTitle: v.string(),
+    day: v.number(),
+    days: v.number(),
+    daysLeft: v.number(),
+    dailyMinutes: v.number(),
+    finalTestMet: v.boolean(),
+    doneYesterday: v.boolean(),
+    ignoredInARow: v.number(),
+  }),
+  v.object({
+    kind: v.literal("check_in"),
+    reason: v.literal("away"),
+    daysAway: v.number(),
+    ignoredInARow: v.number(),
+  }),
+);
 
 export const l2RunTriggerValidator = v.union(
   v.object({ kind: v.literal("learner_message"), generalConversationId: v.id("chatSessions"), clientTurnId: v.string() }),

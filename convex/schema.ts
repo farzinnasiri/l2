@@ -124,9 +124,11 @@ import {
 } from "./schemaValidators";
 
 import { lifeTables } from "./domains/life_episode/tables";
+import { notificationTables } from "./domains/notifications/tables";
 
 export default defineSchema({
   ...lifeTables,
+  ...notificationTables,
   users: defineTable({
     tokenIdentifier: v.string(),
     clerkUserId: v.string(),

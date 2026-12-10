@@ -1,10 +1,11 @@
 import type { Infer } from "convex/values";
 import type { Doc, Id } from "../../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../../_generated/server";
-import { instantForLocal, localDateAt, localMinuteAt } from "../../platform/time/local_calendar";
+import { addLocalDays, instantForLocal, localDateAt, localDaysBetween, localMinuteAt } from "../../platform/time/local_calendar";
 import type { checkInFactsValidator } from "../../schemaValidators";
 import { learnerTimeZone } from "../learning_profile/clock";
-import { challengeStanding, type ChallengeStanding } from "../learning_plan/standing";
+import { challengeStanding, practisedOn, type ChallengeStanding } from "../learning_plan/standing";
+import { lastSeenAt, notify } from "../notifications/delivery";
 import { checkInRunId, finishRun, startRun } from "./runs";
 import { createGeneralCoachSession } from "./sessions";
 
@@ -14,27 +15,48 @@ export type CheckInSkip = "turned_off" | "no_challenge" | "already_checked_in" |
 
 export const CHECK_IN_HOURS = { fromMinute: 10 * 60, untilMinute: 20 * 60 } as const;
 export const CHECK_INS_IGNORED_BEFORE_PAUSE = 2;
+export const AWAY_AFTER_DAYS = 3;
+export const AWAY_CHECK_INS_DAYS_APART = 4;
+const USUAL_MINUTE_WHEN_UNKNOWN = 18 * 60;
+const LAST_SEND_MINUTE = CHECK_IN_HOURS.untilMinute - 15;
+const USUAL_TIME_SAMPLE = 20;
 
 export type CheckInGate = {
   enabled: boolean;
   localDate: string;
   localMinute: number;
+  sendFromMinute: number;
   checkedInToday: boolean;
   ignoredInARow: number;
   talkedToday: boolean;
   standing: ChallengeStanding | null;
+  daysAway: number | null;
+  daysSinceCheckIn: number | null;
 };
 
 export function checkInDecision(gate: CheckInGate): { reason: CheckInReason } | { skip: CheckInSkip } {
   if (!gate.enabled) return { skip: "turned_off" };
-  if (!gate.standing) return { skip: "no_challenge" };
+  const away = !gate.standing && gate.daysAway !== null && gate.daysAway >= AWAY_AFTER_DAYS;
+  if (!gate.standing && !away) return { skip: "no_challenge" };
   if (gate.checkedInToday) return { skip: "already_checked_in" };
-  if (gate.localMinute < CHECK_IN_HOURS.fromMinute || gate.localMinute >= CHECK_IN_HOURS.untilMinute) return { skip: "quiet_hours" };
-  if (gate.talkedToday || gate.standing.practisedToday) return { skip: "active_today" };
+  if (gate.localMinute < gate.sendFromMinute || gate.localMinute >= CHECK_IN_HOURS.untilMinute) return { skip: "quiet_hours" };
+  if (gate.talkedToday || gate.standing?.practisedToday) return { skip: "active_today" };
   if (gate.ignoredInARow >= CHECK_INS_IGNORED_BEFORE_PAUSE) return { skip: "ignored" };
+  if (!gate.standing) {
+    return gate.daysSinceCheckIn === null || gate.daysSinceCheckIn >= AWAY_CHECK_INS_DAYS_APART
+      ? { reason: "away" }
+      : { skip: "nothing_to_say" };
+  }
   if (gate.standing.daysLeft <= 2 && !gate.standing.finalTestMet) return { reason: "deadline_near" };
   if (gate.standing.startedBeforeToday && !gate.standing.practisedYesterday) return { reason: "missed_day" };
   return { skip: "nothing_to_say" };
+}
+
+export function sendFromMinute(usualMinutes: number[]) {
+  if (!usualMinutes.length) return USUAL_MINUTE_WHEN_UNKNOWN;
+  const sorted = [...usualMinutes].sort((left, right) => left - right);
+  const median = sorted[Math.floor(sorted.length / 2)]!;
+  return Math.min(Math.max(median, CHECK_IN_HOURS.fromMinute), LAST_SEND_MINUTE);
 }
 
 function runByRunId(ctx: Pick<QueryCtx, "db">, runId: string) {
@@ -49,9 +71,9 @@ async function recentCheckIns(ctx: Pick<QueryCtx, "db">, learningProfileId: Id<"
   return done.filter((run) => run.trigger.kind === "check_in" && run.decision?.coachSessionId);
 }
 
-async function ignoredInARow(ctx: Pick<QueryCtx, "db">, learningProfileId: Id<"learningProfiles">) {
+async function ignoredInARow(ctx: Pick<QueryCtx, "db">, checkIns: Doc<"l2Runs">[]) {
   let ignored = 0;
-  for (const run of (await recentCheckIns(ctx, learningProfileId)).slice(0, CHECK_INS_IGNORED_BEFORE_PAUSE)) {
+  for (const run of checkIns.slice(0, CHECK_INS_IGNORED_BEFORE_PAUSE)) {
     const session = await ctx.db.get(run.decision!.coachSessionId!);
     if (session && session.turnCount > 0) break;
     ignored += 1;
@@ -59,37 +81,51 @@ async function ignoredInARow(ctx: Pick<QueryCtx, "db">, learningProfileId: Id<"l
   return ignored;
 }
 
-async function talkedSince(ctx: Pick<QueryCtx, "db">, learningProfileId: Id<"learningProfiles">, since: number) {
+async function recentConversations(ctx: Pick<QueryCtx, "db">, learningProfileId: Id<"learningProfiles">) {
   const latest = await ctx.db.query("chatSessions")
-    .withIndex("by_learningProfileId_and_updatedAt", (q) => q.eq("learningProfileId", learningProfileId).gte("updatedAt", since))
+    .withIndex("by_learningProfileId_and_updatedAt", (q) => q.eq("learningProfileId", learningProfileId))
     .order("desc")
-    .take(10);
-  return latest.some((conversation) => conversation.turnCount > 0);
+    .take(USUAL_TIME_SAMPLE);
+  return latest.filter((conversation) => conversation.turnCount > 0);
+}
+
+async function lastActiveDate(ctx: QueryCtx, learningProfile: Doc<"learningProfiles">, conversations: Doc<"chatSessions">[], localDate: string, timeZone: string) {
+  for (let back = 0; back <= AWAY_AFTER_DAYS; back += 1) {
+    const date = addLocalDays(localDate, -back);
+    if (await practisedOn(ctx, learningProfile._id, date)) return date;
+  }
+  const latest = Math.max(conversations[0]?.updatedAt ?? 0, await lastSeenAt(ctx, learningProfile.userId));
+  return latest ? localDateAt(latest, timeZone) : null;
 }
 
 export async function checkInGate(ctx: QueryCtx, learningProfile: Doc<"learningProfiles">, now: number): Promise<CheckInGate> {
   const timeZone = learnerTimeZone(learningProfile);
   const localDate = localDateAt(now, timeZone);
+  const checkIns = await recentCheckIns(ctx, learningProfile._id);
+  const conversations = await recentConversations(ctx, learningProfile._id);
+  const standing = learningProfile.setupStatus === "completed" ? await challengeStanding(ctx, learningProfile, localDate) : null;
+  const active = standing || learningProfile.setupStatus !== "completed" ? null : await lastActiveDate(ctx, learningProfile, conversations, localDate, timeZone);
+  const lastCheckIn = checkIns[0]?.trigger.kind === "check_in" ? checkIns[0].trigger.localDate : null;
   return {
     enabled: learningProfile.l2CheckIns !== false,
     localDate,
     localMinute: localMinuteAt(now, timeZone),
+    sendFromMinute: sendFromMinute(conversations.map((conversation) => localMinuteAt(conversation.updatedAt, timeZone))),
     checkedInToday: Boolean(await runByRunId(ctx, checkInRunId(learningProfile._id, localDate))),
-    ignoredInARow: await ignoredInARow(ctx, learningProfile._id),
-    talkedToday: await talkedSince(ctx, learningProfile._id, instantForLocal(localDate, 0, timeZone)),
-    standing: learningProfile.setupStatus === "completed" ? await challengeStanding(ctx, learningProfile, localDate) : null,
+    ignoredInARow: await ignoredInARow(ctx, checkIns),
+    talkedToday: (conversations[0]?.updatedAt ?? 0) >= instantForLocal(localDate, 0, timeZone),
+    standing,
+    daysAway: active ? localDaysBetween(active, localDate) : null,
+    daysSinceCheckIn: lastCheckIn ? localDaysBetween(lastCheckIn, localDate) : null,
   };
 }
 
-export async function claimCheckIn(ctx: MutationCtx, learningProfile: Doc<"learningProfiles">, now: number) {
-  const gate = await checkInGate(ctx, learningProfile, now);
-  const decision = checkInDecision(gate);
-  if ("skip" in decision) return null;
+function checkInFacts(gate: CheckInGate, reason: CheckInReason): CheckInFacts {
+  if (reason === "away") return { kind: "check_in", reason, daysAway: gate.daysAway ?? AWAY_AFTER_DAYS, ignoredInARow: gate.ignoredInARow };
   const standing = gate.standing!;
-  const runId = checkInRunId(learningProfile._id, gate.localDate);
-  const facts: CheckInFacts = {
+  return {
     kind: "check_in",
-    reason: decision.reason,
+    reason,
     challengeTitle: standing.title,
     day: standing.day,
     days: standing.days,
@@ -99,6 +135,13 @@ export async function claimCheckIn(ctx: MutationCtx, learningProfile: Doc<"learn
     doneYesterday: standing.practisedYesterday,
     ignoredInARow: gate.ignoredInARow,
   };
+}
+
+export async function claimCheckIn(ctx: MutationCtx, learningProfile: Doc<"learningProfiles">, now: number) {
+  const gate = await checkInGate(ctx, learningProfile, now);
+  const decision = checkInDecision(gate);
+  if ("skip" in decision) return null;
+  const runId = checkInRunId(learningProfile._id, gate.localDate);
   const id = await startRun(ctx, {
     learningProfileId: learningProfile._id,
     runId,
@@ -106,7 +149,7 @@ export async function claimCheckIn(ctx: MutationCtx, learningProfile: Doc<"learn
     activity: "checking_in",
     now,
   });
-  await ctx.db.patch(id, { facts });
+  await ctx.db.patch(id, { facts: checkInFacts(gate, decision.reason) });
   return runId;
 }
 
@@ -146,6 +189,7 @@ export async function deliverCheckIn(ctx: MutationCtx, input: { runId: string; t
     traceId: input.traceId,
     now: input.now,
   });
+  await notify(ctx, { learningProfileId: learningProfile._id, kind: "check_in", body: text, coachSessionId, now: input.now });
   return coachSessionId;
 }
 

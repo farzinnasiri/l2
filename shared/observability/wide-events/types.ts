@@ -61,6 +61,8 @@ export type WideEventType =
   | "translation_request"
   | "transcription_request"
   | "pronunciation_assessment"
+  | "notification_send"
+  | "notification_reply"
   | "tts_playback"
   | "tts_playback_control"
   | "chat_session_create"

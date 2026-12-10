@@ -9,6 +9,7 @@ import { Waiting, useColors } from '@/components/ui';
 import { AccountGate } from '@/shell/account-gate';
 import { AppFrame } from '@/shell/app-frame';
 import { useL2 } from '@/shell/l2-provider';
+import { usePushNotifications } from '@/platform/notifications/push';
 import { appDestination } from '@/shell/return-destination';
 
 export const unstable_settings = { anchor: '(tabs)' };
@@ -21,6 +22,7 @@ function LearningRoutes() {
   const path = usePathname();
   const params = useGlobalSearchParams();
   const p = useColors();
+  usePushNotifications();
   const gate = useQuery(api.domains.learning_profile.preparation_interface.getGate,
     learningProfileId && profile?.setupStatus === 'completed' ? { learningProfileId } : 'skip');
 

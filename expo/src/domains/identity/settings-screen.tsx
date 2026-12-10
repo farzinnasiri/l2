@@ -5,7 +5,7 @@ import { useMutation } from 'convex/react';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { ChevronLeft } from 'lucide-react-native';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { AppState, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { api } from '@backend/_generated/api';
 import type { Id } from '@backend/_generated/dataModel';
 import { DEFAULT_VOICE, VOICES } from '@/platform/audio/tts-config';
@@ -25,6 +25,7 @@ import { WhatL2Knows } from '@/domains/coaching/what-l2-knows';
 import { ttsCache } from '@/platform/audio/tts-cache';
 import { useInteractionSound } from '@/platform/audio/interaction-sound';
 import { haptic } from '@/platform/haptics';
+import { enablePush, openPushSettings, pushAvailable, pushPermission, type PushPermission } from '@/platform/notifications/push';
 import { Avatar } from '@/shell/account-menu';
 import { useL2 } from '@/shell/l2-provider';
 import { goBack } from '@/shell/navigation';
@@ -143,11 +144,11 @@ function SettingsList({ subpage, setSubpage }: { subpage?: Subpage; setSubpage: 
         <SettingsRow label="Finish setting up" onPress={() => router.replace('/onboarding')} />
       </SettingsGroup>}
 
-      {profile && <SettingsGroup title="How L2 talks" footer="During a Challenge, L2 may write first when you miss a day or the deadline is close. Once a day at most, between 10:00 and 20:00.">
+      {profile && <SettingsGroup title="How L2 talks" footer={`L2 writes first when you miss a Challenge day, a Challenge is about to end, or you've been away for a few days. Once a day at most, around when you usually talk, and never after you've practised that day.${pushAvailable ? ' Reply right from the notification.' : ''}`}>
         <SettingsRow label="Persona" value={coach?.title ?? 'Regular'} onPress={() => edit('coachStyle')} />
         <SettingsRow label="Expression style" value={archetype?.name ?? 'Open'} onPress={() => edit('languageArchetype')} />
         <SettingsRow label="Voice" value={`${voice?.label ?? 'Default'} · ${speedLabels[speed]}`} onPress={() => open('voice')} />
-        <CheckIns learningProfileId={profile.learningProfileId} enabled={profile.l2CheckIns} onError={setError} />
+        <MessagesFromL2 learningProfileId={profile.learningProfileId} enabled={profile.l2CheckIns} onError={setError} />
       </SettingsGroup>}
 
       <SettingsGroup title="App">
@@ -263,19 +264,35 @@ function InterestsPage({ learningProfileId, initial, onDone }: { learningProfile
   </View>;
 }
 
-function CheckIns({ learningProfileId, enabled, onError }: {
+function MessagesFromL2({ learningProfileId, enabled, onError }: {
   learningProfileId: Id<'learningProfiles'>; enabled: boolean; onError: (message: string) => void;
 }) {
   const save = useMutation(api.domains.learning_profile.interface.update);
+  const register = useMutation(api.domains.notifications.interface.registerDevice);
   const [pending, setPending] = useState<boolean | null>(null);
-  return <SettingsRow label="L2 checks in" disabled={pending !== null}
+  const [permission, setPermission] = useState<PushPermission>('unavailable');
+  useEffect(() => {
+    let active = true;
+    const read = () => void pushPermission().then(next => { if (active) setPermission(next); });
+    read();
+    const subscription = AppState.addEventListener('change', state => { if (state === 'active') read(); });
+    return () => { active = false; subscription.remove(); };
+  }, []);
+  const blocked = enabled && permission === 'denied';
+  const askable = enabled && permission === 'undetermined';
+  return <SettingsRow label="Messages from L2" disabled={pending !== null}
+    detail={blocked ? 'Notifications for L2 are off in iOS Settings.' : askable ? 'They show on Home. Get them as notifications too?' : undefined}
     toggle={{ value: pending ?? enabled, onChange: next => {
       haptic('selection');
       setPending(next);
       save({ learningProfileId, l2CheckIns: next })
-        .catch(() => onError('Could not change check-ins. Try again.'))
+        .then(() => next ? enablePush(register).then(setPermission) : undefined)
+        .catch(() => onError('Could not change messages from L2. Try again.'))
         .finally(() => setPending(null));
-    } }} />;
+    } }}>
+    {blocked ? <Button label="Open iOS Settings" variant="secondary" onPress={openPushSettings} />
+      : askable ? <Button label="Turn on notifications" variant="secondary" onPress={() => void enablePush(register).then(setPermission)} /> : null}
+  </SettingsRow>;
 }
 
 function AudioCache() {

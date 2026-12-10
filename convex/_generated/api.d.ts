@@ -67,6 +67,8 @@ import type * as domains_coaching_natural_speech_packs_fr from "../domains/coach
 import type * as domains_coaching_natural_speech_packs_it from "../domains/coaching/natural_speech/packs/it.js";
 import type * as domains_coaching_natural_speech_rotation from "../domains/coaching/natural_speech/rotation.js";
 import type * as domains_coaching_natural_speech_types from "../domains/coaching/natural_speech/types.js";
+import type * as domains_coaching_notification_replies_interface from "../domains/coaching/notification_replies_interface.js";
+import type * as domains_coaching_notification_reply_actions_interface from "../domains/coaching/notification_reply_actions_interface.js";
 import type * as domains_coaching_portrait_actions from "../domains/coaching/portrait/actions.js";
 import type * as domains_coaching_portrait_interface from "../domains/coaching/portrait/interface.js";
 import type * as domains_coaching_portrait_knowledge from "../domains/coaching/portrait/knowledge.js";
@@ -165,6 +167,9 @@ import type * as domains_life_episode_interface from "../domains/life_episode/in
 import type * as domains_life_episode_memory from "../domains/life_episode/memory.js";
 import type * as domains_life_episode_model from "../domains/life_episode/model.js";
 import type * as domains_life_episode_tables from "../domains/life_episode/tables.js";
+import type * as domains_notifications_delivery from "../domains/notifications/delivery.js";
+import type * as domains_notifications_interface from "../domains/notifications/interface.js";
+import type * as domains_notifications_tables from "../domains/notifications/tables.js";
 import type * as domains_practice_actions_interface from "../domains/practice/actions_interface.js";
 import type * as domains_practice_coach_context from "../domains/practice/coach_context.js";
 import type * as domains_practice_interface from "../domains/practice/interface.js";
@@ -249,6 +254,7 @@ import type * as platform_observability_ai_telemetry_core_sanitization from "../
 import type * as platform_observability_ai_telemetry_core_types from "../platform/observability/ai_telemetry_core/types.js";
 import type * as platform_observability_interface from "../platform/observability/interface.js";
 import type * as platform_observability_wide_events from "../platform/observability/wide_events.js";
+import type * as platform_push_expo from "../platform/push/expo.js";
 import type * as platform_random_shuffle from "../platform/random/shuffle.js";
 import type * as platform_time_local_calendar from "../platform/time/local_calendar.js";
 import type * as schemaValidators from "../schemaValidators.js";
@@ -319,6 +325,8 @@ declare const fullApi: ApiFromModules<{
   "domains/coaching/natural_speech/packs/it": typeof domains_coaching_natural_speech_packs_it;
   "domains/coaching/natural_speech/rotation": typeof domains_coaching_natural_speech_rotation;
   "domains/coaching/natural_speech/types": typeof domains_coaching_natural_speech_types;
+  "domains/coaching/notification_replies_interface": typeof domains_coaching_notification_replies_interface;
+  "domains/coaching/notification_reply_actions_interface": typeof domains_coaching_notification_reply_actions_interface;
   "domains/coaching/portrait/actions": typeof domains_coaching_portrait_actions;
   "domains/coaching/portrait/interface": typeof domains_coaching_portrait_interface;
   "domains/coaching/portrait/knowledge": typeof domains_coaching_portrait_knowledge;
@@ -417,6 +425,9 @@ declare const fullApi: ApiFromModules<{
   "domains/life_episode/memory": typeof domains_life_episode_memory;
   "domains/life_episode/model": typeof domains_life_episode_model;
   "domains/life_episode/tables": typeof domains_life_episode_tables;
+  "domains/notifications/delivery": typeof domains_notifications_delivery;
+  "domains/notifications/interface": typeof domains_notifications_interface;
+  "domains/notifications/tables": typeof domains_notifications_tables;
   "domains/practice/actions_interface": typeof domains_practice_actions_interface;
   "domains/practice/coach_context": typeof domains_practice_coach_context;
   "domains/practice/interface": typeof domains_practice_interface;
@@ -501,6 +512,7 @@ declare const fullApi: ApiFromModules<{
   "platform/observability/ai_telemetry_core/types": typeof platform_observability_ai_telemetry_core_types;
   "platform/observability/interface": typeof platform_observability_interface;
   "platform/observability/wide_events": typeof platform_observability_wide_events;
+  "platform/push/expo": typeof platform_push_expo;
   "platform/random/shuffle": typeof platform_random_shuffle;
   "platform/time/local_calendar": typeof platform_time_local_calendar;
   schemaValidators: typeof schemaValidators;

@@ -47,6 +47,13 @@ async function accessIdentity(ctx: Parameters<typeof resolveCoachEntitlement>[0]
   return { user, learningProfile };
 }
 
+async function learnerWithReplyKey(ctx: Parameters<typeof resolveCoachEntitlement>[0], learningProfileId: Id<"learningProfiles">) {
+  const learningProfile = await ctx.db.get(learningProfileId);
+  const user = learningProfile ? await ctx.db.get(learningProfile.userId) : null;
+  if (!user || !learningProfile || learningProfile.setupStatus !== "completed") throw new ConvexError("Learning profile not found");
+  return { user, learningProfile };
+}
+
 function coachProfile(
   user: Doc<"users">,
   profile: Doc<"learningProfiles">,
@@ -76,13 +83,16 @@ const reserve = internalMutation({
     coachSessionId: v.optional(v.id("coachSessions")),
     generalConversationId: v.optional(v.id("chatSessions")),
     generalConversationOrigin: v.optional(v.union(v.literal("chat"), v.literal("surface"))),
+    actor: v.optional(v.literal("learner_with_reply_key")),
   },
   returns: reservationValidator,
   handler: async (ctx, args) => {
     const existingClaim = await ctx.db.query("coachAccessClaims")
       .withIndex("by_accessKey", (q) => q.eq("accessKey", args.accessKey))
       .unique();
-    const { user, learningProfile } = await accessIdentity(ctx, args.learningProfileId);
+    const { user, learningProfile } = args.actor === "learner_with_reply_key"
+      ? await learnerWithReplyKey(ctx, args.learningProfileId)
+      : await accessIdentity(ctx, args.learningProfileId);
     const entitlement = await resolveCoachEntitlement(ctx, user._id);
     if (existingClaim && existingClaim.learningProfileId !== learningProfile._id) {
       throw new ConvexError("Coach access key collision");
@@ -210,12 +220,12 @@ const reserve = internalMutation({
 });
 
 const consume = internalMutation({
-  args: { claimId: v.id("coachAccessClaims") },
+  args: { claimId: v.id("coachAccessClaims"), actor: v.optional(v.literal("learner_with_reply_key")) },
   returns: v.null(),
   handler: async (ctx, args) => {
     const claim = await ctx.db.get(args.claimId);
     if (!claim || claim.status === "consumed") return null;
-    await accessIdentity(ctx, claim.learningProfileId);
+    if (args.actor !== "learner_with_reply_key") await accessIdentity(ctx, claim.learningProfileId);
     await consumeCoachAccessClaim(ctx, claim);
     return null;
   },
@@ -237,12 +247,12 @@ const settleByAccessKey = internalMutation({
 });
 
 const release = internalMutation({
-  args: { claimId: v.id("coachAccessClaims") },
+  args: { claimId: v.id("coachAccessClaims"), actor: v.optional(v.literal("learner_with_reply_key")) },
   returns: v.null(),
   handler: async (ctx, args) => {
     const claim = await ctx.db.get(args.claimId);
     if (!claim || claim.status !== "reserved") return null;
-    await accessIdentity(ctx, claim.learningProfileId);
+    if (args.actor !== "learner_with_reply_key") await accessIdentity(ctx, claim.learningProfileId);
     await releaseCoachAccessClaim(ctx, claim);
     return null;
   },

@@ -34,7 +34,7 @@ export const write = internalAction({
         feature: "l2_check_in",
         correlationId: args.runId,
         contentPolicy: "metadata_only",
-        properties: { "check_in.reason": claim.facts.reason, "check_in.days_left": claim.facts.daysLeft },
+        properties: { "check_in.reason": claim.facts.reason, ...(claim.facts.reason === "away" ? { "check_in.days_away": claim.facts.daysAway } : { "check_in.days_left": claim.facts.daysLeft }) },
       }, (trace) => {
         traceId = trace.traceId;
         return structuredOutput(checkInMessageSchema, prompt, { name: "l2_check_in", model: "generalConversation", temperature: 0.7, maxTokens: 400 });

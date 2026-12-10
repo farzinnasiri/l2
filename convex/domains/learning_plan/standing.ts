@@ -6,7 +6,7 @@ import { liveLearningPlanActivities } from "./activities";
 import { activeAgreements, agreementStatusOn } from "./agreement";
 import { agreementChallenge, metStepKeys, planForDate } from "./lock_in";
 
-async function practisedOn(ctx: QueryCtx, learningProfileId: Id<"learningProfiles">, localDate: string) {
+export async function practisedOn(ctx: QueryCtx, learningProfileId: Id<"learningProfiles">, localDate: string) {
   const plan = await planForDate(ctx, learningProfileId, localDate);
   if (!plan) return false;
   return (await liveLearningPlanActivities(ctx, plan._id)).some((activity) => activity.status === "completed");

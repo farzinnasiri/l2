@@ -106,7 +106,9 @@ time with the App Store Connect API key secrets, so adding a device or an app
 ID needs no new secrets. `make credentials` lists what the repository holds.
 
 Each app ID is registered on the team with Push Notifications, Sign in with
-Apple, Associated Domains and In-App Purchase. A new capability has to be
+Apple, Associated Domains and In-App Purchase. Push messages go through Expo's
+push service, which needs the team's APNs key on the Expo project for both
+app IDs (`eas credentials`, iOS, Push Notifications). A new capability has to be
 enabled on both app IDs before a build that uses it.
 
 New iPhones are added through the install service's device registry (open

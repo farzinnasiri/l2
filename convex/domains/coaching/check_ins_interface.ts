@@ -10,11 +10,21 @@ export const sweep = internalMutation({
   returns: v.number(),
   handler: async (ctx) => {
     const agreements = await ctx.db.query("planAgreements").withIndex("by_status", (q) => q.eq("status", "active")).take(500);
-    const learningProfileIds = [...new Set(agreements.map((agreement) => agreement.learningProfileId))];
+    const learningProfileIds = new Set(agreements.map((agreement) => agreement.learningProfileId));
+    const devices = await ctx.db.query("pushDevices").withIndex("by_disabledAt", (q) => q.eq("disabledAt", undefined)).take(1000);
+    for (const userId of new Set(devices.map((device) => device.userId))) {
+      const user = await ctx.db.get(userId);
+      const latest = user?.activeLearningProfileId ? null : await ctx.db.query("learningProfiles")
+        .withIndex("by_userId_and_updatedAt", (q) => q.eq("userId", userId))
+        .order("desc")
+        .first();
+      const learningProfileId = user?.activeLearningProfileId ?? latest?._id;
+      if (learningProfileId) learningProfileIds.add(learningProfileId);
+    }
     for (const learningProfileId of learningProfileIds) {
       await ctx.scheduler.runAfter(0, internal.domains.coaching.check_ins_interface.consider, { learningProfileId });
     }
-    return learningProfileIds.length;
+    return learningProfileIds.size;
   },
 });
 

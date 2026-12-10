@@ -36,6 +36,8 @@ The coaching prompt stack is in `convex/domains/coaching/prompts/`:
 - `phrase-practice.prompt.ts` - shared in-chat teaching guidance for phrase cards and attached terms
 - `language-archetype.prompt.ts` - optional learner expression aspiration; added only to direct L2 turns, guided-learning dialogue, Plan with L2, and learner-invoked Production Assistance. Missing/cleared selections add no text. The stable foundation used by background reviews excludes it.
 - `learner-portrait.prompt.ts` - updating the Learner Portrait from a conversation; `learner-portrait-context.prompt.ts` adds the portrait to a reply. The portrait is L2's running picture of the learner as a person (what is going on now, what is coming up, open threads, shared jokes, what L2 wants to find out). Conversation recall can only answer when the learner names a topic; the portrait lets L2 bring one up itself. A background writer folds new ordinary General Conversation messages in every few learner messages and catches the tail of an earlier conversation when a new one begins; every ordinary chat turn reads it.
+- `check-in.prompt.ts` - the one message L2 writes first: a missed Challenge day, a Challenge about to end, or a catch-up after a few days away. It also goes out as a push notification the learner can answer from the lock screen.
+- `notification-reply.prompt.ts` - the brief added to an ordinary General Conversation turn when the learner replied from a notification: one short message that reads well as a notification, no cards.
 - `stack.ts` - prompt assembly and development logging
 
 Surface-aware General Conversations reuse the shared identity, profile, and

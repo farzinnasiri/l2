@@ -199,10 +199,20 @@ Done on 2026-12-08:
 - Home shows today's unanswered check-in in place of the greeting; opening it, or replying from the Home composer, continues that conversation.
 - `check_ins.test.ts` runs the holiday story on a fake clock: first day, a practised day, quiet hours, one check-in despite repeated sweeps, Europe/Rome across the 2027-03-28 DST change, deadline near, an opt-out between claim and delivery, the pause after two unanswered check-ins, and the model failing.
 
+Added on 2026-12-10:
+
+- Push. A check-in also goes out as an iPhone notification with a Reply button. The reply reaches the backend without opening the app: each notification carries a one-time reply key (stored hashed, good for 48 hours, one reply), so no sign-in is needed in the background. L2 answers in the same conversation with the ordinary chat model, history, portrait and mood, plus a brief for a notification-sized message and no cards, and the answer comes back as a notification that can be answered the same way. The reply counts against the chat allowance like any turn. `notifications/` owns devices, the notification log and reply keys; `platform/push/expo.ts` sends through Expo's push service; `coaching/notification_reply_actions_interface.ts` runs L2's answer.
+- Away. A learner with no Challenge who hasn't opened the app, talked or practised for three days gets a catch-up; at most every four days, and the pause after two unanswered still holds. The sweep considers learners in a Challenge and learners with a registered phone.
+- Timing. A check-in waits until the learner's usual time: the median time of their last conversations, kept inside 10:00–19:45, and 18:00 when there is nothing to go on.
+- Settings → How L2 talks → "Messages from L2" turns check-ins on or off and asks iOS for notifications; a started Challenge card offers the same once. Tapping a notification opens its conversation.
+- `notifications/notifications.test.ts` runs a check-in through push, a refused guessed key, the reply and L2's answer, a second reply refused, and a dead device switched off.
+
 Not done:
 
-- Push notifications. `expo-notifications` is installed but unused; a check-in reaches the learner in the app only. Push needs an iOS build with APNs, which can't be verified from here.
-- Check-in terms on the agreement (a chosen time, strictness). The fixed 10:00–20:00 window is the default until learners ask to choose.
+- Delivery needs an APNs key on the Expo project (`eas credentials`, iOS, Push Notifications, for `com.oooflabs.l2` and `com.oooflabs.l2.dev`). Until then each push is logged as failed on its `notifications` row and the message still waits on Home.
+- Web push and Android.
+- Notifications that need no reply (a finished import, a result). The kind table in `notifications/delivery.ts` already marks which kinds take a reply.
+- Check-in terms on the agreement (a chosen time, strictness).
 - Triggers for a finished activity.
 
 ## Stop 5 status

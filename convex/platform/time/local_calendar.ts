@@ -94,3 +94,11 @@ export function recentLocalDates(now: number, timeZone: string, count: number) {
   return Array.from({ length: count }, (_, index) =>
     localDateAt(now - (count - 1 - index) * 86_400_000, timeZone));
 }
+
+export function localDaysBetween(fromLocalDate: string, toLocalDate: string) {
+  const utc = (localDate: string) => {
+    const date = calendarDate(localDate);
+    return Date.UTC(date.year, date.month - 1, date.day);
+  };
+  return Math.round((utc(toLocalDate) - utc(fromLocalDate)) / 86_400_000);
+}

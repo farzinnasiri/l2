@@ -21,6 +21,7 @@ import { ClerkConnectionContext, useClerkForConvex } from '@/platform/convex/cle
 import { L2Provider } from '@/shell/l2-provider';
 import { useInstallableWebApp } from '@/platform/browser/service-worker';
 import { ClientObservability } from '@/platform/observability/client-observability';
+import '@/platform/notifications/push';
 
 const url = process.env.EXPO_PUBLIC_CONVEX_URL;
 const publishableKey = process.env.EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY;

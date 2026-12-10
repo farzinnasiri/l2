@@ -9,6 +9,7 @@ import type { SessionLaunch as CardLaunch } from '@shared/coaching/session_launc
 import { Button, Card, Label, useColors } from '@/components/ui';
 import { useInteractionSound } from '@/platform/audio/interaction-sound';
 import type { ChatMessageCardV2, PhrasePackItem } from '@shared/vocabulary/phrase_pack';
+import { NotificationOffer } from './notification-offer';
 
 type ActivityLaunch = FunctionReturnType<typeof api.domains.learning_plan.interface.openActivity>;
 type ChallengeSnapshot = { challengeKey: string; edition: number; outcome?: string; summary: string; steps: { stepKey: string; title: string }[] };
@@ -216,6 +217,7 @@ export function ChatCardRenderer({ card, messageId, learningProfileId, onCardLau
           : running ? <>
             <Confirmation>Challenge started</Confirmation>
             {onCardLaunch && <Button label="Open today’s block" onPress={() => launch({})} />}
+            {onCardLaunch && <NotificationOffer />}
           </> : active ? <View style={styles.actions}>
             <Button label="Start challenge" disabled={!canApply || !catalog} onPress={primary} />
             <Button label="Not now" variant="ghost" disabled={!canApply} onPress={() => void apply({ action: 'dismiss' })} />
