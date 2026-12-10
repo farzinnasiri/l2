@@ -33,10 +33,10 @@ export const THINKING_LINES = [
   'Mmm, fammi pensare',
 ] as const;
 
-const FIRST_LINE_AFTER = 1400;
-const LINE_EVERY = 2600;
+const FIRST_LINE_AFTER = 2600;
+const LINE_EVERY = 3000;
 
-/** A line from THINKING_LINES that appears after a short wait and changes every few seconds, never twice in a row. */
+/** A line from THINKING_LINES that takes over from the typing dots once a reply is slow, changing every few seconds, never twice in a row. */
 export function useThinkingLine(active: boolean) {
   const [line, setLine] = useState<string | null>(null);
   useEffect(() => {

@@ -1,7 +1,7 @@
 import { ArrowDown } from 'lucide-react-native';
-import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type ComponentRef, type ReactNode, type RefObject } from 'react';
+import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode, type RefObject } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
-import Animated, { FadeIn, FadeInDown, FadeInUp, LinearTransition, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
+import Animated, { FadeIn, FadeInDown, FadeInUp, FadeOut, FadeOutUp, LinearTransition, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useQuery } from 'convex/react';
 import { api } from '@backend/_generated/api';
 import { Label, useColors } from '@/components/ui';
@@ -9,6 +9,7 @@ import { useL2 } from '@/shell/l2-provider';
 import { motionTiming } from '@/theme/motion';
 import { MessageBubble, TurnBubble, type CoachSelectionOptions } from './coach-message';
 import type { CoachMessage, PendingTurn } from './use-coach-conversation';
+import { bubbleGap, reactionBeat } from './reply-pacing';
 import { useThinkingLine } from './thinking-lines';
 
 const timing = motionTiming('ui');
@@ -33,25 +34,43 @@ function MeasuredReply({ children }: { children: ReactNode }) {
   </Animated.View>;
 }
 
-const REVEAL_STEP = 450;
 const phoneArrive = FadeInDown.withInitialValues({ opacity: 0, transform: [{ translateY: 10 }] }).duration(240).easing(timing.easing);
 
+type RevealRow = { key: string; chars: number };
+type Landing = { key: string; holdMs: number };
+
 /**
- * On a phone, rows that arrive together come in one at a time, each a beat after the last, with L2's typing
- * dots in between. Nothing is laid out before it shows, so the thread never opens a gap and then fills it.
+ * On a phone, rows that arrive together come in one at a time, paced by bubbleGap, with L2's typing dots in between.
+ * When L2's reply lands where its dots were, a reaction on the learner's message can hold the first bubble a beat.
+ * Nothing is laid out before it shows, so the thread never opens a gap and then fills it.
  * Rows already there when the thread opens, and older rows loaded above, show at once.
  */
-function useRevealedRows(keys: string[], enabled: boolean) {
+function useRevealedRows(rows: RevealRow[], enabled: boolean, landing: Landing | null) {
+  const keys = rows.map(row => row.key);
+  const chars = useRef(new Map<string, number>());
   const seen = useRef<Set<string> | null>(null);
   if (seen.current === null) seen.current = new Set(keys);
   const [shown, setShown] = useState<ReadonlySet<string>>(() => new Set(keys));
   const [arrived, setArrived] = useState<ReadonlySet<string>>(() => new Set());
+  const [holding, setHolding] = useState<string | null>(null);
+  const landed = useRef(new Set<string>());
   const queue = useRef<string[]>([]);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const last = useRef(0);
+  const holdTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const last = useRef({ at: 0, key: '' });
   const signature = keys.join('|');
   useLayoutEffect(() => {
+    rows.forEach(row => chars.current.set(row.key, row.chars));
     const known = seen.current!;
+    if (enabled && landing && !landed.current.has(landing.key)) {
+      landed.current.add(landing.key);
+      last.current = { at: Date.now() + landing.holdMs, key: landing.key };
+      if (landing.holdMs > 0) {
+        setHolding(landing.key);
+        if (holdTimer.current) clearTimeout(holdTimer.current);
+        holdTimer.current = setTimeout(() => setHolding(null), landing.holdMs);
+      }
+    }
     const lastKnown = keys.reduce((found, key, index) => known.has(key) ? index : found, -1);
     const fresh = keys.filter(key => !known.has(key));
     fresh.forEach(key => known.add(key));
@@ -60,24 +79,29 @@ function useRevealedRows(keys: string[], enabled: boolean) {
     const queued = fresh.filter(key => !immediate.includes(key));
     if (immediate.length) setShown(current => new Set([...current, ...immediate]));
     queue.current.push(...queued);
+    const waitFor = (next: string) => last.current.at
+      + bubbleGap(chars.current.get(last.current.key) ?? 0, chars.current.get(next) ?? 0) - Date.now();
     const pump = () => {
       timer.current = null;
       const next = queue.current.shift();
       if (!next) return;
-      last.current = Date.now();
+      last.current = { at: Date.now(), key: next };
       setShown(current => new Set(current).add(next));
       setArrived(current => new Set(current).add(next));
-      if (queue.current.length) timer.current = setTimeout(pump, REVEAL_STEP);
+      if (queue.current.length) timer.current = setTimeout(pump, Math.max(0, waitFor(queue.current[0])));
     };
     if (queue.current.length && !timer.current) {
-      const wait = last.current + REVEAL_STEP - Date.now();
+      const wait = waitFor(queue.current[0]);
       if (wait <= 0) pump();
       else timer.current = setTimeout(pump, wait);
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [signature, enabled]);
-  useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
-  return { shown, arrived, waiting: keys.some(key => !shown.has(key)) };
+  }, [signature, enabled, landing?.key]);
+  useEffect(() => () => {
+    if (timer.current) clearTimeout(timer.current);
+    if (holdTimer.current) clearTimeout(holdTimer.current);
+  }, []);
+  return { shown, arrived, holding, waiting: keys.some(key => !shown.has(key)) };
 }
 
 export function CoachTurns({ messages, pending, error, hideAvatar, waitingLabel, onTranslate, ...selection }: {
@@ -102,7 +126,7 @@ function PhoneTurns({ messages, pending, error, waitingLabel, onTranslate, ...se
 } & Omit<CoachSelectionOptions, 'selectionContext'>) {
   const reduced = useReducedMotion();
   const keys = turnKeys(messages);
-  type Row = { key: string; role: 'user' | 'assistant'; bubble: ReactNode; pending?: boolean };
+  type Row = { key: string; role: 'user' | 'assistant'; bubble: ReactNode; chars: number; pending?: boolean; message?: CoachMessage };
   const [wasPending, setWasPending] = useState<ReadonlySet<string>>(() => new Set());
   const rows: Row[] = messages.map((message, index) => {
     const previous = messages[index - 1];
@@ -111,25 +135,33 @@ function PhoneTurns({ messages, pending, error, waitingLabel, onTranslate, ...se
       previous: previous ? `${previous.role === 'user' ? 'Learner' : 'L2'}: ${previous.content}` : undefined,
     } as const;
     return {
-      key: keys[index], role: message.role === 'user' ? 'user' : 'assistant',
+      key: keys[index], role: message.role === 'user' ? 'user' : 'assistant', chars: message.content.length, message,
       bubble: <MessageBubble message={message} hideAvatar onTranslate={onTranslate} {...selection} selectionContext={selectionContext} />,
     };
   });
   const pendingUserKey = pending && pendingKey('user', pending);
   const pendingReplyKey = pending && pendingKey('assistant', pending);
   if (pending && pendingUserKey && !keys.includes(pendingUserKey)) rows.push({
-    key: pendingUserKey, role: 'user', bubble: <TurnBubble mine content={pending.content} images={pending.previews} hideAvatar {...selection} />,
+    key: pendingUserKey, role: 'user', chars: pending.content.length,
+    bubble: <TurnBubble mine content={pending.content} images={pending.previews} hideAvatar {...selection} />,
   });
   if (pending && pendingReplyKey && !keys.includes(pendingReplyKey)) rows.push({
-    key: pendingReplyKey, role: 'assistant', pending: true,
-    bubble: <PendingReply pending={pending} hideAvatar waitingLabel={waitingLabel} error={error} />,
+    key: pendingReplyKey, role: 'assistant', pending: true, chars: 0,
+    bubble: <PhoneThinking pending={pending} waitingLabel={waitingLabel} error={error} />,
   });
   useLayoutEffect(() => {
     if (pendingReplyKey) setWasPending(current => current.has(pendingReplyKey) ? current : new Set(current).add(pendingReplyKey));
   }, [pendingReplyKey]);
-  const { shown, arrived, waiting } = useRevealedRows(rows.map(row => row.key), !reduced);
-  const visible = rows.filter(row => shown.has(row.key));
-  const typing = waiting && visible.at(-1)?.key !== pendingReplyKey;
+  const landingRow = rows.findLast(row => !row.pending && row.role === 'assistant' && wasPending.has(row.key));
+  const learnerRow = landingRow && rows.find(row => row.key === landingRow.key.replace(/^assistant:/, 'user:'));
+  const reacted = !!learnerRow?.message?.reaction;
+  const [beat] = useState(reactionBeat);
+  const landingKey = landingRow?.key;
+  const landing = useMemo(() => landingKey ? { key: landingKey, holdMs: reacted ? beat : 0 } : null, [landingKey, reacted, beat]);
+  const { shown, arrived, holding, waiting } = useRevealedRows(rows, !reduced, landing);
+  const visible = rows.filter(row => shown.has(row.key)).map(row => row.key === holding
+    ? { ...row, pending: true, bubble: <TurnBubble hideAvatar thinking waitingLabel={waitingLabel} /> } : row);
+  const typing = waiting && !visible.at(-1)?.pending;
   // While L2's reply is still on its way, the dots hold its place under its key, so the reply lands where they were.
   const hiddenPending = rows.find(row => row.pending && !shown.has(row.key));
   const typingKey = hiddenPending?.key ?? 'typing';
@@ -231,6 +263,45 @@ function PendingReply({ pending, hideAvatar, waitingLabel, error }: {
   return <TurnBubble hideAvatar={hideAvatar} thinking={!failed} failed={failed} waitingLabel={line ?? waitingLabel}>
     {failed ? error : shown ? <Animated.View key={shown} entering={appear}><Label variant="muted">{shown}</Label></Animated.View> : null}
   </TurnBubble>;
+}
+
+const DOTS_HEIGHT = 42;
+const lineIn = FadeInDown.withInitialValues({ opacity: 0, transform: [{ translateY: 7 }] }).duration(280).delay(90).easing(timing.easing);
+const lineOut = FadeOutUp.withInitialValues({ opacity: 1, transform: [{ translateY: 0 }] }).duration(200).easing(timing.easing);
+const dotsOut = FadeOut.duration(160).easing(timing.easing);
+const lineBreath = {
+  '0%, 100%': { opacity: 1 },
+  '50%': { opacity: 0.55 },
+};
+
+/**
+ * On a phone L2 first types, as in Messages: just the dots. If the reply is slow, the dots give way to a line of what
+ * L2 seems to be doing, and that line turns over every few seconds. The line sits in the dots' own height, so the thread
+ * never moves while it changes, and real work (a lookup, an upload) replaces the dots at once.
+ */
+function PhoneThinking({ pending, waitingLabel, error }: { pending: PendingTurn; waitingLabel?: string; error?: ReactNode }) {
+  const { learningProfileId } = useL2();
+  const colors = useColors();
+  const reduced = useReducedMotion();
+  const failed = !!pending.failure;
+  const work = useQuery(api.domains.coaching.runs_interface.getCurrentWork,
+    !failed && learningProfileId ? { learningProfileId } : 'skip');
+  const line = work && work.activity !== 'replying' && work.clientTurnId === pending.clientTurnId ? work.line : undefined;
+  const label = line ?? waitingLabel;
+  const thinkingLine = useThinkingLine(!failed && !label);
+  const shown = label ?? thinkingLine;
+  if (failed) return <TurnBubble hideAvatar failed>{error}</TurnBubble>;
+  return <View style={styles.thinkingSlot} accessible accessibilityRole="progressbar"
+    accessibilityLabel={label ?? 'L2 is replying'} accessibilityLiveRegion="polite">
+    {shown
+      ? <Animated.View key={shown} entering={reduced ? appear : lineIn} exiting={reduced ? dotsOut : lineOut} style={styles.thinkingLine}>
+        <Animated.Text numberOfLines={1} style={[styles.thinkingText, { color: colors.muted },
+          !reduced && { animationName: lineBreath, animationDuration: '1800ms', animationIterationCount: 'infinite' }]}>
+          {shown}…
+        </Animated.Text>
+      </Animated.View>
+      : <Animated.View key="dots" exiting={dotsOut}><TurnBubble hideAvatar thinking waitingLabel={waitingLabel} /></Animated.View>}
+  </View>;
 }
 
 function CoachReplyEntrance({ enter, children }: { enter: boolean; children: ReactNode }) {
@@ -345,6 +416,9 @@ export function LatestCoachTurn({ unread, onPress }: { unread: number; onPress: 
 const styles = StyleSheet.create({
   turns: { gap: 12, flexShrink: 0 },
   phoneTurns: { flexShrink: 0 },
+  thinkingSlot: { height: DOTS_HEIGHT, justifyContent: 'center' },
+  thinkingLine: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, justifyContent: 'center', alignItems: 'flex-start' },
+  thinkingText: { fontFamily: 'Inter-Regular', fontSize: 15, lineHeight: 20, paddingHorizontal: 4 },
   measuredReply: { overflow: 'hidden' },
   latestAnchor: { position: 'absolute', bottom: 6, left: 0, right: 0, alignItems: 'center' },
   latest: { height: 44, minWidth: 44, paddingHorizontal: 12, borderRadius: 22, borderWidth: 1,
