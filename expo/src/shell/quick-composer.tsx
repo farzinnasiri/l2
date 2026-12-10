@@ -1,7 +1,8 @@
+import { BlurView } from 'expo-blur';
 import { useRouter } from 'expo-router';
 import { CornerUpLeft } from 'lucide-react-native';
 import { useRef, useState, useSyncExternalStore } from 'react';
-import { Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { Id } from '@backend/_generated/dataModel';
@@ -79,10 +80,12 @@ function Composer({ replyTo }: { replyTo?: ReplyTo }) {
 
   return <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
     <Animated.View entering={FadeIn.duration(180)} exiting={FadeOut.duration(140)} style={StyleSheet.absoluteFill}>
+      {Platform.OS !== 'web' && <BlurView tint={p.dark ? 'dark' : 'light'} intensity={40} style={StyleSheet.absoluteFill} />}
       <Pressable accessibilityRole="button" accessibilityLabel="Close the composer" onPress={close}
         style={[StyleSheet.absoluteFill, { backgroundColor: p.dark ? '#0000008c' : '#0d101352' }]} />
     </Animated.View>
-    {/* The same glass row as the L2 bar it replaces and the composer in Chat; the scrim behind keeps it legible. */}
+    {/* The same glass row as the L2 bar it replaces and the composer in Chat. Liquid Glass shows what's behind it,
+        so Today is blurred under the scrim: a sharp card title would read straight through the text field. */}
     <KeyboardStickyView style={[styles.dock, { bottom: Math.max(bottom, 12) }]} offset={{ opened: Math.max(bottom, 12) - 8 }}>
       <Animated.View entering={FadeIn.duration(200)} style={styles.stack}>
         {replyTo && <View style={[styles.quote, { backgroundColor: p.card }]}>
