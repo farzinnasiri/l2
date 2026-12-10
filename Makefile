@@ -1,7 +1,7 @@
 SHELL := /bin/bash
 .DEFAULT_GOAL := help
 
-.PHONY: help install dev dev-client lint boundaries test typecheck check build \
+.PHONY: help install dev dev-client expo-dev lint boundaries test typecheck check build \
 	build-ios-dev build-ios-sim testflight update submit-build builds credentials
 
 help: ## List available commands
@@ -18,6 +18,8 @@ dev: ## Run the app at https://l2.localhost (web), with Metro on the LAN for Exp
 
 dev-client: ## The same, for L2 Dev (the development build) on your iPhone
 	cd expo && EXPO_DEV_CLIENT=1 node scripts/dev-portless.mjs
+
+expo-dev: dev-client ## Same as dev-client, under the name Inverna uses
 
 # --- Quality --------------------------------------------------------------
 
