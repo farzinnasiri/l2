@@ -1,14 +1,14 @@
 import { useAction, useMutation, useQuery } from 'convex/react';
 import { useIsFocused, useLocalSearchParams, useNavigation, usePathname, usePreventRemove, useRouter, type ErrorBoundaryProps } from 'expo-router';
 import { Bookmark, BookOpen, Camera, Images, Pencil, X } from 'lucide-react-native';
-import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
+import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type ComponentRef, type ReactNode, type RefObject } from 'react';
 import {
   ActivityIndicator, AppState, BackHandler, Keyboard, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View, type ViewStyle,
 } from 'react-native';
 import { KeyboardAvoidingView } from '@/platform/keyboard/keyboard';
 import { haptic } from '@/platform/haptics';
 import { CoachFace } from './coach-face';
-import Animated, { FadeOut } from 'react-native-reanimated';
+import Animated, { Easing, FadeIn, FadeOut, FadeOutDown, LinearTransition, useReducedMotion } from 'react-native-reanimated';
 import { api } from '@backend/_generated/api';
 import type { Id } from '@backend/_generated/dataModel';
 import type { FunctionArgs, FunctionReturnType } from 'convex/server';
@@ -27,6 +27,7 @@ import { registerHistoryWorkspace } from './history-handoff';
 import { LanguageGlyphs } from '@/components/language-glyphs';
 import { CoachHome, CoachHomeBackdrop, Suggestion as CardSuggestion, useCoachHomeData } from './coach-home';
 import { ChipRail, GlassChip } from './chip-rail';
+import { useFaceFlight } from './face-flight';
 import { desktopHomeLayout } from './home-layout';
 import { CoachHomeHeader } from './coach-home-header';
 import { CoachTurns, LatestCoachTurn, useCoachTranscript } from './coach-transcript';
@@ -184,6 +185,8 @@ function ProfileWorkspace({ profile, name }: { profile: Profile; name?: string }
   const savedMode = session?.origin === 'chat' ? structuredMode(session.mode) : null;
   const mode = setupMode ?? savedMode;
   const isHome = !coachSessionId && !isReadingLab && !pending && !setupMode && !activityId && !cardSessionSetup;
+  const chatStartShown = isHome && Platform.OS !== 'web' && path === '/chat';
+  const faceFlight = useFaceFlight();
   const isSupported = session && session.origin === 'chat' && (session.mode === 'general' || session.mode === 'reading_lab');
   const activeFocus = focus?.status === 'active' ? focus : null;
   const effectiveLanguage = activeFocus?.language ?? profile.learningLanguage;
@@ -395,6 +398,7 @@ function ProfileWorkspace({ profile, name }: { profile: Profile; name?: string }
     const started = conversation.submit(attach ? { ...input, clientTurnId: attachments.turnId() } : input, undefined, attach
       ? { previews: images, prepare: () => attachments.upload(images), onSent: () => attachments.clear(true) } : undefined);
     if (!started) return;
+    if (chatStartShown) faceFlight.launch();
     if (isHome) startHomeCompanionFlight();
     restoreComposerFocus.current = !!restoreFocus;
     play('interaction.confirm');
@@ -543,9 +547,10 @@ function ProfileWorkspace({ profile, name }: { profile: Profile; name?: string }
   return (
     <KeyboardAvoidingView style={[styles.fill, { backgroundColor: colors.background }]}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined} automaticOffset>
-      <View style={styles.fill}>
+      <View ref={faceFlight.root} style={styles.fill}>
       {isHome ? <CoachHomeBackdrop language={profile.learningLanguage} /> : <LanguageGlyphs />}
       {!readingFocused && <View style={overlayHeader && styles.overlayHeader}><CoachHomeHeader onBack={path === '/chat' ? () => goBack('/home') : undefined} data={data} historyTrigger={historyTrigger}
+        faceRef={faceFlight.header} faceHidden={chatStartShown || faceFlight.flying}
         turnStatus={turnStatus} newConversation={newConversation}
         onUtilityOpen={() => setHistoryOpen(false)}
         historyDisabled={Boolean(coachSessionId && (session === undefined || isSupported && turns === undefined))}
@@ -564,9 +569,9 @@ function ProfileWorkspace({ profile, name }: { profile: Profile; name?: string }
               if (navigation.isFocused()) openCardSession(id, cardSessionSetup.kind === 'news');
             }} />
         </View>
-      ) : isHome && Platform.OS !== 'web' && path === '/chat' ? (
-        <ChatStart starters={data?.conversationStarters ?? []} disabled={!canSend}
-          hidden={Boolean(draft.trim()) || attachments.busy || dictating} onPrompt={content => send({ content })} />
+      ) : chatStartShown ? (
+        <ChatStart starters={data?.conversationStarters ?? []} disabled={!canSend} heroRef={faceFlight.hero}
+          hidden={Boolean(draft.trim()) || attachments.busy || dictating} onPick={draftInChat} />
       ) : isHome ? (
         <>
         <Animated.View key="welcome" style={styles.fill} exiting={welcomeExit}>
@@ -687,6 +692,7 @@ function ProfileWorkspace({ profile, name }: { profile: Profile; name?: string }
         </View>
       </View>}
       {portal}
+      {faceFlight.overlay}
       <Sheet open={toolsOpen} title="Bring into this talk" variant="adaptive" anchor={toolsAnchor} anchorWidth={340} onClose={() => setToolsOpen(false)}
         onClosed={() => {
           const next = afterTools.current;
@@ -1009,25 +1015,43 @@ const styles = StyleSheet.create({
   focusRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
 });
 
-/** A new conversation on iPhone: L2, one line, and the day's starters above the composer. */
-function ChatStart({ starters, disabled, hidden, onPrompt }: {
-  starters: { message: string }[]; disabled: boolean; hidden: boolean; onPrompt: (content: string) => void;
+const heroGlide = LinearTransition.duration(260).easing(Easing.bezier(0.77, 0, 0.175, 1));
+const starterIn = FadeIn.duration(200);
+const starterAway = FadeOut.duration(140);
+const starterIntoComposer = FadeOutDown.duration(240).easing(Easing.bezier(0.77, 0, 0.175, 1));
+
+/**
+ * A new conversation on iPhone: L2, one line, and the day's starters above the composer. A starter goes into the
+ * composer to be sent or changed; it drops toward it while the others fade, and L2 glides into the space they leave.
+ */
+function ChatStart({ starters, disabled, hidden, heroRef, onPick }: {
+  starters: { message: string }[]; disabled: boolean; hidden: boolean;
+  heroRef: RefObject<ComponentRef<typeof View> | null>; onPick: (content: string) => void;
 }) {
   const colors = useColors();
+  const reduced = useReducedMotion();
+  const [picked, setPicked] = useState<string | null>(null);
   // Tapping anywhere that isn't a starter puts the keyboard away, as in Messages.
   return <Pressable accessible={false} onPress={Keyboard.dismiss} style={chatStart.wrap}>
-    <View style={chatStart.hello}>
-      <CoachFace size={72} expression="happy" />
+    <Animated.View layout={reduced ? undefined : heroGlide} style={chatStart.hello}>
+      <View ref={heroRef}><CoachFace size={72} expression="happy" /></View>
       <Label variant="heading" style={chatStart.title}>What’s on your mind?</Label>
       <Label variant="muted" style={chatStart.center}>Write or talk. L2 answers in the language you’re learning.</Label>
+    </Animated.View>
+    <View style={chatStart.starters}>
+      {!hidden && starters.slice(0, 3).map(starter => <Animated.View key={starter.message} entering={reduced ? undefined : starterIn}
+        exiting={reduced ? starterAway : starter.message === picked ? starterIntoComposer : starterAway}>
+        <Pressable accessibilityRole="button" accessibilityHint="Puts it in the message box" disabled={disabled}
+          onPress={() => {
+            haptic('light');
+            setPicked(starter.message);
+            requestAnimationFrame(() => onPick(starter.message));
+          }}
+          style={({ pressed }) => [chatStart.starter, { borderColor: colors.border, backgroundColor: pressed ? colors.mutedSurface : colors.card }]}>
+          <Label numberOfLines={2} style={chatStart.starterLabel}>{starter.message}</Label>
+        </Pressable>
+      </Animated.View>)}
     </View>
-    {!hidden && starters.length > 0 && <View style={chatStart.starters}>
-      {starters.slice(0, 3).map(starter => <Pressable key={starter.message} accessibilityRole="button" disabled={disabled}
-        onPress={() => { haptic('light'); onPrompt(starter.message); }}
-        style={({ pressed }) => [chatStart.starter, { borderColor: colors.border, backgroundColor: pressed ? colors.mutedSurface : colors.card }]}>
-        <Label numberOfLines={2} style={chatStart.starterLabel}>{starter.message}</Label>
-      </Pressable>)}
-    </View>}
   </Pressable>;
 }
 
