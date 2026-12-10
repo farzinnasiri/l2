@@ -46,7 +46,7 @@ with the other OOOF Labs apps. The build log's summary links to it.
 Both apps run JavaScript on top of a native binary. A change to JavaScript,
 styles or images needs no new binary:
 
-- **L2 Dev** picks it up from Metro (`make dev-client`) with a reload.
+- **L2 Dev** picks it up from Metro (`make expo-dev`) with a reload.
 - **L2** picks it up with `make update`. The app downloads an update when it
   starts and runs it from the next start: open it, then close and reopen it.
 

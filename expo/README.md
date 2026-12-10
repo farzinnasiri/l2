@@ -10,7 +10,7 @@ Use the repository's pinned pnpm. From the repository root:
 ```sh
 make install               # Locked dependencies for the root and expo/
 make dev                   # https://l2.localhost, plus Metro on the LAN for Expo Go
-make dev-client            # The same, for L2 Dev on your iPhone
+make expo-dev              # The same, for L2 Dev on your iPhone
 make check                 # Type check and tests, as CI does
 make build                 # Web client assets and server renderer
 ```
