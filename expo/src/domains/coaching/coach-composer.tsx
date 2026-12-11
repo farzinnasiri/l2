@@ -1,4 +1,4 @@
-import { ArrowBigUp, ArrowUp, AudioLines, Check, Keyboard, Lightbulb, Plus, X } from 'lucide-react-native';
+import { ArrowBigUp, ArrowUp, AudioLines, Check, Keyboard, Lightbulb, Maximize2, Plus, X } from 'lucide-react-native';
 import { useEffect, useEffectEvent, useImperativeHandle, useId, useRef, useState, type ComponentRef, type ReactNode, type Ref } from 'react';
 import { Platform, Pressable, StyleSheet, Text, TextInput, View, useWindowDimensions, type TextStyle, type ViewStyle } from 'react-native';
 import Animated, { FadeIn, FadeOut, LinearTransition, ReduceMotion, useReducedMotion } from 'react-native-reanimated';
@@ -12,6 +12,7 @@ import { useComposerTypewriter } from '@/domains/coaching/use-composer-typewrite
 import { motionTiming } from '@/theme/motion';
 import { useInteractionSound } from '@/platform/audio/interaction-sound';
 import { CoachDictation } from './coach-dictation';
+import { ExpandedDraft, LINES_BEFORE_EXPANDING } from './expanded-draft';
 import { MAX_COACH_ATTACHMENTS } from './coach-attachments';
 import { composeProductionTemplateDraft } from '@shared/coaching/production_assistance';
 import { MAX_MESSAGE_LENGTH } from './use-coach-conversation';
@@ -74,6 +75,8 @@ export function CoachComposer({ value, onChange, onSend, disabled, readOnly, att
   const keyboardPanel = useRef<ComponentRef<typeof View>>(null);
   const [draggingImages, setDraggingImages] = useState(false);
   const [dictating, setDictating] = useState(false);
+  const [draftLines, setDraftLines] = useState(1);
+  const [expanded, setExpanded] = useState(false);
   const supportsDrop = Boolean(onDropImages);
   const acceptsDrop = supportsDrop && !disabled && !dictating;
   const mayDrop = useEffectEvent(() => acceptsDrop);
@@ -228,11 +231,15 @@ export function CoachComposer({ value, onChange, onSend, disabled, readOnly, att
     },
   }));
 
+  const expandable = phone && !template && !!value && draftLines > LINES_BEFORE_EXPANDING;
+
   function sendDraft() {
     if (!canSend) return;
+    setExpanded(false);
     onSend?.();
     if (template) onTemplateChange?.(null);
   }
+
 
   function leaveTemplate() {
     if (slotDisabled) return;
@@ -314,8 +321,9 @@ export function CoachComposer({ value, onChange, onSend, disabled, readOnly, att
         onFocus={() => setFocused(true)}
         onBlur={() => setFocused(false)}
         // On a phone the field grows by itself, as in Messages; a measured height there lagged a frame and jumped.
-        onContentSizeChange={Platform.OS === 'web' || phone ? undefined : ({ nativeEvent }) => {
-          setInputHeight(Math.min(200, Math.max(48, nativeEvent.contentSize.height)));
+        onContentSizeChange={Platform.OS === 'web' ? undefined : ({ nativeEvent }) => {
+          if (phone) setDraftLines(Math.round((nativeEvent.contentSize.height - phoneComposerText.paddingTop - phoneComposerText.paddingBottom) / phoneComposerText.lineHeight));
+          else setInputHeight(Math.min(200, Math.max(48, nativeEvent.contentSize.height)));
         }}
         style={phone ? [phoneComposerText, styles.phoneInput, { color: colors.text }] : [styles.inputText, (desktopHome || wideEmbedded) && styles.desktopHomeInput,
           styles.input, Platform.OS === 'web' && webInput,
@@ -423,6 +431,10 @@ export function CoachComposer({ value, onChange, onSend, disabled, readOnly, att
           plusLabel="Bring something into the conversation">
           {!dictating && <View style={styles.writing}>{input}</View>}
           <View style={[styles.phoneActions, dictating && styles.spacer]}>
+            {!dictating && expandable && <Pressable accessibilityRole="button" accessibilityLabel="Open the whole message"
+              onPress={() => setExpanded(true)} hitSlop={4} style={styles.phoneExpand}>
+              <Maximize2 size={16} color={colors.muted} />
+            </Pressable>}
             {!dictating && characterButton}
             {!dictating && !hasDraft && speak && <Pressable accessibilityRole="button" accessibilityLabel="Speak with L2" onPress={speak}
               disabled={disabled} style={styles.phoneControl}><AudioLines size={19} color={colors.muted} /></Pressable>}
@@ -445,6 +457,8 @@ export function CoachComposer({ value, onChange, onSend, disabled, readOnly, att
           </View>
         </>}
       </View>
+      {phone && <ExpandedDraft open={expanded && expandable} value={value} placeholder={placeholder} maxLength={MAX_MESSAGE_LENGTH}
+        canSend={canSend} onChange={next => { setLengthNotice(false); onChange(next); }} onCollapse={() => setExpanded(false)} onSend={sendDraft} />}
       {showCharacters && characters && Platform.OS === 'web' && <Animated.View ref={keyboardPanel} nativeID={characterKeyboardId} entering={sendEnter}
         accessibilityLabel={`${characters.label} special characters`}
         style={[styles.characterPopover, { width: Math.min(width - 40, 300), right: keyboardInset, backgroundColor: colors.card, borderColor: colors.border }]}>
@@ -546,4 +560,5 @@ const styles = StyleSheet.create({
   phoneInput: { width: '100%', maxHeight: 140, paddingHorizontal: 0 },
   phoneActions: { flexDirection: 'row', alignItems: 'flex-end', minHeight: PHONE_COMPOSER_HEIGHT },
   phoneControl: { width: 36, height: PHONE_COMPOSER_HEIGHT, alignItems: 'center', justifyContent: 'center' },
+  phoneExpand: { position: 'absolute', right: 0, bottom: PHONE_COMPOSER_HEIGHT, width: 36, height: 32, alignItems: 'center', justifyContent: 'center' },
 });
