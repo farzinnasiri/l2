@@ -46,6 +46,10 @@ function buildNumber() {
   }
 }
 
+const MICROPHONE = 'Allow L2 to record your reply when you use the microphone.';
+const CAMERA = 'Allow L2 to photograph a page when you choose to import it into Readings.';
+const PHOTOS = 'Allow L2 to attach photos you choose.';
+
 /** Paths that open in the app from https://myl2.app links on Android. */
 const APP_LINK_PATHS = ['/home', '/chat', '/life', '/plan', '/catch-up', '/feed', '/term/', '/practice', '/assessment'];
 
@@ -106,15 +110,15 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     'expo-router',
     'expo-secure-store',
     ['expo-audio', {
-      microphonePermission: 'Allow L2 to record your reply when you use the microphone.',
+      microphonePermission: MICROPHONE,
       recordAudioAndroid: true,
       // Practice calls keep talking when the screen locks.
       enableBackgroundPlayback: true,
     }],
     'expo-sqlite',
     ['expo-image-picker', {
-      photosPermission: 'Allow L2 to attach photos you choose.',
-      cameraPermission: 'Allow L2 to photograph a page when you choose to import it into Readings.',
+      photosPermission: PHOTOS,
+      cameraPermission: CAMERA,
     }],
     '@config-plugins/react-native-webrtc',
     // Coach reminders and check-ins, local and pushed.
@@ -122,5 +126,22 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     'expo-apple-authentication',
     'expo-localization',
     'expo-sharing',
+
+    // In the binary ahead of the features that will use them. iOS asks for a permission only when a feature does.
+    ['expo-camera', { cameraPermission: CAMERA, microphonePermission: MICROPHONE, recordAudioAndroid: true }],
+    ['expo-media-library', { photosPermission: PHOTOS, savePhotosPermission: 'Allow L2 to save pictures to your photos.' }],
+    ['expo-speech-recognition', {
+      microphonePermission: MICROPHONE,
+      speechRecognitionPermission: 'Allow L2 to turn what you say into text.',
+    }],
+    ['expo-calendar', {
+      calendarPermission: 'Allow L2 to add your practice and exam dates to your calendar.',
+      writeOnlyCalendarPermission: 'Allow L2 to add your practice and exam dates to your calendar.',
+      writeOnlyAccess: true,
+      remindersPermission: false,
+    }],
+    ['expo-video', { supportsPictureInPicture: true }],
+    'expo-background-task',
+    'react-native-audio-api',
   ],
 });

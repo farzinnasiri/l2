@@ -65,11 +65,28 @@ Updates are matched to binaries by a fingerprint of the native code
 `make update` publishes for the new fingerprint, which no installed binary has,
 so nothing breaks; the change arrives with the next `make testflight`.
 
+Icons, `package.json` scripts and `.gitignore` don't count as native code
+(`expo/fingerprint.config.cjs`): a new icon waits for the next build, but it
+doesn't cut installed apps off from updates.
+
 To keep native changes rare, the binary already includes the native modules L2
-is likely to need: audio and recording, haptics, Reanimated, gestures,
-notifications (local and push), Sign in with Apple, localization, sharing,
-store review, blur, Liquid Glass, SF Symbols, WebRTC, SQLite, secure storage,
-the image and document pickers, the file system and updates.
+is likely to need:
+
+- **Sound and speech:** audio playback and recording, WebRTC, streamed audio
+  (`react-native-audio-api`), the phone's own voices (`expo-speech`) and
+  speech recognition (`expo-speech-recognition`).
+- **Pictures and video:** the camera, the image picker, saving to Photos,
+  video, and turning a view into a picture to share.
+- **Graphics and motion:** Reanimated, gestures, Skia, Lottie, gradients, blur,
+  Liquid Glass, SVG and SF Symbols.
+- **System:** local and push notifications, background refresh, calendar,
+  network state, screen orientation and keep-awake, haptics, sharing, store
+  review, the document picker, localization and Sign in with Apple.
+- **Content and storage:** web views, SQLite, async and secure storage, the file
+  system and updates.
+
+Home screen widgets, Live Activities and a share extension aren't there: each is
+a second app target, and the build signs only one.
 
 ## TestFlight
 
