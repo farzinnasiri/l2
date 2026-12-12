@@ -1,100 +1,100 @@
 rank,priority,Spanish word / term,English meaning,Example in context,Example in context 2,Example in context 3
 1,1,no,no; not,"No tengo tiempo hoy.
-I don't have time today.","¿Todavía no has terminado el informe para la reunión?
-Haven't you finished the report for the meeting yet?","Le dije que no, pero siguió insistiendo en comprarlo.
-I told him no, but he kept insisting on buying it."
+I don't have time today.","No quiero café, gracias.
+I don't want coffee, thanks.","—¿Vienes? —No, hoy no.
+—Are you coming? —No, not today."
 2,1,el,the (masculine singular),"El tren llega a las ocho.
-The train arrives at eight.","Abre el coche porque dejé mis gafas adentro.
-Open the car because I left my glasses inside.","¿Sabes si el restaurante nuevo abre los domingos?
+The train arrives at eight.","Cierra el libro, por favor.
+Close the book, please.","¿Sabes si el restaurante nuevo abre los domingos?
 Do you know if the new restaurant is open on Sundays?"
 3,1,la,the (feminine singular),"La puerta está abierta.
-The door is open.","Apaga la televisión y ven a cenar de una vez.
-Turn off the television and come eat dinner once and for all.","Ayer pasamos por la farmacia para comprar las medicinas de la abuela.
-Yesterday we stopped by the pharmacy to buy grandma's medicines."
+The door is open.","Apaga la luz, por favor.
+Turn off the light, please.","Mi madre trabaja en la farmacia.
+My mother works at the pharmacy."
 4,1,los,the (masculine plural),"Los libros están en la mesa.
-The books are on the table.","¿Has visto dónde puso Carlos los documentos importantes?
-Have you seen where Carlos put the important documents?","Durante el vuelo, los pasajeros deben permanecer sentados.
+The books are on the table.","¿Dónde están los niños?
+Where are the children?","Durante el vuelo, los pasajeros deben permanecer sentados.
 During the flight, passengers must remain seated."
 5,1,las,the (feminine plural),"Las llaves están aquí.
-The keys are here.","Recoge las manzanas que cayeron del árbol esta mañana.
-Pick up the apples that fell from the tree this morning.","¿A qué hora salen las niñas de la escuela hoy?
+The keys are here.","Me gustan las manzanas.
+I like apples.","¿A qué hora salen las niñas de la escuela hoy?
 What time do the girls get out of school today?"
 6,1,un,a; an (masculine),"Quiero un café.
-I want a coffee.","Buscábamos un apartamento más grande en el centro de la ciudad.
-We were looking for a larger apartment in the city center.","¿Me prestas un bolígrafo para firmar este contrato?
-Can you lend me a pen to sign this contract?"
+I want a coffee.","Busco un apartamento en el centro.
+I'm looking for an apartment downtown.","¿Me prestas un bolígrafo?
+Can you lend me a pen?"
 7,1,una,a; an (feminine),"Tengo una pregunta.
 I have a question.","Ayer vi una película buenísima sobre la historia de Roma.
 Yesterday I saw a really good movie about the history of Rome.","Siempre ha sido una persona muy dedicada a su familia.
 She has always been a very dedicated person to her family."
 8,1,unos,some; a few (masculine),"Necesito unos minutos.
-I need a few minutes.","Compraron unos billetes baratos para volar a París el próximo mes.
-They bought some cheap tickets to fly to Paris next month.","Hace unos años, esta calle era mucho más tranquila.
+I need a few minutes.","Compré unos zapatos nuevos.
+I bought some new shoes.","Hace unos años, esta calle era mucho más tranquila.
 A few years ago, this street was much quieter."
 9,1,unas,some; a few (feminine),"Tengo unas dudas.
-I have a few questions.","Encontré unas fotos antiguas mientras limpiaba el desván.
-I found some old photos while cleaning the attic.","Trae unas sillas del patio para que todos puedan sentarse.
+I have a few questions.","Compré unas flores para mi madre.
+I bought some flowers for my mother.","Trae unas sillas del patio para que todos puedan sentarse.
 Bring some chairs from the patio so everyone can sit down."
 10,1,de,of; from; about,"Hablamos de trabajo.
-We're talking about work.","¿Es este el abrigo de cuero que compraste en las rebajas?
-Is this the leather coat you bought on sale?","El tren acaba de salir de la estación principal.
+We're talking about work.","Es el coche de mi padre.
+It's my father's car.","El tren acaba de salir de la estación principal.
 The train just left from the main station."
 11,1,a,to; at,"Voy a Madrid mañana.
 I'm going to Madrid tomorrow.","Acompañé a mi madre al médico porque se sentía mal.
-I accompanied my mother to the doctor because she felt ill.","Se fueron a dormir muy tarde anoche después del concierto.
-They went to sleep very late last night after the concert."
+I accompanied my mother to the doctor because she felt ill.","Llegamos a casa a las siete.
+We get home at seven."
 12,1,en,in; on; at,"Vivo en España.
-I live in Spain.","¿Te fijaste si había alguien esperándome en la entrada?
-Did you notice if there was anyone waiting for me at the entrance?","Nacieron en la misma ciudad pero se conocieron viajando por Asia.
-They were born in the same city but met traveling through Asia."
+I live in Spain.","Mi teléfono está en la mesa.
+My phone is on the table.","Nos vemos en la estación.
+See you at the station."
 13,1,con,with,"Vengo con un amigo.
 I'm coming with a friend.","Me encanta pasear por la playa con mis perros al atardecer.
 I love walking along the beach with my dogs at sunset.","Preparó la sopa con las verduras frescas del mercado.
 She prepared the soup with the fresh vegetables from the market."
 14,1,por,for; by; through; because of,"Gracias por tu ayuda.
 Thanks for your help.","Pasaremos por el parque antes de llegar al supermercado.
-We will go through the park before arriving at the supermarket.","Lo hicieron todo por sus hijos, sin importar el sacrificio.
-They did everything for their children, regardless of the sacrifice."
+We will go through the park before arriving at the supermarket.","No salimos por la lluvia.
+We're not going out because of the rain."
 15,1,para,for; in order to; toward,"Este regalo es para ti.
-This gift is for you.","¿Para qué necesitas usar el coche grande hoy?
-What do you need to use the big car for today?","El paquete debería llegar para el viernes a más tardar.
+This gift is for you.","¿Para qué sirve esto?
+What is this for?","El paquete debería llegar para el viernes a más tardar.
 The package should arrive by Friday at the latest."
 16,1,sin,without,"Un café sin azúcar.
-A coffee without sugar.","Salieron de casa corriendo sin darse cuenta de que llovía.
-They left the house running without realizing it was raining.","Es imposible terminar este rompecabezas sin la última pieza.
+A coffee without sugar.","Salí sin paraguas.
+I went out without an umbrella.","Es imposible terminar este rompecabezas sin la última pieza.
 It is impossible to finish this puzzle without the last piece."
 17,1,sobre,on; about; over,"El teléfono está sobre la mesa.
-The phone is on the table.","Discutieron durante horas sobre política internacional.
-They argued for hours about international politics.","Pon la manta sobre el sofá por si hace frío más tarde.
+The phone is on the table.","Hablamos sobre el viaje.
+We talk about the trip.","Pon la manta sobre el sofá por si hace frío más tarde.
 Put the blanket over the sofa in case it gets cold later."
 18,1,entre,between; among,"La farmacia está entre el banco y el bar.
-The pharmacy is between the bank and the café.","El secreto debe quedar exclusivamente entre nosotros dos.
-The secret must stay exclusively between the two of us.","Había un ambiente de celebración entre los aficionados al fútbol.
-There was an atmosphere of celebration among the soccer fans."
+The pharmacy is between the bank and the bar.","Esto queda entre tú y yo.
+This stays between you and me.","Hay un perro entre los árboles.
+There's a dog among the trees."
 19,1,desde,from; since,"Vivo aquí desde 2024.
 I've lived here since 2024.","Puedes ver casi toda la ciudad desde la ventana de mi habitación.
-You can see almost the whole city from my bedroom window.","¿Desde cuándo te interesa tanto aprender sobre la historia antigua?
-Since when are you so interested in learning about ancient history?"
+You can see almost the whole city from my bedroom window.","¿Desde cuándo vives aquí?
+How long have you lived here?"
 20,1,hasta,until; up to; as far as,"Trabajo hasta las seis.
-I work until six.","Caminamos hasta el río y luego volvimos antes de que oscureciera.
-We walked as far as the river and then came back before it got dark.","No sabremos los resultados finales hasta la próxima semana.
+I work until six.","Camino hasta la estación.
+I walk as far as the station.","No sabremos los resultados finales hasta la próxima semana.
 We won't know the final results until next week."
 21,1,y,and,"Quiero pan y queso.
-I want bread and cheese.","Estudió toda la noche y aun así aprobó por los pelos.
-He studied all night and still barely passed.","Pinta las paredes de azul y cambiaremos también las cortinas.
-Paint the walls blue and we'll change the curtains too."
+I want bread and cheese.","Mi padre y mi madre trabajan.
+My father and mother work.","Hace sol y hace calor.
+It's sunny and hot."
 22,3,e,and (before an i sound),"Padres e hijos llegaron juntos.
-Parents and children arrived together.","El museo exhibe arte antiguo e instrumentos musicales raros.
-The museum exhibits ancient art and rare musical instruments.","Reunieron a los líderes comunitarios e iniciaron el debate rápidamente.
-They gathered the community leaders and started the debate quickly."
+Parents and children arrived together.","Hablo español e inglés.
+I speak Spanish and English.","Es inteligente e interesante.
+He's intelligent and interesting."
 23,1,o,or,"¿Prefieres té o café?
 Do you prefer tea or coffee?","Podemos ir al cine esta noche, o quedarnos viendo una serie.
-We can go to the movies tonight, or stay in watching a series.","Dime la verdad o nunca más volveré a confiar en ti.
-Tell me the truth or I will never trust you again."
+We can go to the movies tonight, or stay in watching a series.","Llámame hoy o mañana.
+Call me today or tomorrow."
 24,3,u,or (before an o sound),"Necesito siete u ocho minutos.
 I need seven or eight minutes.","No recuerdo si el billete costaba sesenta u ochenta euros.
-I don't remember if the ticket cost sixty or eighty euros.","Deberás elegir entre un proyecto de ciencias u otro de letras.
-You must choose between a science project or a humanities one."
+I don't remember if the ticket cost sixty or eighty euros.","¿Quieres uno u otro?
+Do you want one or the other?"
 25,1,pero,but,"Es caro, pero es bueno.
 It's expensive, but it's good.","Llamé a la oficina varias veces, pero nadie contestó el teléfono.
 I called the office several times, but nobody answered the phone.","Me gustaría mucho acompañarte, pero tengo una cita médica a esa hora.
@@ -104,36 +104,36 @@ I'm not going because I'm tired.","Cancelaron el partido de tenis porque empezó
 They canceled the tennis match because it started raining heavily.","Se mudaron a las afueras porque buscaban una zona más tranquila.
 They moved to the suburbs because they were looking for a quieter area."
 27,1,por qué,why,"¿Por qué llegas tarde?
-Why are you late?","Aún no entiendo por qué decidiste renunciar a un trabajo tan bueno.
-I still don't understand why you decided to quit such a good job.","Dime, ¿por qué no me avisaste que venían tus padres a cenar?
-Tell me, why didn't you let me know your parents were coming to dinner?"
+Why are you late?","No entiendo por qué no viene.
+I don't understand why he isn't coming.","¿Por qué no comes?
+Why aren't you eating?"
 28,1,si,if; whether,"No sé si puedo ir.
 I don't know whether I can go.","Avísame si necesitas ayuda para instalar el nuevo programa informático.
-Let me know if you need help installing the new computer program.","Si hubiera sabido que estabas enfermo, te habría traído algo de sopa.
-If I had known you were sick, I would have brought you some soup."
+Let me know if you need help installing the new computer program.","Si tienes hambre, come algo.
+If you're hungry, eat something."
 29,1,sí,yes; oneself,"Sí, está bien.
 Yes, that's fine.","Después de pensarlo mucho, finalmente le dije que sí a la propuesta.
-After thinking about it a lot, I finally said yes to the proposal.","Él estaba tan distraído que hablaba para sí mismo en el tren.
-He was so distracted that he was talking to himself on the train."
+After thinking about it a lot, I finally said yes to the proposal.","Ella lo hizo por sí misma.
+She did it by herself."
 30,1,que,that; which,"Creo que está abierto.
 I think it's open.","El libro que me prestaste resultó ser fascinante de principio a fin.
-The book that you lent me turned out to be fascinating from start to finish.","Espero que consigas el puesto después de aquella brillante entrevista.
-I hope that you get the position after that brilliant interview."
+The book that you lent me turned out to be fascinating from start to finish.","Espero que vengas mañana.
+I hope you come tomorrow."
 31,1,qué,what,"¿Qué quieres comer?
-What do you want to eat?","¡Qué sorpresa tan agradable verte por aquí después de tanto tiempo!
-What a pleasant surprise to see you around here after so long!","¿Qué te pareció el final de la obra de teatro anoche?
+What do you want to eat?","¡Qué sorpresa verte aquí!
+What a surprise to see you here!","¿Qué te pareció el final de la obra de teatro anoche?
 What did you think of the ending of the play last night?"
 32,1,como,as; like,"Trabajo como ingeniero.
 I work as an engineer.","Preparé el pollo asado exactamente como lo hacía mi abuela.
-I prepared the roast chicken exactly how my grandmother used to do it.","Como no venías, decidimos empezar la reunión sin ti.
-Since you weren't coming, we decided to start the meeting without you."
+I prepared the roast chicken exactly how my grandmother used to do it.","Como llueve, nos quedamos en casa.
+Since it's raining, we're staying home."
 33,1,cómo,how,"¿Cómo estás?
-How are you?","Me pregunto cómo lograron arreglar el motor tan rápido ayer.
-I wonder how they managed to fix the engine so quickly yesterday.","¿Cómo se escribe tu apellido para ponerlo correctamente en el formulario?
+How are you?","No sé cómo llegar.
+I don't know how to get there.","¿Cómo se escribe tu apellido para ponerlo correctamente en el formulario?
 How do you spell your last name to put it correctly on the form?"
 34,1,cuando,when,"Te llamo cuando llegue.
-I'll call you when I arrive.","Apenas empezó a nevar cuando salíamos del teatro hacia el coche.
-It barely started snowing when we were leaving the theater for the car.","Siempre me pongo nostálgico cuando escucho esa canción de los ochenta.
+I'll call you when I arrive.","Cuando llego a casa, ceno.
+When I get home, I have dinner.","Siempre me pongo nostálgico cuando escucho esa canción de los ochenta.
 I always get nostalgic when I listen to that eighties song."
 35,1,cuándo,when?,"¿Cuándo empieza?
 When does it start?","¿Sabes cuándo publicarán las notas del examen de matemáticas?
@@ -141,83 +141,83 @@ Do you know when they will publish the grades for the math exam?","No me quedó 
 It wasn't clear to me when we must turn in the final project."
 36,1,donde,where; in which,"Es el lugar donde trabajo.
 It's the place where I work.","Aparqué la moto justo donde me indicaste esta mañana.
-I parked the motorcycle right where you directed me this morning.","Visitaremos el pequeño pueblo costero donde creció mi abuelo.
-We will visit the small coastal town where my grandfather grew up."
+I parked the motorcycle right where you directed me this morning.","Es el pueblo donde nací.
+It's the town where I was born."
 37,1,dónde,where?,"¿Dónde está el baño?
-Where is the bathroom?","¿De dónde sacaste la idea para este diseño tan original?
-Where did you get the idea for this highly original design?","Por favor, dime dónde pusiste las tijeras de la cocina.
+Where is the bathroom?","¿De dónde eres?
+Where are you from?","Por favor, dime dónde pusiste las tijeras de la cocina.
 Please tell me where you put the kitchen scissors."
 38,1,cuanto,as much as; all that,"Come cuanto quieras.
-Eat as much as you want.","Te prestaré ayuda en cuanto termine de redactar este correo urgente.
-I will lend you a hand as soon as I finish writing this urgent email.","Le entregó a la policía cuanto dinero llevaba en ese momento.
-He handed over to the police all the money he was carrying at that moment."
+Eat as much as you want.","Te llamo en cuanto llegue.
+I'll call you as soon as I arrive.","Te doy cuanto tengo.
+I'll give you all I have."
 39,1,cuánto,how much; how many,"¿Cuánto cuesta?
-How much does it cost?","Me pregunto cuánto tiempo nos llevará limpiar todo este desastre.
-I wonder how much time it will take us to clean up all this mess.","¿Cuántos invitados calculas que vendrán a la fiesta de aniversario?
+How much does it cost?","¿Cuánto tiempo tardas?
+How long does it take you?","¿Cuántos invitados calculas que vendrán a la fiesta de aniversario?
 How many guests do you estimate will come to the anniversary party?"
 40,1,quien,whoever; the person who,"Quien llegue primero puede entrar.
-Whoever arrives first can go in.","Quien haya dejado la ventana abierta tendrá que limpiar el agua.
-Whoever left the window open will have to clean up the water.","Ayer vi a María, quien por cierto te manda muchos saludos.
+Whoever arrives first can go in.","Quien quiera, puede venir.
+Whoever wants to can come.","Ayer vi a María, quien por cierto te manda muchos saludos.
 Yesterday I saw Maria, who by the way sends you many regards."
 41,1,quién,who?,"¿Quién es?
 Who is it?","¿A quién le enviaste la invitación para el evento de caridad?
-Who did you send the invitation to for the charity event?","No sabemos de quién es ese paraguas abandonado en el pasillo.
-We don't know whose abandoned umbrella that is in the hallway."
-42,1,cual,which; that which,"Elige el que más te guste, sea cual sea.
-Choose the one you like most, whichever it is.","Tomó una decisión rápida, la cual sorprendió a toda la junta directiva.
-He made a quick decision, which surprised the whole board of directors.","Salió corriendo del edificio, cual ladrón que huye de la policía.
-He ran out of the building, like a thief fleeing from the police."
+Who did you send the invitation to for the charity event?","¿De quién es este paraguas?
+Whose umbrella is this?"
+42,1,cual,which; that which,"Sea cual sea el precio, lo compro.
+Whatever the price is, I'll buy it.","Compré una casa, la cual es muy grande.
+I bought a house, which is very big.","Todo salió tal cual lo planeamos.
+Everything went just as we planned."
 43,1,cuál,which one?,"¿Cuál prefieres?
-Which one do you prefer?","¿Cuál de todos estos abrigos es el que mejor te abriga?
-Which of all these coats is the one that keeps you warmest?","Quiero saber cuál es tu opinión sincera sobre este delicado asunto.
-I want to know what your sincere opinion is on this delicate matter."
+Which one do you prefer?","¿Cuál es tu casa?
+Which one is your house?","No sé cuál elegir.
+I don't know which one to choose."
 44,1,yo,I,"Yo trabajo en Milán.
-I work in Milan.","Yo nunca habría imaginado que terminaríamos viviendo en otro país.
-I never would have imagined that we would end up living in another country.","A mí me parece que yo debería ser quien hable con el jefe.
-It seems to me that I should be the one to speak with the boss."
+I work in Milan.","Yo cocino y tú lavas los platos.
+I cook and you wash the dishes.","Yo no lo sabía.
+I didn't know."
 45,1,tú,you (informal singular),"¿Tú dónde vives?
-Where do you live?","Eres tú quien debe tomar la decisión final sobre la hipoteca.
-You are the one who must make the final decision about the mortgage.","Si tú lo dices, confiaré en que el plan funcionará perfectamente.
+Where do you live?","¿Eres tú, Ana?
+Is that you, Ana?","Si tú lo dices, confiaré en que el plan funcionará perfectamente.
 If you say so, I will trust that the plan will work perfectly."
 46,1,usted,you (formal singular),"¿Usted habla inglés?
 Do you speak English?","Pase por aquí, usted es el siguiente en la lista del doctor.
 Come this way, you are next on the doctor's list.","¿Podría usted indicarme la dirección para llegar a la plaza principal?
 Could you show me the way to get to the main square?"
 47,1,él,he; him,"Él es mi amigo.
-He's my friend.","Todos confiábamos en que él encontraría una solución rápida al problema.
-We all trusted that he would find a quick solution to the problem.","Le entregué el paquete directamente a él para evitar cualquier confusión.
-I handed the package directly to him to avoid any confusion."
+He's my friend.","¿Él viene con nosotros?
+Is he coming with us?","Esto es para él.
+This is for him."
 48,1,ella,she; her,"Ella vive cerca.
-She lives nearby.","Fue ella la que organizó la fiesta sorpresa sin que nadie sospechara.
-It was she who organized the surprise party without anyone suspecting.","Trabajamos junto a ella durante cinco años en el mismo departamento.
+She lives nearby.","Ella es mi profesora.
+She is my teacher.","Trabajamos junto a ella durante cinco años en el mismo departamento.
 We worked alongside her for five years in the same department."
 49,1,nosotros,we; us (mixed/masculine),"Nosotros vamos en metro.
-We take the metro.","Nosotros nos encargaremos de preparar la cena mientras ustedes descansan.
-We will take charge of preparing dinner while you all rest.","La responsabilidad recae sobre nosotros si este proyecto fracasa estrepitosamente.
-The responsibility falls on us if this project fails miserably."
+We take the metro.","Nosotros cocinamos hoy.
+We're cooking today.","Esto es para nosotros.
+This is for us."
 50,3,nosotras,we; us (feminine),"Nosotras estudiamos juntas.
-We study together.","Nosotras decidimos emprender un negocio juntas a pesar de los riesgos.
-We decided to start a business together despite the risks.","Ellos pensaron que nosotras no podríamos arreglar la avería del coche.
-They thought that we wouldn't be able to fix the car's breakdown."
+We study together.","Nosotras somos hermanas.
+We are sisters.","Ellos vienen con nosotras.
+They're coming with us."
 51,3,vosotros,"you all (informal, Spain)","¿Vosotros venís mañana?
-Are you all coming tomorrow?","Si no os dais prisa, vosotros perderéis el tren de cercanías.
-If you don't hurry, you will miss the commuter train.","Era evidente que vosotros no sabíais nada del accidente.
-It was obvious that you guys knew nothing about the accident."
+Are you all coming tomorrow?","¿Vosotros sois de aquí?
+Are you all from here?","Esto es para vosotros.
+This is for you all."
 52,3,vosotras,"you all (feminine, Spain)","Vosotras habláis muy rápido.
 You all speak very fast.","Chicas, ¿cuándo decidisteis vosotras cambiar el diseño de la web?
-Girls, when did you all decide to change the website design?","Ojalá vosotras podáis asistir al concierto del viernes.
-I hope you guys can attend the concert on Friday."
+Girls, when did you all decide to change the website design?","Vosotras sois mis mejores amigas.
+You are my best friends."
 53,1,ustedes,you all,"¿Ustedes tienen una reserva?
-Do you have a reservation?","Pasen por aquí, ustedes serán los primeros en firmar el contrato.
-Step right this way, you all will be the first to sign the contract.","Aunque ustedes no lo crean, la receta lleva muy poca sal.
-Even if you don't believe it, the recipe takes very little salt."
+Do you have a reservation?","¿Ustedes son de Colombia?
+Are you all from Colombia?","Ustedes pueden pasar.
+You all can come in."
 54,1,ellos,they; them (mixed/masculine),"Ellos trabajan aquí.
-They work here.","Ayer me llamaron del banco, pero ellos no explicaron el motivo del cobro.
-They called me from the bank yesterday, but they didn't explain the reason for the charge.","¿Crees que ellos traerán las sillas plegables para la fiesta?
+They work here.","¿Ellos viven cerca?
+Do they live nearby?","¿Crees que ellos traerán las sillas plegables para la fiesta?
 Do you think they will bring the folding chairs for the party?"
 55,3,ellas,they; them (feminine),"Ellas son estudiantes.
-They're students.","Tan pronto como lleguen las invitadas, diles a ellas que pasen al jardín.
-As soon as the guests arrive, tell them to go out to the garden.","Ellas solían jugar al baloncesto todos los domingos por la mañana.
+They're students.","Diles a ellas que esperen.
+Tell them to wait.","Ellas solían jugar al baloncesto todos los domingos por la mañana.
 They used to play basketball every Sunday morning."
 56,1,me,me; to me; myself,"¿Me puedes ayudar?
 Can you help me?","Ayer me enviaron un paquete vacío por error.
@@ -228,65 +228,65 @@ I'll call you later.","Si te duele tanto la cabeza, deberías descansar un rato 
 If your head hurts that much, you should rest for a while in the dark.","Ayer te vi saliendo muy apresurado del supermercado.
 I saw you leaving the supermarket in a big hurry yesterday."
 58,1,se,oneself; each other; impersonal marker,"Aquí se habla español.
-Spanish is spoken here.","Los niños se escondieron debajo de la escalera durante la tormenta.
-The children hid under the stairs during the storm.","Aún no se ha decidido quién liderará el proyecto de sostenibilidad.
-It hasn't been decided yet who will lead the sustainability project."
+Spanish is spoken here.","Ana y Luis se quieren mucho.
+Ana and Luis love each other a lot.","Se levanta a las siete.
+He gets up at seven."
 59,1,nos,us; to us; ourselves,"Nos vemos mañana.
 See you tomorrow.","La lluvia repentina nos obligó a cancelar el picnic en el parque.
 The sudden rain forced us to cancel the picnic in the park.","Siempre nos contamos todo lo que pasa en la oficina.
 We always tell each other everything that happens at the office."
 60,3,os,you all; to you all (Spain),"Os espero fuera.
 I'll wait for you outside.","Chicos, os recuerdo que el examen empieza a las nueve en punto.
-Guys, I remind you that the exam starts exactly at nine.","Nunca os habíais quejado de la comida de este restaurante.
-You all had never complained about the food at this restaurant."
-61,1,lo,him; it; the ... thing,"No lo sé.
-I don't know it.","El informe de ventas, lo revisaré con calma esta tarde.
-The sales report, I'll review it carefully this afternoon.","Lo mejor de aquel viaje fue la hospitalidad de la gente local.
+Guys, I remind you that the exam starts exactly at nine.","¿Os gusta la pizza?
+Do you all like pizza?"
+61,1,lo,him; it; the ... thing,"¿Lo tienes tú?
+Do you have it?","El libro, lo leo hoy.
+The book, I'll read it today.","Lo mejor de aquel viaje fue la hospitalidad de la gente local.
 The best thing about that trip was the hospitality of the local people."
 62,1,le,to him; to her; to you formal,"Le envío un mensaje.
-I'll send him/her a message.","Cuando el paciente despertó, el enfermero le tomó la presión arterial.
-When the patient woke up, the nurse took his blood pressure.","A la directora le preocupa bastante la caída de las ventas trimestrales.
-The director is quite worried about the drop in quarterly sales."
+I'll send him/her a message.","Le doy el libro a Ana.
+I give the book to Ana.","A Ana le gusta el café.
+Ana likes coffee."
 63,1,les,to them; to you all,"Les doy la dirección.
-I'll give them the address.","Mañana les enviaremos los billetes electrónicos por correo.
-Tomorrow we will send them the electronic tickets by email.","A los estudiantes no les quedó clara la última lección de física.
+I'll give them the address.","Mañana les envío el correo.
+I'll send you the email tomorrow.","A los estudiantes no les quedó clara la última lección de física.
 The last physics lesson was not clear to the students."
 64,1,mi,my,"Este es mi teléfono.
-This is my phone.","Durante el vuelo, se me derramó un poco de café en mi pasaporte.
-During the flight, I spilled a bit of coffee on my passport.","Mi principal objetivo este año es mejorar las ventas regionales.
-My main goal this year is to improve regional sales."
+This is my phone.","Mi madre trabaja aquí.
+My mother works here.","Mi hermano vive en Lima.
+My brother lives in Lima."
 65,1,mis,my (plural),"Estas son mis llaves.
 These are my keys.","Acabo de enviar mis comentarios sobre la última versión del código.
 I just sent my comments on the latest version of the code.","Antes de salir, siempre me aseguro de llevar mis gafas de sol.
 Before leaving, I always make sure to take my sunglasses."
 66,1,tu,your (informal),"¿Cuál es tu número?
 What's your number?","Lamento decirte que tu vuelo ha sido cancelado por mal tiempo.
-I'm sorry to tell you that your flight has been canceled due to bad weather.","Si cambias de opinión, tu jefe entenderá perfectamente la situación.
-If you change your mind, your boss will perfectly understand the situation."
+I'm sorry to tell you that your flight has been canceled due to bad weather.","¿Dónde vive tu hermana?
+Where does your sister live?"
 67,1,tus,your (plural),"Tus cosas están aquí.
 Your things are here.","Guarda bien tus ahorros porque los intereses van a subir pronto.
 Keep your savings safe because interest rates are going to rise soon.","Me encantaron tus fotografías de la exposición de arte contemporáneo.
 I loved your photographs from the contemporary art exhibition."
 68,1,su,his; her; your; their,"Aquí tiene su recibo.
 Here's your receipt.","El profesor olvidó traer su portátil para la presentación final.
-The professor forgot to bring his laptop for the final presentation.","Se ruega a los pasajeros que abrochen su cinturón de seguridad.
-Passengers are requested to fasten their seatbelts."
+The professor forgot to bring his laptop for the final presentation.","Mis padres venden su casa.
+My parents are selling their house."
 69,1,sus,his; her; your; their (plural),"Sus documentos están listos.
-Your documents are ready.","La empresa ha decidido ampliar sus instalaciones en el extranjero.
-The company has decided to expand its facilities abroad.","Ayer conocí a los vecinos y me parecieron muy simpáticos sus hijos.
-Yesterday I met the neighbors and their children seemed very nice to me."
+Your documents are ready.","Ana viaja con sus hijos.
+Ana is traveling with her children.","Mis tíos visitan a sus nietos.
+My aunt and uncle visit their grandchildren."
 70,1,nuestro,our; ours,"Este es nuestro hotel.
-This is our hotel.","Para evitar el tráfico, tomaremos nuestro atajo habitual hacia el estadio.
-To avoid the traffic, we'll take our usual shortcut to the stadium.","El año pasado nuestro equipo logró alcanzar todas las metas financieras.
+This is our hotel.","Nuestro vecino es muy amable.
+Our neighbor is very kind.","El año pasado nuestro equipo logró alcanzar todas las metas financieras.
 Last year our team managed to reach all the financial goals."
 71,1,nuestra,our; ours (feminine),"Esta es nuestra habitación.
-This is our room.","Debido a la huelga, nuestra entrega de materiales llegará con retraso.
-Due to the strike, our materials delivery will arrive late.","Nuestra prioridad actual es garantizar la seguridad de los trabajadores.
+This is our room.","Nuestra casa es pequeña.
+Our house is small.","Nuestra prioridad actual es garantizar la seguridad de los trabajadores.
 Our current priority is to guarantee the workers' safety."
 72,1,este,this (masculine),"¿Cuánto cuesta este?
 How much does this one cost?","Asegúrate de guardar este documento en la carpeta compartida del servidor.
-Make sure to save this document in the server's shared folder.","Este próximo fin de semana descansaré lejos del ruido de la ciudad.
-This coming weekend I will rest far from the noise of the city."
+Make sure to save this document in the server's shared folder.","Este fin de semana descanso.
+I'm resting this weekend."
 73,1,esta,this (feminine),"Esta mesa está libre.
 This table is free.","Probamos varias contraseñas, pero esta es la única que funciona.
 We tried several passwords, but this is the only one that works.","Aunque llovía a cántaros, esta mañana salí a correr por el parque.
@@ -296,52 +296,52 @@ I want that ticket.","Cuando termines con el informe, envíame ese archivo por c
 When you finish with the report, send me that file by urgent email.","Ese hombre del abrigo gris nos estuvo observando toda la noche.
 That man in the gray coat was watching us all night."
 75,1,esa,that (feminine),"Me gusta esa camisa.
-I like that shirt.","Nunca olvidaré esa espectacular puesta de sol en la playa de Cádiz.
-I will never forget that spectacular sunset on the beach in Cádiz.","¿Pudiste reparar esa avería en el motor del coche viejo?
+I like that shirt.","Nunca olvidaré esa noche.
+I will never forget that night.","¿Pudiste reparar esa avería en el motor del coche viejo?
 Were you able to fix that breakdown in the old car's engine?"
 76,1,esto,this; this thing,"¿Qué significa esto?
-What does this mean?","Francamente, dudo mucho que esto vaya a solucionar nuestro problema informático.
-Frankly, I highly doubt this is going to solve our computer problem.","Si seguimos gastando así, esto terminará arruinando el presupuesto del departamento.
-If we keep spending like this, this will end up ruining the department's budget."
+What does this mean?","Esto es muy caro.
+This is very expensive.","¿Quién hizo esto?
+Who did this?"
 77,1,eso,that; that thing,"Eso está bien.
 That's fine.","El técnico ya revisó la caldera, por eso ahora funciona perfectamente.
-The technician already checked the boiler, that's why it works perfectly now.","No prestes atención a los rumores; eso es pura invención de la prensa.
-Don't pay attention to the rumors; that is pure invention by the press."
+The technician already checked the boiler, that's why it works perfectly now.","No digas eso.
+Don't say that."
 78,1,hay,there is; there are,"¿Hay una farmacia cerca?
 Is there a pharmacy nearby?","Dicen que hoy hay huelga de transporte en el centro de la ciudad.
-They say there is a transport strike in the city center today.","En este contrato no hay ninguna cláusula que impida cancelar el servicio.
-In this contract, there is no clause that prevents canceling the service."
+They say there is a transport strike in the city center today.","No hay leche en casa.
+There's no milk at home."
 79,1,tengo,I have,"Tengo una reserva.
 I have a reservation.","A veces tengo la sensación de que alguien me sigue por la calle.
-Sometimes I have the feeling that someone is following me down the street.","Mañana tengo que presentar el proyecto ante toda la junta directiva.
-Tomorrow I have to present the project before the entire board of directors."
+Sometimes I have the feeling that someone is following me down the street.","Mañana tengo que trabajar.
+Tomorrow I have to work."
 80,1,tienes,you have,"¿Tienes hambre?
-Are you hungry?","Si no tienes inconveniente, podríamos adelantar la reunión al martes por la tarde.
-If you don't mind, we could move the meeting forward to Tuesday afternoon.","¡Qué suerte tienes de poder teletrabajar desde cualquier parte del mundo!
+Are you hungry?","¿Tienes un bolígrafo?
+Do you have a pen?","¡Qué suerte tienes de poder teletrabajar desde cualquier parte del mundo!
 How lucky you are to be able to telework from anywhere in the world!"
 81,1,tiene,he/she has; you have (formal),"¿Tiene una mesa para dos?
 Do you have a table for two?","El nuevo modelo de teléfono tiene una batería que dura dos días.
 The new phone model has a battery that lasts two days.","Si el abogado tiene razón, ganaremos el juicio sin complicaciones.
 If the lawyer is right, we will win the trial without complications."
 82,1,quiero,I want,"Quiero aprender español.
-I want to learn Spanish.","Por mucho que insistan, no quiero firmar ese contrato sin leerlo bien.
-As much as they insist, I don't want to sign that contract without reading it well.","Solo quiero que me expliques por qué llegaste tan tarde anoche.
+I want to learn Spanish.","No quiero salir hoy.
+I don't want to go out today.","Solo quiero que me expliques por qué llegaste tan tarde anoche.
 I just want you to explain to me why you arrived so late last night."
 83,1,puedo,I can; may I,"¿Puedo pagar con tarjeta?
-Can I pay by card?","Aunque corro todas las mañanas, apenas puedo mantener el ritmo del entrenador.
-Although I run every morning, I can barely keep up with the coach's pace.","Si termino este informe rápido, ¿puedo salir un poco antes hoy?
+Can I pay by card?","No puedo hablar ahora.
+I can't talk now.","Si termino este informe rápido, ¿puedo salir un poco antes hoy?
 If I finish this report quickly, may I leave a little early today?"
 84,1,puedes,you can,"¿Puedes hablar más despacio?
-Can you speak more slowly?","Dado que conoces bien la ciudad, ¿puedes sugerirme un buen restaurante de mariscos?
-Since you know the city well, can you suggest a good seafood restaurant?","Si te esfuerzas un poco más, seguro que puedes superar tu propia marca.
+Can you speak more slowly?","¿Puedes hablar más alto?
+Can you speak louder?","Si te esfuerzas un poco más, seguro que puedes superar tu propia marca.
 If you push yourself a little harder, surely you can beat your own record."
 85,1,necesito,I need,"Necesito un médico.
-I need a doctor.","Urgente: necesito que alguien revise el servidor porque se acaba de caer.
-Urgent: I need someone to check the server because it just crashed.","Con tanto estrés últimamente, necesito unas vacaciones relajantes en la montaña.
+I need a doctor.","Necesito que me ayudes.
+I need you to help me.","Con tanto estrés últimamente, necesito unas vacaciones relajantes en la montaña.
 With so much stress lately, I need a relaxing vacation in the mountains."
 86,1,me gusta,I like,"Me gusta vivir aquí.
-I like living here.","A diferencia de mi hermano, a mí me gusta caminar bajo la lluvia.
-Unlike my brother, I like walking in the rain.","No me gusta cómo suena el motor, deberíamos llevar el coche al taller.
+I like living here.","A mí me gusta caminar bajo la lluvia.
+I like walking in the rain.","No me gusta cómo suena el motor, deberíamos llevar el coche al taller.
 I don't like how the engine sounds, we should take the car to the shop."
 87,1,no sé,I don't know,"No sé, tengo que comprobarlo.
 I don't know, I need to check.","Todavía no sé si aceptaré la oferta de trabajo en el extranjero.
@@ -352,8 +352,8 @@ Okay, see you at eight.","Si prefieres quedarte en casa esta noche, por mí est�
 If you prefer to stay home tonight, it's fine by me.","El médico me dijo que la herida está bien y cicatrizará pronto.
 The doctor told me the wound is fine and will heal soon."
 89,1,de acuerdo,agreed; okay,"De acuerdo, hacemos eso.
-Agreed, we'll do that.","Estamos todos de acuerdo en que la propuesta original era mucho más rentable.
-We all agree that the original proposal was much more profitable.","De acuerdo, firmaré los papeles, pero con la condición de revisarlos nuevamente.
+Agreed, we'll do that.","Estoy de acuerdo contigo.
+I agree with you.","De acuerdo, firmaré los papeles, pero con la condición de revisarlos nuevamente.
 Okay, I'll sign the papers, but on the condition of reviewing them again."
 90,1,por favor,please,"Un vaso de agua, por favor.
 A glass of water, please.","Apaguen sus teléfonos móviles durante la obra de teatro, por favor.
@@ -364,45 +364,45 @@ Thanks for the information.","Pudimos solucionar el error en la base de datos gr
 We were able to solve the database error thanks to your quick intervention.","Muchas gracias por cuidar de mis gatos mientras estuve de viaje.
 Thank you very much for taking care of my cats while I was traveling."
 92,1,de nada,you're welcome,"De nada, hasta luego.
-You're welcome, see you later.","Cuando el turista le agradeció la ayuda, ella sonrió y contestó que de nada.
-When the tourist thanked her for the help, she smiled and replied you're welcome.","—Mil gracias por el café. —De nada, invitaré la próxima vez también.
+You're welcome, see you later.","—Gracias. —De nada.
+—Thanks. —You're welcome.","—Mil gracias por el café. —De nada, invitaré la próxima vez también.
 —Thanks a million for the coffee. —You're welcome, I'll treat next time too."
 93,1,perdón,sorry; excuse me,"Perdón, ¿dónde está la estación?
-Excuse me, where is the station?","El político tuvo que pedir perdón públicamente tras el escándalo de corrupción.
-The politician had to apologize publicly after the corruption scandal.","¡Perdón! No me había dado cuenta de que pisaba tu abrigo.
+Excuse me, where is the station?","Te pido perdón por llegar tarde.
+I'm sorry for being late.","¡Perdón! No me había dado cuenta de que pisaba tu abrigo.
 Sorry! I hadn't realized I was stepping on your coat."
 94,1,disculpe,excuse me; sorry (formal),"Disculpe, ¿este asiento está libre?
-Excuse me, is this seat free?","Disculpe la interrupción, pero el director general le espera en la sala de juntas.
-Excuse the interruption, but the CEO is waiting for you in the boardroom.","Señor, disculpe, creo que se le ha caído la cartera al salir del tren.
+Excuse me, is this seat free?","Disculpe la molestia.
+Sorry for the trouble.","Señor, disculpe, creo que se le ha caído la cartera al salir del tren.
 Excuse me sir, I think you dropped your wallet when leaving the train."
 95,1,hola,hello; hi,"Hola, ¿cómo estás?
-Hi, how are you?","Pasaba por tu calle y decidí subir a decirte hola rápidamente.
-I was passing by your street and decided to come up to say hi quickly.","Hola, llamo para cancelar mi cita con el dentista de mañana por la tarde.
+Hi, how are you?","Dile hola a tu madre.
+Say hi to your mother.","Hola, llamo para cancelar mi cita con el dentista de mañana por la tarde.
 Hello, I'm calling to cancel my dentist appointment for tomorrow afternoon."
 96,1,buenos días,good morning,"Buenos días, tengo una cita.
 Good morning, I have an appointment.","El conserje siempre nos recibe con unos alegres buenos días al entrar al edificio.
 The concierge always welcomes us with a cheerful good morning when entering the building.","Buenos días, quería preguntar si todavía quedan entradas para la sesión de las diez.
 Good morning, I wanted to ask if there are still tickets left for the ten o'clock show."
 97,1,buenas tardes,good afternoon; good evening,"Buenas tardes, quisiera información.
-Good afternoon, I'd like some information.","Al comenzar la emisión del noticiero, el presentador dio las buenas tardes al público.
-At the start of the news broadcast, the anchor bid good afternoon to the audience.","Buenas tardes, vengo a recoger un paquete que debería estar a mi nombre.
+Good afternoon, I'd like some information.","Dale las buenas tardes al jefe.
+Say good afternoon to the boss.","Buenas tardes, vengo a recoger un paquete que debería estar a mi nombre.
 Good afternoon, I've come to pick up a package that should be under my name."
 98,1,buenas noches,good evening; good night,"Buenas noches, hasta mañana.
-Good night, see you tomorrow.","Los niños ya están dormidos, así que voy a darles las buenas noches y apagar la luz.
-The kids are already asleep, so I'm going to say good night to them and turn off the light.","Buenas noches a todos, gracias por asistir a esta gala benéfica tan especial.
+Good night, see you tomorrow.","Voy a dar las buenas noches a los niños.
+I'm going to say good night to the children.","Buenas noches a todos, gracias por asistir a esta gala benéfica tan especial.
 Good evening everyone, thank you for attending this very special charity gala."
 99,1,adiós,goodbye,"Gracias y adiós.
 Thank you and goodbye.","Fue un momento muy triste cuando tuvimos que decirle adiós a nuestro viejo perro.
 It was a very sad moment when we had to say goodbye to our old dog.","Adiós, espero que tengas un vuelo tranquilo y sin turbulencias.
 Goodbye, I hope you have a calm flight without turbulence."
 100,1,hasta luego,see you later,"Hasta luego, que tengas buen día.
-See you later, have a good day.","Terminamos la videollamada rápidamente y nos dijimos hasta luego para seguir trabajando.
-We ended the video call quickly and said see you later to keep working.","Si no necesitas nada más, me despido y cierro la tienda.
-If you do not need anything else, I will say goodbye and close the store."
+See you later, have a good day.","Nos dijimos hasta luego.
+We said see you later.","Bueno, me voy. ¡Hasta luego!
+Well, I'm off. See you later!"
 101,3,billete,banknote; ticket,"Necesito un billete para el tren.
 I need a ticket for the train.","¿Cuánto cuesta un billete de ida y vuelta a Madrid?
-How much does a round-trip ticket to Madrid cost?","El inspector revisó los billetes de todos los pasajeros antes de que el tren arrancara.
-The inspector checked all the passengers' tickets before the train departed."
+How much does a round-trip ticket to Madrid cost?","Tengo un billete de veinte euros.
+I have a twenty-euro bill."
 102,1,autobús,bus,"Tomé el autobús para ir al trabajo.
 I took the bus to go to work.","No te subas a ese autobús, va en dirección contraria.
 Don't get on that bus, it's going in the opposite direction.","El conductor del autobús nos avisó cuando llegamos a nuestro destino.
@@ -413,8 +413,8 @@ Could you tell me if there is an on-call pharmacy nearby?","El médico me dio un
 The doctor gave me a prescription to take to the pharmacy immediately."
 104,1,restaurante,restaurant,"Vamos a cenar en un restaurante italiano.
 We are going to have dinner at an Italian restaurant.","Han abierto un restaurante nuevo cerca de la oficina que sirve comida picante.
-They've opened a new restaurant near the office that serves spicy food.","Ojalá el restaurante tuviera opciones sin gluten en su menú principal.
-I wish the restaurant had gluten-free options on its main menu."
+They've opened a new restaurant near the office that serves spicy food.","El restaurante está lleno hoy.
+The restaurant is full today."
 105,3,reservar,to reserve,"Quiero reservar una mesa.
 I want to reserve a table.","Te aconsejo reservar las entradas con antelación porque se agotan rápido.
 I advise you to book the tickets in advance because they sell out quickly.","¿Reservaste la sala de conferencias para la reunión del viernes?
@@ -429,12 +429,12 @@ Remember to stop by the supermarket to bring milk and eggs.","Evitemos el superm
 Let's avoid the supermarket on Saturday afternoons; it's always packed."
 108,3,recibo,receipt,"Por favor, guarda el recibo.
 Please, keep the receipt.","No podré procesar la devolución si no me muestras el recibo original.
-I won't be able to process the return if you don't show me the original receipt.","A fin de mes, siempre reviso mis recibos de electricidad y agua para llevar un control de gastos.
-At the end of the month, I always check my electricity and water bills to keep track of expenses."
+I won't be able to process the return if you don't show me the original receipt.","Guardo todos los recibos del mes.
+I keep all the month's receipts."
 109,3,pasaporte,passport,"Necesito mi pasaporte para viajar al extranjero.
 I need my passport to travel abroad.","Asegúrate de que tu pasaporte no caduque antes de nuestro vuelo internacional.
-Make sure your passport doesn't expire before our international flight.","En la aduana, el oficial me pidió el pasaporte y me hizo un par de preguntas.
-At customs, the officer asked for my passport and asked me a couple of questions."
+Make sure your passport doesn't expire before our international flight.","Necesito renovar mi pasaporte.
+I need to renew my passport."
 110,3,aeropuerto,airport,"Nos vemos en el aeropuerto.
 See you at the airport.","Llegamos al aeropuerto con tres horas de anticipación por miedo a perder el vuelo.
 We arrived at the airport three hours early out of fear of missing the flight.","El aeropuerto cerró temporalmente debido a la fuerte tormenta de nieve.
@@ -548,8 +548,8 @@ The bathroom is at the end of the hall.","Tienes que reparar la fuga de agua deb
 You have to fix the water leak under the sink in the main bathroom.","Después de correr el maratón, me di un baño relajante con sales.
 After running the marathon, I took a relaxing bath with salts."
 138,1,cocina,kitchen,"La cocina está limpia y ordenada.
-The kitchen is clean and tidy.","A mi suegro se le da fatal la cocina, así que suele comprar comida preparada.
-My father-in-law is terrible at cooking, so he usually buys ready-made meals.","Remodelamos la cocina el año pasado instalando electrodomésticos de acero inoxidable.
+The kitchen is clean and tidy.","La cocina de mi casa es pequeña.
+The kitchen in my house is small.","Remodelamos la cocina el año pasado instalando electrodomésticos de acero inoxidable.
 We remodeled the kitchen last year by installing stainless steel appliances."
 139,1,cama,bed,"Me voy a la cama.
 I'm going to bed.","Saltaba en la cama hasta que su madre lo regañó severamente.
@@ -576,8 +576,8 @@ Where is the car key?","Escondieron una llave de repuesto debajo del tapete de l
 They hid a spare key under the welcome mat.","Esta vieja llave maestra puede abrir casi cualquier cerradura de la mansión.
 This old skeleton key can open almost any lock in the mansion."
 145,1,luz,light,"Enciende la luz, por favor.
-Turn on the light, please.","De repente se fue la luz en todo el vecindario a causa de la tormenta.
-Suddenly the power went out in the whole neighborhood because of the storm.","A las plantas les hace falta más luz natural si quieres que crezcan sanas.
+Turn on the light, please.","Se fue la luz anoche.
+The power went out last night.","A las plantas les hace falta más luz natural si quieres que crezcan sanas.
 The plants need more natural light if you want them to grow healthy."
 146,1,ducha,shower,"Me tomo una ducha todas las mañanas.
 I take a shower every morning.","Instalaron una ducha de hidromasaje que ayuda a destensar los músculos de la espalda.
@@ -608,8 +608,8 @@ We took the subway to go downtown.","Baja por esas escaleras si buscas la entrad
 Go down those stairs if you are looking for the subway entrance.","El carpintero midió exactamente un metro de madera para el marco.
 The carpenter measured exactly one meter of wood for the frame."
 153,1,tren,train,"El tren llega a las diez.
-The train arrives at ten.","Ojalá hubiéramos comprado los billetes de tren antes de que subieran los precios.
-I wish we had bought the train tickets before the prices went up.","¡Cuidado con el tren de carga que pasará por esa vía en unos minutos!
+The train arrives at ten.","Voy a la oficina en tren.
+I go to the office by train.","¡Cuidado con el tren de carga que pasará por esa vía en unos minutos!
 Watch out for the freight train that will pass on that track in a few minutes!"
 154,1,taxi,taxi,"Tomemos un taxi para ir al aeropuerto.
 Let's take a taxi to go to the airport.","Asegúrate de pedir un taxi oficial al salir de la terminal.
@@ -692,8 +692,8 @@ I am working on my computer.","Mi ordenador se reinició solo justo cuando estab
 My computer restarted itself right when I was saving the final project.","¿Instalaste el nuevo software antivirus en el ordenador portátil de la empresa?
 Did you install the new antivirus software on the company laptop?"
 174,1,pedir,to ask for; to order,"Voy a pedir una pizza.
-I'm going to order a pizza.","Pidamos un aumento de sueldo tras demostrar que superamos las metas trimestrales.
-Let's ask for a raise after showing that we exceeded the quarterly goals.","El cliente acaba de pedir perdón por haber gritado a la camarera.
+I'm going to order a pizza.","Pidamos la cuenta, por favor.
+Let's ask for the check, please.","El cliente acaba de pedir perdón por haber gritado a la camarera.
 The customer just apologized for yelling at the waitress."
 175,1,pagar,to pay,"Necesito pagar la cuenta.
 I need to pay the bill.","Si pagas los impuestos antes del viernes, evitarás multas por retraso.
@@ -729,12 +729,12 @@ The heavy rains prevented the food supply from arriving at the isolated village.
 Upon reaching the top of the mountain, they gazed at a truly impressive landscape."
 183,1,salir,to leave; to go out,"Necesito salir de casa temprano.
 I need to leave home early.","Salgamos a celebrar tu ascenso a gerente regional este mismo fin de semana.
-Let's go out to celebrate your promotion to regional manager this very weekend.","¿Crees que el sol saldrá antes de que terminemos de armar la tienda de campaña?
-Do you think the sun will come out before we finish setting up the tent?"
+Let's go out to celebrate your promotion to regional manager this very weekend.","El sol sale a las siete.
+The sun comes up at seven."
 184,1,entrar,to enter,"Puedes entrar sin llamar.
 You can enter without knocking.","Entraron a la biblioteca en absoluto silencio para no interrumpir a los estudiantes.
-They entered the library in absolute silence so as not to interrupt the students.","El vestido es demasiado ajustado y temo no poder entrar en él para la boda.
-The dress is too tight and I fear I won't be able to fit into it for the wedding."
+They entered the library in absolute silence so as not to interrupt the students.","Entra, la puerta está abierta.
+Come in, the door is open."
 185,1,abrir,to open,"Por favor, abre la puerta.
 Please, open the door.","Abre tu mente a nuevas culturas si quieres disfrutar plenamente del intercambio estudiantil.
 Open your mind to new cultures if you want to fully enjoy the student exchange.","El museo no abrirá sus puertas los lunes debido a tareas de mantenimiento.
@@ -788,8 +788,8 @@ I need to study for the exam.","Estudiaban biología marina en el laboratorio cu
 They were studying marine biology in the lab when the oil spill occurred.","Si quieres aprobar el curso avanzado, debes estudiar los apuntes de física cuántica diariamente.
 If you want to pass the advanced course, you must study the quantum physics notes daily."
 198,1,trabajar,to work,"Necesito trabajar mañana.
-I need to work tomorrow.","Trabajamos arduamente durante la cosecha para asegurar que las uvas estuvieran en su punto.
-We worked hard during the harvest to ensure the grapes were at their peak.","¿Trabajarías los fines de semana si te pagaran el doble de tu salario habitual?
+I need to work tomorrow.","Trabajamos mucho en verano.
+We work a lot in summer.","¿Trabajarías los fines de semana si te pagaran el doble de tu salario habitual?
 Would you work on weekends if they paid you double your usual salary?"
 199,3,conducir,to drive; to lead,"Me gusta conducir por la carretera.
 I like to drive on the highway.","Condujo el camión a través de la tormenta de nieve con extrema precaución.
@@ -1204,8 +1204,8 @@ Tell me the truth.","Si hubieras confesado la verdad, ahora no estarías en este
 If you had confessed the truth, you wouldn't be in this problem now.","¿Alguien aquí conoce verdaderamente toda la verdad sobre el incidente de ayer?
 Does anyone here truly know the whole truth about yesterday's incident?"
 302,2,hecho,fact; deed,"Es un hecho importante.
-It's an important fact.","A pesar de todo, el hecho de que hayas venido demuestra tu compromiso.
-Despite everything, the fact that you came shows your commitment.","Sus heroicos hechos durante la guerra serán recordados por generaciones.
+It's an important fact.","Eso es un hecho.
+That's a fact.","Sus heroicos hechos durante la guerra serán recordados por generaciones.
 His heroic deeds during the war will be remembered for generations."
 303,2,ahí,there,"Ponlo ahí, por favor.
 Put it there, please.","Quédate ahí mismo hasta que te avise que el área está segura.
@@ -1264,8 +1264,8 @@ The table is very low.","Mantenga su voz baja mientras esté en la biblioteca mu
 Keep your voice low while you are in the municipal library.","Los niveles de agua en el río son preocupantemente bajos este verano.
 The water levels in the river are worryingly low this summer."
 317,2,dentro,inside,"El gato está dentro de la caja.
-The cat is inside the box.","Debemos terminar el proyecto antes de irnos, de lo contrario estaremos en problemas dentro de la empresa.
-We must finish the project before leaving, otherwise we'll be in trouble inside the company.","¿Dejaste las llaves dentro del coche con el motor en marcha?
+The cat is inside the box.","Los niños juegan dentro de la casa.
+The children are playing inside the house.","¿Dejaste las llaves dentro del coche con el motor en marcha?
 Did you leave the keys inside the car with the engine running?"
 318,2,caso,case; instance,"En cualquier caso, estaré allí.
 In any case, I will be there.","El detective resolvió el caso de asesinato después de tres años de investigación.
@@ -1308,8 +1308,8 @@ The past is history.","El mes pasado visitamos varios museos históricos en la c
 Last month we visited several historical museums in the French capital.","No dejes que los errores del pasado dicten tu futuro profesional ahora.
 Don't let the mistakes of the past dictate your professional future now."
 328,2,aún,still; yet,"Aún no ha llegado.
-He hasn't arrived yet.","Aunque llovió torrencialmente, fuimos al cine y aun así nos divertimos muchísimo.
-Even though it poured, we went to the movies and still had a great time.","¿Aún sigues trabajando en esa empresa de tecnología en las afueras?
+He hasn't arrived yet.","Aún no he comido.
+I haven't eaten yet.","¿Aún sigues trabajando en esa empresa de tecnología en las afueras?
 Are you still working at that tech company in the suburbs?"
 329,2,grande,big; large,"La casa es muy grande.
 The house is very big.","Para mi sorpresa, el perro callejero resultó ser más grande de cerca.
@@ -1336,8 +1336,8 @@ It's on the other side of the street.","La panadería está justo al lado de la 
 The bakery is right next to the pharmacy on the main avenue.","Siempre he apoyado tu lado de la historia frente a las críticas.
 I have always supported your side of the story in the face of criticism."
 335,2,pueblo,town; village; people,"Vivo en un pueblo pequeño.
-I live in a small town.","El pueblo exigió respuestas inmediatas tras el escándalo de corrupción política reciente.
-The people demanded immediate answers following the recent political corruption scandal.","Crecí en un pequeño pueblo pesquero donde todos los vecinos se conocían.
+I live in a small town.","El pueblo español es muy amable.
+The Spanish people are very friendly.","Crecí en un pequeño pueblo pesquero donde todos los vecinos se conocían.
 I grew up in a small fishing village where all the neighbors knew each other."
 336,2,claro,clear; light (color); of course,"El cielo está claro hoy.
 The sky is clear today.","El agua del Caribe era tan clara que podíamos ver los arrecifes.
@@ -1409,20 +1409,20 @@ The tourist brochure contained all the necessary information for our trip.","¿A
 Who did you ask for that confidential patient information yesterday?"
 353,4,presidente,president,"El presidente dio un discurso.
 The president gave a speech.","Se rumorea que la presidenta anunciará nuevas medidas económicas mañana por la mañana.
-Rumor has it that the president will announce new economic measures tomorrow morning.","Si hubieras hablado con el presidente del club, se habría resuelto el malentendido.
-If you had spoken with the club president, the misunderstanding would have been resolved."
+Rumor has it that the president will announce new economic measures tomorrow morning.","El presidente habla hoy en la tele.
+The president is speaking on TV today."
 354,2,ejemplo,example,"Por ejemplo, esto.
 For example, this.","¡Seguid el ejemplo de vuestros compañeros mayores y estudiad más para los exámenes!
 Follow the example of your older classmates and study harder for the exams!","El profesor de matemáticas puso varios ejemplos en la pizarra para explicar la fórmula.
 The math teacher put several examples on the board to explain the formula."
 355,2,cierto,certain; true,"Es cierto que lloverá mañana.
 It's true that it will rain tomorrow.","En cierto modo, las quejas de los clientes están totalmente justificadas por el retraso.
-In a certain way, the customers' complaints are completely justified by the delay.","¿Estás completamente segura de que lo que te contaron ayer en el trabajo es cierto?
-Are you completely sure that what they told you yesterday at work is true?"
+In a certain way, the customers' complaints are completely justified by the delay.","¿Es cierto que te vas?
+Is it true that you're leaving?"
 356,2,real,real; royal,"Es una historia real.
 It's a real story.","Nos encantaría visitar el palacio real durante nuestras próximas vacaciones en Madrid.
-We would love to visit the royal palace during our next vacation in Madrid.","El problema real no radica en el presupuesto asignado, sino en la falta de personal calificado.
-The real problem doesn't lie in the allocated budget, but in the lack of qualified staff."
+We would love to visit the royal palace during our next vacation in Madrid.","El problema real es el dinero.
+The real problem is money."
 357,4,política,politics; policy,"La política es un tema complejo.
 Politics is a complex topic.","Jamás discutimos de política cuando estamos cenando con la familia extendida los domingos.
 We never discuss politics when we are having dinner with extended family on Sundays.","La nueva política de devoluciones de la tienda entrará en vigor a partir del próximo lunes.
@@ -1436,8 +1436,8 @@ We have an active social life.","Las redes sociales han transformado completamen
 Social networks have completely transformed the way we communicate daily.","¿Consideras que este proyecto gubernamental beneficiará el desarrollo social del barrio marginado?
 Do you consider that this government project will benefit the social development of the marginalized neighborhood?"
 360,2,todavía,still; yet,"Todavía no he terminado mi tarea.
-I haven't finished my homework yet.","A pesar del intenso tráfico matutino, todavía llegamos a tiempo para la ceremonia de graduación.
-Despite the heavy morning traffic, we still arrived in time for the graduation ceremony.","¿Todavía sigues creyendo que tu equipo local ganará el campeonato de liga este año?
+I haven't finished my homework yet.","Todavía estoy en casa.
+I'm still at home.","¿Todavía sigues creyendo que tu equipo local ganará el campeonato de liga este año?
 Do you still keep believing that your local team will win the league championship this year?"
 361,2,niño,child; boy,"El niño está jugando en el parque.
 The child is playing in the park.","De niña, soñaba con convertirme en astronauta y poder explorar el espacio exterior.
@@ -1445,28 +1445,28 @@ As a little girl, I dreamed of becoming an astronaut and being able to explore o
 The choir children will rehearse two additional hours for the big school Christmas concert."
 362,2,falta,lack; absence,"Hay una falta de agua en la región.
 There is a lack of water in the region.","Me hace muchísima falta tu consejo profesional para decidir qué coche usado debería comprar.
-I really need your professional advice to decide which used car I should buy.","El árbitro pitó una falta gravísima en el último minuto del reñido partido de fútbol.
-The referee blew the whistle for a very serious foul in the last minute of the fiercely contested football match."
+I really need your professional advice to decide which used car I should buy.","Hay falta de tiempo.
+There's a lack of time."
 363,2,varios,several; various,"Compré varios libros nuevos.
 I bought several new books.","Encontrarás las herramientas necesarias en varios de los cajones traseros del taller mecánico.
 You will find the necessary tools in several of the back drawers in the mechanic's workshop.","¿Habéis consultado ya con varios especialistas distintos sobre este dolor de espalda recurrente?
 Have you guys already consulted with various different specialists about this recurring back pain?"
 364,2,segundo,second,"Este es mi segundo intento.
-This is my second attempt.","Un segundo, por favor; estoy buscando frenéticamente las llaves del coche en el fondo de mi bolso.
-One second, please; I am frantically looking for the car keys at the bottom of my purse.","La segunda parte de la película de acción resultó ser mucho más emocionante y tensa que la primera.
-The second part of the action movie turned out to be much more exciting and tense than the first."
+This is my second attempt.","Un segundo, por favor.
+One second, please.","Es el segundo día del curso.
+It's the second day of the course."
 365,2,equipo,team; equipment,"Somos un buen equipo.
 We are a good team.","Si actualizamos rápidamente nuestro equipo informático obsoleto, los diseñadores trabajarán más rápido.
 If we quickly update our obsolete computer equipment, the designers will work faster.","¿Con qué equipo vas verdaderamente en la esperada final de la Liga de Campeones del próximo sábado?
 Which team are you truly rooting for in next Saturday's highly anticipated Champions League final?"
 366,2,juego,game; play,"Me gusta jugar a los juegos de mesa.
-I like to play board games.","¡No te lo tomes tan en serio, esto no es más que un simple juego de mesa amistoso!
-Don't take it so seriously, this is nothing more than a simple friendly board game!","Nos regalaron un hermoso juego de té de porcelana china antigua para nuestro aniversario de bodas.
-They gave us a beautiful antique Chinese porcelain tea set for our wedding anniversary."
+I like to play board games.","Es solo un juego, no te enfades.
+It's just a game, don't get angry.","Mi hijo tiene un juego nuevo.
+My son has a new game."
 367,2,cambio,change,"Necesitamos un cambio en la política.
 We need a change in policy.","Guardad el cambio sobrante después de pagar los costosos billetes de tren en efectivo.
-Keep the leftover change after paying for the expensive train tickets in cash.","En cambio, sus hermanos menores prefirieron estudiar largas carreras universitarias relacionadas con las ciencias exactas.
-On the other hand, his younger siblings preferred to study long university careers related to the exact sciences."
+Keep the leftover change after paying for the expensive train tickets in cash.","Yo bebo té; en cambio, ella bebe café.
+I drink tea; she, on the other hand, drinks coffee."
 368,2,mano,hand,"Dame la mano.
 Give me your hand.","Si me echas una mano, terminaremos antes.
 If you give me a hand, we will finish sooner.","Todos estos muebles están hechos a mano.
@@ -1780,8 +1780,8 @@ We are on the right path.","El camino hacia la cima de la montaña era empinado 
 The path to the top of the mountain was steep and rocky.","Nos cruzamos por el camino, pero ninguno de los dos saludó.
 We passed each other on the way, but neither of us said hello."
 446,2,empresa,company; enterprise,"Trabaja en una empresa grande.
-He works in a big company.","Lograr que todos se pusieran de acuerdo fue una empresa difícil.
-Getting everyone to agree was a difficult undertaking.","Los directivos de la empresa anunciaron un aumento de sueldo.
+He works in a big company.","Fue una empresa difícil.
+It was a difficult undertaking.","Los directivos de la empresa anunciaron un aumento de sueldo.
 The company executives announced a salary increase."
 447,2,música,music,"Me gusta escuchar música.
 I like listening to music.","Pusieron música clásica de fondo para relajar a los pacientes.
@@ -2548,21 +2548,21 @@ He has a military career.","Las fuerzas militares establecieron un perímetro de
 The military forces established a security perimeter around the disaster zone.","Después del golpe de estado, se instauró un régimen militar que duró varias décadas.
 After the coup, a military regime was established that lasted several decades."
 638,3,campaña,campaign,"La campaña electoral fue intensa.
-The electoral campaign was intense.","La agencia de publicidad lanzó una campaña masiva en redes sociales para promocionar el nuevo perfume.
-The advertising agency launched a massive social media campaign to promote the new perfume.","Gracias a la campaña de vacunación, los casos de esa enfermedad han disminuido significativamente este año.
+The electoral campaign was intense.","Es una campaña de publicidad.
+It's an advertising campaign.","Gracias a la campaña de vacunación, los casos de esa enfermedad han disminuido significativamente este año.
 Thanks to the vaccination campaign, cases of that disease have decreased significantly this year."
 639,3,pobre,poor,"Es un hombre muy pobre.
 He is a very poor man.","¡Pobre perro! Lleva horas esperando bajo la lluvia a que su dueño regrese.
-Poor dog! He has been waiting in the rain for hours for his owner to return.","A pesar de provenir de una familia pobre, logró obtener una beca para estudiar derecho.
-Despite coming from a poor family, she managed to get a scholarship to study law."
+Poor dog! He has been waiting in the rain for hours for his owner to return.","Es una familia pobre.
+It's a poor family."
 640,3,ejército,army,"El ejército desfiló por la ciudad.
 The army marched through the city.","El general ordenó a su ejército retirarse estratégicamente hacia las montañas antes del amanecer.
 The general ordered his army to retreat strategically towards the mountains before dawn.","Se unió al ejército siendo muy joven porque quería servir a su país en el extranjero.
 He joined the army at a very young age because he wanted to serve his country abroad."
 641,3,producto,product,"Este producto es muy popular.
-This product is very popular.","La alergia que sufres podría ser producto del polen que flota en el aire primaveral.
-The allergy you suffer could be a product of the pollen floating in the spring air.","Si no estás satisfecho con el producto de limpieza, puedes devolverlo y solicitar un reembolso.
-If you are not satisfied with the cleaning product, you can return it and request a refund."
+This product is very popular.","Este producto es muy bueno.
+This product is very good.","Vendemos productos naturales.
+We sell natural products."
 642,1,permitir,to allow; to permit,"No se permite fumar aquí.
 Smoking is not allowed here.","El presupuesto actual no nos permitirá contratar más personal durante este año fiscal.
 The current budget will not allow us to hire more staff during this fiscal year.","Permítame ayudarle con esas bolsas tan pesadas, señora.
@@ -2573,8 +2573,8 @@ The central bank decided to raise interest rates to curb galloping inflation.","
 His sudden interest in classical painting surprised all his friends at the sports club."
 644,1,contar,to count; to tell,"Puedes contar conmigo para lo que necesites.
 You can count on me for whatever you need.","El abuelo solía contar historias de terror que nos mantenían despiertos toda la noche.
-Grandpa used to tell horror stories that kept us awake all night.","Al contar el dinero de la caja registradora, la gerente notó que faltaba un billete de cien.
-When counting the money in the cash register, the manager noticed a hundred-dollar bill was missing."
+Grandpa used to tell horror stories that kept us awake all night.","Cuenta hasta diez.
+Count to ten."
 645,3,televisión,television,"Me gusta ver la televisión.
 I like to watch television.","La entrevista exclusiva será transmitida por televisión nacional en horario de máxima audiencia.
 The exclusive interview will be broadcast on national television during prime time.","Deberías apagar la televisión y leer un buen libro para descansar la vista.
@@ -2584,16 +2584,16 @@ Our objective is to finish on time.","El periodista intentó mantenerse objetivo
 The journalist tried to remain objective when writing the article about the political scandal.","Alcanzaron el objetivo principal de ventas tan solo dos semanas después de lanzar la tienda en línea.
 They reached the main sales objective just two weeks after launching the online store."
 647,3,principio,beginning; principle,"Al principio fue difícil.
-In the beginning it was difficult.","Ella se niega a trabajar los fines de semana por una simple cuestión de principios.
-She refuses to work on weekends as a simple matter of principle.","Te recomiendo leer el manual desde el principio para comprender cómo funciona el software.
+In the beginning it was difficult.","Es una cuestión de principios.
+It's a matter of principle.","Te recomiendo leer el manual desde el principio para comprender cómo funciona el software.
 I recommend you read the manual from the beginning to understand how the software works."
 648,3,imposible,impossible,"Es imposible terminar esto hoy.
 It's impossible to finish this today.","Con este tráfico tan denso, será prácticamente imposible llegar al aeropuerto antes del despegue.
 With this heavy traffic, it will be practically impossible to reach the airport before takeoff.","Para el mago, ningún truco de ilusionismo parecía imposible delante de un público escéptico.
 For the magician, no illusion trick seemed impossible in front of a skeptical audience."
 649,3,provincia,province,"Vive en una provincia pequeña.
-He lives in a small province.","El gobernador de la provincia decretó tres días de luto tras la terrible tragedia minera.
-The governor of the province declared three days of mourning after the terrible mining tragedy.","Decidimos recorrer varias provincias del sur para conocer mejor la gastronomía regional.
+He lives in a small province.","Vivo en una provincia del norte.
+I live in a province in the north.","Decidimos recorrer varias provincias del sur para conocer mejor la gastronomía regional.
 We decided to tour several southern provinces to get to know the regional gastronomy better."
 650,3,departamento,department,"Vive en un departamento pequeño en el centro.
 He lives in a small apartment downtown.","Por favor, entregue estos formularios en el departamento de recursos humanos antes del mediodía.
@@ -2605,8 +2605,8 @@ Are you really going to paint the walls black? You have terrible taste.","Siént
 Feel free to decorate the office to your liking."
 652,3,mitad,half,"Dame la mitad de tu pastel.
 Give me half of your cake.","Cuando llegamos al teatro, la obra ya iba por la mitad.
-When we arrived at the theater, the play was already halfway through.","El partido político quedó dividido exactamente a la mitad tras la polémica votación.
-The political party was split exactly in half following the controversial vote."
+When we arrived at the theater, the play was already halfway through.","Comí la mitad de la pizza.
+I ate half of the pizza."
 653,3,red,net; network,"La red de internet es muy rápida.
 The internet network is very fast.","Los pescadores lanzaron la red al amanecer esperando atrapar sardinas.
 The fishermen cast the net at dawn hoping to catch sardines.","Han creado una red de apoyo para ayudar a las familias afectadas por el huracán.
@@ -2616,12 +2616,12 @@ It's a human error.","El cerebro humano consume aproximadamente el veinte por ci
 The human brain consumes approximately twenty percent of the body's energy.","Por muy cruel que parezca el castigo, el juez fue bastante humano al reducir la condena.
 As cruel as the punishment may seem, the judge was quite humane in reducing the sentence."
 655,3,siete,seven,"Tengo siete libros.
-I have seven books.","Trabajamos de lunes a domingo, los siete días de la semana, para terminar el puente.
-We worked from Monday to Sunday, seven days a week, to finish the bridge.","¿Podrías despertarme a las siete en punto para tomar mi vuelo?
+I have seven books.","Tengo siete primos.
+I have seven cousins.","¿Podrías despertarme a las siete en punto para tomar mi vuelo?
 Could you wake me up at exactly seven o'clock to catch my flight?"
 656,3,actualmente,currently; nowadays,"Actualmente, vivo en Madrid.
-Currently, I live in Madrid.","Aunque empezó como becaria, actualmente dirige toda la división de marketing.
-Although she started as an intern, she currently directs the entire marketing division.","¿Sigue siendo válido este documento o actualmente usan un formulario distinto?
+Currently, I live in Madrid.","Actualmente vivo en Madrid.
+I currently live in Madrid.","¿Sigue siendo válido este documento o actualmente usan un formulario distinto?
 Is this document still valid, or are you currently using a different form?"
 657,3,chico,boy; kid,"El chico juega en el parque.
 The boy is playing in the park.","El apartamento nos quedó muy chico cuando nació nuestro tercer hijo.
@@ -2648,17 +2648,17 @@ I listen to the radio in the morning.","En caso de emergencia, manténgase en un
 In case of an emergency, stay within a two-kilometer radius around the shelter.","¿Por qué no enciendes la radio para ver si dan noticias sobre el tráfico?
 Why don't you turn on the radio to see if they give news about the traffic?"
 663,3,trabajador,worker,"Es un trabajador muy dedicado.
-He is a very dedicated worker.","A pesar de ser tan joven, resultó ser el empleado más trabajador del departamento.
-Despite being so young, he turned out to be the most hard-working employee in the department.","Un grupo de trabajadores de la construcción organizó una huelga exigiendo mayor seguridad.
+He is a very dedicated worker.","Cada trabajador recibe un casco.
+Each worker gets a helmet.","Un grupo de trabajadores de la construcción organizó una huelga exigiendo mayor seguridad.
 A group of construction workers organized a strike demanding better safety."
 664,3,presentar,to present; to introduce,"Me gustaría presentar a mi colega.
 I would like to introduce my colleague.","Ayer presentamos una queja formal ante el ayuntamiento por el ruido nocturno.
 Yesterday we filed a formal complaint with the city council regarding the night noise.","El investigador presentará sus últimos hallazgos durante el congreso médico de mañana.
 The researcher will present his latest findings during tomorrow's medical congress."
 665,1,recordar,to remember; to remind,"No puedo recordar su nombre.
-I can't remember his name.","Ojalá hubiera alguien aquí que me recordara a mi época en la universidad.
-I wish there was someone here who reminded me of my time in college.","Recuerda apagar todas las luces y cerrar la puerta con llave antes de salir de la oficina.
-Remember to turn off all the lights and lock the door before leaving the office."
+I can't remember his name.","Esa canción me recuerda a mi madre.
+That song reminds me of my mother.","Recuerda cerrar la puerta.
+Remember to close the door."
 666,3,profesor,teacher; professor,"El profesor explicó la lección.
 The teacher explained the lesson.","Como profesor invitado, dará tres conferencias sobre literatura medieval europea.
 As a guest professor, he will give three lectures on European medieval literature.","¿Cuándo entregará la profesora las calificaciones del ensayo final?
@@ -2709,15 +2709,15 @@ Stop worrying so much about the future and try to focus on living in the present
 I want to give the hosts a small present as a token of gratitude."
 678,3,fuego,fire,"Ten cuidado con el fuego.
 Be careful with the fire.","Los bomberos tardaron tres horas en apagar el fuego que arrasó la fábrica.
-The firefighters took three hours to put out the fire that destroyed the factory.","Por favor, baje el fuego de la estufa para que la sopa no hierva demasiado rápido.
-Please turn down the heat on the stove so the soup doesn't boil too quickly."
+The firefighters took three hours to put out the fire that destroyed the factory.","Baja el fuego, por favor.
+Turn down the heat, please."
 679,3,superior,superior,"Su rendimiento fue superior al esperado.
 His performance was superior to what was expected.","Apenas graduada, la contrataron porque tenía formación en educación superior.
 Freshly graduated, she was hired because she had higher education training.","El oficial se negó a acatar la orden de su superior alegando que era ilegal.
 The officer refused to obey his superior's order, claiming it was illegal."
 680,3,civil,civil,"Es un derecho civil importante.
-It is an important civil right.","El estado de ánimo del país seguía afectado tras varios años de guerra civil.
-The mood of the country was still affected after several years of civil war.","¿Qué estado civil pondrás en el formulario si actualmente estás en pleno divorcio?
+It is an important civil right.","Mi hermana es ingeniera civil.
+My sister is a civil engineer.","¿Qué estado civil pondrás en el formulario si actualmente estás en pleno divorcio?
 What marital status will you put on the form if you are currently in the middle of a divorce?"
 681,3,autor,author,"El autor firmará libros mañana.
 The author will sign books tomorrow.","La policía logró identificar al autor del robo gracias a unas huellas en la ventana.
@@ -2748,20 +2748,20 @@ Can I see a sample of the fabric?","El laboratorio necesita tomar una muestra de
 The lab needs to take a blood sample to analyze your iron levels.","El equipo dio una gran muestra de valentía al remontar un partido que parecía perdido.
 The team showed a great display of bravery by making a comeback in a match that seemed lost."
 688,3,simple,simple,"Es una solución muy simple.
-It's a very simple solution.","A veces, un simple abrazo de alguien querido vale más que mil palabras de consuelo.
-Sometimes, a simple hug from a loved one is worth more than a thousand words of comfort.","No te compliques; las reglas de este juego de mesa son bastante simples y fáciles de seguir.
+It's a very simple solution.","Es una idea simple.
+It's a simple idea.","No te compliques; las reglas de este juego de mesa son bastante simples y fáciles de seguir.
 Don't complicate things; the rules of this board game are quite simple and easy to follow."
 689,1,sacar,to take out,"Voy a sacar el perro a pasear.
 I'm going to take the dog for a walk.","¿Sabes si hay algún cajero cerca donde pueda sacar efectivo con mi tarjeta extranjera?
 Do you know if there is an ATM nearby where I can withdraw cash with my foreign card?","Logró sacar muy buenas notas en los exámenes finales a base de estudiar noches enteras.
 She managed to get very good grades on the final exams by studying entire nights."
 690,3,colegio,school,"Mis hijos van al mismo colegio.
-My children go to the same school.","El colegio electoral de este distrito cerrará sus puertas a las ocho de la tarde.
-The electoral college of this district will close its doors at eight in the evening.","Aún recuerdo los días de colegio como una época sin tantas preocupaciones adultas.
+My children go to the same school.","Mis hijos van al colegio.
+My children go to school.","Aún recuerdo los días de colegio como una época sin tantas preocupaciones adultas.
 I still remember school days as a time without so many adult worries."
 691,3,detrás,behind,"El perro está detrás del sofá.
-The dog is behind the sofa.","Si investigas un poco, descubrirás quién es el verdadero cerebro detrás de la operación financiera.
-If you do a little research, you will discover who the real mastermind behind the financial operation is.","No te escondas detrás de tus excusas; asume la responsabilidad de tus actos.
+The dog is behind the sofa.","El gato está detrás del sofá.
+The cat is behind the sofa.","No te escondas detrás de tus excusas; asume la responsabilidad de tus actos.
 Don't hide behind your excuses; take responsibility for your actions."
 692,3,entrada,entrance; ticket,"La entrada al museo es gratuita.
 Entrance to the museum is free.","Nos quedamos esperando en la entrada principal del edificio hasta que llegó el recepcionista.
@@ -2793,8 +2793,8 @@ The soldiers marched on foot for five days across the snowy mountains.","Si no e
 If we don't find enough chairs for the assembly, many people will have to stand."
 699,3,aparecer,to appear,"De repente, un conejo apareció de la nada.
 Suddenly, a rabbit appeared out of nowhere.","Resulta increíble que las llaves perdidas terminaran apareciendo dentro de la nevera.
-It's incredible that the lost keys ended up appearing inside the fridge.","Si mi nombre llega a aparecer en ese periódico, te juro que los demandaré por difamación.
-If my name ever appears in that newspaper, I swear I'll sue them for defamation."
+It's incredible that the lost keys ended up appearing inside the fridge.","Tu nombre aparece en la lista.
+Your name appears on the list."
 700,3,verano,summer,"Me encanta el verano.
 I love summer.","La ola de calor que azotó el continente hizo de este verano un infierno insoportable.
 The heatwave that struck the continent made this summer an unbearable hell.","Siempre alquilamos una pequeña cabaña para disfrutar de nuestras vacaciones de verano.
@@ -2872,9 +2872,9 @@ The construction of the new building is almost finished.","La construcción gram
 The grammatical construction of this long sentence is totally incorrect.","Ese hombre robusto trabaja en la construcción desde que tenía veinte años.
 That robust man has been working in construction since he was twenty."
 719,3,siquiera,even,"No tiene ni siquiera un euro.
-He doesn't even have one euro.","El director ni siquiera me miró al entrar en la ruidosa oficina.
-The manager didn't even look at me upon entering the noisy office.","¿Has pensado siquiera un segundo en las graves consecuencias de tus actos?
-Have you thought for even a second about the serious consequences of your actions?"
+He doesn't even have one euro.","No tengo ni siquiera un euro.
+I don't even have one euro.","Ni siquiera me saludó.
+He didn't even greet me."
 720,3,corte,court,"La corte dictó sentencia.
 The court passed sentence.","Me hice un doloroso corte en el dedo índice con el papel de regalo.
 I got a painful paper cut on my index finger with the wrapping paper.","El rey convocó a toda su corte en el salón principal del palacio.
@@ -2933,8 +2933,8 @@ My annoying ex hasn't stopped sending me messages since we broke up.","El ex pre
 The former president of the nation gave a long lecture at the university."
 734,3,cielo,sky; heaven,"El cielo está despejado hoy.
 The sky is clear today.","¡Ay, mi cielo, cuánto te he echado de menos durante este viaje!
-Oh, my darling, how much I have missed you during this trip!","Según las antiguas creencias, las almas puras ascienden directamente al cielo.
-According to ancient beliefs, pure souls ascend directly to heaven."
+Oh, my darling, how much I have missed you during this trip!","El cielo está azul hoy.
+The sky is blue today."
 735,3,energía,energy,"Necesito más energía para terminar el día.
 I need more energy to finish the day.","Todos los países deberían invertir más recursos en fuentes de energía renovable.
 All countries should invest more resources in renewable energy sources.","¡Ponle mucha más energía y entusiasmo a esa coreografía de baile!
@@ -2956,16 +2956,16 @@ My brother studies at the high school.","Trabaja como investigador jefe en el pr
 He works as a chief researcher at the prestigious institute of biomedical sciences.","Los furiosos alumnos del instituto organizaron una huelga para protestar contra las medidas.
 The furious high school students organized a strike to protest against the measures."
 740,3,contrario,contrary; opposite,"Es lo contrario de lo que esperaba.
-It's the opposite of what I expected.","Esa niña rebelde siempre hace todo lo contrario a lo que le ordenan sus padres.
-That rebellious girl always does the exact opposite of what her parents order her to do.","Si no me demuestras lo contrario con pruebas, tendré que creer ciegamente en su versión.
-Unless you prove otherwise with evidence, I will have to blindly believe his version."
+It's the opposite of what I expected.","Hace lo contrario de lo que digo.
+He does the opposite of what I say.","Al contrario, me gusta.
+On the contrary, I like it."
 741,3,premio,prize; award,"Ganó el primer premio en el concurso.
 He won the first prize in the competition.","Recibió orgullosamente el premio Nobel de literatura en su temprana juventud.
 He proudly received the Nobel prize for literature in his early youth.","El billete de lotería que compramos ayer solo tenía un pequeño premio de consolación.
 The lottery ticket we bought yesterday only had a small consolation prize."
 742,3,chica,girl,"La chica lleva un vestido azul.
-The girl is wearing a blue dress.","Esa camisa a rayas te queda un poco chica, definitivamente deberías cambiarla por otra talla.
-That striped shirt is a little small on you, you should definitely exchange it for another size.","Conozco a una chica muy inteligente que trabaja en el departamento de recursos humanos.
+The girl is wearing a blue dress.","Esa chica es mi amiga.
+That girl is my friend.","Conozco a una chica muy inteligente que trabaja en el departamento de recursos humanos.
 I know a very intelligent girl who works in the human resources department."
 743,3,administración,administration,"La administración de la empresa es muy eficiente.
 The company's administration is very efficient.","Debes entregar todos estos documentos firmados en la oficina de administración pública.
@@ -2984,20 +2984,20 @@ I am very hungry.","Lamentablemente, miles de personas mueren diariamente de ham
 Unfortunately, thousands of people die daily of starvation in that remote forgotten region.","El pobre niño huérfano lloraba desconsoladamente de hambre a la intemperie a medianoche.
 The poor orphan boy was crying inconsolably from hunger out in the open at midnight."
 747,3,canal,canal; channel,"Cambia de canal, por favor.
-Change the channel, please.","El inmenso canal de Panamá conecta ingeniosamente dos de los océanos más grandes del mundo.
-The immense Panama Canal ingeniously connects two of the world's largest oceans.","Navegaron lenta y románticamente por el hermoso canal principal de la ciudad de Venecia.
+Change the channel, please.","El canal de Panamá es famoso.
+The Panama Canal is famous.","Navegaron lenta y románticamente por el hermoso canal principal de la ciudad de Venecia.
 They sailed slowly and romantically through the beautiful main canal of the city of Venice."
 748,3,culpa,fault; blame,"No fue mi culpa.
-It wasn't my fault.","Siente muchísima culpa en su interior por no haber visitado a su abuela enferma antes de que falleciera.
-He feels a lot of guilt inside for not having visited his sick grandmother before she passed away.","¡No te atrevas a echarme la culpa de tus propios e irresponsables errores profesionales!
+It wasn't my fault.","No es mi culpa.
+It's not my fault.","¡No te atrevas a echarme la culpa de tus propios e irresponsables errores profesionales!
 Don't you dare blame me for your own irresponsible professional mistakes!"
 749,3,triste,sad,"Ella está triste hoy.
-She is sad today.","Fue un final excesivamente triste e inesperado para una película romántica que era tan bonita y alegre.
-It was an excessively sad and unexpected ending for a romantic movie that was so beautiful and cheerful.","Me pone profundamente triste y melancólico ver a tantos animales indefensos y abandonados vagando en la calle.
-It makes me deeply sad and melancholic to see so many defenseless and abandoned animals wandering on the street."
+She is sad today.","La película es muy triste.
+The movie is very sad.","Estoy triste hoy.
+I'm sad today."
 750,3,perro,dog,"Mi perro es muy juguetón.
-My dog is very playful.","Ayer hacía un día de perros verdaderamente espantoso, con lluvia torrencial y un viento muy fuerte.
-Yesterday was a truly awful, miserable day, with torrential rain and a very strong wind.","Los valientes perros de rescate entrenados encontraron milagrosamente al montañero perdido en la nieve.
+My dog is very playful.","Mi perro duerme en el sofá.
+My dog sleeps on the sofa.","Los valientes perros de rescate entrenados encontraron milagrosamente al montañero perdido en la nieve.
 The brave trained rescue dogs miraculously found the lost mountaineer in the snow."
 751,2,perfecto,perfect,"El clima es perfecto hoy.
 The weather is perfect today.","¿Te parecen perfectos estos zapatos para la boda?
@@ -3060,8 +3060,8 @@ I want a double portion of potatoes.","¿Tienen alguna habitación doble disponi
 Do you have any double rooms available for tonight?","Por trabajar en día festivo, nos pagaron el doble de lo normal.
 For working on a holiday, they paid us double the usual rate."
 766,4,área,area,"Esta es un área de descanso.
-This is a rest area.","Para calcular el área del triángulo, multiplica la base por la altura y divide entre dos.
-To calculate the area of the triangle, multiply the base by the height and divide by two.","Solo el personal autorizado puede entrar a esta área de cuidados intensivos.
+This is a rest area.","Vivo en el área de Madrid.
+I live in the Madrid area.","Solo el personal autorizado puede entrar a esta área de cuidados intensivos.
 Only authorized personnel can enter this intensive care area."
 767,4,banda,band; strip,"Me gusta la música de esa banda.
 I like the music of that band.","La conexión a internet es lenta porque no tenemos banda ancha.
@@ -3112,8 +3112,8 @@ Unity is strength.","La Unión Europea implementará nuevas regulaciones ambient
 The European Union will implement new environmental regulations this year.","Brindemos por la feliz unión de esta maravillosa pareja.
 Let's toast to the happy union of this wonderful couple."
 779,4,vía,way; route; track,"Esta es la vía más rápida.
-This is the fastest way.","Le administraron los antibióticos por vía intravenosa para que hicieran efecto más rápido.
-They administered the antibiotics intravenously so they would take effect faster.","El tren se detuvo porque había vacas bloqueando la vía.
+This is the fastest way.","El tren sale de la vía tres.
+The train leaves from track three.","El tren se detuvo porque había vacas bloqueando la vía.
 The train stopped because there were cows blocking the track."
 780,4,edificio,building,"Este edificio es muy alto.
 This building is very tall.","Aquel edificio abandonado fue construido a principios del siglo veinte.
@@ -3601,8 +3601,8 @@ We will present a detailed report on the quarterly sales.","¿Quién redactó aq
 Who wrote that medical report they sent us yesterday?"
 901,4,bastar,to be enough; to suffice,"Con eso basta.
 That's enough.","¿Te bastará con cincuenta dólares para el taxi?
-Will fifty dollars be enough for you for the cab?","Si hubieran traído más sillas, habría bastado para todos los invitados.
-If they had brought more chairs, it would have sufficed for all the guests."
+Will fifty dollars be enough for you for the cab?","Dos minutos bastan.
+Two minutes are enough."
 902,4,pareja,couple; partner,"Son una pareja muy feliz.
 They are a very happy couple.","¿Con quién formaste pareja para el torneo de tenis?
 Who did you partner with for the tennis tournament?","Los policías patrullaban las calles en parejas durante la manifestación.
@@ -3680,8 +3680,8 @@ She has long, blonde hair.","Mi gato suelta mucho pelo durante la primavera.
 My cat sheds a lot of hair during the spring.","No me tomes el pelo, sé que me estás mintiendo.
 Don't pull my leg, I know you're lying to me."
 921,4,viajar,to travel,"Me encanta viajar por el mundo.
-I love to travel around the world.","Ojalá pudiéramos viajar en el tiempo para ver los dinosaurios.
-If only we could travel back in time to see the dinosaurs.","El sonido viaja más rápido a través del agua que del aire.
+I love to travel around the world.","Quiero viajar a Perú.
+I want to travel to Peru.","El sonido viaja más rápido a través del agua que del aire.
 Sound travels faster through water than air."
 922,4,aplicación,application,"Descargué una nueva aplicación en mi teléfono.
 I downloaded a new application on my phone.","Desarrollaron una nueva aplicación para rastrear los gastos mensuales.
@@ -3760,8 +3760,8 @@ My car is red.","Arranca el coche, que llegamos tarde a la función.
 Start the car, we're late for the show.","Pasearemos a los gemelos en el coche por el parque.
 We will take the twins for a ride in the stroller through the park."
 941,4,odio,hatred,"El odio no lleva a nada bueno.
-Hatred leads to nothing good.","Esos dos hermanos se miraron con evidente odio tras la discusión.
-Those two brothers looked at each other with evident hatred after the argument.","Odio tener que levantarme temprano los domingos.
+Hatred leads to nothing good.","No siento odio por nadie.
+I feel hatred for no one.","Odio tener que levantarme temprano los domingos.
 I hate having to wake up early on Sundays."
 942,4,riesgo,risk,"Hay un riesgo de lluvia.
 There is a risk of rain.","Invertir todo tu dinero en criptomonedas conlleva un alto riesgo.
@@ -3880,8 +3880,8 @@ He is a very talented soccer player.","¿Quién fue nombrado el mejor jugador de
 Who was named the best player of the tournament?","Mueve tu personaje hacia la izquierda para que el otro jugador pueda pasar.
 Move your character to the left so the other player can pass."
 971,4,cruz,cross,"Llevaba un collar con una cruz de plata.
-She wore a necklace with a silver cross.","Gira a la derecha justo después de pasar la cruz de piedra en el camino.
-Turn right just after passing the stone cross on the road.","¿Salió cara o cruz cuando lanzaste la moneda al aire?
+She wore a necklace with a silver cross.","Hay una cruz en la iglesia.
+There's a cross in the church.","¿Salió cara o cruz cuando lanzaste la moneda al aire?
 Did it come up heads or tails when you flipped the coin in the air?"
 972,4,esperanza,hope,"Siempre hay esperanza, incluso en los momentos difíciles.
 There is always hope, even in difficult times.","¿Ha perdido la gente la esperanza de encontrar una solución pacífica?
@@ -3988,8 +3988,8 @@ Your answer is correct.","¿Estás seguro de que vamos por el camino correcto ha
 Are you sure we are on the correct path to the museum?","Asegúrese de llenar el formulario con el código postal correcto.
 Make sure you fill out the form with the correct zip code."
 998,4,mando,remote control,"¿Dónde está el mando de la televisión?
-Where is the TV remote control?","¿Quién asumió el mando de la tropa tras la renuncia del capitán?
-Who took command of the troop after the captain's resignation?","Conecta el segundo mando a la consola para que podamos jugar juntos.
+Where is the TV remote control?","¿Dónde está el mando de la tele?
+Where's the TV remote?","Conecta el segundo mando a la consola para que podamos jugar juntos.
 Connect the second controller to the console so we can play together."
 999,4,bebé,baby,"El bebé está durmiendo.
 The baby is sleeping.","¿Cuándo nacerá el bebé de tu hermana mayor?

@@ -1,4 +1,4 @@
-import { useEffect, type ReactNode } from "react";
+import { useEffect } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
 import Animated, { FadeIn, FadeInDown, ReduceMotion, ZoomIn, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withTiming } from "react-native-reanimated";
 import { CircleAlert, CircleCheck, Clock, TrendingUp } from "lucide-react-native";
@@ -13,13 +13,12 @@ const arrive = FadeInDown.withInitialValues({ opacity: 0, transform: [{ translat
 const rise = ZoomIn.withInitialValues({ scale: 0.92 })
   .duration(timing.duration).easing(timing.easing);
 
-export function PracticeSummary({ summary, animate, onHome, onLibrary, onRestart, children }: {
+export function PracticeSummary({ summary, animate, onHome, onLibrary, onRestart }: {
   summary: Extract<PracticeCheckpoint, { phase: "summary" }>;
   animate: boolean;
   onHome: () => void;
   onLibrary: () => void;
   onRestart: () => void;
-  children?: ReactNode;
 }) {
   const colors = useColors();
   const reducedMotion = useReducedMotion();
@@ -34,12 +33,16 @@ export function PracticeSummary({ summary, animate, onHome, onLibrary, onRestart
   }, [celebrate, ringProgress]);
   const { session, results } = summary;
   const terms = new Map(session.terms.map(({ _id, term }) => [_id, term]));
+  const held = results.filter(r => !r.promoted && !r.needsReview && r.held !== "unassessed");
   const groups = [
     { label: "Moved forward", items: results.filter((r) => r.promoted), tint: colors.successSoft,
       ink: colors.onSuccessSoft, border: colors.success, Icon: TrendingUp, promoted: true, aside: "" },
-    { label: "Holding steady", items: results.filter((r) => !r.promoted && !r.needsReview), tint: colors.mutedSurface,
+    { label: "Holding steady", items: held, tint: colors.mutedSurface,
       ink: colors.text, border: colors.border, Icon: Clock, promoted: false,
-      aside: heldAside(results.filter((r) => !r.promoted && !r.needsReview)) },
+      aside: heldAside(held) },
+    { label: "Not graded", items: results.filter(r => r.held === "unassessed"), tint: colors.mutedSurface,
+      ink: colors.text, border: colors.border, Icon: Clock, promoted: false,
+      aside: "These words kept their level. You can try them again next time." },
     { label: "Keeping close", items: results.filter((r) => r.needsReview), tint: colors.warningSoft,
       ink: colors.onWarningSoft, border: colors.warning, Icon: CircleAlert, promoted: false,
       aside: "These will return sooner, while they are still useful to revisit." },
@@ -54,7 +57,7 @@ export function PracticeSummary({ summary, animate, onHome, onLibrary, onRestart
           <CircleCheck color={colors.success} size={42} />
         </Animated.View>
         <View style={styles.heading}>
-          <Label variant="title" style={styles.center}>{journeyCompleted ? "Everyday 1000 complete" : "You kept these words moving"}</Label>
+          <Label variant="title" style={styles.center}>{journeyCompleted ? "Everyday 1000 complete" : "Review complete"}</Label>
           <Label variant="muted" style={styles.center}>I’ll bring them back when your memory needs them.</Label>
         </View>
         <Animated.View entering={animate ? reducedMotion ? fade : arrive.delay(100) : undefined} style={styles.groups}>
@@ -83,7 +86,6 @@ export function PracticeSummary({ summary, animate, onHome, onLibrary, onRestart
             <View style={styles.action}><Button label="Back to Library" variant="secondary" onPress={onLibrary} /></View>
             <View style={styles.action}><Button label="Practice Again" variant="secondary" onPress={onRestart} /></View>
           </View>
-          {children}
         </Animated.View>
       </View>
     </ScrollView>

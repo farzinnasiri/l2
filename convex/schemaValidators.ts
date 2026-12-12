@@ -400,7 +400,9 @@ export const practiceScopeValidator = v.union(
   v.literal("everyday_1000"),
 );
 
-export const practiceSizeValidator = v.union(v.literal(5), v.literal(10));
+const practiceActivitySizeValidator = v.union(v.literal(5), v.literal(10));
+export const practiceSizeValidator = v.union(practiceActivitySizeValidator, v.literal(15));
+export const practiceDifficultyValidator = v.union(v.literal("gentle"), v.literal("balanced"), v.literal("stretch"));
 
 export const roleplayExerciseRefValidator = v.object({
   challengeKey: v.optional(v.string()),
@@ -471,7 +473,7 @@ export const learningActivityLaunchValidator = v.union(
     kind: v.literal("practice"),
     mode: practiceModeValidator,
     scope: v.optional(practiceScopeValidator),
-    size: practiceSizeValidator,
+    size: practiceActivitySizeValidator,
     sessionPurpose: v.string(),
     termIds: v.optional(v.array(v.id("terms"))),
   }),

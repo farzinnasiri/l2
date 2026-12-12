@@ -58,13 +58,11 @@ export function StructuredActivityEntry({ id, profile, availability, speakingAva
     }} />
   </StructuredPage>;
   if (!activity) return <Waiting label="Opening your activity…" />;
-  if (activity.launch.kind === 'reading_lab') return <StructuredPage setup>
-    <ReadingLabSetup learningProfileId={learningProfileId} activityId={id} interestAreas={profile.interestAreas}
-      preset={activity.launch} allowed={availability?.capabilities.reading_lab_start.allowed === true} onSession={onOpenReading} onExit={onExit} />
-  </StructuredPage>;
+  if (activity.launch.kind === 'reading_lab') return <ReadingLabSetup learningProfileId={learningProfileId} activityId={id} interestAreas={profile.interestAreas}
+      preset={activity.launch} allowed={availability?.capabilities.reading_lab_start.allowed === true} onSession={onOpenReading} />;
   const mode = structuredMode(activity.launch.kind);
   if (!mode || !structuredEnabled(mode, profile)) return <StructuredPage><Label>This activity isn’t available.</Label></StructuredPage>;
   return mode === 'speaking'
     ? <SpeakingSetup profile={profile} availability={speakingAvailability} activity={activity} onExit={onExit} />
-    : <StructuredSetup key={mode} mode={mode} profile={profile} availability={availability} activity={activity} onOpen={onOpen} onExit={onExit} />;
+    : <StructuredSetup key={mode} mode={mode} profile={profile} availability={availability} activity={activity} onOpen={onOpen} />;
 }

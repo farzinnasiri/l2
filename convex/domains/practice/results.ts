@@ -13,7 +13,7 @@ export function projectRecordedPracticeTermResult(
       : term.status,
     nextLevel: term.status,
     promoted,
-    held: null,
+    held: session.unassessedTermIds?.includes(term._id) ? "unassessed" as const : null,
     needsReview: session.difficultTermIds.includes(term._id),
     sessionCompleted: session.status === "completed",
     journeyCompleted: session.everydayJourneyCompleted === true,
@@ -26,6 +26,7 @@ export async function appendPracticeSessionResult(
     session: Doc<"practiceSessions">;
     termId: Id<"terms">;
     promoted: boolean;
+    unassessed: boolean;
     needsReview: boolean;
     recordedAt: number;
   },
@@ -37,18 +38,23 @@ export async function appendPracticeSessionResult(
   const needsReviewTermIds = args.needsReview
     ? [...args.session.difficultTermIds, args.termId]
     : args.session.difficultTermIds;
+  const unassessedTermIds = args.unassessed
+    ? [...(args.session.unassessedTermIds ?? []), args.termId]
+    : args.session.unassessedTermIds;
   const sessionCompleted = completedTermIds.length >= args.session.termIds.length;
 
   await ctx.db.patch(args.session._id, {
     completedTermIds,
     promotedTermIds,
     difficultTermIds: needsReviewTermIds,
+    unassessedTermIds,
     status: sessionCompleted ? "completed" : "active",
     completedAt: sessionCompleted ? args.recordedAt : undefined,
   });
 
   return {
     sessionCompleted,
+    assessedCount: completedTermIds.length - (unassessedTermIds?.length ?? 0),
     promotedCount: promotedTermIds.length,
     needsReviewCount: needsReviewTermIds.length,
   };

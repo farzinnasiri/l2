@@ -1,13 +1,16 @@
 import { useAction } from 'convex/react';
-import { Languages, MessageSquareText, Square, Volume2 } from 'lucide-react-native';
+import { Languages, Square, Volume2 } from 'lucide-react-native';
 import { useRef, useState, type ComponentRef } from 'react';
-import { ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Platform, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { api } from '@backend/_generated/api';
 import type { Doc } from '@backend/_generated/dataModel';
 import { Button, IconButton, Label, useColors } from '@/components/ui';
+import { Sheet } from '@/components/sheet';
+import { GlassChip } from './chip-rail';
+import { TurnBubble } from './coach-message';
 import { useRoleplayAudio } from './roleplay-call-view';
 import { useStructuredOperation } from './structured-session-state';
-import { RoleplayComposer, RoleplayGoals, StructuredError, roleplayContact, roleplayRepair, styles, type RoleplayChannelProps } from './structured-ui';
+import { RoleplayComposer, RoleplayGoals, SessionHeader, StructuredError, roleplayContact, roleplayRepair, styles, type RoleplayChannelProps } from './structured-ui';
 
 export function RoleplayTextView({ session, messages, language, underOverlayHeader, canContinue, disabled, busy, sending,
   status, draft, setDraft, onStart, onEnd, onSend }: RoleplayChannelProps) {
@@ -36,20 +39,17 @@ export function RoleplayTextView({ session, messages, language, underOverlayHead
   }
 
   return <View style={[styles.fill, underOverlayHeader && (width >= 640 ? styles.threadHeadWide : styles.threadHeadCompact)]}>
-    <View style={[styles.column, textStyles.header, { borderColor: colors.border }]}>
-      <View style={[textStyles.avatar, { backgroundColor: colors.accentSoft }]}>
-        <MessageSquareText size={20} color={colors.accent} />
-      </View>
-      <View style={textStyles.contact}>
-        <Label variant="heading">{name}</Label>
-        {!!role && <Label variant="muted">{role}</Label>}
-      </View>
-      <Button label="Goals" selected={goalsOpen} variant="secondary" onPress={() => setGoalsOpen(!goalsOpen)} />
-    </View>
-    {goalsOpen && <View style={[styles.column, textStyles.goals, { backgroundColor: colors.mutedSurface }]}>
+    <SessionHeader title={name} detail={`Goals · ${session.turnCount} ${session.turnCount === 1 ? 'turn' : 'turns'}`}
+      onOpen={() => setGoalsOpen(true)} openLabel="Show roleplay goals"
+      finish={ready ? undefined : { label: 'Finish roleplay', disabled: busy || sending, busy, onPress: () => { audio.stop(); void onEnd(); } }} />
+    <Sheet title="Roleplay goals" open={goalsOpen} onClose={() => setGoalsOpen(false)} variant="adaptive">
+      <Label variant="title">{name}</Label>
+      {!!role && <Label variant="muted">{role}</Label>}
       <RoleplayGoals session={session} />
-    </View>}
+    </Sheet>
     <ScrollView ref={scroller} style={styles.fill} contentContainerStyle={styles.column} keyboardShouldPersistTaps="handled"
+      keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
+      onLayout={() => { if (follow.current) scroller.current?.scrollToEnd({ animated: false }); }}
       onContentSizeChange={() => { if (follow.current) scroller.current?.scrollToEnd({ animated: false }); }}
       scrollEventThrottle={32} onScroll={({ nativeEvent: { contentOffset, contentSize, layoutMeasurement } }) => {
         follow.current = contentSize.height - layoutMeasurement.height - contentOffset.y < 72;
@@ -82,10 +82,9 @@ export function RoleplayTextView({ session, messages, language, underOverlayHead
       {ready ? <Button label={busy ? 'Opening…' : 'Open conversation'} disabled={!canContinue || busy} onPress={onStart} />
         : <>
           <View style={textStyles.tools}>
-            <Button label={roleplayRepair[language].text} variant="secondary" disabled={disabled} onPress={() => send(roleplayRepair[language].text, true)} />
-            <Button label="Finish" variant="ghost" disabled={busy || sending} onPress={() => { audio.stop(); void onEnd(); }} />
+            <GlassChip label={roleplayRepair[language].text} disabled={disabled} onPress={() => send(roleplayRepair[language].text, true)} />
           </View>
-          <RoleplayComposer draft={draft} onChange={setDraft} disabled={disabled}
+          <RoleplayComposer language={language} draft={draft} onChange={setDraft} disabled={disabled}
             onSend={() => { if (send(draft)) setDraft(''); }} />
         </>}
     </View>
@@ -98,7 +97,6 @@ function TextMessage({ message, onTranslate, isPlaying, onReplay }: {
   isPlaying: boolean;
   onReplay?: () => void;
 }) {
-  const colors = useColors();
   const translate = useAction(api.platform.ai.interface.translateCoachText);
   const operation = useStructuredOperation();
   const [translation, setTranslation] = useState(message.translation);
@@ -114,34 +112,21 @@ function TextMessage({ message, onTranslate, isPlaying, onReplay }: {
     }, 'Couldn’t translate this message.');
   }
 
-  return <View style={[textStyles.message, mine && textStyles.mine]}>
-    <View style={[textStyles.bubble, mine ? textStyles.sent : textStyles.received,
-      { backgroundColor: mine ? colors.accentSoft : colors.mutedSurface }]}>
-      <Text selectable style={[textStyles.copy, { color: colors.text }]}>{message.content}</Text>
-      {open && <Label variant="muted">{translation}</Label>}
-      <StructuredError message={operation.error} />
-    </View>
-    {!mine && <View style={textStyles.bubbleActions}>
+  if (mine) return <TurnBubble mine content={message.content} />;
+  return <TurnBubble hideAvatar content={message.content}>
+    {open && <Label variant="muted">{translation}</Label>}
+    <StructuredError message={operation.error} />
+    <View style={textStyles.bubbleActions}>
       {onReplay && <IconButton icon={isPlaying ? Square : Volume2} label={isPlaying ? 'Stop audio' : 'Listen to message'}
         size={16} selected={isPlaying} onPress={onReplay} />}
       <IconButton icon={Languages} label={operation.busy ? 'Translating…' : open ? 'Hide translation' : 'Translate message'}
         size={16} selected={open} disabled={operation.busy} onPress={toggleTranslation} />
-    </View>}
-  </View>;
+    </View>
+  </TurnBubble>;
 }
 
 const textStyles = StyleSheet.create({
-  header: { flexDirection: 'row', alignItems: 'center', borderBottomWidth: 1 },
-  avatar: { width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center' },
-  contact: { flex: 1, minWidth: 0, gap: 2 },
-  goals: { borderRadius: 16, padding: 14 },
   scene: { gap: 8, padding: 14, borderRadius: 12 },
-  message: { maxWidth: '85%', alignSelf: 'flex-start' },
-  mine: { alignSelf: 'flex-end' },
-  bubble: { borderRadius: 20, paddingHorizontal: 14, paddingVertical: 10, gap: 6 },
-  sent: { borderBottomRightRadius: 5 },
-  received: { borderBottomLeftRadius: 5 },
-  copy: { fontFamily: 'Inter-Regular', fontSize: 16, lineHeight: 23 },
   bubbleActions: { flexDirection: 'row', alignItems: 'center' },
   dock: { gap: 8 },
   tools: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', justifyContent: 'space-between', gap: 8 },

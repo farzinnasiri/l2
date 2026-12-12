@@ -174,6 +174,7 @@ import type * as domains_notifications_tables from "../domains/notifications/tab
 import type * as domains_practice_actions_interface from "../domains/practice/actions_interface.js";
 import type * as domains_practice_coach_context from "../domains/practice/coach_context.js";
 import type * as domains_practice_interface from "../domains/practice/interface.js";
+import type * as domains_practice_planner from "../domains/practice/planner.js";
 import type * as domains_practice_results from "../domains/practice/results.js";
 import type * as domains_practice_selection from "../domains/practice/selection.js";
 import type * as domains_reading_chat_home_summary from "../domains/reading/chat_home_summary.js";
@@ -435,6 +436,7 @@ declare const fullApi: ApiFromModules<{
   "domains/practice/actions_interface": typeof domains_practice_actions_interface;
   "domains/practice/coach_context": typeof domains_practice_coach_context;
   "domains/practice/interface": typeof domains_practice_interface;
+  "domains/practice/planner": typeof domains_practice_planner;
   "domains/practice/results": typeof domains_practice_results;
   "domains/practice/selection": typeof domains_practice_selection;
   "domains/reading/chat_home_summary": typeof domains_reading_chat_home_summary;

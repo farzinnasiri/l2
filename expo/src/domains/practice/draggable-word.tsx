@@ -76,7 +76,7 @@ export function DraggableWord({ enabled, onLayout, onDrop, onDragging, onPress, 
   return (
     <Animated.View layout={reducedMotion || dragging ? undefined : settlement}
       onLayout={onLayout} style={[{ maxWidth: "100%", zIndex: dragging ? 2 : 0, flexDirection: "row", alignItems: "center",
-        borderRadius: 12, backgroundColor: onRemove ? colors.accent : undefined }, translation]}>
+        borderRadius: 12, backgroundColor: onRemove ? colors.card : undefined }, translation]}>
       <GestureDetector gesture={pan} touchAction={onDrop ? "none" : "manipulation"} userSelect="none">
         <View collapsable={false} style={{ flexShrink: 1 }}>
           <PracticeTile {...tile} raised={raised} disabled={!enabled} onPress={() => {
@@ -89,7 +89,7 @@ export function DraggableWord({ enabled, onLayout, onDrop, onDragging, onPress, 
           }} />
         </View>
       </GestureDetector>
-      {onRemove && <IconButton icon={X} label={`Remove ${tile.label}`} size={16} color={colors.onAccent} onPress={onRemove} />}
+      {onRemove && <IconButton icon={X} label={`Remove ${tile.label}`} size={16} color={colors.muted} onPress={onRemove} />}
     </Animated.View>
   );
 }

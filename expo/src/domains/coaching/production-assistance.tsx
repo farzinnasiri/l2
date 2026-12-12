@@ -259,7 +259,7 @@ export function ProductionAssistance({
     const active = open === intent && !waiting;
     const unavailable = disabled || !!waiting;
     const hasIssue = intent === 'check' && issue;
-    if (!web && !faceOverride) return <GlassChip key={intent} label={label} icon={Icon} active={active} warning={!!hasIssue}
+    if (!web) return <GlassChip key={intent} label={label} icon={Icon} active={active} warning={!!hasIssue}
       busy={intent === 'check' && checking} disabled={unavailable} expanded={active} onPress={() => toggle(intent)}
       accessibilityLabel={hasIssue ? `${label}, suggestion available` : label} />;
     return <Pressable accessibilityRole="button" accessibilityLabel={intent === 'check' && issue ? `${label}, suggestion available` : label}
@@ -275,7 +275,7 @@ export function ProductionAssistance({
               : highlight ? colors.accent + '40' : colors.border + 'bf',
           }]}>
           {intent === 'check' && checking ? <ActivityIndicator size="small" color={foreground} /> : <Icon size={14} color={foreground} />}
-          <Label variant="caption" color={foreground} style={[styles.actionLabel, wide && styles.actionLabelWide]}>{label}</Label>
+          <Label variant="caption" color={foreground} style={[styles.actionLabel, wide && styles.actionLabelWide]}>{!wide && intent === 'check' ? 'Check' : label}</Label>
         </Animated.View>;
       }}
     </Pressable>;
@@ -359,8 +359,8 @@ export function ProductionAssistance({
             disabled={disabled || open === 'check' && !value.trim()} onPress={() => void request(open)} />}
       </ScrollView>
     </Animated.View>}
-    {!web && !faceOverride ? <ChipRail>
-      {/* On a phone the help is a slim row of chips above the composer; the face is already in the header. */}
+    {!web ? <ChipRail>
+      {faceOverride}
       {(!checkOnly || readingWording) && button('express_meaning', template?.instruction ?? 'Help me say it', Lightbulb, false)}
       {leadingActions}
       {!template && showHelpActions && (!checkOnly || !!value.trim()) && <>
@@ -404,7 +404,7 @@ const panelEnter = FadeIn.duration(timing.duration).easing(timing.easing);
 const panelExit = FadeOut.duration(motionTiming('fast').duration);
 const styles = StyleSheet.create({
   rail: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between',
-    columnGap: 10, rowGap: 8, minHeight: 64, paddingHorizontal: 12, paddingVertical: 10, borderBottomWidth: 1 },
+    columnGap: 6, rowGap: 8, minHeight: 64, paddingHorizontal: 8, paddingVertical: 10, borderBottomWidth: 1 },
   railWide: { columnGap: 12, paddingHorizontal: 16 },
   railTemplate: { minHeight: 56, paddingVertical: 8 },
   face: { minHeight: 44, alignItems: 'center', flexDirection: 'row', flexGrow: 1, flexShrink: 1, minWidth: 44, gap: 8, borderRadius: 24 },

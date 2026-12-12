@@ -3,6 +3,7 @@ import { usePathname, useRouter } from 'expo-router';
 import { Maximize2, Minimize2, X } from 'lucide-react-native';
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { BackHandler, Platform, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { KeyboardAvoidingView } from '@/platform/keyboard/keyboard';
 import Animated, { FadeIn, FadeInDown, FadeInLeft, FadeInRight, FadeOut, useReducedMotion } from 'react-native-reanimated';
 import { api } from '@backend/_generated/api';
@@ -172,11 +173,12 @@ export function ContextualCoachPanel({ learningProfileId, open, onClose, request
   }
 
   const chrome = useBottomChrome(docked);
+  const insets = useSafeAreaInsets();
   const clearance = chrome + 12;
   const widthAvailable = Math.min(width, size.width);
   const panelWidth = Math.max(0, Math.min(widthAvailable - 32, compact ? 480 : expanded ? 510 : 360));
   const panelTop = !compact && anchor?.edge === 'top' ? anchor.top + anchor.size + 12 : 16;
-  const panelHeight = Math.max(0, Math.min(expanded ? 504 : 352, Math.min(height, size.height) - clearance - panelTop));
+  const panelHeight = Math.max(0, Math.min(expanded ? (compact ? height : 560) : 400, Math.min(height, size.height) - clearance - panelTop));
   const leftForEdge = !anchor ? widthAvailable - panelWidth - 16
     : anchor.edge === 'left' ? anchor.left + anchor.size + 12
       : anchor.edge === 'right' ? anchor.left - panelWidth - 12
@@ -193,8 +195,10 @@ export function ContextualCoachPanel({ learningProfileId, open, onClose, request
       const { width, height } = nativeEvent.layout;
       setSize(previous => previous.width === width && previous.height === height ? previous : { width, height });
     }}>
-    <View pointerEvents="box-none" style={compact ? [styles.mobile, { paddingBottom: clearance }] : [styles.anchor, { left, top }]}>
-      {open && <Animated.View entering={entering} exiting={fadeOut} layout={coachLayout} style={{ width: panelWidth, height: panelHeight }}>
+    <View pointerEvents="box-none" style={compact ? [styles.mobile, { paddingBottom: clearance, paddingTop: insets.top + 12 }] : [styles.anchor, { left, top }]}>
+      {open && <Animated.View entering={Platform.OS === 'web' ? entering : undefined}
+        exiting={Platform.OS === 'web' ? fadeOut : undefined} layout={coachLayout}
+        style={{ width: panelWidth, height: panelHeight, flexShrink: 1 }}>
         <View ref={panel} tabIndex={-1} accessibilityRole="dialog" accessibilityLabel={`L2 coach for ${label}`}
           style={[styles.panel, { backgroundColor: colors.card, borderColor: colors.border }]}>
           <View style={[styles.header, { borderColor: colors.border }]}>
@@ -236,7 +240,7 @@ export function ContextualCoachPanel({ learningProfileId, open, onClose, request
             {openError && <Label variant="caption" color={colors.danger}>Couldn’t open the full conversation.</Label>}
             {canPromote && <Button label={opening ? 'Opening…' : 'Continue in General Conversation'} variant="ghost" disabled={sendDisabled}
               onPress={() => void promote()} />}
-            <CoachComposer ref={composer} value={draft} onChange={setDraft} disabled={sendDisabled}
+            <CoachComposer ref={composer} value={draft} onChange={setDraft} disabled={sendDisabled} compactSurface stacked={compact}
               onDictatingChange={setDictating} language={profile?.learningLanguage} placeholder={request.placeholder}
               onSend={() => {
                 if (!send(draft, quickAction)) return;
@@ -264,11 +268,11 @@ const styles = StyleSheet.create({
   overlay: { ...StyleSheet.absoluteFill, zIndex: 55 },
   mobile: { flex: 1, justifyContent: 'flex-end', alignItems: 'center', paddingHorizontal: uiLayout.mobileGutter },
   anchor: { position: 'absolute' },
-  panel: { flex: 1, borderWidth: 1, borderRadius: 18, boxShadow: '0 14px 42px #10182726' },
-  header: { flexDirection: 'row', alignItems: 'center', paddingLeft: 14, paddingRight: 4, borderBottomWidth: StyleSheet.hairlineWidth },
+  panel: { flex: 1, borderWidth: StyleSheet.hairlineWidth, borderRadius: uiLayout.sheetRadius, boxShadow: '0 14px 42px #10182726' },
+  header: { flexDirection: 'row', alignItems: 'center', paddingLeft: 16, paddingRight: 6, paddingVertical: 4, borderBottomWidth: StyleSheet.hairlineWidth },
   label: { flex: 1, fontSize: 14, fontFamily: 'Inter-SemiBold' },
   history: { flex: 1, minHeight: 0 },
-  transcript: { paddingHorizontal: 12, paddingTop: 8, paddingBottom: 42, gap: 8 },
+  transcript: { paddingHorizontal: 14, paddingTop: 12, paddingBottom: 16, gap: 12 },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 4 },
-  composer: { paddingHorizontal: 8, paddingBottom: 8 },
+  composer: { paddingHorizontal: 12, paddingBottom: 12, paddingTop: 4 },
 });

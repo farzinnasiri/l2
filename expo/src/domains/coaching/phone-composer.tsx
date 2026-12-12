@@ -3,7 +3,7 @@ import type { ComponentRef, ReactNode, Ref } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import Animated, { FadeIn, FadeOut, ReduceMotion } from 'react-native-reanimated';
 import { ActionMenu, type ActionMenuItem } from '@/components/action-menu';
-import { Glass } from '@/components/glass';
+import { Glass, liquidGlass } from '@/components/glass';
 import { useColors } from '@/components/ui';
 
 /** Everything on the phone composer is sized from this one height, so + and the pill always line up. */
@@ -26,6 +26,7 @@ export function PhoneComposerRow({ plusRef, onPlus, plusMenu, plusDisabled, plus
   children: ReactNode;
 }) {
   const p = useColors();
+  tint ??= liquidGlass ? p.card + '8c' : undefined;
   const disabled = plusDisabled || (!onPlus && !plusMenu);
   return <View style={styles.row}>
     {!hidePlus && plusMenu && !disabled && <ActionMenu label={plusLabel} items={plusMenu.items} onSelect={plusMenu.onSelect}>

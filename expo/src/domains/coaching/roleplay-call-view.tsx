@@ -250,7 +250,7 @@ export function RoleplayCallView({ session, messages, language, underOverlayHead
         </View>
       </View>}
       {!!micError && <Label variant="muted" accessibilityLiveRegion="polite">{micError}</Label>}
-      {typing && <RoleplayComposer draft={draft} onChange={setDraft} disabled={unavailable}
+      {typing && <RoleplayComposer language={language} draft={draft} onChange={setDraft} disabled={unavailable}
         onSend={() => { if (submit(draft, 'typed')) setDraft(''); }} />}
       {!micBusy && <View style={callStyles.controls}>
         <Button label={typing ? 'Use microphone' : 'Type instead'} icon={Keyboard} variant="ghost" disabled={completed || ending}

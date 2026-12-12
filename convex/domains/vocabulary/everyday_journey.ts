@@ -62,7 +62,7 @@ function projectJourney(journey: Journey, localDate: string) {
     status: journey.status,
     activePriority: journey.activePriority,
     activeStep: journey.activeStep,
-    completedToday: journey.lastStepCompletedOn === localDate,
+    completedToday: (journey.lastPracticedOn ?? journey.lastStepCompletedOn) === localDate,
     canUnlockNext,
     bands: ([1, 2, 3, 4] as const).map((priority) => ({
       priority,
@@ -99,27 +99,14 @@ export async function readEverydayPracticeCandidates(
 ) {
   const journey = await journeyForProfile(ctx, learningProfileId);
   if (!journey) return null;
-  const currentStepTerms = await ctx.db
-    .query("terms")
-    .withIndex("by_learningProfileId_and_catalogPriority_and_catalogStep", (q) =>
-      q
-        .eq("learningProfileId", learningProfileId)
-        .eq("catalogPriority", journey.activePriority)
-        .eq("catalogStep", journey.activeStep),
-    )
-    .take(EVERYDAY_JOURNEY_POLICY.termsPerStep);
-  const activeStepTerms = currentStepTerms.filter((term) => !term.isArchived);
-  if (activeStepTerms.some((term) => term.reviewCount === 0)) {
-    return { journey, terms: activeStepTerms };
-  }
   const terms = await ctx.db
     .query("terms")
-    .withIndex("by_learningProfileId_and_catalogTrack_and_lastReviewedAt", (q) =>
-      q.eq("learningProfileId", learningProfileId).eq("catalogTrack", "everyday_1000"),
-    )
-    .order("asc")
-    .take(200);
-  return { journey, terms: terms.filter((term) => !term.isArchived) };
+    .withIndex("by_learningProfileId_and_catalogPriority_and_catalogStep", q =>
+      q.eq("learningProfileId", learningProfileId)
+        .eq("catalogPriority", journey.activePriority)
+        .lte("catalogStep", journey.activeStep))
+    .take(EVERYDAY_JOURNEY_POLICY.termsPerPriority);
+  return { journey, terms: terms.filter(term => term.catalogTrack === "everyday_1000" && !term.isArchived) };
 }
 
 async function catalogEntriesForStep(
@@ -294,8 +281,7 @@ export async function completeEverydayJourneySession(
 ) {
   if (
     session.scope !== "everyday_1000"
-    || session.requestedSize !== EVERYDAY_JOURNEY_POLICY.termsPerStep
-    || session.termIds.length !== EVERYDAY_JOURNEY_POLICY.termsPerStep
+    || !session.termIds.length
     || !session.everydayPriority
     || !session.everydayStep
     || !session.localDate
@@ -304,7 +290,6 @@ export async function completeEverydayJourneySession(
   if (sessionTerms.some((term) => (
     !term
     || term.learningProfileId !== session.learningProfileId
-    || term.isArchived
     || term.catalogTrack !== "everyday_1000"
     || term.catalogPriority !== session.everydayPriority
   ))) return null;
@@ -314,10 +299,29 @@ export async function completeEverydayJourneySession(
     || (journey.status !== "active" && journey.status !== "complete")
     || journey.activePriority !== session.everydayPriority
     || journey.activeStep !== session.everydayStep
-    || journey.lastStepCompletedOn === session.localDate
+    || (journey.lastStepCompletedOn && journey.lastStepCompletedOn >= session.localDate)
+    || (journey.lastPracticedOn && journey.lastPracticedOn > session.localDate)
   ) return null;
 
   const previousCounts = bandCounts(journey, journey.activePriority);
+  const stepTerms = await ctx.db.query("terms")
+    .withIndex("by_learningProfileId_and_catalogPriority_and_catalogStep", q =>
+      q.eq("learningProfileId", session.learningProfileId)
+        .eq("catalogPriority", journey.activePriority)
+        .eq("catalogStep", journey.activeStep))
+    .take(EVERYDAY_JOURNEY_POLICY.termsPerStep);
+  if (stepTerms.some(term => !term.isArchived && term.reviewCount === 0)) {
+    if (journey.lastPracticedOn === session.localDate) return null;
+    await ctx.db.patch(journey._id, { lastPracticedOn: session.localDate, updatedAt: Date.now() });
+    return {
+      priority: session.everydayPriority,
+      completedStep: null,
+      activeStep: journey.activeStep,
+      termsIntroduced: 0,
+      introduced: previousCounts.introduced,
+      journeyComplete: journey.status === "complete",
+    };
+  }
   let progressedJourney = journey;
   if (journey.activeStep < EVERYDAY_JOURNEY_POLICY.stepsPerPriority) {
     const learningProfile = await ctx.db.get(session.learningProfileId);
@@ -337,6 +341,7 @@ export async function completeEverydayJourneySession(
     && counts.mastered >= EVERYDAY_JOURNEY_POLICY.masteredToUnlock;
   await ctx.db.patch(journey._id, {
     lastStepCompletedOn: session.localDate,
+    lastPracticedOn: session.localDate,
     ...(complete ? { status: "complete" as const } : {}),
     updatedAt: Date.now(),
   });
@@ -435,6 +440,7 @@ const unlockNextPriority = mutation({
     await importStep(ctx, learningProfile, journey, nextPriority, 1);
     await ctx.db.patch(journey._id, {
       lastStepCompletedOn: undefined,
+      lastPracticedOn: undefined,
       updatedAt: Date.now(),
     });
     await emitSuccess(ctx, "everyday_1000_priority_unlock", String(userId), {

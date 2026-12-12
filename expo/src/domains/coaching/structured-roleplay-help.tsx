@@ -1,7 +1,7 @@
 import { useAction, useQuery } from 'convex/react';
 import { CheckCheck, ChevronRight, Compass, RotateCcw } from 'lucide-react-native';
-import { useEffect, useEffectEvent, useRef, useState, type ComponentRef } from 'react';
-import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { useEffect, useEffectEvent, useState } from 'react';
+import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { api } from '@backend/_generated/api';
 import type { Id } from '@backend/_generated/dataModel';
 import { Button, Label, useColors } from '@/components/ui';
@@ -10,10 +10,12 @@ import { runWithOneTransientRetry } from '@/domains/coaching/transient-action-re
 import { useL2 } from '@/shell/l2-provider';
 import { MessageMarkdown } from './message-markdown';
 import { CoachFace } from './coach-face';
+import { GlassChip } from './chip-rail';
+import { Sheet } from '@/components/sheet';
 import { CoachComposer } from './coach-composer';
 import { newClientTurnId } from './use-coach-conversation';
 import { useStructuredOperation } from './structured-session-state';
-import { StructuredError, StructuredMessage, styles } from './structured-ui';
+import { StructuredError, StructuredMessage } from './structured-ui';
 
 type Situation = { requestId: string; body?: string };
 const reviewTools = [
@@ -47,9 +49,8 @@ export function useRoleplayHelp({ id, draft, prompt, turnCount, disabled, canRea
   const { profile } = useL2();
   const play = useInteractionSound();
   const colors = useColors();
-  const { width, height } = useWindowDimensions();
+  const { width } = useWindowDimensions();
   const wide = width >= 640;
-  const scroller = useRef<ComponentRef<typeof ScrollView>>(null);
   const currentDraft = draft.trim() || undefined;
   const situationContext = JSON.stringify([id, turnCount, prompt]);
   const situationKey = JSON.stringify([situationContext, currentDraft]);
@@ -146,17 +147,20 @@ export function useRoleplayHelp({ id, draft, prompt, turnCount, disabled, canRea
           <Icon size={14} color={ink} /><Label color={ink} style={[helpStyles.reviewLabel, !wide && helpStyles.reviewLabelCompact]}>{label}</Label>
         </Pressable>;
       })}</View>
-    </View> : <Button icon={Compass} variant="ghost" label="Read the situation" selected={panel === 'situation'}
+    </View> : <GlassChip icon={Compass} label="Read the situation" active={panel === 'situation'}
       onPress={() => toggle('situation')} disabled={!canRead && panel !== 'situation'} />,
     face: <Pressable accessibilityRole="button" accessibilityLabel="Ask L2 outside the scene"
       aria-expanded={panel === 'coach'} onPress={() => toggle('coach')}>
       <CoachFace size={44} expression={panel === 'coach' ? 'happy' : 'neutral'} />
     </Pressable>,
-    panel: panel && (panel === 'coach' || panel === 'review_summary' || (reviewing ? panel === 'retry_plan' : panel === 'situation')) && <View style={[helpStyles.panel, { backgroundColor: colors.background, borderColor: colors.border, maxHeight: Math.max(156, Math.min(height * 0.36, 300)) }]}>
-      <ScrollView ref={scroller} nestedScrollEnabled keyboardShouldPersistTaps="handled" style={helpStyles.scroll}
-        contentContainerStyle={styles.section} onContentSizeChange={() => { if (panel !== 'situation') scroller.current?.scrollToEnd({ animated: false }); }}>
+    panel: <Sheet open={panel !== null} onClose={() => toggle(null)} sound={false}
+      title={panel === 'coach' ? 'Ask L2 privately' : panel === 'situation' ? 'Read the situation'
+        : panel === 'retry_plan' ? 'Plan a retry' : reviewing ? 'Explain my review' : 'Explain this reply'}
+      variant={panel === 'coach' ? 'workspace' : 'adaptive'}
+      footer={panel === 'coach' && <CoachComposer value={input} onChange={setInput} onSend={() => sendQuestion(input.trim(), true)}
+        stacked={!wide} maxLength={2000} language={profile?.learningLanguage} disabled={disabled || ask.busy}
+        placeholder="Ask L2 privately…" accessibilityLabel="Private message to L2" />}>
         {panel !== 'situation' ? <>
-          {panel === 'review_summary' && !reviewing && <Label variant="heading">Explain this reply</Label>}
           {panel === 'coach' && !reviewing && !coachMessages?.length && <>
             <Label variant="heading">Ask L2 from outside the scene</Label>
             <Label variant="muted">Ask what something means or how to approach this turn. The characters cannot hear this conversation.</Label>
@@ -177,17 +181,11 @@ export function useRoleplayHelp({ id, draft, prompt, turnCount, disabled, canRea
               <Button label={situationError ? 'Try again' : 'Read the situation'} variant="secondary" disabled={disabled || !canRead || read.busy} onPress={requestSituation} />
             </>}
         </>}
-      </ScrollView>
-      {panel === 'coach' && <CoachComposer value={input} onChange={setInput} onSend={() => sendQuestion(input.trim(), true)}
-        language={profile?.learningLanguage} disabled={disabled || ask.busy || input.trim().length > 2000}
-        placeholder="Ask L2 privately…" accessibilityLabel="Private message to L2" />}
-    </View>,
+    </Sheet>,
   };
 }
 
 const helpStyles = StyleSheet.create({
-  panel: { gap: 6, padding: 8, borderWidth: 1, borderRadius: 16 },
-  scroll: { flexShrink: 1 },
   reviewRail: { paddingHorizontal: 12, paddingVertical: 10, borderBottomWidth: 1 },
   reviewRailWide: { minHeight: 69, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingHorizontal: 16 },
   reviewEntry: { flexDirection: 'row', alignItems: 'center', gap: 8 },

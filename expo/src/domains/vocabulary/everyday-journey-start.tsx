@@ -93,7 +93,7 @@ export function EverydayJourneyStart({ learningProfileId, open, onClose }: {
     setError(false);
     if (!startAfterClose.current) return;
     startAfterClose.current = false;
-    router.push({ pathname: '/practice', params: { scope: 'everyday_1000', size: '10', mode: 'smart' } });
+    router.push({ pathname: '/practice', params: { scope: 'everyday_1000', mode: 'smart' } });
   }
 
   const title = phase === 'preparing' ? 'Getting your first ten ready' : phase === 'ready' ? 'You’re on your way' : 'The words you’ll use most';
@@ -107,8 +107,8 @@ export function EverydayJourneyStart({ learningProfileId, open, onClose }: {
     <Animated.View key={phase} entering={reduceMotion ? FadeIn.duration(motionDuration.press).easing(motionEasing.out) : FadeInRight.duration(timing.duration).easing(timing.easing)}
       style={styles.panel}>
       {phase === 'invitation' && <>
-        <Label>Every day you’ll learn {EVERYDAY_JOURNEY_POLICY.termsPerStep} of the most useful {language} words.</Label>
-        <Label variant="muted">Finish today’s practice and the next set unlocks. You’ll build up the 1,000 words you hear and use most often.</Label>
+        <Label>Each step introduces {EVERYDAY_JOURNEY_POLICY.termsPerStep} of the most useful {language} words.</Label>
+        <Label variant="muted">Review the current set to unlock the next one. You can split it across sessions.</Label>
         {error && <Label variant="caption" color={p.danger} accessibilityLiveRegion="polite">Couldn’t start the Journey. Try again.</Label>}
         <View style={styles.actions}>
           <Button label="Not now" variant="secondary" style={styles.action} onPress={dismiss} />

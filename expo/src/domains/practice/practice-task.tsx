@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, type ComponentRef, type ReactNode } from "react";
-import { Platform, StyleSheet, TextInput, View, useWindowDimensions } from "react-native";
+import { Keyboard, Platform, Pressable, ScrollView, StyleSheet, TextInput, View, useWindowDimensions } from "react-native";
 import Animated, { FadeIn, ReduceMotion, useReducedMotion } from "react-native-reanimated";
-import { ArrowLeft, ArrowRight, Check, Eye, MoveHorizontal, RotateCcw } from "lucide-react-native";
+import { ArrowBigUp, ArrowLeft, ArrowRight, Check, Eye, RotateCcw } from "lucide-react-native";
 import type { Id } from "@backend/_generated/dataModel";
 import { type OmnipresentCoachPrompt } from "@/domains/coaching/surface";
 import { L2_SURFACE_LIMITS } from "@shared/coaching/surface_limits";
@@ -11,12 +11,12 @@ import { createRecallPrompt } from "@shared/practice/recall";
 import { createSentenceScrambleState, reduceSentenceScramble, type SentenceScramblePrompt, type SentenceScrambleToken } from "@shared/practice/sentence_scramble";
 import { toPracticeSpeechText } from "@/domains/practice/speech";
 import type { LanguageCode } from "@shared/learning-profile/languages";
-import { LanguageCharacterKeyboard } from "@/components/language-character-keyboard";
+import { SPECIAL_CHARACTERS } from "@/domains/learning-profile/language-characters";
 import { termIdToDocument } from "@/domains/vocabulary/identifiers";
 import { Button, Card, IconButton, Label, useColors } from "@/components/ui";
 import type { L2Expression } from "@shared/sensory/model";
 import type { SurfaceRequest } from "@/domains/coaching/surface-handoff";
-import { CoachButton } from "@/domains/vocabulary/vocabulary-controls";
+import { TaskFrame } from "./task-frame";
 import { useInteractionSound } from "@/platform/audio/interaction-sound";
 import { PRACTICE_RESULT_HOLD_MS, PRACTICE_ERROR_HOLD_MS } from "@/domains/practice/practice-motion";
 import { motionTiming } from "@/theme/motion";
@@ -28,16 +28,14 @@ import { contains, sentenceInsertionIndex, type Bounds, type Point } from "./sen
 
 const holdFeedback = motionTiming("fast");
 const feedbackArrival = FadeIn.duration(holdFeedback.duration).easing(holdFeedback.easing).reduceMotion(ReduceMotion.Never);
-const instructionStyle = { textAlign: "center", fontFamily: "Inter-Bold", fontSize: 12, lineHeight: 16, letterSpacing: 1.2, textTransform: "uppercase" } as const;
 
 type TaskProps = {
   task: PracticeTask;
   language: LanguageCode;
-  learningProfileId: Id<"learningProfiles">;
   sessionId: Id<"practiceSessions">;
   saving: boolean;
   onContinue: (evidence: PracticeTaskEvidence) => void;
-  onCoachChange?: (coach: { request: SurfaceRequest; expression: L2Expression } | null) => void;
+  onCoachChange: (coach: { request: SurfaceRequest; expression: L2Expression } | null) => void;
 };
 
 type Recall = Extract<PracticeTask, { type: "meaning-recall" | "context-inference" }>;
@@ -67,7 +65,7 @@ export function PracticeTaskView({ nextTask, ...props }: TaskProps & { nextTask?
   const prepare = usePreparePracticeSpeech(language);
   useEffect(() => {
     for (const upcoming of [task, nextTask]) {
-      if (!upcoming) continue;
+      if (upcoming?.type !== "audio-recall" && upcoming?.type !== "sentence-scramble") continue;
       const text = upcoming.type === "audio-recall"
         ? upcoming.audioText
         : upcoming.term.meanings[upcoming.meaningIndex]?.examples[upcoming.exampleIndex]?.text.trim() || upcoming.term.term;
@@ -105,17 +103,12 @@ function RecallPrompt({ task, language }: { task: Recall; language: LanguageCode
         <Label accessibilityLanguage={language} accessibilityLabel={prompt.parts.map((part) => part.isHidden ? " missing word " : part.text).join("")}
           style={styles.recallPrompt}>
           {prompt.parts.map((part, index) => part.isHidden
-            ? Platform.OS === "web" ? <span key={index} role="img" aria-label="Missing word" style={{
-                display: "inline-block", verticalAlign: "middle", height: 40, minWidth: `${Math.max(3, Array.from(part.text).length)}ch`,
-                borderRadius: 8, backgroundColor: colors.text + "d9", boxShadow: "inset 0 1px 2px #00000019",
-              }} /> : <Label key={index} color={colors.text} style={{ backgroundColor: colors.text, fontSize: 22 }}>{" ".repeat(Math.min(12, Math.max(3, Array.from(part.text).length)))}</Label>
+            ? <Label key={index} color={colors.muted} style={styles.recallPrompt}>{"  ___  "}</Label>
             : part.text)}
         </Label>
-      ) : <Label color={colors.muted} style={styles.center}>How do you say &quot;{prompt.translation}&quot;?</Label>}
+      ) : <Label style={styles.recallPrompt}>{prompt.translation}</Label>}
       {prompt.kind === "context" && !!example?.translation && (
-        <View style={[styles.recallTranslation, { backgroundColor: colors.accent + "08", borderColor: colors.border }]}>
-          <Label variant="muted" style={{ textAlign: "center", fontStyle: "italic" }}>{example.translation}</Label>
-        </View>
+        <Label variant="muted" style={styles.center}>{example.translation}</Label>
       )}
     </>
   );
@@ -124,93 +117,90 @@ function RecallPrompt({ task, language }: { task: Recall; language: LanguageCode
 function ChoiceRecall(props: TaskProps & { task: Recall }) {
   const { task, saving, language } = props;
   const play = useInteractionSound();
-  const colors = useColors();
   const wide = useWindowDimensions().width >= 640;
   const { prompt } = recallPrompt(task);
   const [selected, setSelected] = useState<string | null>(null);
   const settled = useResultHold(selected !== null);
-  const success = selected?.toLocaleLowerCase() === task.term.term.toLocaleLowerCase();
-  if (settled) {
-    return <Feedback {...props} answer={task.term.term} attempted={selected ?? undefined} evidence={{ success, peeked: false, usedOptions: true }} />;
+  const correct = task.term.term.trim().toLocaleLowerCase();
+  const success = selected?.toLocaleLowerCase() === correct;
+  const instruction = prompt.kind === "context" ? "Choose the missing word" : "Choose the matching word";
+  function select(index: number) {
+    const option = task.options?.[index];
+    if (!option || selected !== null || saving) return;
+    setSelected(option);
+    play(option.toLocaleLowerCase() === correct ? "notification.success" : "notification.warning");
   }
-
-  return (
-    <View style={{ gap: 16 }}>
-      <Label variant="caption" color={colors.muted} style={instructionStyle}>
-        {prompt.kind === "context" ? "Choose the word that completes the sentence" : "Choose the correct term"}
-      </Label>
-      <Card variant="raised" style={[styles.recallCard, { padding: wide ? 32 : 20 }]}>
-      <RecallPrompt task={task} language={language} />
-      <View accessibilityLiveRegion="polite" style={{ gap: 12 }}>
-        {(task.options ?? []).map((option) => (
-          <PracticeTile
-            key={option}
-            label={option}
-            largeChoice={wide}
-            choice
-            selected={selected === option}
-            dimmed={selected !== null && selected !== option}
-            tone={selected === option ? (success ? "success" : "warning") : undefined}
-            disabled={selected !== null || saving}
-            onPress={() => {
-              setSelected(option);
-              play(option.toLocaleLowerCase() === task.term.term.toLocaleLowerCase() ? "notification.success" : "notification.warning");
-            }}
-          />
-        ))}
-      </View>
-      </Card>
-      <TaskCoach {...props} attempt={selected ?? undefined} outcome={selected === null ? undefined : success ? "correct" : "incorrect"} />
+  if (settled) {
+    return <Feedback {...props} instruction={instruction} answer={task.term.term} attempted={selected ?? undefined}
+      evidence={{ success, peeked: false, usedOptions: true }} />;
+  }
+  return <TaskFrame instruction={instruction} onNumber={select}>
+    <RecallPrompt task={task} language={language} />
+    <View accessibilityLiveRegion="polite" style={styles.choices}>
+      {(task.options ?? []).map((option, index) => (
+        <PracticeTile key={option} label={option} largeChoice={wide} choice
+          shortcut={wide && Platform.OS === "web" ? index + 1 : undefined}
+          selected={selected === option} dimmed={selected !== null && selected !== option}
+          tone={selected === option ? (success ? "success" : "warning") : undefined}
+          disabled={selected !== null || saving} onPress={() => select(index)} />
+      ))}
     </View>
-  );
+    <TaskCoach {...props} attempt={selected ?? undefined} outcome={selected === null ? undefined : success ? "correct" : "incorrect"} />
+  </TaskFrame>;
 }
 
-function TypedRecall(props: TaskProps & { task: Recall }) {
-  const { task, saving, language } = props;
+function AudioRecall(props: TaskProps & { task: Listening }) {
+  const speech = usePracticeSpeech(props.language);
+  return <TypedRecall {...props} speech={speech}
+    onContinue={answer => { speech.stop(); props.onContinue(answer); }} />;
+}
+
+function TypedRecall(props: TaskProps & ({ task: Recall; speech?: undefined } | { task: Listening; speech: ReturnType<typeof usePracticeSpeech> })) {
+  const { task, saving, language, speech } = props;
   const play = useInteractionSound();
-  const colors = useColors();
-  const wide = useWindowDimensions().width >= 640;
-  const { prompt } = recallPrompt(task);
   const [attempt, setAttempt] = useState("");
   const [match, setMatch] = useState<AnswerMatch | null>(null);
   const [revealed, setRevealed] = useState(false);
   const settled = useResultHold(match !== null);
+  const audio = task.type === "audio-recall";
+  const answer = audio ? task.audioText : task.term.term;
+  const spoken = audio ? toPracticeSpeechText(answer) : "";
+  const instruction = audio ? "Type what you hear"
+    : recallPrompt(task).prompt.kind === "context" ? "Type the missing word" : "How do you say this?";
+  const disabled = !!match || saving;
   if (settled || revealed) {
-    return (
-      <Feedback
-        {...props}
-        answer={task.term.term}
-        attempted={attempt.trim()}
-        title={revealed ? "Here it is" : match === "exact" ? "From memory" : match === "close" ? "Close enough" : "We’ll keep this one close"}
-        evidence={{ success: !revealed && match !== "incorrect", peeked: revealed, recalled: true, mistakeCount: revealed || match === "incorrect" ? 1 : 0 }}
-      />
-    );
+    return <Feedback {...props} instruction={instruction} answer={answer} attempted={attempt.trim()}
+      title={revealed ? "Answer shown" : match === "exact" ? "That’s right" : match === "close" ? "Close enough" : "Take another look"}
+      evidence={{ success: !revealed && match !== "incorrect", peeked: revealed, recalled: !audio,
+        mistakeCount: revealed || match === "incorrect" ? 1 : 0 }}
+      audioControl={speech && !!spoken && <PracticeAudioButton speech={speech} text={spoken} label="Hear it again" quiet disabled={saving} />} />;
   }
 
   function check() {
-    if (match || !attempt.trim() || saving) return;
-    const outcome = matchPracticeAnswer(attempt, task.term.term);
+    if (disabled || !attempt.trim()) return;
+    Keyboard.dismiss();
+    const outcome = matchPracticeAnswer(attempt, answer);
     setMatch(outcome);
     play(outcome === "incorrect" ? "notification.warning" : "notification.success");
+    if (outcome !== "incorrect" && speech) void speech.play(spoken);
   }
 
-  return (
-    <View style={{ gap: 16 }}>
-      <Label variant="caption" color={colors.muted} style={instructionStyle}>
-        {prompt.kind === "context" ? "Type the missing word" : "Type it from memory"}
-      </Label>
-      <Card variant="raised" style={[styles.recallCard, { padding: wide ? 32 : 20 }]}>
-        <RecallPrompt task={task} language={language} />
-        <TypedAnswer language={language} placeholder="Type the word" attempt={attempt} onChange={setAttempt}
-          match={match} disabled={saving} onSubmit={check} />
-      </Card>
-      <Button label="Check" style={styles.checkAudio} disabled={!attempt.trim() || !!match || saving} onPress={check} />
-      <Button label="Show the word" variant="ghost" icon={Eye} style={styles.audioAction} disabled={!!match || saving} onPress={() => {
-        play("overlay.expand"); setRevealed(true);
+  return <TaskFrame instruction={instruction}
+    controls={<TypedAnswer language={language} placeholder={audio ? "Type what you hear" : "Type the word"} attempt={attempt}
+      onChange={setAttempt} match={match} disabled={saving} onSubmit={check} />}
+    action={{ label: "Check", disabled: !attempt.trim() || disabled, onPress: check }}>
+    {audio && speech ? <View style={styles.audio}>
+      <PracticeAudioButton speech={speech} text={spoken} label="Play audio" quiet disabled={disabled} />
+      {speech.failed && speech.clip === spoken && <Label variant="caption" accessibilityLiveRegion="polite">Couldn’t play the audio. Try again.</Label>}
+    </View> : !audio && <RecallPrompt task={task} language={language} />}
+    <View style={styles.actions}>
+      <Button label="Show answer" variant="secondary" icon={Eye} disabled={disabled} onPress={() => {
+        Keyboard.dismiss(); play("overlay.expand"); setRevealed(true);
       }} />
-      <TaskCoach {...props} attempt={attempt} outcome={match ? match !== "incorrect" ? "correct" : "incorrect" : undefined} />
+      {audio && <Button label="Skip audio" variant="secondary" disabled={disabled} onPress={() => props.onContinue(skippedAudio)} />}
     </View>
-  );
+    <TaskCoach {...props} attempt={attempt} outcome={match ? match !== "incorrect" ? "correct" : "incorrect" : undefined} />
+  </TaskFrame>;
 }
 
 function TypedAnswer({ language, placeholder, attempt, onChange, match, disabled, onSubmit }: {
@@ -224,6 +214,8 @@ function TypedAnswer({ language, placeholder, attempt, onChange, match, disabled
 }) {
   const colors = useColors();
   const [cursor, setCursor] = useState<{ start: number; end: number } | undefined>();
+  const [uppercase, setUppercase] = useState(false);
+  const { characters } = SPECIAL_CHARACTERS[language];
   const selection = useRef({ start: 0, end: 0 });
   const input = useRef<ComponentRef<typeof TextInput>>(null);
 
@@ -238,7 +230,20 @@ function TypedAnswer({ language, placeholder, attempt, onChange, match, disabled
   }
 
   return (
-    <View>
+    <View style={styles.writer}>
+      <ScrollView horizontal keyboardShouldPersistTaps="always" showsHorizontalScrollIndicator={false}
+        contentContainerStyle={styles.keys}>
+        <IconButton icon={ArrowBigUp} label={uppercase ? "Lowercase" : "Uppercase"} selected={uppercase}
+          disabled={disabled || !!match} onPress={() => setUppercase(!uppercase)} />
+        {characters.map(character => {
+          const glyph = uppercase && character !== "ß" ? character.toUpperCase() : character;
+          return <Pressable key={character} accessibilityRole="button" accessibilityLanguage={language}
+            disabled={disabled || !!match} onPress={() => insertCharacter(glyph)}
+            style={({ pressed }) => [styles.key, { backgroundColor: pressed ? colors.border : colors.mutedSurface }]}>
+            <Label>{glyph}</Label>
+          </Pressable>;
+        })}
+      </ScrollView>
       <TextInput
         ref={input}
         accessibilityLabel={placeholder}
@@ -265,84 +270,16 @@ function TypedAnswer({ language, placeholder, attempt, onChange, match, disabled
           color: match ? match === "incorrect" ? colors.onWarningSoft : colors.onSuccessSoft : colors.text,
         }]}
       />
-      <View style={styles.keyboard}>
-        <LanguageCharacterKeyboard language={language} disabled={!!match || disabled} onInsert={insertCharacter} />
-      </View>
-    </View>
-  );
-}
-
-function AudioRecall(props: TaskProps & { task: Listening }) {
-  const { task, language, saving, onContinue } = props;
-  const colors = useColors();
-  const play = useInteractionSound();
-  const speech = usePracticeSpeech(language);
-  const { play: speak, stop } = speech;
-  const spoken = toPracticeSpeechText(task.audioText);
-  const [attempt, setAttempt] = useState("");
-  const [match, setMatch] = useState<AnswerMatch | null>(null);
-  const [revealed, setRevealed] = useState(false);
-  const settled = useResultHold(match !== null);
-  if (settled || revealed) {
-    return (
-      <Feedback
-        {...props}
-        answer={task.audioText}
-        attempted={attempt.trim()}
-        title={match === "exact" ? "You heard it" : match === "close" ? "Close enough" : "Here’s what was said"}
-        evidence={{ success: !revealed && match !== "incorrect", peeked: revealed, mistakeCount: revealed || match === "incorrect" ? 1 : 0 }}
-        onContinue={(evidence) => { stop(); onContinue(evidence); }}
-        audioControl={!!spoken &&
-          <PracticeAudioButton speech={speech} text={spoken} label="Hear it again" quiet disabled={saving} />}
-      />
-    );
-  }
-
-  function check() {
-    if (match || !attempt.trim() || saving) return;
-    const outcome = matchPracticeAnswer(attempt, task.audioText);
-    setMatch(outcome);
-    play(outcome === "incorrect" ? "notification.warning" : "notification.success");
-    if (outcome !== "incorrect") void speak(spoken);
-  }
-
-  return (
-    <View style={{ gap: 24 }}>
-      <View style={{ gap: 8 }}>
-        <Label variant="caption" color={colors.muted} style={instructionStyle}>Listen, then write it</Label>
-        <Label variant="muted" style={styles.center}>Play it as many times as you need.</Label>
-      </View>
-      {!!spoken && <Card variant="raised" style={styles.audioCard}>
-        <PracticeAudioButton speech={speech} text={spoken} label="Play audio" prominent disabled={saving || !!match} />
-        <Label variant="muted" style={[styles.center, styles.audioLabel]}>{speech.failed && speech.clip === spoken ? "Couldn’t play the audio. Try again." : "Hear it"}</Label>
-      </Card>}
-      <View style={{ gap: 12 }}>
-        <TypedAnswer language={language} placeholder="Type what you hear" attempt={attempt} onChange={setAttempt}
-          match={match} disabled={saving} onSubmit={check} />
-      <Button label="Check what I heard" style={styles.checkAudio} disabled={!attempt.trim() || !!match || saving} onPress={check} />
-      {!!match && <Animated.View entering={feedbackArrival}>
-        <Label accessibilityLiveRegion="polite" color={match === "incorrect" ? colors.onWarningSoft : colors.onSuccessSoft} style={styles.center}>
-          {match === "exact" ? "That’s right" : match === "close" ? "Close enough" : `You heard: ${task.audioText}`}
-        </Label>
-      </Animated.View>}
-      </View>
-      <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: 6 }}>
-        <Button label="Show what was said" variant="ghost" icon={Eye} style={styles.audioAction} disabled={!!match || saving} onPress={() => {
-          play("overlay.expand"); setRevealed(true);
-        }} />
-        <Button label={saving ? "Moving on…" : "Skip audio"} variant="ghost" style={styles.audioAction} disabled={!!match || saving}
-          onPress={() => { stop(); onContinue(skippedAudio); }} />
-      </View>
-      <TaskCoach {...props} attempt={attempt} outcome={match ? !revealed && match !== "incorrect" ? "correct" : "incorrect" : undefined} />
     </View>
   );
 }
 
 function Reconstruction(props: TaskProps & { task: Sentence | Listening; prompt: SentenceScramblePrompt }) {
   const { task, prompt, language, saving, onContinue } = props;
-  const { width, height } = useWindowDimensions();
+  const { width } = useWindowDimensions();
   const wide = width >= 640;
   const audio = task.type === "audio-recall";
+  const instruction = audio ? "Listen and put the words in order" : "Put the words in order";
   const variation = audio ? "free" : task.variation;
   const meaning = task.term.meanings[task.meaningIndex];
   const example = meaning?.examples[task.exampleIndex];
@@ -384,8 +321,8 @@ function Reconstruction(props: TaskProps & { task: Sentence | Listening; prompt:
   const [leading, trailing] = [prompt.hasLeadingOmission ? "… " : "", prompt.hasTrailingOmission ? " …" : ""];
   if (state.phase === "feedback") {
     return (
-      <Feedback {...props} answer={`${leading}${prompt.answerWords.join(" ")}${trailing}`} attempted={placed}
-        title={state.success ? state.mistakeCount === 0 ? "That landed" : "You found it" : "Compare the sentences"}
+      <Feedback {...props} instruction={instruction} answer={`${leading}${prompt.answerWords.join(" ")}${trailing}`} attempted={placed}
+        title={state.success ? state.mistakeCount === 0 ? "That’s right" : "You found it" : "Compare the sentences"}
         sentence={{ prompt, tokens: state.placedTokens, translation }}
         onContinue={(evidence) => { stopSpeech(); onContinue(evidence); }}
         evidence={{ success: state.success === true, peeked: state.mistakeCount > 0, mistakeCount: state.mistakeCount }} />
@@ -467,41 +404,24 @@ function Reconstruction(props: TaskProps & { task: Sentence | Listening; prompt:
   }
 
   return (
-    <View style={{ gap: wide ? 20 : 12 }}>
-      <View style={styles.reconstructionHeading}>
-        <View style={styles.reconstructionInstruction}>
-          <Label style={{ fontSize: 14, lineHeight: 20, fontFamily: "Inter-SemiBold" }}>
-            {audio ? "Listen and recreate the example’s word order. You can move or remove words."
-              : free ? "Recreate the example’s word order. You can listen, move, or remove words."
-                : "Recreate the example’s word order. Listen if you need a reminder."}
-          </Label>
-          {free && <View style={[styles.editable, { backgroundColor: colors.accent + "1a", borderColor: colors.accent + "33" }]}>
-            <MoveHorizontal size={14} color={colors.accent} />
-            <Label variant="caption" color={colors.accent} style={styles.editableLabel}>Editable sentence</Label>
-          </View>}
-        </View>
-        {!free && <View style={[styles.editable, { backgroundColor: colors.accentSoft, borderColor: colors.accent + "40" }]}>
-          <Label variant="caption" accessibilityLiveRegion="polite" color={state.mistakeVisible ? colors.onWarningSoft : colors.accent}>
-            {attempts} {attempts === 1 ? "attempt" : "attempts"} remaining
-          </Label>
-        </View>}
-        {free && <Button label="Show sentence" icon={RotateCcw} variant="ghost" style={styles.audioAction} disabled={!active}
-          onPress={() => { stopSpeech(); play("overlay.expand"); dispatch({ type: "give-up" }); }} />}
-      </View>
-      {audio && <View style={{ alignSelf: "center" }}>
-        <PracticeAudioButton speech={speech} text={speechText} label="Hear sentence" disabled={!active} />
+    <TaskFrame instruction={instruction}
+      action={free ? { label: "Check", disabled: !active || state.remainingTokens.length > 0,
+        onPress: () => { setEditing(null); dispatch({ type: "check" }); } } : undefined}
+      controls={!free && <Label variant="muted" style={styles.center} accessibilityLiveRegion="polite"
+        color={state.mistakeVisible ? colors.onWarningSoft : colors.muted}>
+        {attempts} {attempts === 1 ? "attempt" : "attempts"} remaining
+      </Label>}>
+      {!!translation && <Label variant="heading" style={styles.center}>{translation}</Label>}
+      <View style={styles.audio}>
+        <PracticeAudioButton speech={speech} text={speechText} label="Hear sentence" quiet disabled={!active} />
         {speech.failed && speech.clip === speechText && <Label variant="caption" accessibilityLiveRegion="polite">Couldn’t play the sentence. Try again.</Label>}
-      </View>}
+      </View>
       <View style={{ gap: 10 }}>
         <View accessibilityLabel="Your sentence" onLayout={({ nativeEvent }) => { areas.current.sentence = nativeEvent.layout; }}
-          style={[wordAreaStyle, styles.sentenceBoard, { minHeight: Math.min(240, Math.max(136, height * .24)), padding: wide ? 24 : 16,
-            backgroundColor: resolved ? state.success ? colors.successSoft : colors.warningSoft : colors.accent + "04",
+          style={[wordAreaStyle, styles.sentenceBoard, { minHeight: wide ? 136 : 104, padding: wide ? 16 : 10,
+            backgroundColor: resolved ? state.success ? colors.successSoft : colors.warningSoft : colors.mutedSurface,
             borderColor: resolved ? state.success ? colors.success : colors.warning : draggingFrom ? colors.accent : colors.border,
             zIndex: draggingFrom === "sentence" ? 2 : 0 }]}>
-          {free && !resolved && <Label variant="caption" accessibilityLiveRegion="polite" style={styles.sentenceHint}>
-            {editIndex >= 0 ? `Drag “${state.placedTokens[editIndex].text}” between words or use the arrow keys.`
-              : placed ? "Tap a placed word to rearrange it, or use × to remove it." : "Tap a word below to add it to your sentence."}
-          </Label>}
           {resolved && state.success && <View style={{ flexDirection: "row", justifyContent: "center", width: "100%", gap: 5 }}>
             <Check size={16} color={colors.onSuccessSoft} />
             <Label variant="caption" color={colors.onSuccessSoft} accessibilityLiveRegion="polite">Complete</Label>
@@ -511,16 +431,15 @@ function Reconstruction(props: TaskProps & { task: Sentence | Listening; prompt:
             <PracticeTile key={token.id} label={token.text} tone="placed" disabled onPress={() => {}} />)}
           {!resolved && (!placed || !free && state.remainingTokens.length > 0) && (
             <View style={[styles.sentenceStart, { borderColor: colors.muted + "55" }]}>
-              {!placed && <Label variant="caption" color={colors.muted + "aa"} style={styles.editableLabel}>Start here</Label>}
+              {!placed && <Label variant="caption" color={colors.muted}>Start here</Label>}
             </View>
           )}
           {prompt.hasTrailingOmission && <Label variant="muted">…</Label>}
         </View>
-        {!!translation && <Card style={[styles.meaning, { borderColor: colors.accent + "33", backgroundColor: colors.accent + "1a" }]}>
-          <Label color={colors.accent + "b3"} variant="caption" style={styles.bankLabel}>Meaning</Label>
-          <Label color={colors.accent} variant="muted" style={{ fontStyle: "italic", textAlign: "center" }}>{translation}</Label>
-        </Card>}
-        {free && state.remainingTokens.length > 0 && <Label variant="caption" style={styles.bankLabel}>Words to use</Label>}
+        {free && !resolved && <Label variant="caption" accessibilityLiveRegion="polite" style={styles.center}>
+          {editIndex >= 0 ? "Drag the word or use the arrows to move it."
+            : placed ? "Tap a word to move it, or × to remove it." : "Tap or drag words to build your sentence."}
+        </Label>}
         <View accessibilityLabel="Available words"
           onLayout={({ nativeEvent }) => { areas.current.bank = nativeEvent.layout; }}
           style={[wordAreaStyle, { justifyContent: "center", borderRadius: 12, gap: 12, padding: 0, minHeight: 44,
@@ -537,18 +456,19 @@ function Reconstruction(props: TaskProps & { task: Sentence | Listening; prompt:
             onPress={() => dispatch({ type: "move", tokenId: editing, toIndex: editIndex + 2 })} />
         </View>
       )}
-      {free && <View style={{ alignSelf: "center", minWidth: 208 }}>
-        <Button label="Check sentence" style={styles.checkSentence} disabled={!active || state.remainingTokens.length > 0}
-          onPress={() => { setEditing(null); dispatch({ type: "check" }); }} />
+      {free && <View style={styles.actions}>
+        <Button label="Show sentence" icon={RotateCcw} variant="secondary" disabled={!active}
+          onPress={() => { stopSpeech(); play("overlay.expand"); dispatch({ type: "give-up" }); }} />
+        {audio && <Button label="Skip audio" variant="secondary" disabled={!active}
+          onPress={() => { stopSpeech(); onContinue(skippedAudio); }} />}
       </View>}
-      {audio && <View style={{ alignSelf: "center" }}><Button label="Skip audio" variant="ghost" disabled={!active}
-        onPress={() => { stopSpeech(); onContinue(skippedAudio); }} /></View>}
       <TaskCoach {...props} attempt={placed} outcome={state.phase === "settling" ? state.success ? "correct" : "incorrect" : undefined} />
-    </View>
+    </TaskFrame>
   );
 }
 
-function Feedback({ task, language, answer, attempted, title, evidence, onContinue, saving, learningProfileId, sessionId, sentence, onCoachChange, audioControl }: TaskProps & {
+function Feedback({ task, language, instruction, answer, attempted, title, evidence, onContinue, saving, sessionId, sentence, onCoachChange, audioControl }: TaskProps & {
+  instruction: string;
   answer: string;
   attempted?: string;
   title?: string;
@@ -556,70 +476,47 @@ function Feedback({ task, language, answer, attempted, title, evidence, onContin
   sentence?: { prompt: SentenceScramblePrompt; tokens: SentenceScrambleToken[]; translation?: string };
   audioControl?: ReactNode;
 }) {
-  const colors = useColors();
   const meaning = task.term.meanings[task.meaningIndex];
   const example = meaning?.examples[task.exampleIndex];
-  const audioTyping = task.type === "audio-recall" && task.response !== "scramble";
-  const primaryAnswer = audioTyping ? answer : task.term.term;
-  const translation = audioTyping ? example?.translation || meaning?.translation : meaning?.translation;
-  const exampleText = sentence ? (task.type === "audio-recall" ? task.audioText : example?.text ?? answer)
-    : !audioTyping ? example?.text : undefined;
+  const fullAudio = task.type === "audio-recall" && task.response === "typing" && answer !== task.term.term;
+  const success = evidence.success && (!evidence.peeked || !!sentence);
+  const compare = sentence && !evidence.success;
   return (
-    <Animated.View entering={feedbackArrival} style={{ gap: 16, alignItems: "center" }}>
-      <View accessibilityLiveRegion="polite" style={{ gap: 10, alignItems: "center", width: "100%" }}>
-        <View style={{ borderRadius: 18, paddingHorizontal: 12, paddingVertical: 5,
-          backgroundColor: evidence.success && !evidence.peeked ? colors.successSoft : colors.warningSoft }}>
-          <Label variant="caption" style={instructionStyle} color={evidence.success && !evidence.peeked ? colors.onSuccessSoft : colors.onWarningSoft}>
-            {title ?? (evidence.success ? "You had it" : "We’ll keep this one close")}
-          </Label>
-        </View>
-        <Label accessibilityLanguage={language} style={{ fontSize: 32, lineHeight: 39, fontFamily: "Inter-Bold", textAlign: "center" }}>{primaryAnswer}</Label>
-        {!!translation && <Label variant="muted" style={{ fontSize: 18, lineHeight: 25, textAlign: "center" }}>{translation}</Label>}
-        {sentence && !evidence.success ? (
-          <SentenceComparison {...sentence} />
-        ) : exampleText && (
-          <Card style={{ width: "100%", maxWidth: 448, backgroundColor: colors.mutedSurface, padding: 18 }}>
-            <Label accessibilityLanguage={language} style={{ fontStyle: "italic", textAlign: "center", fontSize: 19 }}>“{exampleText}”</Label>
-            {!!example?.translation && <Label variant="muted" style={{ textAlign: "center" }}>{example.translation}</Label>}
-          </Card>
-        )}
-      </View>
-      {audioControl}
-      <TaskCoach task={task} learningProfileId={learningProfileId} sessionId={sessionId} onCoachChange={onCoachChange}
+    <TaskFrame instruction={instruction} feedback={{ success, title: title ?? (success ? "That’s right" : "Take another look") }}
+      action={{ label: saving ? "Saving…" : "Continue", disabled: saving, onPress: () => onContinue(evidence) }}>
+      <Animated.View entering={feedbackArrival} style={styles.result}>
+        {!sentence && !!attempted && attempted !== answer && <Label variant="muted" style={styles.center}>Your answer: {attempted}</Label>}
+        <Label accessibilityLanguage={language} style={styles.recallPrompt}>{fullAudio ? answer : task.term.term}</Label>
+        <Label variant="muted" style={styles.center}>{fullAudio ? example?.translation : meaning?.translation}</Label>
+        {compare ? <SentenceComparison {...sentence} /> : !fullAudio && !!example?.text &&
+          <View style={styles.example}>
+            <Label accessibilityLanguage={language} style={styles.center}>{example.text}</Label>
+            {!!example.translation && <Label variant="muted" style={styles.center}>{example.translation}</Label>}
+          </View>}
+        {audioControl}
+      </Animated.View>
+      <TaskCoach task={task} sessionId={sessionId} onCoachChange={onCoachChange}
         attempt={attempted} outcome={evidence.success ? "correct" : "incorrect"} saving={saving} />
-      <View style={{ width: "100%", maxWidth: 320 }}>
-        <Button label={saving ? "Saving…" : "Continue"} disabled={saving} onPress={() => onContinue(evidence)} />
-      </View>
-    </Animated.View>
+    </TaskFrame>
   );
 }
 
 const styles = StyleSheet.create({
   center: { textAlign: "center" },
-  recallCard: { gap: 24, borderWidth: 2, borderRadius: 12 },
-  recallPrompt: { fontSize: 24, lineHeight: 39, textAlign: "center", fontFamily: "Inter-Medium" },
-  recallTranslation: { borderWidth: 1, borderStyle: "dashed", borderRadius: 12, padding: 16 },
-  audioCard: { minHeight: 192, alignItems: "center", justifyContent: "center", gap: 20, borderWidth: 2, borderRadius: 12, padding: 24 },
-  audioLabel: { fontFamily: "Inter-Medium" },
-  checkAudio: { minHeight: 48, borderRadius: 12 },
-  audioAction: { minHeight: 36, paddingVertical: 8 },
-  transcription: { minHeight: 56, borderWidth: 1, borderRadius: 12, paddingHorizontal: 56, fontSize: 18,
+  choices: { gap: 10, width: "100%", maxWidth: 420, alignSelf: "center", marginTop: 8 },
+  recallPrompt: { fontSize: 24, lineHeight: 34, textAlign: "center", fontFamily: "Inter-SemiBold" },
+  result: { alignItems: "center", gap: 10 },
+  example: { marginTop: 12, gap: 6 },
+  audio: { alignItems: "center", gap: 8 },
+  actions: { flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: 8 },
+  writer: { gap: 8 },
+  transcription: { minHeight: 50, borderWidth: 1, borderRadius: 12, paddingHorizontal: 12, fontSize: 18,
     fontFamily: "Inter-Regular", textAlign: "center" },
-  keyboard: { position: "absolute", right: 8, top: 6 },
-  reconstructionHeading: { minHeight: 40, flexDirection: "row", alignItems: "flex-start", justifyContent: "space-between", gap: 12 },
-  reconstructionInstruction: { flex: 1, minWidth: 0, gap: 8 },
-  editable: { alignSelf: "flex-start", flexDirection: "row", alignItems: "center", gap: 6, borderRadius: 20,
-    borderWidth: 1, paddingHorizontal: 10, paddingVertical: 4 },
-  editableLabel: { fontSize: 12, lineHeight: 16, fontFamily: "Inter-SemiBold" },
-  sentenceBoard: { alignContent: "center", justifyContent: "center", gap: 8, borderWidth: 2, borderRadius: 12,
-    boxShadow: "0 1px 3px #0d10131a, 0 1px 2px #0d101312" },
-  sentenceHint: { position: "absolute", top: 14, left: 16, right: 16, fontSize: 12, lineHeight: 16,
-    textAlign: "center", fontFamily: "Inter-Medium" },
+  keys: { flexGrow: 1, justifyContent: "center", alignItems: "center", gap: 4 },
+  key: { minWidth: 44, minHeight: 44, alignItems: "center", justifyContent: "center", borderRadius: 10 },
+  sentenceBoard: { alignContent: "center", justifyContent: "center", gap: 8, borderWidth: 1, borderRadius: 16 },
   sentenceStart: { minWidth: 96, minHeight: 40, paddingHorizontal: 12, alignItems: "center", justifyContent: "center",
-    borderWidth: 2, borderStyle: "dashed", borderRadius: 16 },
-  meaning: { borderRadius: 12, alignItems: "center", gap: 4, paddingVertical: 8 },
-  bankLabel: { textAlign: "center", fontFamily: "Inter-Bold", fontSize: 11, lineHeight: 16, letterSpacing: 1.76, textTransform: "uppercase" },
-  checkSentence: { minHeight: 44, borderRadius: 12, paddingVertical: 8 },
+    borderWidth: 1, borderStyle: "dashed", borderRadius: 12 },
 });
 
 function SentenceComparison({ prompt, tokens, translation }: {
@@ -654,8 +551,8 @@ function SentenceComparison({ prompt, tokens, translation }: {
   );
 }
 
-function TaskCoach({ task, learningProfileId, sessionId, attempt, outcome, saving, onCoachChange }:
-  Pick<TaskProps, "task" | "learningProfileId" | "sessionId" | "saving" | "onCoachChange"> & {
+function TaskCoach({ task, sessionId, attempt, outcome, saving, onCoachChange }:
+  Pick<TaskProps, "task" | "sessionId" | "saving" | "onCoachChange"> & {
     attempt?: string;
     outcome?: "correct" | "incorrect";
   }) {
@@ -674,13 +571,12 @@ function TaskCoach({ task, learningProfileId, sessionId, attempt, outcome, savin
     };
   }, [attempt, audioTyping, outcome, sessionId, task.id, task.term.id, task.type]);
   useLayoutEffect(() => {
-    if (!onCoachChange || saving) return;
+    if (saving) return;
     onCoachChange({ request, expression: outcome === "correct" ? "happy" : outcome === "incorrect" ? "confused" : "thinking" });
     return () => onCoachChange(null);
   }, [onCoachChange, outcome, request, saving]);
 
-  if (onCoachChange) return null;
-  return <CoachButton learningProfileId={learningProfileId} {...request} label="Ask L2 about this task" disabled={saving} />;
+  return null;
 }
 
 function useResultHold(resolved: boolean) {

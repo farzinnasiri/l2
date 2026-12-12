@@ -6,27 +6,10 @@ import {
   type CoachSurfaceContextDraft,
   type CoachSurfaceRef,
 } from "../coaching/presence/model";
-import { generateTasks } from "../../../shared/practice/logic";
+import { generateTasks, termFromDoc } from "./planner";
 import { createRecallPrompt } from "../../../shared/practice/recall";
-import { termId, type Term } from "../../../shared/vocabulary/model";
 
 type PracticeSurfaceRef = Extract<CoachSurfaceRef, { kind: "practice" }>;
-
-function termFromDoc(doc: Doc<"terms">): Term {
-  return {
-    id: termId(String(doc._id)),
-    term: doc.term,
-    termLower: doc.termLower,
-    meanings: doc.meanings,
-    notes: doc.notes,
-    favorite: doc.favorite,
-    status: doc.status,
-    reviewCount: doc.reviewCount,
-    lastReviewedAt: doc.lastReviewedAt,
-    createdAt: doc.createdAt,
-    updatedAt: doc.updatedAt,
-  };
-}
 
 function taskPrompt(task: ReturnType<typeof generateTasks>[number]) {
   const meaning = task.term.meanings[task.meaningIndex];
@@ -36,7 +19,7 @@ function taskPrompt(task: ReturnType<typeof generateTasks>[number]) {
   }
   if (task.type === "audio-recall") {
     return task.response === "typing"
-      ? "Listen to an unrevealed sentence and type what was heard."
+      ? "Listen to the term and type what was heard."
       : "Listen to an unrevealed sentence and reconstruct it from word tiles.";
   }
   const prompt = createRecallPrompt({
@@ -84,7 +67,7 @@ export async function resolvePracticeCoachContext(
       throw new ConvexError("Practice term is unavailable");
     }
   }
-  const tasks = generateTasks(termDocs.map(termFromDoc), String(session._id));
+  const tasks = generateTasks(termDocs.map(termFromDoc), String(session._id), session);
   const task = surface.taskId ? tasks.find((candidate) => candidate.id === surface.taskId) : undefined;
   if (surface.taskId && !task) throw new ConvexError("Practice Task is unavailable");
   if (task && surface.termId && task.term.id !== String(surface.termId)) {

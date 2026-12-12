@@ -79,7 +79,6 @@ describe("Everyday 1000 Journey", () => {
 
     expect(after).toHaveLength(before.length + 1);
     expect(everyday).toMatchObject({
-      title: "Everyday 1000 · 10 new terms",
       status: "pending",
       availability: "anytime",
       launch: { kind: "practice", scope: "everyday_1000", size: 10 },
@@ -183,7 +182,7 @@ describe("Everyday 1000 Journey", () => {
   it("unlocks the next band at 200 of 250 Mastered, not at 199", async () => {
     const { t, learner, learningProfileId } = await createEverydayJourneyFixture();
     await insertEverydayCatalogBand(t, 1);
-    await insertEverydayCatalogBand(t, 2);
+    await insertEverydayCatalogBand(t, 2, 20);
     await learner.mutation(api.domains.vocabulary.everyday_journey.activate, {
       learningProfileId,
     });
@@ -214,9 +213,35 @@ describe("Everyday 1000 Journey", () => {
 
     expect(unlocked).toMatchObject({ activePriority: 2, activeStep: 1 });
     expect(unlocked.bands[1]).toMatchObject({ introduced: 10, mastered: 0 });
+
+    await t.run(async ctx => {
+      for (const term of await ctx.db.query("terms").collect()) {
+        if (term.catalogPriority === 2) await ctx.db.patch(term._id, { reviewCount: 1 });
+      }
+    });
+    const practice = api.domains.practice.interface;
+    const session = await learner.mutation(practice.startSession, {
+      learningProfileId,
+      mode: "smart",
+      scope: "everyday_1000",
+      sessionSize: 15,
+      difficulty: "gentle",
+    });
+    expect(session.terms).toHaveLength(10);
+    expect(session.terms.every(term => term.catalogPriority === 2)).toBe(true);
+    expect(await learner.query(practice.preferences, { learningProfileId })).toEqual({
+      sessionSize: 15, difficulty: "gentle",
+    });
+    for (const term of session.terms) {
+      await learner.mutation(practice.recordResult, {
+        sessionId: session.sessionId!, termId: term._id, outcome: "promote", needsReview: false,
+      });
+    }
+    const progress = await learner.query(api.domains.vocabulary.everyday_journey.get, { learningProfileId });
+    expect(progress).toMatchObject({ activePriority: 2, activeStep: 2 });
   });
 
-  it("advances one ten-Term step after a completed scoped session, at most once per local day", async () => {
+  it("credits a five-Term session immediately and advances once per day after the remaining Terms", async () => {
     const { t, learner, learningProfileId } = await createEverydayJourneyFixture();
     await insertEverydayCatalogBand(t, 1, 20);
     const localDate = TEST_LOCAL_DATE;
@@ -231,7 +256,7 @@ describe("Everyday 1000 Journey", () => {
       timeZone: "UTC",
     });
 
-    const completeSession = async (sessionSize: 5 | 10 = 10) => {
+    const completeSession = async (sessionSize: 5 | 15) => {
       const session = await learner.mutation(api.domains.practice.interface.startSession, {
         learningProfileId,
         sessionSize,
@@ -241,6 +266,7 @@ describe("Everyday 1000 Journey", () => {
         timeZone: "UTC",
       });
       if (!session.sessionId) throw new Error("Practice session not created");
+      expect(session.terms).toHaveLength(sessionSize);
       for (const term of session.terms) {
         await learner.mutation(api.domains.practice.interface.recordResult, {
           sessionId: session.sessionId,
@@ -252,50 +278,72 @@ describe("Everyday 1000 Journey", () => {
     };
 
     await completeSession(5);
-    const afterOptionalSession = await learner.query(
+    const partial = await learner.query(
       api.domains.vocabulary.everyday_journey.get,
       { learningProfileId, localDate },
     );
-    expect(afterOptionalSession).toMatchObject({
+    expect(partial).toMatchObject({
       activeStep: 1,
-      completedToday: false,
+      completedToday: true,
     });
-    expect(afterOptionalSession?.bands[0].introduced).toBe(10);
-    const pendingActivity = await t.run(async (ctx) => {
+    expect(partial?.bands[0].introduced).toBe(10);
+    const credited = await t.run(async (ctx) => {
       const activities = await ctx.db.query("masteryMissions").collect();
       return activities.find((activity) => activity.activityId === "everyday_1000_daily");
     });
-    expect(pendingActivity?.status).toBe("pending");
+    expect(credited?.status).toBe("completed");
 
-    await completeSession();
-    const afterFirstSession = await learner.query(api.domains.vocabulary.everyday_journey.get, {
+    await completeSession(5);
+    const afterStep = await learner.query(api.domains.vocabulary.everyday_journey.get, {
       learningProfileId,
       localDate,
     });
-    expect(afterFirstSession).toMatchObject({
+    expect(afterStep).toMatchObject({
       activeStep: 2,
       completedToday: true,
     });
-    expect(afterFirstSession?.bands[0].introduced).toBe(20);
+    expect(afterStep?.bands[0].introduced).toBe(20);
     const everydayActivity = await t.run(async (ctx) => {
       const activities = await ctx.db.query("masteryMissions").collect();
       return activities.find((activity) => activity.activityId === "everyday_1000_daily");
     });
     expect(everydayActivity?.status).toBe("completed");
 
-    await completeSession();
-    const afterSecondSession = await learner.query(api.domains.vocabulary.everyday_journey.get, {
+    await completeSession(15);
+    const afterExtraSession = await learner.query(api.domains.vocabulary.everyday_journey.get, {
       learningProfileId,
       localDate,
     });
-    expect(afterSecondSession).toMatchObject({
+    expect(afterExtraSession).toMatchObject({
       activeStep: 2,
       completedToday: true,
     });
-    expect(afterSecondSession?.bands[0].introduced).toBe(20);
+    expect(afterExtraSession?.bands[0].introduced).toBe(20);
   });
 
-  it("does not advance or complete Today’s Activity with fewer than ten Journey Terms", async () => {
+  it("leaves review history and daily credit untouched for a skipped sentence-only session", async () => {
+    const { t, learner, learningProfileId } = await createEverydayJourneyFixture();
+    await insertEverydayCatalogBand(t, 1);
+    await learner.mutation(api.domains.vocabulary.everyday_journey.activate, { learningProfileId });
+    const practice = api.domains.practice.interface;
+    const session = await learner.mutation(practice.startSession, {
+      learningProfileId, sessionSize: 5, mode: "smart", scope: "everyday_1000",
+    });
+    for (const term of session.terms) {
+      const request = {
+        sessionId: session.sessionId!, termId: term._id, outcome: "unassessed" as const, needsReview: false,
+      };
+      const recorded = await learner.mutation(practice.recordResult, request);
+      expect(recorded).toMatchObject({ held: "unassessed", promoted: false });
+      expect(await learner.mutation(practice.recordResult, request)).toEqual(recorded);
+    }
+    const terms = await t.run(ctx => ctx.db.query("terms").collect());
+    expect(terms.every(term => term.reviewCount === 0 && term.lastReviewedAt === null)).toBe(true);
+    const journey = await learner.query(api.domains.vocabulary.everyday_journey.get, { learningProfileId });
+    expect(journey).toMatchObject({ completedToday: false, activeStep: 1 });
+  });
+
+  it("advances after all available Terms when a learner has archived one", async () => {
     const { t, learner, learningProfileId } = await createEverydayJourneyFixture();
     await insertEverydayCatalogBand(t, 1, 20);
     const localDate = TEST_LOCAL_DATE;
@@ -341,9 +389,9 @@ describe("Everyday 1000 Journey", () => {
       const activities = await ctx.db.query("masteryMissions").collect();
       return activities.find((candidate) => candidate.activityId === "everyday_1000_daily");
     });
-    expect(journey).toMatchObject({ activeStep: 1, completedToday: false });
-    expect(journey?.bands[0].introduced).toBe(10);
-    expect(activity?.status).toBe("pending");
+    expect(journey).toMatchObject({ activeStep: 2, completedToday: true });
+    expect(journey?.bands[0].introduced).toBe(20);
+    expect(activity?.status).toBe("completed");
   });
 
   it("marks the exact review that completes the full Journey", async () => {

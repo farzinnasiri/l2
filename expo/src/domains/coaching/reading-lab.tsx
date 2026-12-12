@@ -47,7 +47,7 @@ const generationSteps = [
 
 type Topic = { label: string; source: ReadingRequest['topicSource']; area?: string };
 
-export function ReadingLabSetup({ learningProfileId, session, article, allowed, onSession, interestAreas, preset, activityId, onExit }: {
+export function ReadingLabSetup({ learningProfileId, session, article, allowed, onSession, interestAreas, preset, activityId }: {
   learningProfileId: Id<'learningProfiles'>;
   session?: CoachSession | null;
   article?: Doc<'readingLabPieces'> | null;
@@ -56,7 +56,6 @@ export function ReadingLabSetup({ learningProfileId, session, article, allowed, 
   interestAreas?: string[];
   preset?: ReadingActivityLaunch;
   activityId?: Id<'masteryMissions'>;
-  onExit?: () => void;
 }) {
   const colors = useColors();
   const { profile } = useL2();
@@ -184,13 +183,10 @@ export function ReadingLabSetup({ learningProfileId, session, article, allowed, 
 
   if (stage === 'generating') {
     const current = Math.max(0, generationSteps.findIndex(([status]) => status === generation?.status));
-    return <SetupStage stage={stage}>
+    return <SetupStage stage={stage} actions={reportedFailure && <SetupActions label="Try again"
+      onBack={() => { setFailure(null); setStage('review'); }} onContinue={() => void start()} disabled={!allowed} />}>
       <SetupHeading>{reportedFailure ? 'Couldn’t create the reading' : 'L2 is writing your Reading'}</SetupHeading>
-      {reportedFailure ? <>
-        <StructuredError message={reportedFailure} />
-        <SetupActions label="Try again" onBack={() => { setFailure(null); setStage('review'); }}
-          onContinue={() => void start()} disabled={!allowed} />
-      </> : <>
+      {reportedFailure ? <StructuredError message={reportedFailure} /> : <>
         <ActivityIndicator color={colors.accent} />
         <View accessibilityRole="progressbar" accessibilityLabel={generationSteps[current][1]}
           accessibilityValue={{ min: 0, max: generationSteps.length, now: current + 1 }} style={styles.choiceGroup}>
@@ -218,7 +214,11 @@ export function ReadingLabSetup({ learningProfileId, session, article, allowed, 
     setStage(previous === 'exit' ? 'choice' : previous);
   }
 
-  return <SetupStage stage={stage} progress={progress} onExit={onExit}>
+  const actions = stage === 'review' ? <SetupActions label="Start" onBack={preset ? undefined : back}
+    disabled={!allowed || !topic?.label.trim()} onContinue={() => void start()} />
+    : stage !== 'choice' && stage !== 'ready' && <SetupActions onBack={back} disabled={stage === 'topic' && !topic?.label.trim()}
+      label={stage === 'support' ? 'Review' : 'Continue'} onContinue={() => setStage(nextStage[stage])} />;
+  return <SetupStage stage={stage} progress={progress} actions={actions}>
     {stage === 'choice' && <>
       <SetupHeading>New reading</SetupHeading>
       <View style={structuredStyles.introChoices}>
@@ -260,11 +260,6 @@ export function ReadingLabSetup({ learningProfileId, session, article, allowed, 
       <Label>{isNews ? 'Difficulty' : 'Support'} · {DIFFICULTIES.find(item => item[0] === difficulty)?.[1]}</Label>
     </>}
     {!allowed && <Label variant="muted">Reading Lab isn’t available right now.</Label>}
-    {stage === 'review' && <SetupActions label="Start"
-      onBack={preset ? undefined : back} disabled={!allowed || !topic?.label.trim()} onContinue={() => void start()} />}
-    {(stage === 'format' || stage === 'topic' || stage === 'length' || stage === 'support') &&
-      <SetupActions onBack={back} disabled={stage === 'topic' && !topic?.label.trim()}
-        label={stage === 'support' ? 'Review' : 'Continue'} onContinue={() => setStage(nextStage[stage])} />}
   </SetupStage>;
 }
 
@@ -437,7 +432,7 @@ export function ReadingLabArticle({ article, onDiscuss, onExit, onFocusChange, o
               <Button label={`Practice saved terms (${savedTerms.length})`} variant="secondary" disabled={working}
                 onPress={() => {
                   captureReadingLabInteraction(article._id, 'practice_saved_terms', { 'practice.term_count': savedTerms.length });
-                  router.push({ pathname: '/practice', params: { terms: savedTerms.slice(0, 5).join(',') } });
+                  router.push({ pathname: '/practice', params: { terms: savedTerms.slice(0, 15).join(',') } });
                 }} />
             )}
             <Button label="Done" style={styles.readingDone} disabled={working} onPress={() => {

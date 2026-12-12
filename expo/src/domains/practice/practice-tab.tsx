@@ -85,21 +85,14 @@ function Review() {
   return <View style={[styles.review, styles.wordsCard, { backgroundColor: ink, borderColor: colors.dark ? colors.border : ink }]}>
     <Label variant="caption" color="#9ca2a9" style={styles.strong}>Word review</Label>
     <Label variant="title" color="#ffffff" style={styles.reviewTitle}>Review your words</Label>
-    <Label color="#b6bcc3">Ten from your Library, the ones slipping first.</Label>
-    <View style={styles.reviewRow}>
-      <Pressable accessibilityRole="button" onPress={() => { haptic('light'); router.push('/practice'); }} hitSlop={6}
-        style={styles.reviewMore}>
-        <Label variant="caption" color="#d4d8de" style={styles.strong}>Other reviews</Label>
-        <ChevronRight size={14} color="#d4d8de" />
-      </Pressable>
-      <Pressable accessibilityRole="button" accessibilityLabel="Start word review" onPress={() => {
-        play('navigation.forward');
-        haptic('light');
-        router.push({ pathname: '/practice', params: { mode: 'smart', size: '10' } });
-      }} style={({ pressed }) => [styles.reviewStart, { transform: [{ scale: pressed ? .97 : 1 }] }]}>
-        <Label color="#0d1013" style={styles.reviewStartLabel}>Start</Label>
-      </Pressable>
-    </View>
+    <Label color="#b6bcc3">Choose what to review and how much to practise.</Label>
+    <Pressable accessibilityRole="button" accessibilityLabel="Start word review" onPress={() => {
+      play('navigation.forward');
+      haptic('light');
+      router.push('/practice');
+    }} style={({ pressed }) => [styles.reviewStart, { transform: [{ scale: pressed ? .97 : 1 }] }]}>
+      <Label color="#0d1013" style={styles.reviewStartLabel}>Start</Label>
+    </Pressable>
   </View>;
 }
 
@@ -182,7 +175,7 @@ const styles = StyleSheet.create({
   sectionHead: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' },
   sectionTitle: { fontFamily: 'Inter-Bold', fontSize: 20, lineHeight: 25, letterSpacing: -0.4 },
   reviewTitle: { fontSize: 28, lineHeight: 34, letterSpacing: -0.7 },
-  reviewStart: { minHeight: 44, paddingHorizontal: 24, borderRadius: radius.pill, backgroundColor: '#fdffff', alignItems: 'center', justifyContent: 'center' },
+  reviewStart: { alignSelf: 'flex-start', marginTop: space.md, minHeight: 44, paddingHorizontal: 24, borderRadius: radius.pill, backgroundColor: '#fdffff', alignItems: 'center', justifyContent: 'center' },
   reviewStartLabel: { fontFamily: 'Inter-SemiBold', fontSize: 15, lineHeight: 20 },
   journey: { borderRadius: radius.sheet, padding: space.lg + 2 },
   list: { borderWidth: StyleSheet.hairlineWidth, borderRadius: radius.xl, overflow: 'hidden' },
@@ -193,8 +186,6 @@ const styles = StyleSheet.create({
   wordsCard: { flexGrow: 1, flexBasis: 320 },
   review: { gap: space.xs, borderWidth: 1, borderRadius: radius.sheet, padding: space.lg + 2,
     boxShadow: '0 2px 4px #0d101314, 0 20px 34px -22px #0d1013cc' },
-  reviewRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.md, marginTop: space.md },
-  reviewMore: { minHeight: 32, flexDirection: 'row', alignItems: 'center', gap: space.xs, alignSelf: 'flex-start' },
   icon: { width: 44, height: 44, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
   copy: { flex: 1, minWidth: 0, gap: 2 },
   strong: { fontFamily: 'Inter-SemiBold' },

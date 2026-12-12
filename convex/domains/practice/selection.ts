@@ -15,18 +15,24 @@ type TermDoc = Doc<"terms">;
 
 export function selectPracticeTerms(
   allTerms: TermDoc[],
-  sessionSize: 5 | 10,
+  sessionSize: Doc<"practiceSessions">["requestedSize"],
   mode: PracticeMode,
   now: number,
-  options?: { ignoreCooldown?: boolean },
+  options?: { everydayJourney?: boolean },
 ): TermDoc[] {
-  const eligible = options?.ignoreCooldown
-    ? allTerms
-    : allTerms.filter((term) => isOutsideCooldown(term, now));
+  if (!options?.everydayJourney) {
+    return selectByMode(allTerms.filter(term => isOutsideCooldown(term, now)), sessionSize, mode, now);
+  }
+  const unseen = allTerms.filter(term => term.reviewCount === 0).slice(0, sessionSize);
+  const reviews = allTerms.filter(term => term.reviewCount > 0);
+  return [...unseen, ...selectByMode(reviews, sessionSize - unseen.length, mode, now)];
+}
 
+function selectByMode(eligible: TermDoc[], sessionSize: number, mode: PracticeMode, now: number) {
+  if (sessionSize === 0) return [];
   switch (mode) {
     case "newest":
-      return eligible.slice(0, sessionSize);
+      return [...eligible].sort((a, b) => b.createdAt - a.createdAt).slice(0, sessionSize);
     case "hardest":
       return selectHardestTerms(eligible, sessionSize);
     case "random":

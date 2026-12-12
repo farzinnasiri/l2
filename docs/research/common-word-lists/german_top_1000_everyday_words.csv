@@ -1,124 +1,124 @@
 rank,priority,German word / term,English meaning,Example in context,Example in context 2,Example in context 3
 1,1,der,the (masculine nominative),"Der Schlüssel steckt noch im Schloss.
-The key is still in the lock.","Das ist der Nachbar, der uns gestern geholfen hat.
-That is the neighbor who helped us yesterday.","Wegen der Baustelle fährt der Bus heute anders.
-Because of the construction site, the bus is taking a different route today."
+The key is still in the lock.","Der Chef ist heute nicht da.
+The boss isn't here today.","Der Bus kommt gleich.
+The bus is coming soon."
 2,1,die,the (feminine or plural),"Die Nachbarn feiern heute im Garten.
 The neighbors are celebrating in the garden today.","Kennst du die Frau am Empfang?
-Do you know the woman at reception?","Die Jacke, die du suchst, hängt im Flur.
-The jacket you are looking for is hanging in the hallway."
+Do you know the woman at reception?","Die Suppe ist noch heiß.
+The soup is still hot."
 3,1,das,the (neuter); that,"Das Licht im Keller funktioniert wieder.
 The light in the basement works again.","Glaubst du das wirklich?
-Do you really believe that?","Wir besuchen das Dorf, das direkt am See liegt.
-We are visiting the village that lies directly on the lake."
+Do you really believe that?","Das Kind schläft schon.
+The child is already asleep."
 4,1,ein,a; an (masculine/neuter),"Ein älterer Herr hat mir den Weg gezeigt.
 An older gentleman showed me the way.","Für die Suppe brauche ich ein scharfes Messer.
-I need a sharp knife for the soup.","Was für ein wunderschöner Ausblick!
-What a beautiful view!"
+I need a sharp knife for the soup.","Das ist ein gutes Buch.
+That is a good book."
 5,1,eine,a; an (feminine),"Eine Kollegin übernimmt meine Schicht.
 A colleague is taking over my shift.","Sie hat eine Wohnung über der Bäckerei gefunden.
-She found an apartment above the bakery.","Ohne eine Reservierung bekommen wir keinen Tisch.
-We will not get a table without a reservation."
+She found an apartment above the bakery.","Ich habe eine Frage.
+I have a question."
 6,1,den,the (masculine accusative),"Bitte stell den Karton neben die Tür.
-Please put the box beside the door.","An den Feiertagen bleibt das Büro geschlossen.
-The office remains closed on public holidays.","Ich kenne den Grund für seine Entscheidung nicht.
-I do not know the reason for his decision."
-7,1,dem,the (dative masculine/neuter),"Ich habe dem Fahrer die Adresse gezeigt.
-I showed the driver the address.","Nach dem Essen machen wir einen Spaziergang.
-After the meal, we are going for a walk.","Mit dem alten Schlüssel lässt sich die Tür noch öffnen.
-The door can still be opened with the old key."
+Please put the box beside the door.","Ich sehe den Bus.
+I see the bus.","Hast du den Schlüssel?
+Do you have the key?"
+7,1,dem,the (dative masculine/neuter),"Ich gebe dem Kind einen Apfel.
+I'm giving the child an apple.","Nach dem Essen machen wir einen Spaziergang.
+After the meal, we are going for a walk.","Wir fahren mit dem Zug.
+We're traveling by train."
 8,1,des,of the (genitive masculine/neuter),"Am Ende des Monats ziehen wir um.
-We are moving at the end of the month.","Trotz des starken Windes startete die Fähre pünktlich.
-Despite the strong wind, the ferry departed on time.","Die Farbe des Himmels änderte sich plötzlich.
-The color of the sky changed suddenly."
+We are moving at the end of the month.","Wegen des Regens bleiben wir zu Hause.
+Because of the rain, we're staying home.","Der Preis des Tickets ist hoch.
+The price of the ticket is high."
 9,1,und,and,"Mara kauft Brot und frisches Gemüse.
-Mara buys bread and fresh vegetables.","Wir öffneten das Fenster und ließen die kühle Luft herein.
-We opened the window and let the cool air in.","Zwei und zwei sind vier.
+Mara buys bread and fresh vegetables.","Tee und Kaffee, bitte.
+Tea and coffee, please.","Zwei und zwei sind vier.
 Two and two make four."
 10,1,oder,or,"Möchtest du am Fenster oder am Gang sitzen?
-Would you like to sit by the window or the aisle?","Ruf mich heute an, oder schick mir morgen eine Nachricht.
-Call me today, or send me a message tomorrow.","Ob Regen oder Sonne, er fährt mit dem Rad.
-Whether rain or shine, he rides his bicycle."
+Would you like to sit by the window or the aisle?","Gehen wir heute oder morgen?
+Shall we go today or tomorrow?","Kaffee oder Tee?
+Coffee or tea?"
 11,1,aber,but,"Der Mantel ist teuer, aber sehr warm.
-The coat is expensive but very warm.","Ich wollte früher kommen, habe aber den Zug verpasst.
-I wanted to arrive earlier, but I missed the train.","Aber warum hast du nichts gesagt?
-But why did you not say anything?"
-12,1,denn,because; then; question softener,"Wir nehmen ein Taxi, denn der letzte Bus ist schon weg.
-We are taking a taxi because the last bus has already left.","Was ist denn hier passiert?
+The coat is expensive but very warm.","Ich bin müde, aber glücklich.
+I'm tired but happy.","Aber das stimmt nicht.
+But that's not right."
+12,1,denn,because; then; question softener,"Ich bleibe zu Hause, denn ich bin krank.
+I'm staying home because I'm sick.","Was ist denn hier passiert?
 What on earth happened here?","Woher kennst du ihn denn?
 How do you know him, then?"
 13,1,weil,because,"Ich bleibe heute zu Hause, weil ich Fieber habe.
 I am staying home today because I have a fever.","Weil der Aufzug kaputt ist, nehmen wir die Treppe.
-Because the elevator is broken, we are taking the stairs.","Sie lächelte, weil die Überraschung gelungen war.
-She smiled because the surprise had worked."
+Because the elevator is broken, we are taking the stairs.","Er ist müde, weil er schlecht geschlafen hat.
+He's tired because he slept badly."
 14,1,dass,that,"Ich hoffe, dass das Paket morgen ankommt.
-I hope that the parcel arrives tomorrow.","Dass du dich erinnerst, freut mich sehr.
-I am very glad that you remember.","Er war so müde, dass er im Zug einschlief.
-He was so tired that he fell asleep on the train."
+I hope that the parcel arrives tomorrow.","Ich glaube, dass es regnet.
+I think that it's raining.","Es ist schön, dass du da bist.
+It's nice that you're here."
 15,1,wenn,if; when,"Wenn es morgen schneit, arbeiten wir von zu Hause.
 If it snows tomorrow, we will work from home.","Ruf mich an, wenn du am Bahnhof bist.
-Call me when you are at the station.","Immer wenn dieses Lied läuft, tanzt meine Tochter.
-Whenever this song plays, my daughter dances."
-16,2,als,than; as; when in the past,"Als Kind sammelte ich alte Münzen.
-As a child, I collected old coins.","Heute ist es wärmer als gestern.
+Call me when you are at the station.","Wenn ich Zeit habe, lese ich.
+When I have time, I read."
+16,2,als,than; as; when in the past,"Ich war müde, als ich nach Hause kam.
+I was tired when I came home.","Heute ist es wärmer als gestern.
 It is warmer today than yesterday.","Er arbeitet als Koch in einem kleinen Hotel.
 He works as a cook in a small hotel."
-17,1,obwohl,although,"Obwohl der Laden geschlossen war, brannte noch Licht.
-Although the shop was closed, a light was still on.","Sie ging joggen, obwohl es stark regnete.
-She went jogging although it was raining heavily.","Obwohl ich ihn kaum kenne, vertraue ich ihm.
-Although I barely know him, I trust him."
+17,1,obwohl,although,"Obwohl es regnet, gehen wir spazieren.
+Although it's raining, we're going for a walk.","Sie ging joggen, obwohl es stark regnete.
+She went jogging although it was raining heavily.","Er geht zur Arbeit, obwohl er krank ist.
+He goes to work although he's sick."
 18,1,während,while; during,"Während du telefonierst, bereite ich das Abendessen vor.
-While you are on the phone, I will prepare dinner.","Während des Konzerts durfte niemand filmen.
-No one was allowed to film during the concert.","Der Hund schlief, während die Kinder im Hof spielten.
-The dog slept while the children played in the courtyard."
+While you are on the phone, I will prepare dinner.","Während des Essens sprechen wir nicht.
+We don't talk during the meal.","Ich lese, während du kochst.
+I read while you cook."
 19,1,in,in; into,"Die Quittung liegt in meiner Tasche.
 The receipt is in my bag.","In drei Wochen beginnt der Kurs.
-The course begins in three weeks.","Sie übersetzte den Brief ins Deutsche.
-She translated the letter into German."
-20,1,an,at; on; to,"Häng das Bild bitte an die linke Wand.
-Please hang the picture on the left wall.","Wir treffen uns an der Haltestelle.
-We are meeting at the bus stop.","Am Montag muss ich früh aufstehen.
-I have to get up early on Monday."
+The course begins in three weeks.","Wir gehen in die Stadt.
+We're going into town."
+20,1,an,at; on; to,"Ich hänge das Bild an die Wand.
+I'm hanging the picture on the wall.","Wir treffen uns an der Haltestelle.
+We are meeting at the bus stop.","Wir fahren an den See.
+We're going to the lake."
 21,1,auf,on; onto; at,"Die Katze schläft auf dem Sofa.
-The cat is sleeping on the sofa.","Wir warten seit einer Stunde auf den Arzt.
-We have been waiting for the doctor for an hour.","Mach bitte die Tür auf!
-Please open the door!"
+The cat is sleeping on the sofa.","Ich warte auf den Bus.
+I'm waiting for the bus.","Wir gehen auf den Markt.
+We're going to the market."
 22,1,mit,with; by,"Nina fährt jeden Morgen mit der Straßenbahn.
-Nina takes the tram every morning.","Mit etwas Geduld findest du eine Lösung.
-With a little patience, you will find a solution.","Kommst du heute Abend mit?
-Are you coming along this evening?"
+Nina takes the tram every morning.","Ich gehe mit Anna ins Kino.
+I'm going to the cinema with Anna.","Ich schreibe mit einem Bleistift.
+I'm writing with a pencil."
 23,1,für,for,"Diese Blumen sind für deine Großmutter.
 These flowers are for your grandmother.","Für einen Anfänger spricht er erstaunlich fließend.
 For a beginner, he speaks surprisingly fluently.","Wir bleiben für zwei Nächte in Leipzig.
 We are staying in Leipzig for two nights."
 24,1,von,from; of; by,"Der Zug von Basel hat zwanzig Minuten Verspätung.
-The train from Basel is twenty minutes late.","Das Gemälde wurde von einer jungen Künstlerin geschaffen.
-The painting was created by a young artist.","Sie erzählte uns von ihrer Reise nach Island.
-She told us about her trip to Iceland."
+The train from Basel is twenty minutes late.","Das ist ein Lied von den Beatles.
+That is a song by the Beatles.","Er erzählt von seinem Urlaub.
+He's telling us about his vacation."
 25,1,zu,to; at; too,"Nach der Arbeit gehe ich direkt zu meiner Schwester.
 After work, I am going straight to my sister’s place.","Der Kaffee ist noch zu heiß.
 The coffee is still too hot.","Vergiss nicht, das Fenster zu schließen.
 Do not forget to close the window."
 26,1,aus,from; out of; made of,"Sie kommt gerade aus der Bibliothek.
-She has just come from the library.","Der Tisch besteht aus massivem Holz.
-The table is made of solid wood.","Mach bitte das Licht aus, wenn du gehst.
-Please turn off the light when you leave."
+She has just come from the library.","Der Ring ist aus Gold.
+The ring is made of gold.","Er kommt aus Italien.
+He's from Italy."
 27,1,bei,at; near; with,"Heute übernachte ich bei meinen Eltern.
-I am staying with my parents tonight.","Bei Nebel fahren die Züge langsamer.
-Trains travel more slowly in fog.","Sie arbeitet bei einer internationalen Bank.
+I am staying with my parents tonight.","Der Supermarkt ist bei der Post.
+The supermarket is near the post office.","Sie arbeitet bei einer internationalen Bank.
 She works at an international bank."
 28,1,nach,after; to,"Nach dem Unterricht trinken wir einen Kaffee.
 After class, we are having a coffee.","Morgen fliegt sie nach Wien.
 She is flying to Vienna tomorrow.","Der Hund sucht nach seinem Ball.
 The dog is looking for its ball."
 29,1,über,over; above; about,"Über dem Schreibtisch hängt eine alte Landkarte.
-An old map hangs above the desk.","Wir haben lange über den Vorschlag gesprochen.
-We talked about the proposal for a long time.","Mehr als hundert Gäste kamen über Nacht an.
-More than a hundred guests arrived overnight."
+An old map hangs above the desk.","Wir sprechen über das Wetter.
+We're talking about the weather.","Die Brücke über den Fluss ist alt.
+The bridge over the river is old."
 30,1,unter,under; among,"Die Schuhe stehen unter der Bank.
-The shoes are under the bench.","Unter Kollegen sprechen wir uns mit Vornamen an.
-Among colleagues, we address one another by first name.","Der alte Stuhl brach unter seinem Gewicht zusammen.
-The old chair collapsed under his weight."
+The shoes are under the bench.","Unter den Gästen war ein Arzt.
+There was a doctor among the guests.","Der Hund liegt unter dem Tisch.
+The dog is lying under the table."
 31,1,vor,before; in front of; ago,"Vor dem Kino wartet bereits eine lange Schlange.
 A long queue is already waiting in front of the cinema.","Wasch dir vor dem Kochen die Hände.
 Wash your hands before cooking.","Sie zitterte vor Aufregung.
@@ -132,21 +132,21 @@ The pharmacy is between the bank and the café.","Zwischen den beiden Terminen b
 There is only one hour between the two appointments.","Sie musste zwischen Sicherheit und Freiheit wählen.
 She had to choose between security and freedom."
 34,1,gegen,against; around (time),"Unser Team spielt morgen gegen Köln.
-Our team is playing against Cologne tomorrow.","Gegen Kopfschmerzen hilft mir frische Luft.
-Fresh air helps me with headaches.","Wir treffen uns gegen halb sieben.
+Our team is playing against Cologne tomorrow.","Gegen Husten trinke ich Tee.
+I drink tea for a cough.","Wir treffen uns gegen halb sieben.
 We are meeting at around half past six."
 35,1,ohne,without,"Er trinkt seinen Tee ohne Zucker.
-He drinks his tea without sugar.","Ohne gültige Fahrkarte darfst du nicht einsteigen.
-You may not board without a valid ticket.","Sie ging, ohne sich zu verabschieden.
-She left without saying goodbye."
+He drinks his tea without sugar.","Ohne dich gehe ich nicht.
+I'm not going without you.","Ohne Brille sehe ich nichts.
+I can't see anything without glasses."
 36,1,um,around; at (time); in order to,"Um den Brunnen stehen mehrere Bänke.
 Several benches stand around the fountain.","Der Vortrag beginnt um Viertel nach neun.
 The lecture begins at a quarter past nine.","Ich lerne jeden Tag, um die Prüfung zu bestehen.
 I study every day in order to pass the exam."
 37,2,durch,through; by means of,"Wir gingen durch einen schmalen Tunnel.
-We walked through a narrow tunnel.","Durch regelmäßiges Üben wurde ihre Aussprache besser.
-Her pronunciation improved through regular practice.","Die Nachricht wurde durch das Radio bekannt.
-The news became known via the radio."
+We walked through a narrow tunnel.","Durch Üben wirst du besser.
+You get better through practice.","Er hat die Stelle durch einen Freund gefunden.
+He found the job through a friend."
 38,1,seit,since; for,"Seit Januar arbeitet er in unserer Abteilung.
 He has worked in our department since January.","Wir kennen uns seit mehr als zehn Jahren.
 We have known each other for more than ten years.","Seit wann fährt dieser Bus nicht mehr?
@@ -161,44 +161,44 @@ Today I am cooking for the whole family.","Wenn du möchtest, kann ich länger b
 If you like, I can stay longer."
 41,1,du,you (informal singular),"Du hast deinen Regenschirm im Auto vergessen.
 You left your umbrella in the car.","Kommst du am Samstag zur Feier?
-Are you coming to the celebration on Saturday?","An deiner Stelle würde ich früher buchen.
-If I were you, I would book earlier."
+Are you coming to the celebration on Saturday?","Du bist mein bester Freund.
+You're my best friend."
 42,1,er,he,"Er repariert gerade das Fahrrad seiner Tochter.
 He is repairing his daughter’s bicycle right now.","Gestern hat er zum ersten Mal selbst gekocht.
-Yesterday he cooked for himself for the first time.","Ob er die Nachricht schon gelesen hat?
-I wonder whether he has read the message yet."
+Yesterday he cooked for himself for the first time.","Er ist mein Bruder.
+He is my brother."
 43,1,sie,she; they; her; them,"Sie spricht drei Sprachen fließend.
 She speaks three languages fluently.","Ich habe sie vor dem Museum getroffen.
 I met her in front of the museum.","Am Wochenende besuchen sie ihre Großeltern.
 They visit their grandparents on the weekend."
 44,1,es,it,"Es riecht hier nach frischem Brot.
-It smells like fresh bread here.","Das Kind fand das Spiel spannend und spielte es noch einmal.
-The child found the game exciting and played it again.","Heute schaffe ich es leider nicht pünktlich.
-Unfortunately, I cannot make it on time today."
+It smells like fresh bread here.","Wo ist mein Handy? Ich finde es nicht.
+Where is my phone? I can't find it.","Es ist kalt heute.
+It's cold today."
 45,1,wir,we,"Wir teilen uns die Kosten für das Taxi.
 We are sharing the cost of the taxi.","Sollen wir noch einen Tisch reservieren?
 Should we reserve another table?","Früher wohnten wir direkt am Fluss.
 We used to live directly by the river."
 46,1,ihr,you all; her; their,"Ihr könnt eure Mäntel an der Garderobe abgeben.
 You can leave your coats at the cloakroom.","Habt ihr den neuen Kollegen schon kennengelernt?
-Have you met the new colleague yet?","Die Ärztin erklärte ihr die Behandlung genau.
-The doctor explained the treatment to her in detail."
+Have you met the new colleague yet?","Ich schreibe ihr eine Nachricht.
+I'm writing her a message."
 47,1,Sie,you (formal),"Entschuldigen Sie, ist dieser Platz noch frei?
 Excuse me, is this seat still available?","Bitte unterschreiben Sie unten auf der zweiten Seite.
 Please sign at the bottom of the second page.","Wann möchten Sie wiederkommen?
 When would you like to return?"
 48,1,mich,me (accusative),"Der laute Wecker hat mich sofort geweckt.
 The loud alarm woke me immediately.","Kannst du mich nachher zurückrufen?
-Can you call me back later?","Über dieses Geschenk habe ich mich besonders gefreut.
-I was especially pleased about this gift."
+Can you call me back later?","Ich freue mich auf morgen.
+I'm looking forward to tomorrow."
 49,1,dich,you (accusative informal),"Ich habe dich an deiner Stimme erkannt.
 I recognized you by your voice.","Setz dich bitte zu uns.
-Please sit down with us.","Worüber hast du dich so geärgert?
-What made you so annoyed?"
+Please sit down with us.","Ich vermisse dich.
+I miss you."
 50,1,ihn,him,"Niemand hat ihn am Ausgang gesehen.
-No one saw him at the exit.","Der Film war so gut, dass ich ihn zweimal angesehen habe.
-The film was so good that I watched it twice.","Wir baten ihn um eine ehrliche Antwort.
-We asked him for an honest answer."
+No one saw him at the exit.","Kennst du ihn?
+Do you know him?","Ich rufe ihn später an.
+I'll call him later."
 51,1,uns,us; ourselves,"Unsere Nachbarn haben uns zum Abendessen eingeladen.
 Our neighbors invited us to dinner.","Der kleine Hund folgt uns bis zur Haustür.
 The little dog follows us to the front door.","Nach der Wanderung setzen wir uns ans Feuer.
@@ -208,17 +208,17 @@ I saved two seats for you.","Wie gefällt euch die neue Wohnung?
 How do you like the new apartment?","Der Trainer erklärt euch gleich die nächste Übung.
 The coach will explain the next exercise to you in a moment."
 53,1,mir,me; to me (dative),"Kannst du mir kurz beim Tragen helfen?
-Can you help me carry this for a moment?","Mir ist seit dem Morgen schwindlig.
-I have felt dizzy since this morning.","Bei mir zu Hause gibt es noch Kaffee.
-There is still coffee at my place."
-54,1,dir,you; to you (dative informal),"Ich vertraue dir diese Aufgabe an.
-I am entrusting this task to you.","Die blaue Jacke steht dir ausgezeichnet.
-The blue jacket looks excellent on you.","Was ist dir an diesem Vertrag wichtig?
-What is important to you about this contract?"
-55,1,ihm,him; to him (dative),"Die Ärztin verschrieb ihm ein neues Medikament.
-The doctor prescribed him a new medication.","Bei ihm klingt die Geschichte ganz anders.
-The story sounds quite different when he tells it.","Der Vorschlag gefällt ihm überhaupt nicht.
-He does not like the proposal at all."
+Can you help me carry this for a moment?","Mir ist kalt.
+I'm cold.","Gib mir bitte das Salz.
+Please give me the salt."
+54,1,dir,you; to you (dative informal),"Ich schicke dir ein Foto.
+I'll send you a photo.","Die Jacke steht dir gut.
+The jacket looks good on you.","Wie geht es dir?
+How are you?"
+55,1,ihm,him; to him (dative),"Ich gebe ihm den Schlüssel.
+I'm giving him the key.","Ich helfe ihm beim Umzug.
+I'm helping him move.","Das Essen schmeckt ihm.
+The food tastes good to him."
 56,1,mein,my; mine,"Mein jüngster Bruder lebt jetzt in Dresden.
 My youngest brother now lives in Dresden.","Entschuldigung, das ist mein Koffer.
 Excuse me, that is my suitcase.","Mein Zug fährt erst in einer halben Stunde.
@@ -229,60 +229,60 @@ Are you serious?","Ich habe dein Ladegerät auf dem Küchentisch gefunden.
 I found your charger on the kitchen table."
 58,1,sein,to be; his; its,"Jeder muss für einen Moment still sein.
 Everyone has to be quiet for a moment.","Am Eingang musste er sein Ticket zeigen.
-He had to show his ticket at the entrance.","Sein oder Nichtsein ist die zentrale Frage des Stücks.
-To be or not to be is the central question of the play."
+He had to show his ticket at the entrance.","Sein Auto ist neu.
+His car is new."
 59,1,unser,our; ours,"Unser Balkon bekommt morgens viel Sonne.
-Our balcony gets a lot of sun in the morning.","Das bleibt vorerst unser kleines Geheimnis.
-This will remain our little secret for now.","Unser nächstes Treffen findet online statt.
-Our next meeting will take place online."
+Our balcony gets a lot of sun in the morning.","Das ist unser Haus.
+That is our house.","Unser Hund heißt Max.
+Our dog is called Max."
 60,1,dieser,this (masculine),"Dieser Aufzug fährt nur bis zum vierten Stock.
-This elevator only goes to the fourth floor.","Mit dieser Methode sparen wir viel Zeit.
-We save a lot of time with this method.","Von diesen Äpfeln nehme ich ein Kilo.
-I will take a kilogram of these apples."
+This elevator only goes to the fourth floor.","Dieser Kaffee ist stark.
+This coffee is strong.","Dieser Weg ist kürzer.
+This way is shorter."
 61,1,diese,this; these,"Diese Straße wird nachts kaum beleuchtet.
 This street is barely lit at night.","Hast du diese Schuhe auch in Größe vierzig?
-Do you also have these shoes in size forty?","Über diese Nachricht wird er sich freuen.
-He will be pleased about this news."
+Do you also have these shoes in size forty?","Diese Tasche ist neu.
+This bag is new."
 62,1,dieses,this (neuter),"Dieses Messer gehört nicht in die Spülmaschine.
 This knife does not belong in the dishwasher.","Die Reparatur dieses Daches wird teuer.
 Repairing this roof will be expensive.","Wem gehört dieses rote Notizbuch?
 Who does this red notebook belong to?"
 63,1,wer,who,"Wer hat die Musik so laut gestellt?
 Who turned the music up so loud?","Ich weiß nicht, wer heute Dienst hat.
-I do not know who is on duty today.","Wer zuerst ankommt, reserviert einen Tisch.
-Whoever arrives first will reserve a table."
+I do not know who is on duty today.","Wer ist das?
+Who is that?"
 64,1,was,what,"Was möchtest du zum Frühstück essen?
-What would you like to eat for breakfast?","Zeig mir, was du in der Schachtel gefunden hast.
-Show me what you found in the box.","Was für ein Zufall, dich hier zu treffen!
-What a coincidence to meet you here!"
+What would you like to eat for breakfast?","Was machst du heute?
+What are you doing today?","Ich weiß nicht, was das ist.
+I don't know what that is."
 65,1,wo,where,"Wo kann ich meine Tasche abstellen?
-Where can I put my bag?","Das ist das Haus, wo meine Großmutter aufgewachsen ist.
-That is the house where my grandmother grew up.","Egal wo wir sitzen, die Bühne ist gut zu sehen.
-No matter where we sit, the stage is easy to see."
+Where can I put my bag?","Wo wohnst du?
+Where do you live?","Ich weiß nicht, wo er ist.
+I don't know where he is."
 66,1,wohin,where to,"Wohin fährt dieser Regionalzug?
-Where is this regional train going?","Sie hat niemandem gesagt, wohin sie umzieht.
-She did not tell anyone where she is moving to.","Wohin mit all den alten Zeitungen?
-Where should all these old newspapers go?"
+Where is this regional train going?","Wohin gehst du?
+Where are you going?","Ich weiß nicht, wohin er geht.
+I don't know where he's going."
 67,1,woher,where from,"Woher kommt der Geruch nach Rauch?
-Where is the smell of smoke coming from?","Er fragte mich, woher ich die Autorin kenne.
-He asked me how I know the author.","Woher soll ich das denn wissen?
-How am I supposed to know that?"
+Where is the smell of smoke coming from?","Woher kommst du?
+Where are you from?","Woher hast du das?
+Where did you get that from?"
 68,1,wie,how; like,"Wie funktioniert diese Kaffeemaschine?
 How does this coffee machine work?","Sie kocht die Suppe genau wie ihre Mutter.
-She cooks the soup just like her mother.","Ich war überrascht, wie ruhig das Baby blieb.
-I was surprised by how calm the baby remained."
+She cooks the soup just like her mother.","Er ist so groß wie sein Vater.
+He's as tall as his father."
 69,1,wann,when,"Wann öffnet die neue Bibliothek?
-When does the new library open?","Sag mir bitte, wann du Zeit für ein Gespräch hast.
-Please tell me when you have time for a conversation.","Seit wann trägst du eine Brille?
-How long have you worn glasses?"
+When does the new library open?","Ich weiß nicht, wann der Zug fährt.
+I don't know when the train leaves.","Wann hast du Geburtstag?
+When is your birthday?"
 70,1,warum,why,"Warum steht dein Auto vor meiner Garage?
-Why is your car parked in front of my garage?","Niemand verstand, warum das Licht plötzlich ausging.
-No one understood why the light suddenly went out.","Das ist der Grund, warum wir früher abreisen.
-That is the reason why we are leaving earlier."
+Why is your car parked in front of my garage?","Ich weiß nicht, warum er lacht.
+I don't know why he's laughing.","Warum bist du traurig?
+Why are you sad?"
 71,1,welcher,which (masculine),"Welcher Schlüssel öffnet die Hintertür?
-Which key opens the back door?","Mit welchem Bus komme ich zum Flughafen?
-Which bus will take me to the airport?","An welchen Tagen bist du im Büro?
-On which days are you in the office?"
+Which key opens the back door?","Welcher Tag ist heute?
+What day is it today?","Welcher Mantel gehört dir?
+Which coat is yours?"
 72,1,welche,which (feminine/plural),"Welche Suppe ist heute vegetarisch?
 Which soup is vegetarian today?","Welche von diesen Farben gefällt dir am besten?
 Which of these colors do you like best?","Ich kann mich nicht erinnern, welche Nummer sie genannt hat.
@@ -291,33 +291,33 @@ I cannot remember which number she mentioned."
 Today I am responsible for the register.","In zehn Minuten bin ich bei dir.
 I will be at your place in ten minutes.","Bin ich hier in der richtigen Schlange?
 Am I in the correct queue?"
-74,1,bist,are (informal singular),"Du bist viel früher gekommen als erwartet.
-You arrived much earlier than expected.","Bist du mit dem Ergebnis zufrieden?
-Are you satisfied with the result?","Seit du hier bist, ist die Wohnung viel heller.
-Since you have been here, the apartment has been much brighter."
-75,1,ist,is,"Der Ersatzschlüssel ist in der oberen Schublade.
-The spare key is in the top drawer.","Heute ist mir nicht nach einer großen Feier.
-I do not feel like having a big celebration today.","Ist noch etwas Suppe übrig?
+74,1,bist,are (informal singular),"Du bist heute früh dran.
+You're early today.","Bist du mit dem Ergebnis zufrieden?
+Are you satisfied with the result?","Wo bist du?
+Where are you?"
+75,1,ist,is,"Das Essen ist fertig.
+Dinner is ready.","Das Wetter ist schön.
+The weather is nice.","Ist noch etwas Suppe übrig?
 Is there any soup left?"
-76,1,sind,are,"Meine Eltern sind gestern sicher angekommen.
-My parents arrived safely yesterday.","Sind diese Plätze bereits reserviert?
-Are these seats already reserved?","Im Winter sind die Wege oft glatt.
-The paths are often slippery in winter."
+76,1,sind,are,"Wir sind müde.
+We're tired.","Sind diese Plätze bereits reserviert?
+Are these seats already reserved?","Die Kinder sind im Garten.
+The children are in the garden."
 77,1,seid,are (informal plural),"Ihr seid genau zur richtigen Zeit gekommen.
-You arrived at exactly the right time.","Warum seid ihr so plötzlich gegangen?
-Why did you leave so suddenly?","Seid bitte vorsichtig auf der nassen Treppe.
+You arrived at exactly the right time.","Wo seid ihr?
+Where are you?","Seid bitte vorsichtig auf der nassen Treppe.
 Please be careful on the wet stairs."
 78,1,habe,I have,"Ich habe meinen Ausweis im Hotel vergessen.
-I left my ID at the hotel.","Für morgen habe ich noch keinen festen Plan.
-I do not have a firm plan for tomorrow yet.","Habe ich Ihnen schon unsere neue Kollegin vorgestellt?
-Have I introduced our new colleague to you yet?"
+I left my ID at the hotel.","Ich habe Hunger.
+I'm hungry.","Ich habe zwei Brüder.
+I have two brothers."
 79,1,hast,you have,"Du hast auf dem Foto ganz anders ausgesehen.
 You looked completely different in the photograph.","Hast du genug Bargeld für den Markt dabei?
 Do you have enough cash for the market?","Wenn du Hunger hast, steht Obst in der Küche.
 If you are hungry, there is fruit in the kitchen."
-80,1,hat,he/she/it has,"Der Sturm hat mehrere Bäume beschädigt.
-The storm damaged several trees.","Wer hat meinen Namen auf die Liste geschrieben?
-Who wrote my name on the list?","Sie hat keine Angst vor großen Hunden.
+80,1,hat,he/she/it has,"Er hat einen Hund.
+He has a dog.","Wer hat meinen Stift?
+Who has my pen?","Sie hat keine Angst vor großen Hunden.
 She is not afraid of large dogs."
 81,1,kann,can,"Mit diesem Ticket kann ich den ganzen Tag fahren.
 I can travel all day with this ticket.","Kann jemand bitte das Fenster schließen?
@@ -327,78 +327,78 @@ There may still be a thunderstorm this evening."
 Can you read the writing on the sign?","Du kannst den Mantel bis Freitag umtauschen.
 You can exchange the coat until Friday.","Wenn du möchtest, kannst du meinen Platz nehmen.
 If you like, you can take my seat."
-83,1,muss,must; have to,"Wegen des Streiks muss ich heute zu Fuß gehen.
-Because of the strike, I have to walk today.","Das muss ein Missverständnis sein.
-That must be a misunderstanding.","Muss der Antrag persönlich abgegeben werden?
-Does the application have to be submitted in person?"
-84,1,musst,you must; have to,"Du musst beim Ausfüllen das Datum angeben.
-You must enter the date when filling this out.","Musst du morgen wirklich so früh los?
-Do you really have to leave so early tomorrow?","Wenn du müde bist, musst du nicht mitkommen.
-If you are tired, you do not have to come along."
+83,1,muss,must; have to,"Ich muss jetzt gehen.
+I have to go now.","Das muss ein Missverständnis sein.
+That must be a misunderstanding.","Muss ich das heute machen?
+Do I have to do that today?"
+84,1,musst,you must; have to,"Du musst nicht warten.
+You don't have to wait.","Musst du morgen wirklich so früh los?
+Do you really have to leave so early tomorrow?","Du musst viel Wasser trinken.
+You have to drink a lot of water."
 85,2,will,want to,"Meine Nichte will später Tierärztin werden.
 My niece wants to become a veterinarian.","Wer will das letzte Stück Kuchen?
 Who wants the last piece of cake?","Der Motor will bei Kälte nicht anspringen.
 The engine refuses to start in cold weather."
-86,2,möchte,would like,"Ich möchte einen Termin für nächste Woche vereinbaren.
-I would like to arrange an appointment for next week.","Möchte jemand noch etwas trinken?
-Would anyone like something else to drink?","Sie möchte nicht, dass wir ohne sie anfangen.
-She does not want us to start without her."
+86,2,möchte,would like,"Ich möchte einen Kaffee.
+I'd like a coffee.","Möchte jemand noch etwas trinken?
+Would anyone like something else to drink?","Sie möchte Tee.
+She'd like tea."
 87,1,es gibt,there is; there are,"In diesem Viertel gibt es viele kleine Cafés.
 There are many small cafés in this neighborhood.","Heute gibt es zum Mittagessen Kürbissuppe.
 There is pumpkin soup for lunch today.","Gibt es hier irgendwo einen Geldautomaten?
 Is there an ATM anywhere around here?"
 88,1,ich weiß nicht,I don't know,"Ich weiß nicht, ob der Laden sonntags öffnet.
-I do not know whether the shop opens on Sundays.","Frag besser Julia; ich weiß nicht, wie das Gerät funktioniert.
-You had better ask Julia; I do not know how the device works.","Ich weiß nicht mehr, wo ich den Zettel hingelegt habe.
-I no longer know where I put the note."
+I do not know whether the shop opens on Sundays.","Ich weiß nicht, wie spät es ist.
+I don't know what time it is.","Ich weiß nicht, wo er wohnt.
+I don't know where he lives."
 89,1,bitte,please; you're welcome; here you go,"Könnten Sie bitte etwas langsamer sprechen?
 Could you please speak a little more slowly?","Hier ist Ihre Quittung. – Danke. – Bitte.
 Here is your receipt. – Thank you. – You are welcome.","Zwei Fahrkarten nach Bonn, bitte.
 Two tickets to Bonn, please."
-90,1,danke,thank you; thanks,"Danke, dass du so kurzfristig eingesprungen bist.
-Thank you for filling in at such short notice.","Nein danke, ich habe schon gegessen.
-No thank you, I have already eaten.","Ich danke Ihnen für Ihre ehrliche Meinung.
-I thank you for your honest opinion."
+90,1,danke,thank you; thanks,"Danke für das Essen.
+Thanks for the meal.","Nein danke, ich habe schon gegessen.
+No thank you, I have already eaten.","Danke schön!
+Thank you very much!"
 91,2,gern,gladly; like to,"Am Sonntag schlafe ich gern etwas länger.
 I like to sleep a little longer on Sundays.","Kannst du mir helfen? – Ja, gern.
 Can you help me? – Yes, gladly.","Sie würde gern näher am Meer wohnen.
 She would like to live closer to the sea."
 92,1,Entschuldigung,excuse me; sorry,"Entschuldigung, ist der Platz neben Ihnen frei?
-Excuse me, is the seat next to you free?","Für die Verspätung gibt es keine gute Entschuldigung.
-There is no good excuse for the delay.","Er murmelte eine Entschuldigung und verließ den Raum.
-He muttered an apology and left the room."
-93,1,Hallo,hello; hi,"Hallo, ich bin die neue Nachbarin aus dem dritten Stock.
-Hello, I am the new neighbor from the third floor.","Sie rief ein kurzes Hallo in die Runde.
+Excuse me, is the seat next to you free?","Entschuldigung, ich bin zu spät.
+Sorry, I'm late.","Entschuldigung, wo ist der Bahnhof?
+Excuse me, where is the station?"
+93,1,Hallo,hello; hi,"Hallo, ich heiße Anna.
+Hello, my name is Anna.","Sie rief ein kurzes Hallo in die Runde.
 She called out a quick hello to the group.","Sag deinem Bruder bitte Hallo von mir.
 Please say hello to your brother for me."
 94,2,Guten Morgen,good morning,"Guten Morgen, Frau Keller, haben Sie kurz Zeit?
-Good morning, Ms. Keller, do you have a moment?","Ein freundliches Guten Morgen öffnete das Gespräch.
-A friendly good morning opened the conversation.","Er wünschte dem Busfahrer jeden Tag einen guten Morgen.
-He wished the bus driver a good morning every day."
+Good morning, Ms. Keller, do you have a moment?","Guten Morgen, hast du gut geschlafen?
+Good morning, did you sleep well?","Guten Morgen, Herr Weber!
+Good morning, Mr. Weber!"
 95,1,Guten Tag,good day; hello,"Guten Tag, ich möchte ein Paket abholen.
-Good afternoon, I would like to collect a parcel.","Mit einem höflichen Guten Tag stellte sie sich vor.
-She introduced herself with a polite hello.","Der Empfangschef wünschte uns einen guten Tag.
-The receptionist wished us a pleasant day."
+Good afternoon, I would like to collect a parcel.","Guten Tag, kann ich Ihnen helfen?
+Good day, may I help you?","Guten Tag, Frau Schmidt!
+Hello, Ms. Schmidt!"
 96,2,Guten Abend,good evening,"Guten Abend, wir haben einen Tisch für vier reserviert.
-Good evening, we reserved a table for four.","Sie begrüßte das Publikum mit einem herzlichen Guten Abend.
-She greeted the audience with a warm good evening.","Ein leises Guten Abend kam aus der dunklen Tür.
-A quiet good evening came from the dark doorway."
+Good evening, we reserved a table for four.","Guten Abend, schön, dass Sie da sind.
+Good evening, nice that you're here.","Guten Abend, Oma!
+Good evening, Grandma!"
 97,2,Gute Nacht,good night,"Gute Nacht, schlaf gut und träum etwas Schönes.
-Good night, sleep well and have sweet dreams.","Die Kinder riefen ihrer Großmutter noch Gute Nacht zu.
-The children called good night to their grandmother.","Ohne ein Wort von Gute Nacht ging er ins Bett.
-Without a word of good night, he went to bed."
+Good night, sleep well and have sweet dreams.","Gute Nacht, bis morgen!
+Good night, see you tomorrow!","Sag Papa bitte Gute Nacht.
+Please say good night to Dad."
 98,1,Tschüss,bye,"Tschüss, wir sehen uns am Montag im Büro.
-Bye, we will see each other at the office on Monday.","Ein schnelles Tschüss, dann war die Tür schon zu.
-A quick goodbye, and then the door was already closed.","Sie winkte und rief uns Tschüss hinterher.
-She waved and called goodbye after us."
+Bye, we will see each other at the office on Monday.","Tschüss, und gute Reise!
+Bye, and have a good trip!","Sag Tschüss zu Oma.
+Say bye to Grandma."
 99,1,Auf Wiedersehen,goodbye,"Auf Wiedersehen, und vielen Dank für Ihren Besuch.
-Goodbye, and thank you very much for your visit.","Zum Abschied sagte der Arzt nur kurz Auf Wiedersehen.
-As he left, the doctor simply said goodbye.","Kein endgültiger Abschied, sondern ein Auf Wiedersehen.
-Not a final farewell, but a see-you-again."
-100,1,in Ordnung,okay; all right,"Die Rechnung ist geprüft und vollständig in Ordnung.
-The invoice has been checked and is completely correct.","Ist es für dich in Ordnung, wenn ich später komme?
-Is it all right with you if I arrive later?","Bring zuerst die Küche in Ordnung.
-Put the kitchen in order first."
+Goodbye, and thank you very much for your visit.","Auf Wiedersehen, bis nächste Woche!
+Goodbye, see you next week!","Er sagt Auf Wiedersehen und geht.
+He says goodbye and leaves."
+100,1,in Ordnung,okay; all right,"Alles in Ordnung?
+Is everything all right?","Morgen um acht? – In Ordnung.
+Tomorrow at eight? – Okay.","Das ist in Ordnung für mich.
+That's fine with me."
 101,2,kein Problem,no problem,"Kannst du morgen meine Schicht übernehmen? – Kein Problem.
 Can you cover my shift tomorrow? – No problem.","Die kleine Verspätung ist für uns kein Problem.
 The slight delay is not a problem for us.","Kein Problem lässt sich mit Ungeduld schneller lösen.
@@ -663,8 +663,8 @@ She entered the restricted area without permission."
 Please complete the form in block letters.","Ein Feld im Onlineformular ließ sich nicht speichern.
 One field in the online form could not be saved.","Dem Formular müssen zwei Passfotos beigefügt werden.
 Two passport photographs must be attached to the form."
-167,1,die Nachricht,message; news,"Als sie die gute Nachricht hörte, rief sie sofort ihre Mutter an.
-When she heard the good news, she called her mother immediately.","Auf meine letzte Nachricht hat er noch nicht geantwortet.
+167,1,die Nachricht,message; news,"Ich habe eine gute Nachricht für dich.
+I have good news for you.","Auf meine letzte Nachricht hat er noch nicht geantwortet.
 He has not replied to my last message yet.","Die Nachricht über die Straßensperrung verbreitete sich schnell.
 The news about the road closure spread quickly."
 168,1,das Telefon,telephone,"Während der Vorstellung muss das Telefon ausgeschaltet bleiben.
@@ -720,9 +720,9 @@ You may enter after knocking.","Mit der Unterschrift tritt die Vereinbarung sofo
 The agreement takes effect immediately upon signing.","Falls Wasser in den Keller eintritt, rufen Sie diese Nummer an.
 If water enters the basement, call this number."
 181,2,ausgehen,to go out,"Heute Abend gehen wir mit Kollegen aus.
-We are going out with colleagues this evening.","Bevor du gehst, prüfe, ob alle Kerzen ausgegangen sind.
-Before leaving, check whether all the candles have gone out.","Ich gehe davon aus, dass die Daten korrekt sind.
-I assume that the data is correct."
+We are going out with colleagues this evening.","Ich möchte heute ausgehen.
+I'd like to go out today.","Gehen wir am Samstag aus?
+Shall we go out on Saturday?"
 182,2,öffnen,to open,"Die Ausstellung öffnet jeden Morgen um halb zehn.
 The exhibition opens every morning at half past nine.","Öffnen Sie den Anhang nur, wenn Sie den Absender kennen.
 Only open the attachment if you know the sender.","Mit kalten Fingern ließ sich das Schloss kaum öffnen.
@@ -856,8 +856,8 @@ The children were completely tired from the long train journey.","Mit müden Aug
 He read the last page with tired eyes.","Ich bin es müde, immer dieselbe Diskussion zu führen.
 I am tired of having the same discussion over and over."
 215,3,wütend,furious,"Die ungerechte Entscheidung machte viele Mitarbeiter wütend.
-The unfair decision made many employees furious.","Wütend verließ er die Besprechung, ohne sich zu verabschieden.
-Furious, he left the meeting without saying goodbye.","Sie war auf sich selbst wütend, weil sie den Termin vergessen hatte.
+The unfair decision made many employees furious.","Warum bist du so wütend?
+Why are you so angry?","Sie war auf sich selbst wütend, weil sie den Termin vergessen hatte.
 She was angry with herself for forgetting the appointment."
 216,1,besorgt,worried; concerned,"Wegen des hohen Fiebers waren seine Eltern sehr besorgt.
 His parents were very worried because of the high fever.","Die besorgte Nachbarin rief die Polizei.
@@ -872,8 +872,8 @@ The way back was difficult to find without a map.","Die schwierige Kundin verlan
 The demanding customer constantly requested new changes.","Für ihn ist es schwierig, vor großem Publikum zu sprechen.
 He finds it difficult to speak in front of a large audience."
 219,1,gestern,yesterday,"Gestern blieb die Praxis wegen einer Fortbildung geschlossen.
-The practice remained closed yesterday because of training.","Den Brief, den du gestern geschickt hast, habe ich schon gelesen.
-I have already read the letter you sent yesterday.","Seit gestern funktioniert die Heizung wieder.
+The practice remained closed yesterday because of training.","Ich habe gestern Anna gesehen.
+I saw Anna yesterday.","Seit gestern funktioniert die Heizung wieder.
 The heating has been working again since yesterday."
 220,1,heute,today,"Heute übernimmt Lena die Leitung der Sitzung.
 Lena is chairing the meeting today.","Was du heute erledigst, musst du morgen nicht tun.
@@ -988,8 +988,8 @@ He always wears a hat in winter.","Die Musik wurde immer leiser, bis sie ganz ve
 The music grew quieter and quieter until it stopped completely.","Immer wenn das Telefon klingelt, bellt der Hund.
 Whenever the phone rings, the dog barks."
 248,1,jetzt,now,"Jetzt brauchen wir eine klare Entscheidung.
-We need a clear decision now.","Was früher unmöglich schien, ist jetzt Alltag.
-What once seemed impossible is now commonplace.","Komm jetzt bitte herein, bevor es anfängt zu regnen.
+We need a clear decision now.","Ich habe jetzt keine Zeit.
+I don't have time now.","Komm jetzt bitte herein, bevor es anfängt zu regnen.
 Please come inside now before it starts to rain."
 249,1,wieder,again,"Nach der Reparatur funktioniert die Heizung wieder.
 The heating works again after the repair.","Wann sehen wir uns wieder?
@@ -1121,8 +1121,8 @@ I have never seen anything so beautiful.","Sag niemals nie; Pläne können sich 
 Never say never; plans can change."
 281,1,dabei,with you; while doing so; in the process,"Hast du deinen Ausweis dabei?
 Do you have your ID with you?","Sie hörte Musik und arbeitete dabei konzentriert weiter.
-She listened to music while continuing to work with concentration.","Bei dem Sturz wurde niemand verletzt, aber das Fahrrad ging dabei kaputt.
-No one was injured in the fall, but the bicycle was damaged in the process."
+She listened to music while continuing to work with concentration.","Er ist gefallen und hat sich dabei verletzt.
+He fell and hurt himself in the process."
 282,1,einmal,once; one time,"Einmal im Monat trifft sich die Gruppe im Rathaus.
 The group meets at the town hall once a month.","Es war einmal ein Dorf am Rand eines dunklen Waldes.
 Once upon a time, there was a village at the edge of a dark forest.","Lies den Absatz noch einmal, diesmal langsamer.
@@ -1168,8 +1168,8 @@ The bills are still lying unopened on the desk.","Das Dorf liegt etwa achthunder
 The village lies about eight hundred meters above sea level.","Nach der Operation musste er mehrere Tage im Bett liegen.
 He had to lie in bed for several days after the operation."
 293,2,fast,almost; nearly,"Der Saal war schon fast vollständig gefüllt.
-The hall was already almost completely full.","Sie verpasste den Bus, obwohl sie fast gerannt war.
-She missed the bus even though she had practically run.","Fast jeder im Dorf kannte die alte Geschichte.
+The hall was already almost completely full.","Ich bin fast fertig.
+I'm almost done.","Fast jeder im Dorf kannte die alte Geschichte.
 Almost everyone in the village knew the old story."
 294,2,die Uhr,clock; o'clock,"Die alte Uhr im Flur schlägt jede volle Stunde.
 The old clock in the hallway chimes every hour.","Wir treffen uns um acht Uhr vor dem Eingang.
@@ -1229,8 +1229,8 @@ Of course I will help you move.","Nach einigen Wochen sprach sie viel natürlich
 After a few weeks, she spoke much more naturally."
 308,2,heißen,to be called; to mean,"Unsere neue Nachbarin soll Clara heißen.
 Our new neighbor is said to be named Clara.","Was heißt dieses Zeichen auf der Verpackung?
-What does this symbol on the packaging mean?","Nur weil es günstig ist, muss das nicht heißen, dass es schlecht ist.
-Just because it is inexpensive does not mean it is bad."
+What does this symbol on the packaging mean?","Das heißt, wir müssen warten.
+That means we have to wait."
 309,2,das Kind,child,"Das Kind baute aus Kissen eine kleine Höhle.
 The child built a small den out of cushions.","Sie erklärte dem Kind geduldig die Regeln.
 She patiently explained the rules to the child.","Als Kind verbrachte er jeden Sommer bei seinen Großeltern.
@@ -1249,8 +1249,8 @@ How big is the room without the balcony?","Als die Kinder groß waren, zog das P
 When the children were grown, the couple moved into a smaller apartment."
 313,2,die Welt,world,"Aus aller Welt kamen Forschende zu der Konferenz.
 Researchers from all over the world came to the conference.","Für das Kind brach eine kleine Welt zusammen.
-A small world collapsed for the child.","Sie möchte die Welt sehen, bevor sie sich irgendwo niederlässt.
-She wants to see the world before settling down somewhere."
+A small world collapsed for the child.","Ich möchte die Welt sehen.
+I want to see the world."
 314,2,der Teil,part,"Der schwierigste Teil der Prüfung kommt am Schluss.
 The most difficult part of the exam comes at the end.","Ein Teil der Straße bleibt bis Freitag gesperrt.
 Part of the road remains closed until Friday.","Ich teile den Kuchen in acht gleich große Teile.
@@ -1276,8 +1276,8 @@ It often rains here in the afternoon in spring.","So oft ich ihn sehe, trägt er
 Whenever I see him, he is wearing the same hat.","Wie oft fährt am Sonntag ein Bus ins Zentrum?
 How often does a bus go downtown on Sundays?"
 320,2,die Frage,question,"Am Ende des Vortrags blieb eine wichtige Frage offen.
-An important question remained unanswered at the end of the lecture.","Der Journalist stellte der Ministerin eine direkte Frage.
-The journalist asked the minister a direct question.","Es ist nur eine Frage der Zeit, bis der Weg wieder frei ist.
+An important question remained unanswered at the end of the lecture.","Darf ich eine Frage stellen?
+May I ask a question?","Es ist nur eine Frage der Zeit, bis der Weg wieder frei ist.
 It is only a matter of time before the road is clear again."
 321,1,bekommen,to get; to receive,"Zum Geburtstag bekam er ein altes Familienfoto.
 He received an old family photograph for his birthday.","Wo kann ich hier eine Fahrkarte bekommen?
@@ -1292,12 +1292,12 @@ The children are playing hide-and-seek in the courtyard.","Am Freitag spielt das
 The orchestra is performing works by Beethoven on Friday.","Zeit spielt bei dieser Entscheidung keine Rolle.
 Time plays no role in this decision."
 324,2,sogar,even,"Sogar der sonst ruhige Hund bellte bei dem Lärm.
-Even the usually quiet dog barked at the noise.","Die Strecke ist so leicht, dass man sie sogar mit Kindern gehen kann.
-The route is so easy that one can even walk it with children.","Er kann nicht nur kochen, sondern sogar Brot backen.
+Even the usually quiet dog barked at the noise.","Das schaffen sogar Kinder.
+Even children can do that.","Er kann nicht nur kochen, sondern sogar Brot backen.
 He can not only cook but even bake bread."
 325,1,davon,of it; from it; about it,"Ich probierte drei Sorten Käse; eine davon war besonders mild.
-I tried three kinds of cheese; one of them was especially mild.","Sie erzählte mir von ihrem Plan, aber ihre Eltern wussten nichts davon.
-She told me about her plan, but her parents knew nothing about it.","Davon hängt ab, ob wir morgen abreisen können.
+I tried three kinds of cheese; one of them was especially mild.","Ich weiß nichts davon.
+I don't know anything about it.","Davon hängt ab, ob wir morgen abreisen können.
 Whether we can leave tomorrow depends on that."
 326,2,klar,clear; obvious,"Durch das saubere Wasser sahen wir klar bis zum Grund.
 Through the clean water, we could see clearly to the bottom.","Es ist klar, dass wir ohne Hilfe länger brauchen.
@@ -1623,10 +1623,10 @@ The sooner you book, the greater the choice."
 This admission ticket is valid only for today.","In der Bibliothek gelten besondere Regeln für alte Bücher.
 Special rules apply to old books in the library.","Sie gilt als eine der besten Ärztinnen der Region.
 She is considered one of the best doctors in the region."
-407,2,die Person,person,"Pro Person darf nur ein Gepäckstück mitgenommen werden.
-Only one piece of luggage may be taken per person.","Die gesuchte Person trug einen dunklen Mantel.
-The person being sought was wearing a dark coat.","Bitte nennen Sie eine Person, die wir im Notfall anrufen können.
-Please name someone we can call in an emergency."
+407,2,die Person,person,"Wer ist die Person da?
+Who is that person?","Die gesuchte Person trug einen dunklen Mantel.
+The person being sought was wearing a dark coat.","Ein Tisch für zwei Personen, bitte.
+A table for two, please."
 408,3,führen,to lead; to guide,"Ein schmaler Weg führt direkt zum See.
 A narrow path leads directly to the lake.","Die Direktorin führte die Gäste durch das neue Gebäude.
 The director guided the guests through the new building.","Sie führen seit Jahren ein kleines Familienunternehmen.
@@ -1744,8 +1744,8 @@ Please speak a little more clearly.","Auf dem Foto ist der Schaden deutlich zu e
 The damage is clearly visible in the photograph.","Die deutliche Mehrheit stimmte für den Vorschlag.
 The clear majority voted for the proposal."
 437,3,mehrere,several,"Mehrere Straßen bleiben wegen des Marathons gesperrt.
-Several roads remain closed because of the marathon.","Sie versuchte es mehrere Male, bevor es funktionierte.
-She tried several times before it worked.","Zwischen den beiden Orten verkehren täglich mehrere Busse.
+Several roads remain closed because of the marathon.","Ich habe mehrere Fragen.
+I have several questions.","Zwischen den beiden Orten verkehren täglich mehrere Busse.
 Several buses run daily between the two places."
 438,2,der Film,film; movie,"Der Film erzählt die Geschichte einer jungen Ärztin.
 The film tells the story of a young doctor.","Nach dem Film diskutierten wir noch lange über das Ende.
@@ -1859,9 +1859,9 @@ A signature is missing on the left-hand side."
 She found inexpensive accommodation through the internet.","Seit dem Sturm funktioniert unser Internet nicht.
 Our internet has not worked since the storm.","Im Internet verbreiten sich falsche Nachrichten besonders schnell.
 False reports spread especially quickly on the internet."
-466,2,bestimmt,certain; definite; certainly,"Der Termin steht noch nicht endgültig, aber der Ort ist bestimmt.
-The date is not final, but the location has been decided.","Sie kommt bestimmt, sobald ihre Schicht endet.
-She will certainly come as soon as her shift ends.","Für diesen Zweck ist ein eigenes Konto bestimmt.
+466,2,bestimmt,certain; definite; certainly,"Der Ort ist schon bestimmt.
+The place has already been decided.","Er kommt bestimmt.
+He will certainly come.","Für diesen Zweck ist ein eigenes Konto bestimmt.
 A separate account is designated for this purpose."
 467,2,die Richtung,direction,"In welche Richtung fährt dieser Bus weiter?
 In which direction does this bus continue?","Der Wind wechselte am Nachmittag seine Richtung.
@@ -1961,8 +1961,8 @@ The listed starting time is approximately 6:30 p.m.","Für die Reparatur benöti
 We need approximately three hours for the repair."
 491,2,dadurch,thereby; as a result; by that,"Ein Fenster blieb offen; dadurch kühlte der Raum aus.
 A window remained open, causing the room to cool down.","Sie übte täglich und verbesserte sich dadurch schnell.
-She practiced daily and improved quickly as a result.","Dadurch, dass wir früher starteten, vermieden wir den Verkehr.
-By starting earlier, we avoided the traffic."
+She practiced daily and improved quickly as a result.","Wir sind früh losgefahren. Dadurch gab es keinen Stau.
+We left early. That's why there was no traffic jam."
 492,3,ernst,serious; earnest,"Seine Verletzung ist ernst, aber nicht lebensgefährlich.
 His injury is serious but not life-threatening.","Meinst du diesen Vorschlag wirklich ernst?
 Do you seriously mean this proposal?","Der sonst fröhliche Mann wurde plötzlich ganz ernst.
@@ -2137,8 +2137,8 @@ You are holding the map upside down.","Ein falscher Schritt hätte den Wanderer 
 One wrong step could have put the hiker in danger."
 535,4,die Wahl,choice; election,"Bei der Wahl gaben fast alle Mitglieder ihre Stimme ab.
 Almost all members cast their vote in the election.","Zwischen diesen beiden Wegen haben wir keine leichte Wahl.
-We do not have an easy choice between these two routes.","Das Café war klein, aber die Wahl an Kuchen war groß.
-The café was small, but the selection of cakes was large."
+We do not have an easy choice between these two routes.","Am Sonntag ist die Wahl.
+The election is on Sunday."
 536,3,fertig,ready; finished,"Das Abendessen ist in zehn Minuten fertig.
 Dinner will be ready in ten minutes.","Nach dem langen Lauf war sie völlig fertig.
 She was completely exhausted after the long run.","Bist du mit dem Bericht schon fertig?
@@ -2211,10 +2211,10 @@ She traveled without a ticket and was therefore fare-dodging."
 I work from home on Wednesday.","Der Kurs beginnt nächsten Mittwoch.
 The course starts next Wednesday.","Wir treffen uns jeden Mittwoch.
 We meet every Wednesday."
-554,4,die Lage,situation,"Die Lage am Bahnhof blieb trotz des Streiks ruhig.
-The situation at the station remained calm despite the strike.","Das Hotel überzeugt durch seine zentrale Lage.
-The hotel is impressive because of its central location.","Sie war nicht in der Lage, den schweren Koffer allein zu tragen.
-She was not able to carry the heavy suitcase alone."
+554,4,die Lage,situation,"Die Lage ist ernst.
+The situation is serious.","Wie ist die Lage vor Ort?
+What's the situation there?","Die Lage ist jetzt besser.
+The situation is better now."
 555,2,das Fernsehen,television; TV,"Im Fernsehen läuft heute ein guter Film.
 A good film is on television today.","Die Kinder dürfen abends eine Stunde fernsehen.
 The children may watch television for one hour in the evening.","Das Fernsehen berichtet live vom Spiel.
@@ -2325,8 +2325,8 @@ Are you prepared to take on more responsibility?","Die Feuerwehr hält zusätzli
 The fire department keeps additional vehicles ready."
 582,3,die Kunst,art; skill,"Moderne Kunst füllt den oberen Stock des Museums.
 Modern art fills the upper floor of the museum.","Die Kunst des Zuhörens wird oft unterschätzt.
-The art of listening is often underestimated.","Mit viel Geduld brachte sie die alte Uhr wieder zum Laufen; das war eine Kunst.
-With great patience, she got the old clock running again; that was quite a skill."
+The art of listening is often underestimated.","Kochen ist eine Kunst.
+Cooking is an art."
 583,3,der Blick,glance; view; look,"Ein kurzer Blick auf die Karte genügte ihr.
 A quick glance at the map was enough for her.","Vom Balkon reicht der Blick bis zu den Bergen.
 The view from the balcony extends to the mountains.","Sein besorgter Blick verriet mehr als seine Worte.
@@ -2387,8 +2387,8 @@ He lost all sense of the time that had passed."
 At this point, we have to make a decision.","Der rote Punkt auf der Karte markiert den Eingang.
 The red dot on the map marks the entrance.","Unsere Mannschaft gewann mit nur einem Punkt Vorsprung.
 Our team won by a margin of only one point."
-598,2,vorher,before; beforehand; previously,"Ruf bitte vorher an, damit jemand zu Hause ist.
-Please call beforehand so that someone is at home.","Vorher hatte sie noch nie allein eine Reise geplant.
+598,2,vorher,before; beforehand; previously,"Sag mir bitte vorher Bescheid.
+Please let me know beforehand.","Vorher hatte sie noch nie allein eine Reise geplant.
 She had never planned a trip alone before.","Wir essen nach dem Konzert; vorher reicht die Zeit nicht.
 We will eat after the concert; there is not enough time beforehand."
 599,3,vorstellen,to introduce; to imagine,"Darf ich Ihnen unsere neue Kollegin vorstellen?
@@ -2404,9 +2404,9 @@ I am especially interested in the old maps in the museum.","Der Vortrag könnte 
 The lecture could also interest young parents.","Interessierst du dich für regionale Geschichte?
 Are you interested in regional history?"
 602,3,insbesondere,especially; in particular,"Die Sperrung betrifft insbesondere den Busverkehr.
-The closure affects bus traffic in particular.","Im Winter brauchen ältere Menschen, insbesondere Alleinlebende, Unterstützung.
-Older people, especially those living alone, need support in winter.","Das Hotel gefiel uns insbesondere wegen seiner ruhigen Lage.
-We particularly liked the hotel because of its quiet location."
+The closure affects bus traffic in particular.","Ich mag Obst, insbesondere Äpfel.
+I like fruit, especially apples.","Im Sommer ist es hier schön, insbesondere am Abend.
+It's lovely here in summer, especially in the evening."
 603,3,die Freundin,girlfriend; female friend,"Eine Freundin aus Berlin besucht mich dieses Wochenende.
 A female friend from Berlin is visiting me this weekend.","Er kaufte seiner Freundin Karten für das Konzert.
 He bought his girlfriend tickets for the concert.","Mit ihrer besten Freundin teilt sie eine Wohnung.
@@ -2456,8 +2456,8 @@ The sun suddenly came out from behind the dark cloud.","Nimm die heiße Form vor
 Carefully take the hot dish out of the oven.","Später stellte sich heraus, dass die Adresse falsch war.
 It later turned out that the address was wrong."
 615,3,offen,open,"Das Fenster blieb die ganze Nacht offen.
-The window remained open all night.","Nach dem Gespräch waren noch mehrere Fragen offen.
-Several questions remained unresolved after the conversation.","Sie sagte offen, dass sie den Plan nicht unterstützt.
+The window remained open all night.","Die Frage ist noch offen.
+The question is still open.","Sie sagte offen, dass sie den Plan nicht unterstützt.
 She said openly that she did not support the plan."
 616,3,baden,to bathe; to swim,"Im Sommer baden die Kinder gern im flachen See.
 The children enjoy swimming in the shallow lake in summer.","Nach der Wanderung badete er seine müden Füße in kaltem Wasser.
@@ -2499,10 +2499,10 @@ The actress forgot her lines in the middle of the stage."
 Interest in the new course was surprisingly high.","Aus Interesse besuchte er eine öffentliche Gerichtsverhandlung.
 Out of curiosity, he attended a public court hearing.","Die beiden Parteien vertreten unterschiedliche Interessen.
 The two parties represent different interests."
-626,4,die Möglichkeit,possibility; option,"Es besteht die Möglichkeit, den Antrag online einzureichen.
-There is an option to submit the application online.","Wir prüfen jede Möglichkeit, die Kosten zu senken.
-We are examining every possibility for reducing costs.","Ohne Auto haben sie kaum eine Möglichkeit, nachts nach Hause zu kommen.
-Without a car, they have almost no way to get home at night."
+626,4,die Möglichkeit,possibility; option,"Ich sehe keine andere Möglichkeit.
+I see no other option.","Wir prüfen jede Möglichkeit, die Kosten zu senken.
+We are examining every possibility for reducing costs.","Es gibt noch eine Möglichkeit.
+There is one more possibility."
 627,2,darin,therein; in it; them,"Im Schrank steht eine Schachtel; darin liegen die Ersatzschlüssel.
 There is a box in the cupboard; the spare keys are inside it.","Seine Stärke liegt darin, komplizierte Dinge einfach zu erklären.
 His strength lies in explaining complicated things simply.","Darin sind sich alle Mitglieder einig.
@@ -2867,10 +2867,10 @@ The patient received an unexpected visitor in the afternoon."
 Sit down first and drink some water.","Das reicht erstmal als Übergangslösung.
 That is sufficient as a temporary solution for now.","Ich muss erstmal verstehen, was genau passiert ist.
 First of all, I need to understand exactly what happened."
-718,4,der Schritt,step,"Der erste Schritt ist eine vollständige Bestandsaufnahme.
-The first step is a complete inventory.","Sie ging einen Schritt zurück, um das Bild besser zu sehen.
-She took a step back to see the picture better.","Mit diesem Vertrag wagt die Firma den Schritt ins Ausland.
-With this contract, the company is taking the step into foreign markets."
+718,4,der Schritt,step,"Der erste Schritt ist der schwerste.
+The first step is the hardest.","Mach einen Schritt nach vorn.
+Take a step forward.","Der Schritt fällt mir schwer.
+That step is hard for me."
 719,4,die Region,region,"Die Region ist für ihren Käse und Wein bekannt.
 The region is known for its cheese and wine.","Starker Regen verursachte Schäden in der gesamten Region.
 Heavy rain caused damage throughout the region.","Viele junge Menschen verlassen die Region wegen fehlender Arbeit.
@@ -2889,8 +2889,8 @@ The small town’s cultural offerings are surprisingly diverse.","Dieses Sondera
 This special offer is valid only until Saturday."
 723,4,der Einsatz,deployment; effort; stake,"Der Einsatz der Feuerwehr dauerte bis zum Morgen.
 The fire department operation lasted until morning.","Ohne den großen Einsatz der Helfer wäre das Fest ausgefallen.
-The celebration would have been canceled without the helpers’ great effort.","Bei dem Spiel steht eine Reise als Preis auf dem Spiel; der Einsatz beträgt fünf Euro.
-A trip is at stake in the game; the wager is five euros."
+The celebration would have been canceled without the helpers’ great effort.","Der Einsatz ist zehn Euro.
+The stake is ten euros."
 724,4,die Post,mail; post office,"Die Post bringt das Paket voraussichtlich morgen.
 The postal service is expected to deliver the parcel tomorrow.","Auf dem Weg zur Arbeit gehe ich kurz zur Post.
 I will stop by the post office on my way to work.","Heute lag nur Werbung in der Post.
@@ -3192,8 +3192,8 @@ The band is performing in this city for the first time.","Erstmals seit Jahren s
 For the first time in years, the number of visitors fell.","Das Gerät wurde 2010 erstmals vorgestellt.
 The device was first presented in 2010."
 799,4,zählen,to count,"Zähl bitte die Stühle, bevor die Gäste kommen.
-Please count the chairs before the guests arrive.","Zu den bekanntesten Gebäuden zählt das alte Rathaus.
-The old town hall is among the best-known buildings.","Für sie zählt vor allem die Qualität.
+Please count the chairs before the guests arrive.","Kannst du bis zehn zählen?
+Can you count to ten?","Für sie zählt vor allem die Qualität.
 For her, quality is what matters most."
 800,4,ehrlich,honest,"Bitte sag mir deine ehrliche Meinung.
 Please tell me your honest opinion.","Ehrlich gesagt habe ich den zweiten Teil nicht verstanden.
@@ -3580,8 +3580,8 @@ The weather is expected to remain sunny this weekend.","Wegen des schlechten Wet
 The guided tour was canceled because of bad weather.","Bei diesem Wetter gehen selbst die Hunde ungern raus.
 Even dogs are reluctant to go outside in this weather."
 896,4,dumm,stupid,"Es war dumm, ohne Karte loszugehen.
-It was foolish to set off without a map.","Die dumme Bemerkung verletzte seinen Kollegen.
-The stupid remark hurt his colleague.","Er stellte sich dumm, obwohl er alles verstanden hatte.
+It was foolish to set off without a map.","Das war ein dummer Fehler.
+That was a stupid mistake.","Er stellte sich dumm, obwohl er alles verstanden hatte.
 He pretended not to understand although he understood everything."
 897,4,anbieten,to offer,"Das Café bietet morgens ein günstiges Frühstück an.
 The café offers an inexpensive breakfast in the morning.","Kann ich Ihnen etwas zu trinken anbieten?
@@ -3875,10 +3875,10 @@ He could barely write with his left hand."
 The baby has been sleeping peacefully for an hour.","Sie wickelte das Baby in eine warme Decke.
 She wrapped the baby in a warm blanket.","Als Baby hatte er sehr helle Haare.
 As a baby, he had very light hair."
-970,4,betragen,to amount to; to behave,"Die Gesamtkosten betragen ungefähr fünfhundert Euro.
-The total costs amount to approximately five hundred euros.","Der Abstand zwischen den Häusern beträgt nur drei Meter.
-The distance between the houses is only three meters.","Die Kinder wussten, wie sie sich bei dem Besuch betragen sollten.
-The children knew how to behave during the visit."
+970,4,betragen,to amount to; to behave,"Die Kosten betragen fünfzig Euro.
+The cost is fifty euros.","Der Abstand zwischen den Häusern beträgt nur drei Meter.
+The distance between the houses is only three meters.","Er soll sich gut betragen.
+He is supposed to behave well."
 971,4,offenbar,obvious; apparent; apparently,"Offenbar hat niemand die neue Adresse erhalten.
 Apparently, no one received the new address.","Der offenbar verletzte Vogel konnte nicht fliegen.
 The apparently injured bird could not fly.","Seine Enttäuschung war für alle offenbar.

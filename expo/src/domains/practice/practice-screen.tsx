@@ -1,15 +1,15 @@
 import { goBack, goToTab } from '@/shell/navigation';
-import { useCallback, useEffect, useRef, useState, type ComponentRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useAction, useConvexAuth, useMutation, useQuery } from "convex/react";
 import { ConvexError } from "convex/values";
 import { useIsFocused, useLocalSearchParams, usePreventRemove, useRouter, type ErrorBoundaryProps } from "expo-router";
-import { ActivityIndicator, Platform, ScrollView, StyleSheet, View } from "react-native";
+import { ActivityIndicator, Keyboard, Platform, StyleSheet, View } from "react-native";
 import Animated, { FadeIn, FadeInRight, ReduceMotion, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from "react-native-reanimated";
 import { ChevronLeft, X } from "lucide-react-native";
 import { api } from "@backend/_generated/api";
 import type { Id } from "@backend/_generated/dataModel";
-import { PRACTICE_MODES, type PracticeMode, type PracticeScope } from "@/domains/practice/config";
-import { practiceTaskVariation, type PracticeTaskEvidence } from "@shared/practice/logic";
+import { PRACTICE_MODES } from "@/domains/practice/config";
+import { assessPracticeTerm, practiceTaskVariation, type PracticeTaskEvidence } from "@shared/practice/logic";
 import { coachSurfaceScopeKey, type CoachSurfaceRef, type OmnipresentCoachPrompt } from "@/domains/coaching/surface";
 import type { LanguageCode } from "@shared/learning-profile/languages";
 import { createWideEvent } from "@shared/observability/wide-events";
@@ -18,14 +18,14 @@ import { Button, Card, HeaderButton, Label, Screen, useColors } from "@/componen
 import { CollectionPaper } from "@/components/collection-header";
 import { Sheet } from "@/components/sheet";
 import { motionTiming } from "@/theme/motion";
-import { useLayoutClass } from "@/theme/tokens";
+import { KeyboardAvoidingView } from "@/platform/keyboard/keyboard";
 import { useInteractionSound } from "@/platform/audio/interaction-sound";
 import { resolveAdaptivePhrase } from "@/domains/learning-profile/adaptive-copy";
 import { useL2 } from "@/shell/l2-provider";
-import { ContextualCompanionFace } from "@/domains/coaching/contextual-companion-face";
+import { CoachFace } from "@/domains/coaching/coach-face";
 import { dismissCoachSurface, openCoachSurface, useCoachSurface, type SurfaceRequest } from "@/domains/coaching/surface-handoff";
-import { CoachButton } from "@/domains/vocabulary/vocabulary-controls";
-import { PracticeSetup } from "./practice-setup";
+
+import { PracticeSetup, type PracticeChoices } from "./practice-setup";
 import { PracticeSummary } from "./practice-summary";
 import { PracticeTaskView } from "./practice-task";
 import {
@@ -34,9 +34,9 @@ import {
 } from "./practice-checkpoint";
 
 type LaunchParams = { mode?: string; scope?: string; size?: string; activity?: string; terms?: string };
-type StartOptions = { mode: PracticeMode; scope: PracticeScope; size: 5 | 10; activityId?: Id<"masteryMissions">; termIds?: Id<"terms">[] };
+type StartOptions = PracticeChoices & { activityId?: Id<"masteryMissions">; termIds?: Id<"terms">[] };
 type Run =
-  | { phase: "choose"; message?: string; retry?: StartOptions }
+  | { phase: "choose"; message?: string; choices?: PracticeChoices }
   | { phase: "starting" }
   | { phase: "unavailable"; hasTerms: boolean }
   | (Extract<PracticeCheckpoint, { phase: "prepare" }> & { working: boolean; message?: string })
@@ -94,8 +94,7 @@ function PracticeSession({ profileId, language, proficiency, params }: {
   const play = useInteractionSound();
   const reducedMotion = useReducedMotion();
   const focused = useIsFocused();
-  const { wide } = useLayoutClass();
-  const floatingCoach = wide || Platform.OS === "web";
+  const preferences = useQuery(api.domains.practice.interface.preferences, { learningProfileId: profileId });
   const [taskCoach, setTaskCoach] = useState<{ request: SurfaceRequest; expression: L2Expression } | null>(null);
   const taskStartedAt = useRef(0);
   const [freshSummary, setFreshSummary] = useState(false);
@@ -105,9 +104,8 @@ function PracticeSession({ profileId, language, proficiency, params }: {
   const generateTasks = useAction(api.domains.practice.actions_interface.generatePracticeTasks);
   const entry = launchKey(params);
   const mode = Object.values(PRACTICE_MODES).find((option) => option === params.mode);
-  const hasExplicitTerms = !!params.terms?.split(",").some((id) => id.trim());
-  const hasLaunch = Boolean(params.activity || hasExplicitTerms || mode || params.scope === "everyday_1000");
-  const [launchConfirmed, setLaunchConfirmed] = useState(false);
+  const termIds = [...new Set(params.terms?.split(",").map((id) => id.trim()).filter(Boolean))] as Id<"terms">[];
+  const hasLaunch = Boolean(params.activity || termIds.length || mode || params.scope === "everyday_1000");
   const journey = useQuery(
     api.domains.vocabulary.everyday_journey.get,
     { learningProfileId: profileId },
@@ -126,21 +124,12 @@ function PracticeSession({ profileId, language, proficiency, params }: {
   const afterExitSheet = useRef<(() => void) | null>(null);
   const allowRemove = useRef(false);
   const detached = useRef(false);
-  const taskHeading = useRef<ComponentRef<typeof View>>(null);
   const taskKey = run.phase === "active" ? run.tasks[run.index]?.id : undefined;
   useEffect(() => {
     if (!taskKey) return;
     taskStartedAt.current = Date.now();
-    if (Platform.OS !== "web") return;
-    const timer = setTimeout(() => {
-      if (document.activeElement === document.body && taskHeading.current instanceof HTMLElement) {
-        taskHeading.current.focus({ preventScroll: true });
-      }
-    }, 450);
-    return () => clearTimeout(timer);
   }, [taskKey]);
   const busy = useRef(false);
-  const autoStarted = useRef(false);
   const requestVersion = useRef(0);
   const activeProfile = useRef<Id<"learningProfiles"> | null>(null);
   const starting = useRef(false);
@@ -151,8 +140,6 @@ function PracticeSession({ profileId, language, proficiency, params }: {
     detached.current = false;
     if (interruptedStart.current) {
       interruptedStart.current = false;
-      autoStarted.current = false;
-      setLaunchConfirmed(false);
       setSaved(readPracticeCheckpoint(profileId));
       setRun({ phase: "choose" });
     }
@@ -227,11 +214,12 @@ function PracticeSession({ profileId, language, proficiency, params }: {
       if (activity && activity.kind !== "practice") throw new ConvexError("This Learning Activity does not open Practice.");
       const selection = await start({
         learningProfileId: profileId,
-        sessionSize: activity?.size ?? options.size,
+        sessionSize: options.sessionSize,
+        difficulty: options.difficulty,
         mode: activity?.mode ?? options.mode,
         scope: activity?.scope ?? options.scope,
         learningActivityId: options.activityId,
-        termIds: options.termIds,
+        termIds: options.termIds?.slice(0, options.sessionSize),
       });
       if (!isCurrentRequest(version)) return;
       if (!selection.sessionId) {
@@ -242,7 +230,7 @@ function PracticeSession({ profileId, language, proficiency, params }: {
       await prepare({ id: selection.sessionId, terms: selection.terms.map(({ _id, term }) => ({ _id, term })) }, version);
     } catch (cause) {
       if (!isCurrentRequest(version)) return;
-      setRun({ phase: "choose", message: practiceError(cause, "Couldn’t start Practice. Try again."), retry: options });
+      setRun({ phase: "choose", message: practiceError(cause, "Couldn’t start Practice. Try again."), choices: options });
     } finally {
       if (isCurrentRequest(version)) busy.current = starting.current = false;
     }
@@ -250,7 +238,6 @@ function PracticeSession({ profileId, language, proficiency, params }: {
 
   function resume(snapshot: SavedPractice) {
     if (busy.current) return;
-    autoStarted.current = true;
     setSaved(null);
     const previous = snapshot.run;
     if (previous.phase === "prepare") {
@@ -260,32 +247,6 @@ function PracticeSession({ profileId, language, proficiency, params }: {
       setRun(previous);
     }
   }
-
-  useEffect(() => {
-    if (!focused || run.phase !== "choose" || autoStarted.current || !hasLaunch || (saved && !launchConfirmed)) return;
-    const launchSize = params.size === "5" ? 5 : 10;
-    const termIds = [...new Set(params.terms?.split(",").map((id) => id.trim()).filter(Boolean))] as Id<"terms">[];
-    if (termIds.length) {
-      autoStarted.current = true;
-      void begin({ mode: PRACTICE_MODES.SMART, scope: "all", size: 5, termIds });
-    } else if (params.scope === "everyday_1000") {
-      if (journey === undefined) return;
-      autoStarted.current = true;
-      if (!journey) {
-        setRun({ phase: "choose", message: "Start Everyday 1000 in Practice first." });
-        return;
-      }
-      void begin({ mode: mode ?? PRACTICE_MODES.SMART, scope: "everyday_1000", size: launchSize });
-    } else if (mode || params.activity) {
-      autoStarted.current = true;
-      void begin({
-        mode: mode ?? PRACTICE_MODES.SMART,
-        scope: "all",
-        size: launchSize,
-        activityId: params.activity as Id<"masteryMissions"> | undefined,
-      });
-    }
-  }, [begin, focused, hasLaunch, journey, launchConfirmed, mode, params.activity, params.scope, params.size, params.terms, run.phase, saved]);
 
   function reset({ leave = false, keepProgress = false } = {}) {
     requestVersion.current += 1;
@@ -341,20 +302,13 @@ function PracticeSession({ profileId, language, proficiency, params }: {
       let nextResults = results;
       const hasAnotherTaskForTerm = tasks.slice(index + 1).some((item) => item.term.id === task.term.id);
       if (!hasAnotherTaskForTerm) {
-        const assessed = tasks
-          .filter((item) => item.term.id === task.term.id)
-          .map((item) => evidence[item.id])
-          .filter((item) => item && !item.skipped);
-        const clean = assessed.length > 0 && assessed.every((item) => item.success && !item.peeked);
-        const recalled = assessed.some((item) => item.recalled && item.success && !item.peeked);
+        const assessment = assessPracticeTerm(tasks.filter(item => item.term.id === task.term.id), evidence);
         const term = session.terms.find((item) => String(item._id) === task.term.id);
         if (!term) throw new Error("Practice term is unavailable");
         const result = await record({
           sessionId: session.id,
           termId: term._id,
-          outcome: clean ? "promote" : "review",
-          recalled,
-          needsReview: !clean,
+          ...assessment,
         });
         if (detached.current) return;
         nextResults = [...results.filter((item) => item.termId !== result.termId), result];
@@ -383,32 +337,8 @@ function PracticeSession({ profileId, language, proficiency, params }: {
     }
   }
 
-  if (saved && hasLaunch && !launchConfirmed && run.phase === "choose") {
-    const summary = saved.run.phase === "summary";
-    return (
-      <Screen title="Practice">
-        <Card>
-          <Label variant="heading">{summary ? "Your last Practice results" : "Resume your Practice Session?"}</Label>
-          <Label variant="muted">{summary ? "Open your completed session to see the results." : "Continue from where you stopped on this device."}</Label>
-          <Button label={summary ? "View results" : "Resume Practice"} onPress={() => resume(saved)} />
-          <Button label={hasLaunch && saved.entry !== entry ? "Start requested session" : "Choose a new session"} variant="ghost" onPress={() => {
-            if (saved.entry !== entry) {
-              autoStarted.current = false;
-              setLaunchConfirmed(true);
-            }
-            else {
-              autoStarted.current = true;
-              setSaved(null);
-              router.replace("/practice");
-            }
-          }} />
-        </Card>
-      </Screen>
-    );
-  }
-
   if (run.phase === "starting" || (run.phase === "prepare" && run.working) ||
-      (run.phase === "choose" && params.scope === "everyday_1000" && journey === undefined)) {
+      (run.phase === "choose" && (preferences === undefined || journey === undefined))) {
     return <View style={styles.preparing}>
       <CollectionPaper glyphs={false} />
       <ActivityIndicator size="large" color={colors.accent} />
@@ -436,7 +366,7 @@ function PracticeSession({ profileId, language, proficiency, params }: {
           <Label variant="muted" style={{ textAlign: "center" }}>{run.hasTerms
             ? "Your terms are still in their cooldown window. Try again later."
             : "Add some terms to your Library to start practicing."}</Label>
-          {saved && <Button label="Resume Practice" variant="secondary" onPress={() => resume(saved)} />}
+          {saved && <Button label={saved.run.phase === "summary" ? "View last Practice results" : "Resume Practice"} variant="secondary" onPress={() => resume(saved)} />}
           <Button label={run.hasTerms ? "Back to Home" : "Go to Library"} onPress={() => router.replace(run.hasTerms ? "/home" : "/library")} />
         </View>
       </Screen>
@@ -450,42 +380,37 @@ function PracticeSession({ profileId, language, proficiency, params }: {
     const closeExit = () => { exitAction.current = null; setConfirmExit(false); };
     const closeThen = (action: () => void) => { afterExitSheet.current = action; setConfirmExit(false); };
     return (
-      <View style={styles.active}>
+      <KeyboardAvoidingView style={styles.active} behavior={Platform.OS === "ios" ? "padding" : undefined} automaticOffset>
         <CollectionPaper glyphs={false} />
         <View style={styles.header}>
-          <HeaderButton icon={X} label="Leave Practice" disabled={saving && storageUnavailable} onPress={() => setConfirmExit(true)} />
+          <HeaderButton icon={X} label="Leave Practice" disabled={saving && storageUnavailable} onPress={() => { Keyboard.dismiss(); setConfirmExit(true); }} />
           <View accessibilityRole="progressbar" accessibilityLabel="Practice progress"
             aria-valuemin={0} aria-valuemax={run.tasks.length} aria-valuenow={run.index + 1} style={styles.progress}>
-            <View style={[styles.track, { backgroundColor: colors.accent + "33" }]}>
-              <ProgressFill color={colors.accent} value={(run.index + 1) / run.tasks.length} />
+            <View style={[styles.track, { backgroundColor: colors.mutedSurface }]}>
+              <ProgressFill color={colors.text} value={(run.index + 1) / run.tasks.length} />
             </View>
           </View>
           <Label variant="caption" style={[styles.progressText, styles.progressCount]}>{run.index + 1} / {run.tasks.length}</Label>
+          <PracticeCoach scope={coachSurfaceScopeKey({ kind: "practice", phase: "active", practiceSessionId: run.session.id, taskId: currentTask.id })}
+            expression={coach?.expression ?? "thinking"} disabled={saving || !coach || confirmExit || !!run.pending}
+            onPress={() => { if (coach) openCoachSurface(profileId, coach.request); }} />
         </View>
-        <ScrollView key={currentTask.id} style={{ flex: 1 }} keyboardShouldPersistTaps="handled"
-          automaticallyAdjustKeyboardInsets={Platform.OS === "ios"} contentContainerStyle={styles.effort}>
-          <View ref={taskHeading} tabIndex={-1} accessibilityRole="header" accessibilityLiveRegion="polite" style={styles.taskHeading}>
-            <Label>Task {run.index + 1} of {run.tasks.length}</Label>
-          </View>
-          <Animated.View entering={reducedMotion ? fadeTask : enterTask} style={styles.task}>
-            {run.pending && (savingKind !== "answer") ? (
-              <Card>
-                <Label variant="heading">{saving ? "Saving your result…" : "Finish saving your result"}</Label>
-                {!!savingError && <Label color={colors.danger} accessibilityLiveRegion="polite">{savingError}</Label>}
-                <Button label="Retry saving" disabled={saving} onPress={() => { if (run.pending) void continueTask(run.pending); }} />
-              </Card>
-            ) : (
-              <PracticeTaskView task={currentTask} nextTask={run.tasks[run.index + 1]} language={language} learningProfileId={profileId}
-                sessionId={run.session.id} saving={saving} onCoachChange={floatingCoach ? setTaskCoach : undefined} onContinue={(answer) => void continueTask(answer)} />
-            )}
-            {storageUnavailable && <Label variant="muted">Practice can continue here. This device couldn’t save your place for later.</Label>}
-          </Animated.View>
-        </ScrollView>
-        {floatingCoach && !confirmExit && !run.pending && <PracticeCompanion expression={coach?.expression ?? "thinking"} disabled={saving || !coach}
-          scope={coachSurfaceScopeKey({ kind: "practice", phase: "active", practiceSessionId: run.session.id, taskId: currentTask.id })}
-          onPress={() => {
-            if (coach) openCoachSurface(profileId, coach.request);
-          }} />}
+        <View accessibilityRole="header" accessibilityLiveRegion="polite" style={styles.taskHeading}>
+          <Label>Task {run.index + 1} of {run.tasks.length}</Label>
+        </View>
+        <Animated.View key={currentTask.id} entering={reducedMotion ? fadeTask : enterTask} style={styles.task}>
+          {run.pending && (savingKind !== "answer") ? (
+            <Card>
+              <Label variant="heading">{saving ? "Saving your result…" : "Finish saving your result"}</Label>
+              {!!savingError && <Label color={colors.danger} accessibilityLiveRegion="polite">{savingError}</Label>}
+              <Button label="Retry saving" disabled={saving} onPress={() => { if (run.pending) void continueTask(run.pending); }} />
+            </Card>
+          ) : (
+            <PracticeTaskView task={currentTask} nextTask={run.tasks[run.index + 1]} language={language}
+              sessionId={run.session.id} saving={saving} onCoachChange={setTaskCoach} onContinue={(answer) => void continueTask(answer)} />
+          )}
+          {storageUnavailable && <Label variant="muted">Practice can continue here. This device couldn’t save your place for later.</Label>}
+        </Animated.View>
         <Sheet open={confirmExit} title="Leave this Practice Session?" onClose={closeExit} variant="adaptive"
           onClosed={() => {
             const action = afterExitSheet.current;
@@ -497,43 +422,51 @@ function PracticeSession({ profileId, language, proficiency, params }: {
           {!storageUnavailable && <Button label="Leave and resume later" variant="secondary" disabled={!confirmExit} onPress={() => closeThen(() => reset({ leave: true, keepProgress: true }))} />}
           <Button label="End session" variant="ghost" disabled={saving || !confirmExit} onPress={() => closeThen(() => reset({ leave: true }))} />
         </Sheet>
-      </View>
+      </KeyboardAvoidingView>
     );
   }
   if (run.phase === "summary") {
     const surface = { kind: "practice", phase: "summary", practiceSessionId: run.session.id } as const;
     return (
       <View style={styles.workspace}>
+        <View style={[styles.setupBar, { justifyContent: "flex-end" }]}>
+          <PracticeCoach expression="excited" scope={coachSurfaceScopeKey(surface)} onPress={() => openPracticeCoach(profileId, surface)} />
+        </View>
         <PracticeSummary summary={run} animate={freshSummary} onRestart={() => reset()}
-          onHome={() => goToTab("/home")} onLibrary={() => goToTab("/library")}>
-          {!floatingCoach && <PracticeCoach learningProfileId={profileId} surface={surface} />}
-        </PracticeSummary>
-        {floatingCoach && <PracticeCompanion expression="excited" scope={coachSurfaceScopeKey(surface)} onPress={() => openPracticeCoach(profileId, surface)} />}
+          onHome={() => goToTab("/home")} onLibrary={() => goToTab("/library")} />
       </View>
     );
   }
 
   const surface = { kind: "practice", phase: "setup" } as const;
-  const retry = run.retry;
+  const size = params.size === "5" ? 5 : params.size === "10" ? 10 : params.size === "15" ? 15 : preferences?.sessionSize;
+  if (!preferences || !size) return null;
+  const everyday = params.scope === "everyday_1000";
   return (
     <View style={styles.workspace}>
-      <PracticeSetup everydayEnabled={!!journey} subtitle={resolveAdaptivePhrase("practice.chooseReviewStyle", language, proficiency).text}
-        onStart={(options) => void begin(options)}
-        header={<View style={styles.setupBar}><HeaderButton icon={ChevronLeft} label="Back" onPress={() => goBack('/explore')} /></View>}>
-        {saved && <Button label={saved.run.phase === 'summary' ? 'View last Practice results' : 'Resume Practice'}
+      <CollectionPaper glyphs={false} />
+      <View style={styles.setupBar}>
+        <HeaderButton icon={ChevronLeft} label="Back" onPress={() => goBack("/explore")} />
+        <PracticeCoach expression="neutral" scope={coachSurfaceScopeKey(surface)} onPress={() => openPracticeCoach(profileId, surface)} />
+      </View>
+      <PracticeSetup everydayEnabled={!!journey} termCount={termIds.length} activity={!!params.activity}
+        initial={run.choices ?? { sessionSize: size, difficulty: preferences.difficulty, mode: mode ?? PRACTICE_MODES.SMART, scope: everyday ? "everyday_1000" : "all" }}
+        resume={saved && saved.run.phase !== "summary" ? () => resume(saved) : undefined}
+        onStart={options => void begin({
+          ...options, activityId: params.activity as Id<"masteryMissions"> | undefined, termIds: termIds.length ? termIds : undefined,
+        })}>
+        {everyday && !journey && <Label variant="muted">Start Everyday 1000 in Practice first. You can review your Library here.</Label>}
+        {saved?.run.phase === "summary" && <Button label="View last Practice results"
           variant="secondary" onPress={() => resume(saved)} />}
         {!!run.message && <Label color={colors.danger} accessibilityLiveRegion="polite">{run.message}</Label>}
-        {retry && <Button label="Retry session" onPress={() => void begin(retry)} />}
-        {!wide && <PracticeCoach learningProfileId={profileId} surface={surface} />}
       </PracticeSetup>
-      {wide && <PracticeCompanion expression="neutral" scope={coachSurfaceScopeKey(surface)} onPress={() => openPracticeCoach(profileId, surface)} />}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   workspace: { flex: 1 },
-  setupBar: { paddingHorizontal: 16, paddingTop: 8 },
+  setupBar: { paddingHorizontal: 16, paddingTop: 8, flexDirection: "row", justifyContent: "space-between" },
   active: { flex: 1, paddingHorizontal: 16 },
   preparing: { flex: 1, justifyContent: "center", alignItems: "center", gap: 16 },
   header: { width: "100%", maxWidth: 672, alignSelf: "center", flexDirection: "row", alignItems: "center",
@@ -543,8 +476,7 @@ const styles = StyleSheet.create({
   progressCount: { fontVariant: ["tabular-nums"], minWidth: 40, textAlign: "right" },
   track: { height: 8, borderRadius: 4, overflow: "hidden" },
   fill: { height: 8, borderRadius: 4 },
-  effort: { flexGrow: 1, paddingHorizontal: 8, paddingVertical: 24, justifyContent: "center" },
-  task: { width: "100%", maxWidth: 656, alignSelf: "center", gap: 12 },
+  task: { flex: 1, width: "100%", maxWidth: 656, alignSelf: "center", gap: 12 },
   taskHeading: { position: "absolute", width: 1, height: 1, overflow: "hidden" },
   unavailable: { minHeight: 360, justifyContent: "center", alignItems: "center", gap: 16 },
 });
@@ -563,18 +495,11 @@ function practiceError(cause: unknown, fallback: string) {
   return cause instanceof ConvexError && typeof cause.data === "string" ? cause.data : fallback;
 }
 
-function PracticeCoach({ learningProfileId, surface }: {
-  learningProfileId: Id<"learningProfiles">;
-  surface: Extract<CoachSurfaceRef, { kind: "practice" }>;
-}) {
-  return <CoachButton learningProfileId={learningProfileId} surface={surface} contextLabel="Practice" prompts={MODE_COACH_PROMPTS} />;
-}
-
 function openPracticeCoach(learningProfileId: Id<"learningProfiles">, surface: Extract<CoachSurfaceRef, { kind: "practice" }>) {
   openCoachSurface(learningProfileId, { surface, contextLabel: "Practice", prompts: MODE_COACH_PROMPTS });
 }
 
-function PracticeCompanion({ expression, scope, onPress, disabled }: {
+function PracticeCoach({ expression, scope, onPress, disabled }: {
   expression: L2Expression; scope: string; onPress: () => void; disabled?: boolean;
 }) {
   const focused = useIsFocused();
@@ -584,6 +509,11 @@ function PracticeCompanion({ expression, scope, onPress, disabled }: {
   useEffect(() => {
     if (focused && activeScope && activeScope !== scope) dismissCoachSurface(true);
   }, [activeScope, focused, scope]);
-  return <ContextualCompanionFace label="Ask L2 about Practice" expression={expression} open={open}
-    disabled={disabled} onPress={onPress} onClose={() => { if (open) dismissCoachSurface(); }} />;
+  return <HeaderButton label="Ask L2 about Practice" expanded={open} disabled={disabled}
+    onPress={() => {
+      if (open) dismissCoachSurface();
+      else { Keyboard.dismiss(); onPress(); }
+    }}>
+    <CoachFace size={32} expression={expression} animated={false} />
+  </HeaderButton>;
 }

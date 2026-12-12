@@ -32,7 +32,6 @@ type SetupProps = {
   activity?: ActivityEntry;
   preset?: SessionPreset;
   onOpen: (id: Id<'coachSessions'>) => void;
-  onExit?: () => void;
 };
 
 function useLaunch({ profile, onOpen, mode, availability }: SetupProps) {
@@ -186,7 +185,11 @@ function RoleplaySetup(props: SetupProps) {
     <Label variant="title">{situationLabel}</Label>
     <Label variant="muted">{supportOptions.find(item => item.id === difficulty)?.label} · {castOptions.find(item => item.id === cast)?.label}</Label>
   </StructuredPage>;
-  return <StructuredPage setup resetOn={stage}><SetupStage stage={stage} progress={progress} onExit={props.onExit}>
+  return <SetupStage stage={stage} progress={progress}
+    actions={index > 0 && <SetupActions onBack={prescribed ? undefined : () => setStage(stages[index - 1])}
+      onContinue={stage === 'review' ? launchRoleplay : () => setStage(stages[index + 1])}
+      label={stage === 'review' ? channel === 'call' ? 'Prepare call' : channel === 'text_messages' ? 'Open conversation' : 'Start roleplay' : stage === 'cast' ? 'Review' : 'Continue'}
+      disabled={setup.busy || stage === 'review' && !setup.allowed} />}>
     {stage === 'path' && <>
       <SetupHeading>New roleplay</SetupHeading>
       <Label variant="muted" style={styles.setupIntro}>Start from a real moment or a skill you want to use.</Label>
@@ -244,11 +247,7 @@ function RoleplaySetup(props: SetupProps) {
       {channel === 'in_person' && <Label>People · {cast === 'auto' ? 'L2 chooses' : castOptions.find(item => item.id === cast)?.label}</Label>}
     </>}
     <StructuredError message={setup.error} />
-    {index > 0 && <SetupActions onBack={prescribed ? undefined : () => setStage(stages[index - 1])}
-      onContinue={stage === 'review' ? launchRoleplay : () => setStage(stages[index + 1])}
-      label={stage === 'review' ? channel === 'call' ? 'Prepare call' : channel === 'text_messages' ? 'Open conversation' : 'Start roleplay' : stage === 'cast' ? 'Review' : 'Continue'}
-      disabled={setup.busy || stage === 'review' && !setup.allowed} />}
-  </SetupStage></StructuredPage>;
+  </SetupStage>;
 }
 
 const complexityOptions = [
@@ -282,16 +281,16 @@ function SceneSetup(props: SetupProps) {
   }
 
   if (setup.busy) return <Waiting label="Creating your scene…" />;
-  if (setup.error) return <StructuredPage setup>
-    <SetupStage stage="failed" onExit={props.onExit}>
+  if (setup.error) return <SetupStage stage="failed"
+    actions={<SetupActions label="Try again" onBack={setup.clearError} disabled={!setup.allowed}
+      onContinue={() => { play('interaction.confirm'); createScene(); }} />}>
       <SetupHeading>Couldn’t create your scene</SetupHeading>
       <Label variant="muted">{topic.trim() || 'A surprise scene'} · {supportOptions.find(item => item.id === difficulty)?.label} · {complexityOptions.find(item => item.id === complexity)?.label}</Label>
       <StructuredError message={setup.error} />
-      <SetupActions label="Try again" onBack={setup.clearError} disabled={!setup.allowed}
-        onContinue={() => { play('interaction.confirm'); createScene(); }} />
-    </SetupStage>
-  </StructuredPage>;
-  return <StructuredPage setup resetOn={stage}><SetupStage stage={stage} progress={index > 0 ? { steps, activeStep: index - 1 } : null} onExit={props.onExit}>
+  </SetupStage>;
+  return <SetupStage stage={stage} progress={index > 0 ? { steps, activeStep: index - 1 } : null}
+    actions={index > 0 && <SetupActions onBack={() => setStage(stages[index - 1])} onContinue={stage === 'review' ? createScene : () => setStage(stages[index + 1])}
+      label={stage === 'review' ? 'Create scene' : stage === 'complexity' ? 'Review' : 'Continue'} disabled={stage === 'review' && !setup.allowed} />}>
     {stage === 'choice' && <>
       <SetupHeading>New scene</SetupHeading>
       <Label variant="muted" style={styles.setupIntro}>L2 will make an image, then help you describe what you notice.</Label>
@@ -322,9 +321,7 @@ function SceneSetup(props: SetupProps) {
       <Label>Support · {supportOptions.find(item => item.id === difficulty)?.label}</Label>
       <Label>Detail · {complexityOptions.find(item => item.id === complexity)?.label}</Label>
     </>}
-    {index > 0 && <SetupActions onBack={() => setStage(stages[index - 1])} onContinue={stage === 'review' ? createScene : () => setStage(stages[index + 1])}
-      label={stage === 'review' ? 'Create scene' : stage === 'complexity' ? 'Review' : 'Continue'} disabled={stage === 'review' && !setup.allowed} />}
-  </SetupStage></StructuredPage>;
+  </SetupStage>;
 }
 
 function GuidedSetup(props: SetupProps) {
@@ -382,7 +379,7 @@ function GuidedSetup(props: SetupProps) {
       difficulty: 'adaptive',
     } : undefined;
   const stages = focused ? ['category', 'focused-target', 'support', 'review'] : path === 'essentials' ? ['path', 'level', 'chapter', 'session', 'review'] : ['path', 'family', 'target', 'support', 'review'];
-  const steps = focused ? ['Area', 'Learning Target', 'Support', 'Review'] : path === 'essentials' ? ['Level', 'Chapter', 'Session', 'Review'] : ['Area', 'Learning Target', 'Support', 'Review'];
+  const steps = focused ? ['Area', 'Target', 'Support', 'Review'] : path === 'essentials' ? ['Level', 'Chapter', 'Session', 'Review'] : ['Area', 'Target', 'Support', 'Review'];
   const index = stages.indexOf(stage);
   const mode = request?.selection?.mode ?? 'practice';
 
@@ -407,8 +404,19 @@ function GuidedSetup(props: SetupProps) {
     return <Waiting label={stage === 'review' ? `Starting ${request?.target.label ?? 'your session'}…` : 'Getting your chapters…'} />;
   }
 
-  return <StructuredPage setup resetOn={stage}><SetupStage stage={stage}
-    progress={focused || index > 0 ? { steps, activeStep: focused ? index : index - 1 } : null} onExit={props.onExit}>
+  return <SetupStage stage={stage}
+    progress={focused || index > 0 ? { steps, activeStep: focused ? index : index - 1 } : null}
+    actions={(index > 0 || focused) && <SetupActions onBack={index > 0 ? () => {
+      setEditingPreset(true);
+      if (stage === 'review' && path === 'essentials' && !focused && !parent) {
+        void setup.run(async () => { setParent(await setup.ensureParent()); }, 'Couldn’t get your chapters. Try again.');
+      }
+      setStage(stages[index - 1]);
+    } : undefined}
+      label={stage === 'review' ? focused ? 'Start learning' : `Start ${mode}` : stage === 'session' || stage === 'support' ? 'Review' : 'Continue'}
+      disabled={stage === 'review' ? !request || !setup.allowed : stage === 'level' ? !context
+        : stage === 'focused-target' ? !editableTarget : stage === 'chapter' ? !chapter : stage === 'session' && !lesson && !selectedSlot}
+      onContinue={stage === 'review' ? startLearning : () => setStage(stages[index + 1])} />}>
     {stage === 'path' && <>
       <SetupHeading>Learn with L2</SetupHeading>
       <View style={styles.introChoices}>
@@ -501,18 +509,7 @@ function GuidedSetup(props: SetupProps) {
       {(path === 'skills' || preset && !preset.selection) && <Label>Support · {supportOptions.find(item => item.id === request.difficulty)?.label}</Label>}
     </>}
     <StructuredError message={setup.error} />
-    {(index > 0 || focused) && <SetupActions onBack={index > 0 ? () => {
-      setEditingPreset(true);
-      if (stage === 'review' && path === 'essentials' && !focused && !parent) {
-        void setup.run(async () => { setParent(await setup.ensureParent()); }, 'Couldn’t get your chapters. Try again.');
-      }
-      setStage(stages[index - 1]);
-    } : undefined}
-      label={stage === 'review' ? focused ? 'Start learning' : `Start ${mode}` : stage === 'session' || stage === 'support' ? 'Review' : 'Continue'}
-      disabled={stage === 'review' ? !request || !setup.allowed : stage === 'level' ? !context
-        : stage === 'focused-target' ? !editableTarget : stage === 'chapter' ? !chapter : stage === 'session' && !lesson && !selectedSlot}
-      onContinue={stage === 'review' ? startLearning : () => setStage(stages[index + 1])} />}
-  </SetupStage></StructuredPage>;
+  </SetupStage>;
 }
 
 const communicationIcons: Record<string, LucideIcon> = {

@@ -1,33 +1,35 @@
 import type { Doc } from '@backend/_generated/dataModel';
 import type { LanguageCode } from '@shared/learning-profile/languages';
-import { ArrowLeft, Check, ChevronRight, Send } from 'lucide-react-native';
+import { Check, ChevronRight, Flag } from 'lucide-react-native';
 import { useEffect, useLayoutEffect, useRef, useState, type ComponentRef, type ComponentType, type ReactNode } from 'react';
-import { AccessibilityInfo, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions, type StyleProp, type ViewStyle, type TextInputProps } from 'react-native';
+import { AccessibilityInfo, ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions, type StyleProp, type ViewStyle, type TextInputProps } from 'react-native';
 import Animated, { FadeIn, FadeInLeft, FadeInRight, ReduceMotion } from 'react-native-reanimated';
 import { motionTiming } from '@/theme/motion';
 import { uiLayout } from '@/theme/layout';
-import { Button, Card, Label, useColors, Waiting } from '@/components/ui';
-import { useInteractionSound } from '@/platform/audio/interaction-sound';
+import { Button, Card, Label, useColors } from '@/components/ui';
 import { useL2 } from '@/shell/l2-provider';
 import type { ProductionAssistanceSurface } from '@shared/coaching/production_assistance';
 import { CoachComposer, type ComposerHandle, type ComposerTemplate } from './coach-composer';
 import { LatestCoachTurn, coachLayout } from './coach-transcript';
-import { MessageMarkdown } from './message-markdown';
 import { CoachReplyActions, SelectableCoachText, TurnBubble } from './coach-message';
 import { ProductionAssistance } from './production-assistance';
-import { conversationLayout, conversationMask } from './conversation-layout';
+import { conversationLayout } from './conversation-layout';
 
-const compactThreadMask = { maskImage: 'linear-gradient(to bottom, transparent 68px, black 68px)' } as ViewStyle;
+import { desktopHomeLayout } from './home-layout';
 
-export function StructuredPage({ children, resetOn, setup }: { children: ReactNode; resetOn?: string; setup?: boolean }) {
+export function StructuredPage({ children, resetOn, setup, footer }: { children: ReactNode; resetOn?: string; setup?: boolean; footer?: ReactNode }) {
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const { width } = useWindowDimensions();
   useLayoutEffect(() => {
     if (resetOn) scroll.current?.scrollTo({ y: 0, animated: false });
   }, [resetOn]);
-  return <ScrollView ref={scroll} style={styles.fill}
-    contentContainerStyle={[styles.column, setup && styles.setupLane, setup && (width >= 640 ? styles.setupLaneWide : styles.grow)]} keyboardShouldPersistTaps="handled"
-    contentInsetAdjustmentBehavior="automatic">{children}</ScrollView>;
+  return <View style={styles.fill}>
+    <ScrollView ref={scroll} style={styles.fill}
+      contentContainerStyle={[styles.column, setup && styles.setupLane, setup && (width >= 640 ? styles.setupLaneWide : styles.grow)]} keyboardShouldPersistTaps="handled"
+      keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
+      contentInsetAdjustmentBehavior="automatic">{children}</ScrollView>
+    {!!footer && <View style={[styles.column, styles.setupLane, width >= 640 && styles.setupLaneWide]}>{footer}</View>}
+  </View>;
 }
 
 const stageTiming = motionTiming('ui');
@@ -35,38 +37,34 @@ const stageEntrance = FadeIn.duration(stageTiming.duration).easing(stageTiming.e
 const stageForward = FadeInRight.duration(stageTiming.duration).easing(stageTiming.easing).reduceMotion(ReduceMotion.System);
 const stageBackward = FadeInLeft.duration(stageTiming.duration).easing(stageTiming.easing).reduceMotion(ReduceMotion.System);
 
-export function SetupStage({ stage, progress, onExit, children }: {
+export function SetupStage({ stage, progress, children, actions }: {
+  actions?: ReactNode;
   stage: string;
   progress?: { steps: readonly string[]; activeStep: number } | null;
-  onExit?: () => void;
   children: ReactNode;
 }) {
   const colors = useColors();
-  const play = useInteractionSound();
   const step = progress?.activeStep ?? -1;
-  // On a phone the screen's header already has Back, and the stage is the page itself, not a card on it.
   const compact = useWindowDimensions().width < 640;
   const [previous, setPrevious] = useState({ stage, step, direction: 0 });
   if (previous.stage !== stage) setPrevious({ stage, step, direction: step < previous.step ? -1 : 1 });
-  return <View style={[styles.setup, compact && styles.grow]}>
-    {onExit && !compact && <Pressable accessibilityRole="button" onPress={() => { play('navigation.backward'); onExit(); }} style={styles.setupExit}>
-      <ArrowLeft size={16} color={colors.muted} />
-      <Label variant="muted" style={styles.setupExitLabel}>Back to Home</Label>
-    </Pressable>}
-    {progress && <View accessibilityRole="progressbar" accessibilityLabel="Setup progress"
-      accessibilityValue={{ min: 0, max: progress.steps.length, now: progress.activeStep + 1 }} style={styles.setupProgress}>
-      {progress.steps.map((step, index) => <View key={step} style={styles.setupStep}>
-        <View style={[styles.setupStepTrack, { backgroundColor: index <= progress.activeStep ? colors.accent : colors.mutedSurface }]} />
-        <Label numberOfLines={1} color={index === progress.activeStep ? colors.text : index < progress.activeStep ? colors.accent : colors.muted + '8c'}
-          style={styles.setupStepLabel}>{step}</Label>
-      </View>)}
-    </View>}
-    <Animated.View key={stage} entering={previous.direction < 0 ? stageBackward : previous.direction > 0 ? stageForward : stageEntrance}
-      style={compact && styles.grow}>
-      {compact ? <View style={[styles.setupPage, styles.grow]}>{children}</View>
-        : <Card variant="raised" style={styles.setupContent}>{children}</Card>}
-    </Animated.View>
-  </View>;
+  return <StructuredPage setup resetOn={stage} footer={actions}>
+    <View style={styles.setup}>
+      {progress && <View accessibilityRole="progressbar" accessibilityLabel="Setup progress"
+        accessibilityValue={{ min: 0, max: progress.steps.length, now: progress.activeStep + 1 }} style={styles.setupProgress}>
+        {progress.steps.map((step, index) => <View key={step} style={styles.setupStep}>
+          <View style={[styles.setupStepTrack, { backgroundColor: index <= progress.activeStep ? colors.accent : colors.mutedSurface }]} />
+          <Label numberOfLines={1} color={index === progress.activeStep ? colors.text : index < progress.activeStep ? colors.accent : colors.muted}
+            style={styles.setupStepLabel}>{step}</Label>
+        </View>)}
+      </View>}
+      <Animated.View key={stage} entering={previous.direction < 0 ? stageBackward : previous.direction > 0 ? stageForward : stageEntrance}
+        style={compact && styles.grow}>
+        {compact ? <View style={[styles.setupPage, styles.grow]}>{children}</View>
+          : <Card variant="raised" style={styles.setupContent}>{children}</Card>}
+      </Animated.View>
+    </View>
+  </StructuredPage>;
 }
 
 export function SetupHeading({ children }: { children: ReactNode }) {
@@ -89,9 +87,7 @@ export function SetupActions({ onBack, onContinue, label = 'Continue', disabled 
   onBack?: () => void; onContinue: () => void; label?: string; disabled?: boolean;
 }) {
   const colors = useColors();
-  // On a phone Back and Continue sit at the bottom, under the thumb.
-  const compact = useWindowDimensions().width < 640;
-  return <View style={compact ? styles.setupActionsCompact : [styles.setupActions, { borderTopColor: colors.border + '99' }]}>
+  return <View style={[styles.setupActions, { borderTopColor: colors.border }]}>
     {onBack && <Button label="Back" variant="secondary" style={styles.setupActionButton} onPress={onBack} />}
     <Button label={label} disabled={disabled} style={styles.setupActionButton} onPress={onContinue} />
   </View>;
@@ -131,11 +127,11 @@ export function Choice({ label, detail, selected, onPress, disabled, icon: Icon,
       {!!detail && <Label variant={Icon ? 'muted' : 'caption'} color={colors.muted}
         style={!Icon && styles.choiceDetail}>{detail}</Label>}
     </View>
-    {Icon ? <ChevronRight color={colors.muted} size={16} /> : selected ? (
-      <View aria-hidden style={[styles.choiceCheck, { backgroundColor: colors.accent }]}>
-        <Check size={14} strokeWidth={2.75} color={colors.onAccent} />
+    {selected === undefined ? Icon && <ChevronRight color={colors.muted} size={16} /> : (
+      <View aria-hidden style={[styles.choiceCheck, { backgroundColor: selected ? colors.accent : colors.mutedSurface }]}>
+        {selected && <Check size={14} strokeWidth={2.75} color={colors.onAccent} />}
       </View>
-    ) : null}
+    )}
   </Pressable>;
 }
 
@@ -152,16 +148,16 @@ export function Options<T extends string>({ options, value, onChange }: {
 }) {
   const colors = useColors();
   const { width } = useWindowDimensions();
-  const twoColumns = options.length === 4 && width < 640;
-  return <View accessibilityRole="radiogroup" style={[styles.segments, twoColumns && { flexWrap: 'wrap' }, {
+  const stacked = width < 640;
+  return <View accessibilityRole="radiogroup" style={[styles.segments, stacked && styles.optionsStack, {
     backgroundColor: colors.mutedSurface, borderColor: colors.border,
   }]}>
     {options.map(({ id, label, detail }) => {
       const current = value === id;
-      return <Pressable key={id} accessibilityRole="radio" accessibilityState={{ checked: current }} onPress={() => onChange(id)}
-        style={({ pressed }) => [styles.segment, twoColumns && { flexBasis: '48%' }, { backgroundColor: current ? colors.accent : pressed ? colors.accentSoft : 'transparent' }]}>
-        <Label style={styles.segmentLabel} color={current ? colors.onAccent : colors.muted}>{label}</Label>
-        {!!detail && <Label style={styles.segmentDetail} variant="caption" color={current ? colors.onAccent + 'b3' : colors.muted + 'b3'}>{detail}</Label>}
+      return <Pressable key={id} accessibilityRole="radio" aria-checked={current} accessibilityState={{ checked: current }} onPress={() => onChange(id)}
+        style={({ pressed }) => [styles.segment, stacked && styles.optionRow, { backgroundColor: current ? colors.card : pressed ? colors.accentSoft : 'transparent' }]}>
+        <Label style={styles.segmentLabel} color={colors.text}>{label}</Label>
+        {!!detail && <Label style={styles.segmentDetail} variant="caption" color={colors.muted}>{detail}</Label>}
       </Pressable>;
     })}
   </View>;
@@ -178,10 +174,37 @@ export function StructuredError({ message }: { message: string | null }) {
   return message ? <Text accessibilityLiveRegion="polite" style={{ color: colors.danger }}>{message}</Text> : null;
 }
 
-export function StructuredMessage({ mine, scene, speaker, content, translation, onTranslate, onExplain, plainText }: {
+export function SessionHeader({ title, detail, leading, onOpen, openLabel, children, finish }: {
+  title: string;
+  detail?: string;
+  leading?: ReactNode;
+  onOpen?: () => void;
+  openLabel?: string;
+  children?: ReactNode;
+  finish?: { label: string; disabled: boolean; busy?: boolean; onPress: () => void };
+}) {
+  const colors = useColors();
+  const copy = <View style={styles.fill}>
+    <Label numberOfLines={1} style={styles.sessionTitle}>{title}</Label>
+    {!!detail && <Label variant="caption" numberOfLines={1}>{detail}</Label>}
+  </View>;
+  return <View style={[styles.sessionHeader, { borderBottomColor: colors.border }]}>
+    {leading}
+    {onOpen ? <Pressable accessibilityRole="button" accessibilityLabel={openLabel}
+      onPress={onOpen} style={styles.context}>{copy}<ChevronRight color={colors.muted} size={16} /></Pressable> : copy}
+    {children}
+    {finish && <Pressable accessibilityRole="button" accessibilityLabel={finish.label}
+      accessibilityState={{ disabled: finish.disabled, busy: finish.busy }} disabled={finish.disabled} onPress={finish.onPress}
+      style={({ pressed }) => [styles.finish, { opacity: finish.disabled && !finish.busy ? 0.55 : pressed ? 0.7 : 1 }]}>
+      {finish.busy ? <ActivityIndicator size="small" color={colors.accent} /> : <Flag size={15} color={colors.muted} />}
+      <Label style={styles.sessionTitle}>Finish</Label>
+    </Pressable>}
+  </View>;
+}
+
+export function StructuredMessage({ mine, scene, speaker, content, translation, onTranslate, onExplain }: {
   mine: boolean;
   scene?: boolean;
-  plainText?: boolean;
   speaker?: string;
   content: string;
   translation?: string;
@@ -190,124 +213,131 @@ export function StructuredMessage({ mine, scene, speaker, content, translation, 
 }) {
   const colors = useColors();
   if (mine) return <TurnBubble mine content={content} />;
-  return <Card style={scene ? styles.sceneMessage : styles.reply} variant={scene ? 'quiet' : 'plain'}>
-    {!!(scene || speaker) && <Label variant="caption" color={colors.accent}>{scene ? 'Scene' : speaker}</Label>}
-    <SelectableCoachText text={content}>{scene || plainText
-      ? <Text selectable style={{ color: colors.text, fontSize: 15, lineHeight: 23 }}>{content}</Text>
-      : <MessageMarkdown text={content} />}</SelectableCoachText>
-    {!!content.trim() && (scene || !!translation || !!onTranslate || !!onExplain) && <CoachReplyActions key={content} text={content}
-      translation={translation} allowTranslate={!!onTranslate} onTranslate={onTranslate} onExplain={onExplain} speedControls={!!onTranslate && !scene} />}
+  const actions = !!content.trim() && (scene || !!translation || !!onTranslate || !!onExplain) && <CoachReplyActions key={content}
+    text={content} translation={translation} allowTranslate={!!onTranslate}
+    onTranslate={onTranslate} onExplain={onExplain} speedControls={!!onTranslate && !scene} />;
+  if (scene) return <Card variant="quiet" style={styles.sceneMessage}>
+    <Label variant="caption">Scene</Label>
+    <SelectableCoachText text={content}><Text selectable style={{ color: colors.text, fontSize: 15, lineHeight: 23 }}>{content}</Text></SelectableCoachText>
+    {actions}
   </Card>;
+  return <View style={styles.speaker}>
+    {!!speaker && <Label variant="caption">{speaker}</Label>}
+    <TurnBubble hideAvatar content={content}>{actions}</TurnBubble>
+  </View>;
 }
 
-export function StructuredThread({ children, controls, dockActions, panel, reference, floatingReference, sideReference, reviewDock, reviewClearance, underOverlayHeader, initiallyFollow = true, draft, setDraft, onSend, disabled, waiting, assistance, placeholder, onDictatedDraft, onSuggestionUsed }: {
-  children: ReactNode;
-  controls?: ReactNode;
-  dockActions?: ReactNode;
-  panel?: ReactNode;
-  reference?: ReactNode;
-  floatingReference?: ReactNode;
-  sideReference?: ReactNode;
-  reviewDock?: ReactNode;
-  reviewClearance?: boolean;
-  underOverlayHeader?: boolean;
-  initiallyFollow?: boolean;
-  placeholder?: string;
+type SessionComposerProps = {
   draft: string;
   setDraft: (value: string) => void;
-  onSend?: () => void;
+  onSend: () => void;
   onDictatedDraft?: (value: string) => void;
+  onDictatingChange?: (active: boolean) => void;
   onSuggestionUsed?: () => void;
+  onHintRevealed?: () => void;
   disabled: boolean;
   waiting?: boolean;
-  assistance?: { surface: ProductionAssistanceSurface; context?: string; targetLabel?: string; faceOverride?: ReactNode; externalPanelOpen?: boolean; onOpenTool?: () => void };
-}) {
+  placeholder?: string;
+  dockActions?: ReactNode;
+  assistance: {
+    surface: ProductionAssistanceSurface;
+    context?: string;
+    targetLabel?: string;
+    faceOverride?: ReactNode;
+    externalPanelOpen?: boolean;
+    onOpenTool?: () => void;
+    onAssistanceUsed?: (kind: 'template' | 'generated_answer' | 'correction') => void;
+  };
+};
+
+export function SessionComposer({ draft, setDraft, onSend, disabled, waiting, assistance, placeholder,
+  dockActions, onDictatedDraft, onDictatingChange, onSuggestionUsed, onHintRevealed }: SessionComposerProps) {
   const colors = useColors();
-  const { width } = useWindowDimensions();
-  const wide = width >= 640;
   const { learningProfileId, profile } = useL2();
-  const scroller = useRef<ComponentRef<typeof ScrollView>>(null);
-  const following = useRef(initiallyFollow);
-  const offset = useRef(0);
-  const referenceBottom = useRef<number | undefined>(undefined);
-  const [referencePassed, setReferencePassed] = useState(false);
-  const [away, setAway] = useState(false);
+  const compact = useWindowDimensions().width < 640;
   const [dictating, setDictating] = useState(false);
   const dictatingRef = useRef(false);
   const [template, setTemplate] = useState<ComposerTemplate | null>(null);
   const composer = useRef<ComposerHandle>(null);
-  const showAssistance = Boolean(assistance && onSend && learningProfileId);
+  const web = Platform.OS === 'web';
+  return <Animated.View layout={web ? coachLayout : undefined} accessibilityRole="group" accessibilityLabel="Production help"
+    style={web && [conversationLayout.productionSurface, { backgroundColor: colors.background, borderColor: colors.accent + '33' }]}>
+    {learningProfileId ? <ProductionAssistance profileId={learningProfileId} {...assistance} value={draft}
+      change={value => { if (value !== draft) onSuggestionUsed?.(); setDraft(value); }} disabled={disabled || dictating}
+      waiting={waiting} template={template} onTemplateChange={setTemplate} leadingActions={dockActions} composerDictating={dictating}
+      insert={(text, options) => {
+        const inserted = composer.current?.insertAfterCursor(text, options) ?? false;
+        if (inserted !== false) onSuggestionUsed?.();
+        return inserted;
+      }} replace={text => { onSuggestionUsed?.(); composer.current?.replace(text); }} />
+      : <View style={styles.dockTools}>{assistance.faceOverride}{dockActions}</View>}
+    <CoachComposer ref={composer} value={draft} onChange={value => {
+      if (dictatingRef.current) onDictatedDraft?.(value);
+      setDraft(value);
+    }} disabled={disabled} embedded stacked={compact} language={profile?.learningLanguage}
+      onDictatingChange={value => { dictatingRef.current = value; setDictating(value); onDictatingChange?.(value); }}
+      onHintRevealed={onHintRevealed} template={template} onTemplateChange={setTemplate} placeholder={placeholder ?? 'Your reply…'}
+      onSend={() => { setTemplate(null); onSend(); }} />
+  </Animated.View>;
+}
+
+export function StructuredThread({ children, header, controls, panel, reference, onReferencePassed,
+  reviewDock, underOverlayHeader, initiallyFollow = true, onSend, assistance, ...composer }: {
+  children: ReactNode;
+  header?: ReactNode;
+  controls?: ReactNode;
+  panel?: ReactNode;
+  reference?: ReactNode;
+  onReferencePassed?: (passed: boolean) => void;
+  reviewDock?: ReactNode;
+  underOverlayHeader?: boolean;
+  initiallyFollow?: boolean;
+  onSend?: () => void;
+  assistance?: SessionComposerProps['assistance'];
+} & Omit<SessionComposerProps, 'onSend' | 'assistance'>) {
+  const wide = useWindowDimensions().width >= 640;
+  const scroller = useRef<ComponentRef<typeof ScrollView>>(null);
+  const following = useRef(initiallyFollow);
+  const offset = useRef(0);
+  const referenceBottom = useRef<number | undefined>(undefined);
+  const [away, setAway] = useState(false);
 
   function updateReference() {
-    setReferencePassed(referenceBottom.current !== undefined && offset.current + (underOverlayHeader ? wide ? 96 : 68 : 0) >= referenceBottom.current - 1);
+    onReferencePassed?.(referenceBottom.current !== undefined && offset.current >= referenceBottom.current - 1);
   }
 
-  function latest(animated: boolean) {
+  function latest() {
     following.current = true;
     setAway(false);
-    scroller.current?.scrollToEnd({ animated });
+    scroller.current?.scrollToEnd({ animated: false });
   }
 
-  return <View style={styles.fill}>
-    <View style={styles.fill}><ScrollView ref={scroller} style={[styles.fill, underOverlayHeader && (wide ? conversationMask : compactThreadMask)]}
-      contentContainerStyle={[styles.column, styles.threadColumn, wide && styles.threadColumnWide,
-        underOverlayHeader && (wide ? styles.threadHeadWide : styles.threadHeadCompact),
-        reviewClearance && (wide ? styles.sceneReviewClearanceWide : styles.sceneReviewClearance),
-        Boolean(reviewDock) && wide && styles.reviewThreadWide]} keyboardShouldPersistTaps="handled"
-      onContentSizeChange={() => { if (following.current) scroller.current?.scrollToEnd({ animated: false }); }}
-      onLayout={() => { if (following.current) scroller.current?.scrollToEnd({ animated: false }); }}
-      onScroll={({ nativeEvent }) => {
-        offset.current = nativeEvent.contentOffset.y;
-        following.current = nativeEvent.contentSize.height - nativeEvent.layoutMeasurement.height - offset.current < 96;
-        setAway(!following.current);
-        updateReference();
-      }} scrollEventThrottle={16}>
-      {!!reference && <View onLayout={({ nativeEvent: { layout } }) => {
-        referenceBottom.current = layout.y + layout.height;
-        updateReference();
-      }}>{reference}</View>}
-      {children}
-    </ScrollView>
-    {!!reference && referencePassed && !!floatingReference && <View pointerEvents="box-none" style={[styles.floatingReference, underOverlayHeader && styles.floatingReferenceOverlay]}>
-      {floatingReference}
-    </View>}
-    {referencePassed && !!sideReference && <View pointerEvents="box-none" style={[styles.sideReference, underOverlayHeader && styles.sideReferenceOverlay]}>{sideReference}</View>}
-    {away && <LatestCoachTurn unread={0} onPress={() => latest(false)} />}
+  return <View style={[styles.fill, underOverlayHeader && (wide ? styles.threadHeadWide : styles.threadHeadCompact)]}>
+    {header}
+    <View style={styles.fill}>
+      <ScrollView ref={scroller} style={styles.fill} contentContainerStyle={[styles.column, styles.threadColumn]}
+        keyboardShouldPersistTaps="handled" keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
+        onContentSizeChange={() => { if (following.current) scroller.current?.scrollToEnd({ animated: false }); }}
+        onLayout={() => { if (following.current) scroller.current?.scrollToEnd({ animated: false }); }}
+        onScroll={({ nativeEvent }) => {
+          offset.current = nativeEvent.contentOffset.y;
+          following.current = nativeEvent.contentSize.height - nativeEvent.layoutMeasurement.height - offset.current < 96;
+          setAway(!following.current);
+          updateReference();
+        }} scrollEventThrottle={16}>
+        {!!reference && <View onLayout={({ nativeEvent: { layout } }) => {
+          referenceBottom.current = layout.y + layout.height;
+          updateReference();
+        }}>{reference}</View>}
+        {children}
+      </ScrollView>
+      {away && <LatestCoachTurn unread={0} onPress={latest} />}
     </View>
-    {!!reviewDock && <View style={[styles.reviewDock, wide && styles.reviewDockWide]}>
-      <View style={[conversationLayout.productionSurface, { backgroundColor: colors.background, borderColor: colors.accent + '40' }]}>
-        {panel}
-        {reviewDock}
-        <View pointerEvents="none" style={{ opacity: 0.55 }}>
-          <CoachComposer value="" onChange={setDraft} disabled readOnly embedded stacked={!wide}
-            language={profile?.learningLanguage} placeholder={placeholder ?? 'Your reply…'} />
-        </View>
-      </View>
-    </View>}
-    {!!(controls || dockActions || onSend) && <View style={[styles.reviewDock, wide && styles.reviewDockWide, styles.activeDock]}>
+    {!!(reviewDock || controls || onSend) && <View style={styles.reviewDock}>
       {controls}
-      <Animated.View layout={coachLayout} style={(showAssistance || Boolean(panel)) && [conversationLayout.productionSurface, { backgroundColor: colors.background, borderColor: colors.accent + '33' }]}>
-        {panel}
-        {showAssistance && assistance && learningProfileId && <ProductionAssistance
-          profileId={learningProfileId} {...assistance} value={draft}
-          change={value => { if (value !== draft) onSuggestionUsed?.(); setDraft(value); }} disabled={disabled || dictating}
-          waiting={waiting} template={template} onTemplateChange={setTemplate} leadingActions={dockActions}
-          insert={text => {
-            const inserted = composer.current?.insertAfterCursor(text) ?? false;
-            if (inserted !== false) onSuggestionUsed?.();
-            return inserted;
-          }} replace={text => { onSuggestionUsed?.(); composer.current?.replace(text); }} />}
-        {!showAssistance && !!(assistance?.faceOverride || dockActions) && <View style={styles.dockTools}>
-          {assistance?.faceOverride}{dockActions}
-        </View>}
-        {onSend && <CoachComposer ref={composer} value={draft} onChange={value => {
-          if (dictatingRef.current) onDictatedDraft?.(value);
-          setDraft(value);
-        }} disabled={disabled} embedded={showAssistance} stacked={!wide} language={profile?.learningLanguage}
-          onDictatingChange={value => { dictatingRef.current = value; setDictating(value); }}
-          template={template} onTemplateChange={setTemplate} placeholder={placeholder ?? 'Your reply…'}
-          onSend={() => { latest(false); setTemplate(null); onSend(); }} />}
-      </Animated.View>
+      {panel}
+      {reviewDock}
+      {onSend && assistance && <SessionComposer {...composer} assistance={assistance} onSend={() => { latest(); onSend(); }} />}
     </View>}
   </View>;
 }
@@ -353,31 +383,70 @@ export function RoleplayGoals({ session }: { session: RoleplayChannelProps['sess
     <Label key={goal}>•  {goal}</Label>)}</View>;
 }
 
-export function RoleplayComposer({ draft, onChange, onSend, disabled }: {
+export function RoleplayComposer({ draft, onChange, onSend, disabled, language }: {
   draft: string;
   onChange: (value: string) => void;
   onSend: () => void;
   disabled: boolean;
+  language: LanguageCode;
 }) {
-  return <View style={styles.roleplayComposer}>
-    <StructuredInput accessibilityLabel="Your reply" placeholder="Your reply…" value={draft} onChangeText={onChange}
-      maxLength={2000} multiline numberOfLines={1} style={styles.roleplayInput} returnKeyType="send"
-      submitBehavior="submit" onSubmitEditing={() => { if (!disabled && draft.trim()) onSend(); }} />
-    <Button label="Send" icon={Send} disabled={disabled || !draft.trim()} onPress={onSend} />
-  </View>;
+  const compact = useWindowDimensions().width < 640;
+  return <CoachComposer accessibilityLabel="Your reply" placeholder="Your reply…" value={draft} stacked={compact}
+    language={language} hideDictation maxLength={2000} onChange={onChange} disabled={disabled} onSend={onSend} />;
 }
 
-export function ReviewStatus({ failed, busy, onRetry }: { failed: boolean; busy: boolean; onRetry: () => void }) {
-  if (!failed && busy) return <Waiting label="Preparing your review…" />;
-  return <Card>
-    <Label variant="heading">{failed ? 'Your review needs another try' : 'Session finished'}</Label>
-    <Button label={failed ? 'Retry review' : 'Get review'} disabled={busy} variant="secondary" onPress={onRetry} />
+export function useReviewStage(completed: boolean, loaded: boolean) {
+  const [stage, setStage] = useState<'hidden' | 'settling' | 'ready'>('ready');
+  const sawActive = useRef(false);
+  useEffect(() => {
+    if (!loaded) return;
+    if (!completed) {
+      sawActive.current = true;
+      setStage('hidden');
+      return;
+    }
+    if (!sawActive.current) return;
+    const settle = setTimeout(() => setStage('settling'), 1600);
+    const reveal = setTimeout(() => setStage('ready'), 4200);
+    return () => { clearTimeout(settle); clearTimeout(reveal); };
+  }, [completed, loaded]);
+  return stage;
+}
+
+type ReviewState = { failed: boolean; busy: boolean; onRetry: () => void };
+
+export function SessionReview({ stage, children, ...state }: ReviewState & {
+  stage: ReturnType<typeof useReviewStage>;
+  children: ReactNode;
+}) {
+  if (state.failed) return <ReviewStatus {...state} />;
+  if (stage === 'hidden') return null;
+  if (stage === 'settling') return <Card variant="quiet">
+    <Label variant="title">Session complete</Label>
+    <Label variant="muted">Take a moment with that last reply. Your review is on the way.</Label>
+  </Card>;
+  return children || <ReviewStatus {...state} />;
+}
+
+export function ReviewStatus({ failed, busy, onRetry }: ReviewState) {
+  const colors = useColors();
+  return <Card variant="quiet">
+    <View style={styles.actions} accessibilityLiveRegion="polite">
+      {busy && <ActivityIndicator size="small" color={colors.accent} />}
+      <Label variant="title">{failed ? 'Your review needs another try' : busy ? 'Preparing your review…' : 'Session complete'}</Label>
+    </View>
+    <Label variant="muted">{failed ? 'Your replies are saved. You can try the review again.' : 'Your replies are saved in this conversation.'}</Label>
+    {!busy && <Button label={failed ? 'Retry review' : 'Get review'} variant="secondary" onPress={onRetry} />}
   </Card>;
 }
 
 export const styles = StyleSheet.create({
-  roleplayComposer: { flexDirection: 'row', alignItems: 'flex-end', gap: 8 },
-  roleplayInput: { flex: 1, minHeight: 44, maxHeight: 112 },
+  sessionHeader: { width: '100%', maxWidth: uiLayout.collectionWidth, alignSelf: 'center', paddingHorizontal: 16,
+    flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 6, borderBottomWidth: StyleSheet.hairlineWidth },
+  sessionTitle: { fontFamily: 'Inter-SemiBold', fontSize: 14, lineHeight: 20 },
+  context: { flex: 1, minWidth: 0, minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 4 },
+  finish: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, minHeight: 44, paddingHorizontal: 4 },
+  speaker: { gap: 4 },
   dockTools: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 },
   fill: { flex: 1 },
   section: { gap: 10 },
@@ -388,10 +457,10 @@ export const styles = StyleSheet.create({
   segments: { flexDirection: 'row', width: '100%', borderWidth: 1, borderRadius: 999, padding: 4, gap: 2 },
   segment: { flex: 1, minHeight: 44, justifyContent: 'center', gap: 2, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 8 },
   segmentLabel: { textAlign: 'center', fontFamily: 'Inter-Medium', fontSize: 14, lineHeight: 20 },
-  segmentDetail: { textAlign: 'center', fontFamily: 'Inter-Medium', fontSize: 11, lineHeight: 14, textTransform: 'uppercase', letterSpacing: 0.4 },
+  optionsStack: { flexDirection: 'column', borderRadius: 16, gap: 4 },
+  optionRow: { flex: 0, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 14, borderRadius: 12 },
+  segmentDetail: { textAlign: 'center', fontFamily: 'Inter-Regular', fontSize: 13, lineHeight: 18, flexShrink: 1 },
   setup: { width: '100%', gap: 16 },
-  setupExit: { alignSelf: 'flex-start', minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12 },
-  setupExitLabel: { fontFamily: 'Inter-Medium', fontSize: 14, lineHeight: 20 },
   setupProgress: { flexDirection: 'row', gap: 6, paddingHorizontal: 4 },
   setupStep: { flex: 1, minWidth: 0, gap: 6 },
   setupStepTrack: { height: 4, borderRadius: 2 },
@@ -407,24 +476,14 @@ export const styles = StyleSheet.create({
     ? ({ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 8, marginTop: 12 } as unknown as ViewStyle)
     : { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 },
   setupGridCell: Platform.OS === 'web' ? { minWidth: 0 } : { width: '48%', flexGrow: 1 },
-  setupActions: { flexDirection: 'row', gap: 8, marginTop: 16, paddingTop: 16, borderTopWidth: 1 },
-  setupActionsCompact: { flexDirection: 'row', gap: 8, marginTop: 'auto', paddingTop: 24 },
+  setupActions: { flexDirection: 'row', gap: 8, paddingTop: 12, paddingBottom: 4, borderTopWidth: StyleSheet.hairlineWidth },
   setupActionButton: { flex: 1, minHeight: 44, borderRadius: 22 },
   grow: { flexGrow: 1 },
-  floatingReference: { position: 'absolute', top: 6, left: 16, right: 16, alignItems: 'center' },
-  sideReference: { position: 'absolute', top: 32, right: 24, alignItems: 'flex-end' },
-  threadColumn: { paddingBottom: 32, gap: 24 },
-  threadColumnWide: { maxWidth: 672, paddingHorizontal: 24 },
-  threadHeadWide: { paddingTop: 112 },
-  threadHeadCompact: { paddingTop: 84 },
-  reviewThreadWide: { paddingBottom: 72 },
-  sceneReviewClearance: { paddingBottom: 166, paddingHorizontal: 32 },
-  sceneReviewClearanceWide: { paddingBottom: 126, paddingHorizontal: 48 },
-  reviewDock: { width: '100%', maxWidth: 800, alignSelf: 'center', paddingHorizontal: 16, paddingBottom: 30 },
-  reviewDockWide: { paddingBottom: 26 },
-  floatingReferenceOverlay: { top: 112 },
-  sideReferenceOverlay: { top: 112 },
-  activeDock: { gap: 8 },
+  threadColumn: { paddingBottom: 24, gap: 18 },
+  threadHeadWide: { paddingTop: desktopHomeLayout.headerRowHeight + 2 * desktopHomeLayout.headerPaddingY + 16 },
+  threadHeadCompact: { paddingTop: 72 },
+  reviewDock: { width: '100%', maxWidth: desktopHomeLayout.contentWidth + 2 * uiLayout.mobileGutter, alignSelf: 'center',
+    paddingHorizontal: uiLayout.mobileGutter, paddingTop: 4, paddingBottom: Platform.OS === 'web' ? 20 : 2 },
   choice: { minHeight: 54, flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 16, borderWidth: 1 },
   illustratedChoice: { flexDirection: 'row', alignItems: 'center', gap: 16, paddingHorizontal: 16, paddingVertical: 16, borderRadius: 12 },
   choiceIcon: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center', borderRadius: 8, borderWidth: 1 },
@@ -434,6 +493,5 @@ export const styles = StyleSheet.create({
   choiceDetail: { fontFamily: 'Inter-Regular', fontSize: 12, lineHeight: 16 },
   choiceCheck: { width: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
   input: { minHeight: 48, paddingHorizontal: 12, paddingVertical: 10, borderWidth: 1, borderRadius: 12, fontSize: 16 },
-  reply: { alignSelf: 'flex-start', maxWidth: '96%' },
-  sceneMessage: { alignSelf: 'center', width: '100%', maxWidth: 520, borderStyle: 'dashed', alignItems: 'center' },
+  sceneMessage: { alignSelf: 'center', width: '100%', maxWidth: 520, gap: 6 },
 });

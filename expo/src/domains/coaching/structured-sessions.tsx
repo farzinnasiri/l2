@@ -1,7 +1,7 @@
 import { useAction, useMutation, useQuery } from 'convex/react';
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
-import { BrainCircuit, Eye, Flag, ImagePlus, MessageCircle, RotateCcw, Sparkles } from 'lucide-react-native';
+import { StyleSheet, View, useWindowDimensions } from 'react-native';
+import { BrainCircuit, Eye, ImagePlus, MessageCircle, RotateCcw, Sparkles } from 'lucide-react-native';
 import Svg, { Circle } from 'react-native-svg';
 import { api } from '@backend/_generated/api';
 import type { Id } from '@backend/_generated/dataModel';
@@ -17,7 +17,7 @@ import { customLearningTarget } from '@/domains/guided-learning/learning-target-
 import { canFinishSceneDescription, SCENE_DESCRIPTION_MINIMUM_TURNS } from '@shared/scene-description/policy';
 import { startAllowed, turnAllowed, type Availability, type CoachRecord, type SessionPreset, type TextMode } from './structured-model';
 import { useStructuredOperation, useStructuredReview, useStructuredTurn } from './structured-session-state';
-import { ReviewStatus, StructuredError, StructuredMessage, StructuredPage, StructuredThread, styles } from './structured-ui';
+import { ReviewStatus, SessionHeader, SessionReview, useReviewStage, StructuredError, StructuredMessage, StructuredPage, StructuredThread, styles } from './structured-ui';
 import { RoleplayCallView } from './roleplay-call-view';
 import { RoleplayTextView } from './roleplay-text-view';
 import type { RoleplayChannelProps, RoleplayTurnEvidence } from './structured-ui';
@@ -25,7 +25,8 @@ import { RoleplayIncompleteResult, RoleplayResult, SceneResult } from './structu
 import { GuidedSession } from './structured-guided';
 import { runWithOneTransientRetry } from '@/domains/coaching/transient-action-retry';
 import { newClientTurnId } from './use-coach-conversation';
-import { MessageBubble } from './coach-message';
+import { GlassChip } from './chip-rail';
+import { MessageBubble, TurnBubble } from './coach-message';
 import { useStructuredRoleplayPace } from './structured-roleplay-pace';
 import { useRoleplayHelp } from './structured-roleplay-help';
 import { useSceneControls } from './structured-scene-controls';
@@ -59,7 +60,7 @@ function TurnStatus({ turn, userSaved, audioOnly }: {
   if (!turn.pending || (audioOnly && turn.sending)) return null;
   return <>
     {!userSaved && <StructuredMessage mine content={turn.pending.content} />}
-    {turn.sending ? <Label variant="muted">L2 is replying…</Label> : <Card>
+    {turn.sending ? <TurnBubble hideAvatar thinking /> : <Card>
       <StructuredError message={turn.error} />
       <View style={styles.actions}>
         <Button label="Retry" variant="secondary" disabled={!turn.retry} onPress={() => turn.retry?.()} />
@@ -86,6 +87,7 @@ function RoleplaySession({ id, session, availability, underOverlayHeader, onRest
   const play = useInteractionSound();
   const { profile } = useL2();
   const colors = useColors();
+  const [dictating, setDictating] = useState(false);
   const [showBrief, setShowBrief] = useState(false);
   const translatedPrompts = useRef(new Set<string>());
   const canContinue = turnAllowed('roleplay', availability, session);
@@ -238,6 +240,13 @@ function RoleplaySession({ id, session, availability, underOverlayHeader, onRest
     }
     turn.setDraft(value);
   }}
+    header={active && <SessionHeader title={scenario?.title || 'Roleplay'} detail={`Scene brief · ${data.turnCount} ${data.turnCount === 1 ? 'turn' : 'turns'}`}
+      onOpen={scenario ? () => setShowBrief(true) : undefined} openLabel="Show scene brief"
+      finish={{ label: 'Finish roleplay', disabled: operation.busy || turn.sending || help.busy || dictating, busy: operation.busy, onPress: () => void end() }}>
+        {canContinue && prompt && !!paceTarget && <RoleplayPace key={prompt._id} target={paceTarget} elapsed={turn.sending && submittedTiming?.clientTurnId === turn.pending?.clientTurnId
+          ? submittedTiming?.activeResponseMs ?? pace.elapsed : pace.elapsed} submitted={turn.sending} />}
+    </SessionHeader>}
+    onDictatingChange={setDictating}
     placeholder={profile ? `Reply in ${LANGUAGES[profile.learningLanguage].label}…` : undefined}
     panel={active || reviewing ? help.panel : undefined} reviewDock={reviewing ? help.controls : undefined}
     assistance={{ surface: 'roleplay', targetLabel: scenario?.objective, faceOverride: help.face,
@@ -269,14 +278,8 @@ function RoleplaySession({ id, session, availability, underOverlayHeader, onRest
         <View style={[paceStyles.landing, { backgroundColor: colors.accentSoft }]}>
           <Label variant="caption" color={colors.accent}>Time to land the conversation.</Label>
         </View>}
-      <View style={paceStyles.controls}>
-        {canContinue && prompt && !!paceTarget && <RoleplayPace key={prompt._id} target={paceTarget} elapsed={turn.sending && submittedTiming?.clientTurnId === turn.pending?.clientTurnId
-          ? submittedTiming?.activeResponseMs ?? pace.elapsed : pace.elapsed} submitted={turn.sending} />}
-        <StructuredFinish accessibilityLabel="Finish roleplay" disabled={operation.busy || turn.sending || help.busy} onPress={() => void end()} />
-      </View>
     </> : undefined}
     dockActions={active ? help.controls : undefined}>
-    {active && scenario && <Button label="Scene brief" variant="ghost" style={paceStyles.brief} onPress={() => setShowBrief(true)} />}
     <Sheet open={showBrief} title="Scene brief" onClose={() => setShowBrief(false)} variant="adaptive">{brief}</Sheet>
     {messages.map(message => <StructuredMessage key={message.role === 'user' ? message.clientTurnId ?? message._id : message._id}
       mine={message.role === 'user'} scene={message.role === 'scene'} speaker={message.speakerName}
@@ -310,36 +313,9 @@ function RoleplayPace({ target, elapsed, submitted }: { target: number; elapsed:
   </View>;
 }
 
-function StructuredFinish({ accessibilityLabel, disabled, busy, detail, onPress }: {
-  accessibilityLabel: string; disabled?: boolean; busy?: boolean; detail?: string; onPress: () => void;
-}) {
-  const colors = useColors();
-  const [tooltip, setTooltip] = useState(false);
-  return <View style={paceStyles.finishGroup}>
-    <Pressable accessibilityRole="button" accessibilityLabel={accessibilityLabel} aria-disabled={disabled}
-      aria-busy={busy} focusable={Boolean(detail) || !disabled} onFocus={() => setTooltip(true)} onBlur={() => setTooltip(false)}
-      onHoverIn={() => setTooltip(true)} onHoverOut={() => setTooltip(false)}
-      onPress={!disabled ? onPress : detail ? () => setTooltip(value => !value) : undefined} style={[paceStyles.finish, {
-        backgroundColor: colors.background, borderColor: colors.border, opacity: disabled && !busy ? 0.5 : 1,
-      }]}>
-      {busy ? <ActivityIndicator size="small" color={colors.accent} /> : <Flag size={14} color={colors.muted} />}
-      <Label variant="caption">Finish</Label>
-    </Pressable>
-    {!!detail && tooltip && <View accessibilityRole="tooltip" style={[paceStyles.finishTooltip, { backgroundColor: colors.card, borderColor: colors.border }]}>
-      <Label variant="caption">{detail}</Label>
-    </View>}
-  </View>;
-}
-
 const paceStyles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 32 },
-  controls: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 8 },
-  finish: { flexDirection: 'row', alignItems: 'center', minHeight: 32, paddingHorizontal: 12, gap: 6, borderRadius: 16, borderWidth: 1 },
-  inline: { minHeight: 36, paddingVertical: 4, paddingHorizontal: 8, borderRadius: 18 },
-  brief: { alignSelf: 'flex-start' },
   landing: { alignItems: 'center', padding: 8, borderRadius: 12 },
-  finishGroup: { position: 'relative', zIndex: 1 },
-  finishTooltip: { position: 'absolute', bottom: 40, right: 0, width: 190, padding: 8, borderWidth: 1, borderRadius: 8 },
 });
 
 function SceneSession({ id, session, availability, underOverlayHeader, onOpen, onRestart, onHome }: SessionProps & { id: Id<'sceneDescriptionSessions'> }) {
@@ -351,6 +327,7 @@ function SceneSession({ id, session, availability, underOverlayHeader, onOpen, o
   const repeat = useMutation(api.domains.scene_description.interface.retry);
   const operation = useStructuredOperation();
   const scene = useSceneControls(data);
+  const [dictating, setDictating] = useState(false);
   const play = useInteractionSound();
   const { width } = useWindowDimensions();
   const compact = width < 640;
@@ -369,19 +346,7 @@ function SceneSession({ id, session, availability, underOverlayHeader, onOpen, o
     needed: data?.status === 'completed' && !data.review, status: data?.reviewStatus,
     generate: () => generate({ sceneDescriptionSessionId: id }),
   });
-  const [reviewStage, setReviewStage] = useState<'hidden' | 'settling' | 'ready'>('ready');
-  const sawActiveScene = useRef(false);
-  useEffect(() => {
-    if (active) {
-      sawActiveScene.current = true;
-      setReviewStage('hidden');
-      return;
-    }
-    if (data?.status !== 'completed' || !sawActiveScene.current) return;
-    const settling = setTimeout(() => setReviewStage('settling'), 1600);
-    const reveal = setTimeout(() => setReviewStage('ready'), 4200);
-    return () => { clearTimeout(settling); clearTimeout(reveal); };
-  }, [active, data?.status]);
+  const reviewStage = useReviewStage(data?.status === 'completed', data !== undefined);
   if (data === undefined || messages === undefined) return <Waiting label="Opening your scene…" />;
   if (!data) return <StructuredPage>
     <Label variant="muted">This scene is unavailable.</Label>
@@ -408,40 +373,33 @@ function SceneSession({ id, session, availability, underOverlayHeader, onOpen, o
 
   return <StructuredThread underOverlayHeader={underOverlayHeader} draft={turn.draft} setDraft={turn.setDraft} disabled={!allowed || turn.sending} waiting={turn.sending} onSend={active ? turn.send : undefined}
     placeholder={profile ? `Say anything in ${LANGUAGES[profile.learningLanguage].label}…` : 'Say what you notice…'}
-    reference={scene.reference}
-    floatingReference={scene.isWide ? undefined : scene.lens} sideReference={scene.isWide ? scene.lens : undefined}
-    initiallyFollow={!scene.isWide && messages.length > 1} reviewClearance={status === 'completed'}
+    header={<SessionHeader title={scene.title} leading={scene.lens} onOpen={scene.open} openLabel="Open full scene"
+      detail={!active ? 'Scene review' : closingState === 'winding_down' ? 'One last detail'
+        : canFinish ? `${turnCount} turns` : `${turnCount} / ${SCENE_DESCRIPTION_MINIMUM_TURNS} to finish`}
+      finish={active ? {
+        label: canFinish ? 'Finish scene' : `Finish scene after ${SCENE_DESCRIPTION_MINIMUM_TURNS} turns. ${turnCount} so far.`,
+        busy: operation.busy, disabled: !canFinish || operation.busy || turn.sending || dictating,
+        onPress: () => void operation.run(async () => {
+          await finish({ sceneDescriptionSessionId: id });
+          play('hero.complete');
+        }, 'Couldn’t finish this scene.'),
+      } : undefined} />}
+    reference={scene.reference} onReferencePassed={scene.onReferencePassed}
+    onDictatingChange={setDictating}
     assistance={{ surface: 'scene_description', context: latestReply?.content }}
     controls={active ? <>
       <TurnAccess allowed={canContinue} />
       <StructuredError message={operation.error} />
-      <View style={paceStyles.controls}>
-        <StructuredFinish accessibilityLabel={canFinish ? 'Finish scene' : `Finish scene after ${SCENE_DESCRIPTION_MINIMUM_TURNS} turns. ${turnCount} so far.`}
-          busy={operation.busy} detail={canFinish ? 'Finish now and review this scene.'
-            : `${turnCount} of ${SCENE_DESCRIPTION_MINIMUM_TURNS} replies from L2 before you can finish.`}
-          disabled={!canFinish || operation.busy || turn.sending} onPress={() =>
-            void operation.run(async () => {
-              await finish({ sceneDescriptionSessionId: id });
-              play('hero.complete');
-            }, 'Couldn’t finish this scene.')} />
-      </View>
     </> : undefined}
     dockActions={active ? [quickActions.development, quickActions.vocabulary].map(({ id, label, compactLabel }) =>
-      <Button key={id} icon={id === quickActions.development.id ? Eye : Sparkles} label={compact ? compactLabel : label} variant="secondary"
-        style={paceStyles.inline} disabled={!allowed || turn.sending}
+      <GlassChip key={id} icon={id === quickActions.development.id ? Eye : Sparkles} label={compact ? compactLabel : label}
+        accessibilityLabel={label} disabled={!allowed || turn.sending || dictating}
         onPress={() => turn.quick({ content: SCENE_DESCRIPTION_QUICK_ACTION_MESSAGES[id], quickAction: id })} />) : undefined}>
     {scene.viewer}
-    {active && <Label variant="caption">{closingState === 'winding_down' ? 'One last detail before you finish.'
-      : canFinish ? 'You can finish when you’re ready.' : `${turnCount} of ${SCENE_DESCRIPTION_MINIMUM_TURNS} turns before you can finish`}</Label>}
     {messages.map(message => <MessageBubble key={message._id} message={message} />)}
     <TurnStatus turn={turn} userSaved={messages.some(message => message.role === 'user' && message.clientTurnId === turn.pending?.clientTurnId)} />
-    {status === 'completed' && result.failed && reviewStage !== 'ready' && <ReviewStatus {...result} />}
-    {status === 'completed' && !result.failed && reviewStage === 'settling' && <Card variant="quiet">
-      <Label variant="heading">Session complete</Label>
-      <Label variant="muted">Take a moment with that last reply. Your review is on the way.</Label>
-    </Card>}
-    {status === 'completed' && reviewStage === 'ready' && (review ?
-      <SceneResult review={review} profileId={session.learningProfileId} actions={<>
+    {status === 'completed' && <SessionReview stage={reviewStage} {...result}>
+      {review && <SceneResult review={review} profileId={session.learningProfileId} actions={<>
         <Button label="Try this scene again" icon={RotateCcw} style={reviewActions.scene} disabled={operation.busy || !startAllowed('scene_description', availability)}
           onPress={() => void operation.run(async () => {
             const next = await repeat({ sceneDescriptionSessionId: id });
@@ -454,7 +412,8 @@ function SceneSession({ id, session, availability, underOverlayHeader, onOpen, o
           <Button label="Back to chat" icon={MessageCircle} style={reviewActions.sceneSecondary} variant="secondary" onPress={onHome} />
         </View>
         <StructuredError message={operation.error} />
-      </>} /> : <ReviewStatus {...result} />)}
+      </>} />}
+    </SessionReview>}
   </StructuredThread>;
 }
 

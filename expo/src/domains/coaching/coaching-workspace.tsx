@@ -597,8 +597,7 @@ function ProfileWorkspace({ profile, name }: { profile: Profile; name?: string }
         !structuredEnabled(setupMode, profile) ? <View style={styles.empty}><Label variant="muted">This Coach mode is unavailable.</Label></View>
           : setupMode === 'speaking' ? <SpeakingSetup profile={profile} availability={speakingAvailability} onExit={() => selectSession('')} />
             : <View key={setupMode} style={[styles.fill, setupClearance]}>
-              <StructuredSetup mode={setupMode} profile={profile} availability={availability} preset={setupPreset} onOpen={selectSession}
-                onExit={() => selectSession('')} />
+              <StructuredSetup mode={setupMode} profile={profile} availability={availability} preset={setupPreset} onOpen={selectSession} />
             </View>
       ) : savedMode && session ? (
         savedMode === 'speaking' && session.speakingSessionId ? <SpeakingSession key={session.id} id={session.speakingSessionId} onExit={() => selectSession('')} />
@@ -612,11 +611,9 @@ function ProfileWorkspace({ profile, name }: { profile: Profile; name?: string }
         <Waiting label="Opening your reading…" />
       ) : readingSetup ? (
         <View style={[styles.fill, setupClearance]}>
-          <StructuredPage setup>
-            <ReadingLabSetup learningProfileId={learningProfileId} session={session} article={article} interestAreas={profile.interestAreas}
+          <ReadingLabSetup learningProfileId={learningProfileId} session={session} article={article} interestAreas={profile.interestAreas}
               allowed={availability?.capabilities.reading_lab_start.allowed === true}
-              onSession={id => router.setParams({ coachSessionId: id, readingLab: '1' })} onExit={() => selectSession('')} />
-          </StructuredPage>
+              onSession={id => router.setParams({ coachSessionId: id, readingLab: '1' })} />
         </View>
       ) : (
         <View key="conversation" style={styles.fill}>

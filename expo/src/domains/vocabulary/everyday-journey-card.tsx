@@ -103,7 +103,7 @@ export function EverydayJourneyCard({ learningProfileId, journey, compact = fals
         {!confirmation && journey && !compact && <Button
           label={journey.completedToday || journey.status === "complete" ? "Review these words" : "Practice Everyday 1000"}
           variant="secondary" style={styles.pill} disabled={working}
-          onPress={() => router.push({ pathname: "/practice", params: { scope: "everyday_1000", mode: "smart", size: "10" } })} />}
+          onPress={() => router.push({ pathname: "/practice", params: { scope: "everyday_1000", mode: "smart" } })} />}
         {compact && journey?.status === "complete" && <Sparkles size={20} color={colors.success} />}
       </View>}
       {!!error && <View accessibilityLiveRegion="polite"><Label color={colors.danger}>{error}</Label></View>}

@@ -6,6 +6,8 @@ export function matchPracticeAnswer(attempt: string, expected: string): AnswerMa
     if (!normalizedAttempt) return "incorrect";
     if (normalizedAttempt === normalizedExpected) return "exact";
 
+    if (normalizedExpected.normalize("NFD").replace(/\p{M}/gu, "") === normalizedAttempt) return "close";
+
     const distance = levenshteinDistance(normalizedAttempt, normalizedExpected);
     const maximumDistance = normalizedExpected.length <= 4
         ? 0

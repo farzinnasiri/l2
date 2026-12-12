@@ -1,204 +1,204 @@
 rank,priority,French word / term,English meaning,Example in context,Example in context 2,Example in context 3
 1,1,le,the (masculine singular),"Le train arrive à huit heures.
-The train arrives at eight.","Ne touche pas le chien, il a l'air méchant.
-Don't touch the dog, it looks mean.","Le patron nous a donné des directives claires ce matin.
-The boss gave us clear instructions this morning."
+The train arrives at eight.","Ne touche pas le chien.
+Don't touch the dog.","Le patron est arrivé ce matin.
+The boss arrived this morning."
 2,1,la,the (feminine singular),"La porte est ouverte.
-The door is open.","As-tu vu la nouvelle exposition au musée ?
-Did you see the new exhibition at the museum?","C'est la meilleure pizza que j'aie jamais mangée !
-This is the best pizza I've ever eaten!"
+The door is open.","Tu as vu la nouvelle voiture ?
+Did you see the new car?","C'est la meilleure pizza !
+This is the best pizza!"
 3,1,les,the (plural),"Les clés sont sur la table.
-The keys are on the table.","Les enfants jouent silencieusement dans le jardin.
-The kids are playing quietly in the garden.","Nous avons rangé tous les dossiers importants dans l'armoire.
-We stored all the important files in the cabinet."
+The keys are on the table.","Les enfants jouent dans le jardin.
+The kids are playing in the garden.","Range les dossiers dans l'armoire.
+Put the files in the cabinet."
 4,1,un,a; an (masculine),"Je voudrais un café.
-I'd like a coffee.","Mon père a acheté un nouvel ordinateur hier.
-My dad bought a new computer yesterday.","Il y a un problème avec cette application, elle plante sans arrêt.
-There's a problem with this app, it keeps crashing."
+I'd like a coffee.","Mon père a acheté un ordinateur.
+My dad bought a computer.","Il y a un problème avec l'appli.
+There's a problem with the app."
 5,1,une,a; an (feminine),"J'ai une question.
-I have a question.","Nous cherchons une solution rapide à cette crise.
-We are looking for a quick solution to this crisis.","Prenez une grande respiration et détendez-vous avant l'entretien.
-Take a deep breath and relax before the interview."
+I have a question.","Nous cherchons une solution.
+We're looking for a solution.","Prenez une grande respiration.
+Take a deep breath."
 6,1,des,some; of the (plural),"J'ai des amis ici.
-I have some friends here.","J'ai acheté des légumes frais au marché ce matin.
-I bought fresh vegetables at the market this morning.","Ce magasin vend des chaussures de sport très confortables.
-This store sells very comfortable sports shoes."
+I have some friends here.","J'ai acheté des légumes au marché.
+I bought vegetables at the market.","Ce magasin vend des chaussures de sport.
+This store sells sports shoes."
 7,1,du,some; of the (masculine),"Je voudrais du pain.
-I'd like some bread.","Tu devrais ajouter du poivre dans la sauce pour relever le goût.
-You should add some pepper to the sauce to enhance the flavor.","Il passe beaucoup de temps à faire du vélo le week-end.
-He spends a lot of time cycling on the weekend."
+I'd like some bread.","Ajoute du poivre dans la sauce.
+Add some pepper to the sauce.","Il fait du vélo le week-end.
+He cycles on weekends."
 8,1,de la,some; of the (feminine),"Je voudrais de la soupe.
-I'd like some soup.","Mettez de la crème solaire si vous allez à la plage.
-Put on some sunscreen if you go to the beach.","Elle écoute souvent de la musique classique pour se concentrer.
-She often listens to classical music to concentrate."
+I'd like some soup.","Mets de la crème solaire.
+Put on some sunscreen.","Elle écoute de la musique classique.
+She listens to classical music."
 9,1,de l',some; of the (before a vowel),"Je voudrais de l'eau.
-I'd like some water.","Il faut de l'énergie pour terminer ce projet ce soir.
-It takes energy to finish this project tonight.","Avez-vous remarqué de l'amélioration dans son comportement récent ?
-Have you noticed any improvement in his recent behavior?"
+I'd like some water.","Il faut de l'énergie pour courir.
+You need energy to run.","Tu as de l'argent sur toi ?
+Do you have any money on you?"
 10,1,de,of; from; about,"On parle de travail.
-We're talking about work.","La robe de ma sœur est absolument magnifique.
-My sister's dress is absolutely gorgeous.","Je refuse de participer à cette réunion ennuyeuse.
-I refuse to participate in this boring meeting."
+We're talking about work.","La robe de ma sœur est magnifique.
+My sister's dress is gorgeous.","Je refuse de participer.
+I refuse to take part."
 11,1,à,to; at; in,"Je vais à Paris demain.
-I'm going to Paris tomorrow.","Nous avons commencé à courir dès que la pluie a commencé.
-We started running as soon as the rain began.","C'est une tradition difficile à comprendre pour un étranger.
-It is a difficult tradition for a foreigner to understand."
+I'm going to Paris tomorrow.","Nous avons commencé à courir.
+We started running.","C'est difficile à comprendre.
+It's hard to understand."
 12,1,au,to the; at the (masculine),"On se retrouve au café.
-We'll meet at the café.","Nous irons au cinéma après le dîner, si tu veux.
-We will go to the movies after dinner, if you want.","Demande au serveur s'il peut nous apporter l'addition.
-Ask the waiter if he can bring us the bill."
+We'll meet at the café.","Nous irons au cinéma ce soir.
+We'll go to the movies tonight.","Demande l'addition au serveur.
+Ask the waiter for the bill."
 13,1,aux,to the; at the (plural),"Je parle aux étudiants.
-I'm speaking to the students.","Faites attention aux voitures en traversant la rue.
-Pay attention to the cars while crossing the street.","L'accès aux données sensibles est strictement interdit aux stagiaires.
-Access to sensitive data is strictly prohibited for interns."
+I'm speaking to the students.","Faites attention aux voitures.
+Watch out for the cars.","Je donne du pain aux oiseaux.
+I give bread to the birds."
 14,1,dans,in; inside; in (time),"Le lait est dans le frigo.
-The milk is in the fridge.","Mon portefeuille est resté dans la voiture de location.
-My wallet was left in the rental car.","Le train partira dans dix minutes, alors dépêchons-nous !
-The train will leave in ten minutes, so let's hurry!"
+The milk is in the fridge.","Mon portefeuille est dans la voiture.
+My wallet is in the car.","Le train part dans dix minutes.
+The train leaves in ten minutes."
 15,1,en,in; by; some of it/them,"J'habite en France.
-I live in France.","Leurs nouveaux bureaux sont construits entièrement en bois.
-Their new offices are built entirely of wood.","J'en ai parlé avec ma responsable hier après-midi.
-I talked about it with my manager yesterday afternoon."
+I live in France.","Cette table est en pierre.
+This table is made of stone.","J'en ai parlé à ma responsable.
+I talked about it with my manager."
 16,1,sur,on; about,"Le téléphone est sur la table.
-The phone is on the table.","Vous trouverez plus d'informations sur notre site officiel.
-You will find more information on our official website.","Elle s'est appuyée sur mon épaule pendant le long voyage.
-She leaned on my shoulder during the long trip."
+The phone is on the table.","Il y a plus d'infos sur notre site.
+There's more information on our website.","Elle s'est appuyée sur mon épaule.
+She leaned on my shoulder."
 17,1,sous,under,"Le sac est sous la chaise.
-The bag is under the chair.","N'oublie pas de regarder sous le lit pour retrouver tes chaussettes.
-Don't forget to look under the bed to find your socks.","Ce pont impressionnant a été construit sous le règne de Napoléon.
-This impressive bridge was built under the reign of Napoleon."
+The bag is under the chair.","Regarde sous le lit.
+Look under the bed.","Le chat dort sous la table.
+The cat is sleeping under the table."
 18,1,avec,with,"Je viens avec un ami.
-I'm coming with a friend.","Coupez les légumes avec un couteau bien aiguisé.
-Cut the vegetables with a sharp knife.","Elles sont parties en vacances d'hiver avec leurs collègues.
-They went on winter vacation with their colleagues."
+I'm coming with a friend.","Coupez les légumes avec un couteau.
+Cut the vegetables with a knife.","Elle est partie avec ses collègues.
+She left with her colleagues."
 19,1,pour,for; in order to,"Ce cadeau est pour toi.
-This gift is for you.","J'ai cuisiné ce repas sain spécialement pour ton retour.
-I cooked this healthy meal especially for your return.","Il a été renvoyé pour avoir menti à plusieurs de ses supérieurs.
-He was fired for lying to several of his superiors."
+This gift is for you.","J'ai cuisiné pour ton retour.
+I cooked for your return.","Merci pour le café.
+Thanks for the coffee."
 20,1,par,by; through; per,"Je voyage par train.
-I'm travelling by train.","Le colis urgent a été livré par un coursier à moto.
-The urgent package was delivered by a motorcycle courier.","Ne passez pas par cette rue étroite, il y a des travaux.
-Don't go through this narrow street, there is construction."
+I'm travelling by train.","Le colis a été livré par un coursier.
+The package was delivered by a courier.","Ne passe pas par là, il y a des travaux.
+Don't go that way, there's roadwork."
 21,1,sans,without,"Un café sans sucre.
-A coffee without sugar.","Il est parti travailler sans même prendre son petit-déjeuner.
-He went to work without even having his breakfast.","C'est difficile d'imaginer l'éducation moderne sans aucun ordinateur.
-It is hard to imagine modern education without any computers."
+A coffee without sugar.","Il est parti sans prendre son petit-déjeuner.
+He left without having breakfast.","Je ne peux pas vivre sans musique.
+I can't live without music."
 22,1,chez,at the home/business of,"Je vais chez le médecin.
-I'm going to the doctor's.","Viens chez moi ce soir pour regarder le grand match en direct.
-Come to my place tonight to watch the big game live.","Ce style vestimentaire coloré est très populaire chez les adolescents en ce moment.
-This colorful clothing style is very popular among teenagers right now."
+I'm going to the doctor's.","Viens chez moi ce soir.
+Come to my place tonight.","Ce style est populaire chez les jeunes.
+This style is popular among young people."
 23,1,entre,between; among,"La pharmacie est entre la banque et le café.
-The pharmacy is between the bank and the café.","Le contrat a finalement été signé entre les deux entreprises concurrentes.
-The contract was finally signed between the two competing companies.","Il y a une différence énorme entre la théorie enseignée et la pratique réelle.
-There is a huge difference between taught theory and actual practice."
+The pharmacy is between the bank and the café.","Choisis entre le rouge et le bleu.
+Choose between red and blue.","Il y a une grande différence entre les deux.
+There's a big difference between the two."
 24,1,depuis,since; for,"J'habite ici depuis deux ans.
-I've lived here for two years.","Elle travaille dans cet hôpital depuis qu'elle a obtenu son diplôme.
-She has been working in this hospital since she got her degree.","Le vent s'est beaucoup calmé depuis notre arrivée hier soir.
-The wind has calmed down a lot since our arrival last night."
+I've lived here for two years.","Elle travaille ici depuis juin.
+She has worked here since June.","Il pleut depuis ce matin.
+It's been raining since this morning."
 25,1,jusqu'à,until; up to,"Je travaille jusqu'à six heures.
-I work until six.","Continuez à marcher tout droit jusqu'au prochain feu de circulation.
-Keep walking straight until the next traffic light.","Le centre commercial restera exceptionnellement ouvert jusqu'à minuit pendant les soldes.
-The mall will exceptionally remain open until midnight during the sales."
+I work until six.","Continuez jusqu'à la gare.
+Keep going to the station.","Le magasin est ouvert jusqu'à minuit.
+The store is open until midnight."
 26,1,et,and,"Je prends du pain et du fromage.
-I'll have bread and cheese.","Mon partenaire et moi avons décidé de créer notre propre entreprise.
-My partner and I decided to start our own business.","Lisez attentivement l'intégralité du contrat et signez au bas de la dernière page.
-Read the entire contract carefully and sign at the bottom of the last page."
+I'll have bread and cheese.","Mon ami et moi avons faim.
+My friend and I are hungry.","Lisez le contrat et signez en bas.
+Read the contract and sign at the bottom."
 27,1,ou,or,"Tu préfères le thé ou le café ?
-Do you prefer tea or coffee?","Pour payer, vous pouvez utiliser votre carte de crédit ou des espèces.
-To pay, you can use your credit card or cash.","Je ne sais pas si je dois rire ou pleurer face à cette annonce inattendue.
-I don't know whether I should laugh or cry faced with this unexpected announcement."
+Do you prefer tea or coffee?","Tu paies par carte ou en espèces ?
+Are you paying by card or cash?","Tu viens ce soir ou demain ?
+Are you coming tonight or tomorrow?"
 28,1,mais,but,"C'est cher, mais c'est bon.
-It's expensive, but it's good.","Ce développeur est très intelligent, mais il manque parfois de communication.
-This developer is very smart, but he sometimes lacks communication.","Je voulais vraiment te rejoindre au bar ce soir, mais j'ai attrapé un méchant rhume.
-I really wanted to join you at the bar tonight, but I caught a nasty cold."
+It's expensive, but it's good.","Il est gentil, mais il parle trop.
+He's nice, but he talks too much.","Je voulais venir, mais j'ai un rhume.
+I wanted to come, but I have a cold."
 29,1,car,because; for,"Je reste ici, car je suis fatigué.
-I'm staying here because I'm tired.","Ils ont dû annuler le vol de nuit car une violente tempête approchait.
-They had to cancel the night flight because a violent storm was approaching.","Mets ton manteau chaud car il va certainement neiger cet après-midi.
-Put on your warm coat because it will certainly snow this afternoon."
+I'm staying here because I'm tired.","Le vol est annulé car il y a une tempête.
+The flight is canceled because there's a storm.","Mets ton manteau, car il fait froid.
+Put on your coat, because it's cold."
 30,1,parce que,because,"Je pars parce qu'il est tard.
-I'm leaving because it's late.","Le client s'est mis en colère parce que sa commande était incomplète.
-The customer got angry because his order was incomplete.","Pourquoi as-tu choisi de déménager en banlieue ? Parce que les loyers y sont moins chers.
-Why did you choose to move to the suburbs? Because rents are cheaper there."
+I'm leaving because it's late.","Je reste parce que j'ai du travail.
+I'm staying because I have work.","Pourquoi ? Parce que c'est moins cher.
+Why? Because it's cheaper."
 31,1,si,if; whether; yes after a negative,"Je ne sais pas si je peux venir.
-I don't know whether I can come.","Si l'alarme incendie se déclenche, veuillez utiliser l'escalier de secours immédiatement.
-If the fire alarm goes off, please use the fire escape immediately.","Le journaliste lui a demandé si elle comptait se présenter aux prochaines élections.
-The journalist asked her whether she planned to run in the next elections."
+I don't know whether I can come.","Si l'alarme sonne, sortez vite.
+If the alarm rings, get out quickly.","Elle m'a demandé si je venais.
+She asked me if I was coming."
 32,1,que,that; which; what,"Je pense que c'est ouvert.
-I think it's open.","La maison que mes parents ont achetée possède un magnifique jardin fleuri.
-The house that my parents bought has a beautiful flower garden.","Le médecin a exigé que nous attendions les résultats d'analyses avant de prendre une décision.
-The doctor demanded that we wait for the test results before making a decision."
+I think it's open.","La maison que j'ai achetée a un jardin.
+The house I bought has a garden.","Je veux que tu m'écoutes.
+I want you to listen to me."
 33,1,qu',that; which; what (before a vowel),"Je crois qu'il arrive bientôt.
-I think he's arriving soon.","C'est la solution la plus économique qu'ils aient pu trouver pour réduire les coûts.
-It is the most economical solution they could find to reduce costs.","Désolé, il ne me reste qu'un seul billet pour le concert de ce soir.
-Sorry, I only have one ticket left for tonight's concert."
+I think he's arriving soon.","C'est la solution qu'ils ont trouvée.
+It's the solution they found.","Il ne me reste qu'un billet.
+I only have one ticket left."
 34,1,qui,who; which,"Qui est là ?
-Who's there?","C'est l'employé expérimenté qui m'a formé lors de ma première semaine.
-He is the experienced employee who trained me during my first week.","À qui dois-je envoyer ce dossier confidentiel pour obtenir une approbation finale ?
-Who should I send this confidential file to in order to get final approval?"
+Who's there?","C'est l'employé qui m'a formé.
+He's the employee who trained me.","À qui dois-je envoyer ce dossier ?
+Who should I send this file to?"
 35,1,quoi,what,"Tu veux quoi ?
-What do you want?","De quoi parliez-vous avec le directeur technique avant le début de la réunion ?
-What were you talking about with the technical director before the meeting started?","Quoi qu'il décide de faire, notre équipe continuera à soutenir ce projet écologique.
-Whatever he decides to do, our team will continue to support this ecological project."
+What do you want?","De quoi parliez-vous ?
+What were you talking about?","Quoi qu'il arrive, je reste.
+Whatever happens, I'm staying."
 36,1,où,where,"Où sont les toilettes ?
-Where is the bathroom?","C'est le village pittoresque niché dans les montagnes où j'ai passé mon enfance.
-This is the picturesque village nestled in the mountains where I spent my childhood.","Où le livreur a-t-il déposé le colis contenant mes nouveaux vêtements ce matin ?
-Where did the delivery man drop off the package containing my new clothes this morning?"
+Where is the bathroom?","C'est le village où j'ai grandi.
+It's the village where I grew up.","Où as-tu mis mes clés ?
+Where did you put my keys?"
 37,1,quand,when,"Quand est-ce que ça commence ?
-When does it start?","N'oublie pas de verrouiller la porte d'entrée quand tu sortiras promener le chien.
-Don't forget to lock the front door when you go out to walk the dog.","Depuis quand est-ce que votre entreprise utilise ce logiciel de gestion de base de données ?
-Since when does your company use this database management software?"
+When does it start?","Ferme la porte quand tu sors.
+Close the door when you leave.","Depuis quand habitez-vous ici ?
+Since when have you lived here?"
 38,1,comment,how,"Comment allez-vous ?
-How are you?","L'expert nous expliquera comment ce nouveau système d'intelligence artificielle fonctionne réellement.
-The expert will explain to us how this new artificial intelligence system actually works.","Comment avez-vous pu résoudre un problème mathématique aussi complexe en si peu de temps ?
-How were you able to solve such a complex mathematical problem in so little time?"
+How are you?","Il explique comment ça marche.
+He's explaining how it works.","Comment as-tu fait ça ?
+How did you do that?"
 39,1,pourquoi,why,"Pourquoi êtes-vous en retard ?
-Why are you late?","Le conseil d'administration a finalement expliqué pourquoi le budget annuel a été réduit.
-The board of directors finally explained why the annual budget was reduced.","Pourquoi ne pas organiser un repas convivial avec toute l'équipe vendredi midi prochain ?
-Why not organize a friendly meal with the whole team next Friday at noon?"
+Why are you late?","Dis-moi pourquoi tu es triste.
+Tell me why you're sad.","Pourquoi ne pas manger ensemble vendredi ?
+Why not eat together on Friday?"
 40,1,combien,how much; how many,"Combien ça coûte ?
-How much does it cost?","Pourriez-vous me dire combien de participants seront présents à l'atelier de cet après-midi ?
-Could you tell me how many participants will attend this afternoon's workshop?","Combien d'années faut-il généralement étudier pour obtenir le diplôme d'avocat dans ce pays ?
-How many years does it generally take to study to get a law degree in this country?"
+How much does it cost?","Combien de personnes viennent ?
+How many people are coming?","Combien de temps ça prend ?
+How long does it take?"
 41,1,quel,which; what (masculine),"Quel train va au centre ?
-Which train goes to the center?","Dans quel quartier historique de la ville se trouve votre nouvel appartement spacieux ?
-In which historical neighborhood of the city is your spacious new apartment located?","Quel dommage sincère que vous n'ayez pas pu assister à sa soutenance de thèse !
-What a sincere pity that you couldn't attend his thesis defense!"
+Which train goes to the center?","Dans quel quartier habites-tu ?
+Which neighborhood do you live in?","Quel dommage ! Tu n'as pas pu venir.
+What a shame! You couldn't come."
 42,1,quelle,which; what (feminine),"Quelle heure est-il ?
-What time is it?","À votre avis, quelle est la meilleure stratégie marketing pour lancer notre nouveau produit ?
-In your opinion, what is the best marketing strategy to launch our new product?","De quelle couleur allez-vous peindre les murs du salon pour qu'ils soient plus lumineux ?
-What color are you going to paint the living room walls so that they are brighter?"
+What time is it?","Quelle est la meilleure idée ?
+What's the best idea?","De quelle couleur est ta voiture ?
+What color is your car?"
 43,1,je,I,"Je travaille à Milan.
-I work in Milan.","Je ne me souviens absolument plus du code d'accès pour entrer dans ce bâtiment sécurisé.
-I absolutely don't remember the access code to enter this secure building anymore.","Pensez-vous sincèrement que je devrais accepter cette offre d'emploi à l'étranger ?
-Do you sincerely think I should accept this job offer abroad?"
+I work in Milan.","Je ne me souviens plus du code.
+I don't remember the code anymore.","Est-ce que je dois accepter ?
+Should I accept?"
 44,1,tu,you (informal singular),"Tu habites où ?
-Where do you live?","Si tu ressens encore des douleurs, prends ce médicament et repose-toi pendant quelques heures.
-If you still feel pain, take this medicine and rest for a few hours.","Tu n'as jamais eu l'occasion d'apprendre à jouer de la guitare classique auparavant ?
-Have you never had the opportunity to learn to play classical guitar before?"
+Where do you live?","Si tu as mal, prends ce médicament.
+If you're in pain, take this medicine.","Tu as déjà joué de la guitare ?
+Have you ever played the guitar?"
 45,1,il,he; it,"Il travaille ici.
-He works here.","Il tombait tellement de grêle que les conducteurs ont dû s'arrêter sur le bas-côté.
-It was hailing so hard that drivers had to stop on the side of the road.","S'il n'a pas finalisé la présentation d'ici dix minutes, la réunion commencera sans lui.
-If he hasn't finalized the presentation within ten minutes, the meeting will start without him."
+He works here.","Il est fatigué, il reste à la maison.
+He's tired, he's staying home.","S'il n'arrive pas, on commence sans lui.
+If he doesn't arrive, we'll start without him."
 46,1,elle,she; it,"Elle habite près d'ici.
-She lives nearby.","Elle a rédigé un excellent rapport d'analyse financière qui a impressionné tous les directeurs.
-She wrote an excellent financial analysis report that impressed all the directors.","C'est uniquement à elle de prendre cette décision stratégique difficile, ce n'est pas notre rôle.
-It is solely up to her to make this difficult strategic decision, it's not our role."
+She lives nearby.","Elle a écrit un très bon rapport.
+She wrote a very good report.","C'est à elle de décider.
+It's up to her to decide."
 47,1,on,we; one; people,"On se voit demain.
-See you tomorrow.","On raconte souvent que cette vieille forêt est habitée par des créatures mystiques durant la nuit.
-They often say that this old forest is inhabited by mystical creatures during the night.","D'après vous, qu'est-ce qu'on devrait servir comme plat principal pour le dîner de Noël ?
-In your opinion, what should we serve as the main course for Christmas dinner?"
+See you tomorrow.","On dit que cette forêt est hantée.
+People say this forest is haunted.","Qu'est-ce qu'on mange ce soir ?
+What are we eating tonight?"
 48,1,nous,we; us,"Nous prenons le métro.
-We're taking the metro.","Ne vous inquiétez surtout pas pour la logistique de l'événement, nous nous occupons de tout.
-Don't worry at all about the logistics of the event, we are taking care of everything.","Cette opportunité exceptionnelle d'investissement s'offre à nous pour une durée très limitée.
-This exceptional investment opportunity is available to us for a very limited time."
+We're taking the metro.","Ne vous inquiétez pas, nous nous occupons de tout.
+Don't worry, we'll take care of everything.","Pour nous, c'est parfait.
+For us, it's perfect."
 49,1,vous,you (formal or plural),"Vous parlez anglais ?
-Do you speak English?","S'il vous plaît, veuillez remplir ce formulaire médical avec toutes vos coordonnées personnelles exactes.
-Please, kindly fill out this medical form with all your exact personal contact details.","Racontez-moi, comment vous êtes-vous rencontrés tous les deux dans une si grande ville ?
-Tell me, how did the two of you meet in such a big city?"
+Do you speak English?","Vous pouvez remplir ce formulaire ?
+Can you fill out this form?","Comment vous êtes-vous rencontrés ?
+How did you two meet?"
 50,1,ils,they (masculine/mixed),"Ils travaillent ici.
-They work here.","Ils ont passé la majeure partie de la journée à nettoyer méticuleusement l'ancien grenier poussiéreux.
-They spent most of the day meticulously cleaning the dusty old attic.","Quand j'ai tenté de les joindre, ils étaient en pleine négociation avec des fournisseurs étrangers.
-When I tried to reach them, they were in the middle of negotiating with foreign suppliers."
+They work here.","Ils arrivent demain.
+They're arriving tomorrow.","Ils sont en réunion, rappelle plus tard.
+They're in a meeting, call back later."
 51,1,elles,they (feminine),"Elles sont étudiantes.
 They're students.","Où est-ce qu'elles vont pour les vacances ?
 Where are they going for their holidays?","Si elles n'ont pas le temps, nous finirons le projet demain.
@@ -208,9 +208,9 @@ Can you help me?","Il me faut un nouveau chargeur pour mon ordinateur.
 I need a new charger for my laptop.","Ne me regarde pas comme ça !
 Don't look at me like that!"
 53,1,te,you; to you; yourself,"Je te téléphone plus tard.
-I'll call you later.","Il faut que je te parle de la réunion de ce matin.
-I need to talk to you about this morning's meeting.","Tu te souviens du nom de ce petit restaurant italien ?
-Do you remember the name of that little Italian restaurant?"
+I'll call you later.","Je dois te parler de ce matin.
+I need to talk to you about this morning.","Tu te souviens de ce restaurant ?
+Do you remember that restaurant?"
 54,1,se,oneself; each other,"On se retrouve à huit heures.
 We'll meet at eight.","Le nouveau centre commercial se trouve juste après le rond-point.
 The new shopping center is located right past the roundabout.","Ils se connaissent depuis l'école primaire.
@@ -224,8 +224,8 @@ I'll give them the address.","Le médecin leur a conseillé de manger moins de s
 The doctor advised them to eat less sugar.","Nous allons visiter leur nouvelle maison de campagne ce week-end.
 We are going to visit their new country house this weekend."
 57,1,y,there; to it,"J'y vais demain.
-I'm going there tomorrow.","La sauce manque de sel, vous devriez y ajouter un peu de poivre aussi.
-The sauce lacks salt; you should add a bit of pepper to it as well.","N'y pense plus, c'est du passé.
+I'm going there tomorrow.","Tu vas à la gare ? J'y vais aussi.
+Are you going to the station? I'm going too.","N'y pense plus, c'est du passé.
 Don't think about it anymore, it's in the past."
 58,1,mon,my (masculine),"C'est mon téléphone.
 It's my phone.","Je crois que mon ordinateur portable a un virus.
@@ -233,8 +233,8 @@ I think my laptop has a virus.","As-tu vu mon parapluie rouge ?
 Have you seen my red umbrella?"
 59,1,ma,my (feminine),"C'est ma chambre.
 It's my room.","Ma sœur aînée habite en Espagne depuis cinq ans.
-My older sister has been living in Spain for five years.","Est-ce que je peux utiliser ma carte de crédit à l'étranger ?
-Can I use my credit card abroad?"
+My older sister has been living in Spain for five years.","Je peux payer avec ma carte ?
+Can I pay with my card?"
 60,1,mes,my (plural),"Voici mes clés.
 Here are my keys.","Je n'arrive pas à trouver mes lunettes de soleil.
 I can't seem to find my sunglasses.","Tous mes collègues ont adoré la présentation d'hier.
@@ -252,12 +252,12 @@ Your documents are ready.","Mets tes chaussures sales sur le tapis, s'il te pla�
 Put your dirty shoes on the mat, please.","Est-ce que tes parents viennent dîner ce soir ?
 Are your parents coming for dinner tonight?"
 64,1,son,his; her; its (masculine),"Voici son passeport.
-Here's his/her passport.","Le patron a annulé son voyage d'affaires à la dernière minute.
-The boss canceled his business trip at the last minute.","Elle écoute la musique avec le son au maximum.
-She listens to music at maximum volume."
+Here's his/her passport.","Le patron a annulé son voyage.
+The boss canceled his trip.","Il range son vélo dans le garage.
+He puts his bike in the garage."
 65,1,sa,his; her; its (feminine),"Sa réservation est confirmée.
-His/her reservation is confirmed.","La boulangerie ouvrira sa porte à six heures du matin.
-The bakery will open its door at six in the morning.","Je ne comprends pas sa réaction face au problème.
+His/her reservation is confirmed.","Elle a perdu sa clé.
+She lost her key.","Je ne comprends pas sa réaction face au problème.
 I don't understand his reaction to the problem."
 66,1,ses,his; her; its (plural),"Ses affaires sont ici.
 His/her things are here.","L'artiste a vendu toutes ses toiles lors de l'exposition.
@@ -276,8 +276,8 @@ This restaurant is open.","Ce matin, j'ai couru cinq kilomètres dans le parc.
 This morning, I ran five kilometers in the park.","Que pensez-vous de ce nouveau logiciel de comptabilité ?
 What do you think of this new accounting software?"
 70,1,cette,this; that (feminine),"Cette table est libre.
-This table is free.","Je crois que cette valise est un peu trop lourde pour la cabine.
-I think this suitcase is a bit too heavy for the cabin.","On pourrait essayer cette fameuse recette de quiche ce soir.
+This table is free.","Cette valise est trop lourde.
+This suitcase is too heavy.","On pourrait essayer cette fameuse recette de quiche ce soir.
 We could try that famous quiche recipe tonight."
 71,1,ces,these; those,"Combien coûtent ces billets ?
 How much do these tickets cost?","Sais-tu à qui appartiennent ces dossiers sur le bureau ?
@@ -289,28 +289,28 @@ I didn't think it would take this much time.","Ça te dérange si j'ouvre un peu
 Do you mind if I open the window a little?"
 73,4,ceci,this,"Qu'est-ce que ceci signifie ?
 What does this mean?","Ceci est strictement confidentiel et ne doit pas être partagé.
-This is strictly confidential and must not be shared.","Prenez ceci avec un grand verre d'eau avant le repas.
-Take this with a large glass of water before the meal."
+This is strictly confidential and must not be shared.","Prenez ceci avec de l'eau.
+Take this with water."
 74,1,être,to be,"Je veux être plus précis.
-I want to be more precise.","Pourrait-il être à l'origine de cette erreur informatique ?
-Could he be the cause of this computer error?","Il faut toujours être prudent en traversant cette rue.
+I want to be more precise.","Il doit être à la maison.
+He must be at home.","Il faut toujours être prudent en traversant cette rue.
 One must always be careful when crossing this street."
 75,1,avoir,to have,"J'aimerais avoir plus de temps.
-I'd like to have more time.","Ils auraient dû avoir plus d'expérience pour ce poste.
-They should have had more experience for this position.","Quel âge penses-tu qu'elle puisse avoir ?
-How old do you think she might be?"
+I'd like to have more time.","Tu vas avoir faim plus tard.
+You're going to be hungry later.","Je voudrais avoir un chien.
+I'd like to have a dog."
 76,1,suis,am; follow,"Je suis prêt.
-I'm ready.","Je suis le guide touristique à travers le musée.
-I am following the tour guide through the museum.","Je ne suis pas sûr d'avoir bien compris la question.
-I am not sure I fully understood the question."
+I'm ready.","Suis-moi, c'est par ici.
+Follow me, it's this way.","Je ne suis pas sûr.
+I'm not sure."
 77,1,es,are (informal singular),"Tu es libre ce soir ?
-Are you free tonight?","Qu'est-ce que tu en penses, tu en es capable ?
-What do you think, are you capable of it?","Si tu es fatigué, va te reposer une petite heure.
-If you are tired, go rest for a quick hour."
+Are you free tonight?","Tu es capable de le faire ?
+Are you able to do it?","Si tu es fatigué, repose-toi.
+If you're tired, rest."
 78,1,est,is,"La gare est proche.
-The station is nearby.","Le vent d'est apporte toujours de la pluie dans la région.
-The east wind always brings rain to the region.","Il est vital de finir ce rapport avant midi.
-It is vital to finish this report before noon."
+The station is nearby.","Le café est chaud.
+The coffee is hot.","Il est tard, on rentre.
+It's late, let's go home."
 79,1,sommes,are (we),"Nous sommes presque arrivés.
 We're almost there.","Nous ne sommes pas d'accord avec les termes du contrat.
 We do not agree with the terms of the contract.","Sommes-nous tenus d'assister à cette conférence ?
@@ -320,16 +320,16 @@ Are you ready?","Depuis quand êtes-vous propriétaire de ce véhicule ?
 Since when have you been the owner of this vehicle?","Où en êtes-vous avec la réparation de l'imprimante ?
 Where are you at with the printer repair?"
 81,1,ai,have (I),"J'ai une réservation.
-I have a reservation.","Dès que j'ai vu la mer, j'ai su que c'était le bon endroit.
-As soon as I saw the sea, I knew it was the right place.","Je n'ai jamais mangé de fromage aussi fort.
+I have a reservation.","J'ai un chat et deux poissons.
+I have a cat and two fish.","Je n'ai jamais mangé de fromage aussi fort.
 I have never eaten such strong cheese."
 82,1,as,have (you informal),"Tu as faim ?
 Are you hungry?","As-tu reçu mon courriel avec les pièces jointes ?
 Did you receive my email with the attachments?","Tu as vraiment l'air fatigué ce matin.
 You really look tired this morning."
 83,1,a,has,"Elle a deux enfants.
-She has two children.","Le train a pris beaucoup de retard à cause de la neige.
-The train got very delayed because of the snow.","Il y a une araignée au plafond du garage.
+She has two children.","Le train a du retard.
+The train is late.","Il y a une araignée au plafond du garage.
 There is a spider on the garage ceiling."
 84,1,avons,have (we),"Nous avons peu de temps.
 We have little time.","Nous avons marché pendant trois heures en forêt hier.
@@ -337,64 +337,64 @@ We walked for three hours in the forest yesterday.","De quoi avons-nous besoin p
 What do we need to prepare the soup?"
 85,1,avez,have (you formal/plural),"Vous avez une table pour deux ?
 Do you have a table for two?","Où avez-vous appris à jouer du piano aussi bien ?
-Where did you learn to play the piano so well?","Si vous n'avez plus de questions, nous pouvons terminer la réunion.
-If you have no more questions, we can end the meeting."
+Where did you learn to play the piano so well?","Vous avez encore des questions ?
+Do you have any more questions?"
 86,1,ont,have (they),"Ils ont un appartement ici.
 They have an apartment here.","Les voisins ont fait beaucoup de bruit toute la nuit.
 The neighbors made a lot of noise all night.","Combien de jours de congé ont-ils pris cet été ?
 How many days off did they take this summer?"
 87,1,il y a,there is; there are; ago,"Il y a une pharmacie près d'ici.
-There's a pharmacy nearby.","Elle a commencé son nouveau travail il y a trois mois.
-She started her new job three months ago.","Est-ce qu'il y a du monde à la piscine le dimanche matin ?
-Are there many people at the pool on Sunday mornings?"
+There's a pharmacy nearby.","Elle est arrivée il y a trois mois.
+She arrived three months ago.","Il y a du monde à la piscine ?
+Are there a lot of people at the pool?"
 88,1,je veux,I want,"Je veux apprendre le français.
-I want to learn French.","Je veux que tu me dises la vérité tout de suite.
-I want you to tell me the truth right now.","Si je veux réussir l'examen, je dois étudier davantage.
+I want to learn French.","Je veux que tu viennes.
+I want you to come.","Si je veux réussir l'examen, je dois étudier davantage.
 If I want to pass the exam, I must study more."
 89,1,je peux,I can; may I,"Je peux payer par carte ?
 Can I pay by card?","Est-ce que je peux emprunter votre stylo un instant ?
-May I borrow your pen for a moment?","Je ne peux vraiment pas venir à la fête samedi soir.
-I really can't come to the party on Saturday night."
+May I borrow your pen for a moment?","Je ne peux pas venir samedi.
+I can't come on Saturday."
 90,1,je voudrais,I would like,"Je voudrais réserver une chambre.
-I'd like to reserve a room.","Je voudrais bien comprendre comment fonctionne ce nouveau système.
-I would really like to understand how this new system works.","Pourriez-vous m'aider avec cette valise lourde, je voudrais la ranger en haut.
-Could you help me with this heavy suitcase, I would like to put it up top."
+I'd like to reserve a room.","Je voudrais comprendre ce système.
+I'd like to understand this system.","Je voudrais un peu d'aide avec ma valise.
+I'd like some help with my suitcase."
 91,1,j'ai besoin de,I need,"J'ai besoin d'un médecin.
-I need a doctor.","J'ai besoin de me concentrer, s'il vous plaît faites moins de bruit.
-I need to concentrate, please make less noise.","Sais-tu si j'ai besoin de mon passeport pour aller en Suisse ?
-Do you know if I need my passport to go to Switzerland?"
+I need a doctor.","J'ai besoin de calme pour travailler.
+I need some quiet to work.","Est-ce que j'ai besoin d'un visa ?
+Do I need a visa?"
 92,1,je ne sais pas,I don't know,"Je ne sais pas, je dois vérifier.
-I don't know, I need to check.","Je ne sais pas pourquoi l'ordinateur s'est éteint tout seul.
-I don't know why the computer turned off by itself.","Honnêtement, je ne sais pas s'ils viendront à l'heure.
-Honestly, I don't know if they'll arrive on time."
+I don't know, I need to check.","Je ne sais pas où sont mes clés.
+I don't know where my keys are.","Je ne sais pas s'ils viennent.
+I don't know if they're coming."
 93,1,s'il vous plaît,please (formal/plural),"Un verre d'eau, s'il vous plaît.
-A glass of water, please.","Parlez un peu plus lentement s'il vous plaît, je débute en français.
-Please speak a little slower, I am a beginner in French.","Remplissez ce formulaire et signez en bas, s'il vous plaît.
-Please fill out this form and sign at the bottom."
+A glass of water, please.","Parlez plus lentement, s'il vous plaît.
+Please speak more slowly.","Signez ici, s'il vous plaît.
+Please sign here."
 94,1,merci,thank you; thanks,"Merci pour votre aide.
 Thanks for your help.","Merci d'avoir gardé le chien pendant notre absence.
 Thank you for looking after the dog while we were away.","Non merci, je ne prendrai pas de dessert aujourd'hui.
 No thank you, I won't have dessert today."
 95,1,de rien,you're welcome,"De rien, à bientôt.
-You're welcome, see you soon.","De rien, c'était vraiment un plaisir de t'aider avec le déménagement.
-You're welcome, it was truly a pleasure helping you move.","- Merci pour l'information ! - De rien, bonne journée !
-- Thanks for the information! - You're welcome, have a nice day!"
+You're welcome, see you soon.","De rien, c'était un plaisir.
+You're welcome, it was a pleasure.","- Merci ! - De rien, bonne journée !
+- Thanks! - You're welcome, have a nice day!"
 96,1,excusez-moi,excuse me; sorry (formal/plural),"Excusez-moi, où est la gare ?
-Excuse me, where is the station?","Excusez-moi de vous déranger, mais j'ai une question urgente.
-Excuse me for bothering you, but I have an urgent question.","Excusez-moi, je crois que vous avez fait tomber votre écharpe.
-Excuse me, I believe you dropped your scarf."
+Excuse me, where is the station?","Excusez-moi, j'ai une question.
+Excuse me, I have a question.","Excusez-moi, vous avez perdu votre écharpe.
+Excuse me, you dropped your scarf."
 97,1,désolé,sorry (masculine speaker),"Désolé pour le retard.
 Sorry for the delay.","Je suis vraiment désolé d'avoir oublié ton anniversaire.
-I am truly sorry for forgetting your birthday.","Le serveur est désolé, la machine à café est en panne.
-The waiter is sorry, the coffee machine is broken."
+I am truly sorry for forgetting your birthday.","Désolé, la machine est en panne.
+Sorry, the machine is out of order."
 98,1,bonjour,hello; good morning,"Bonjour, j'ai rendez-vous.
-Hello, I have an appointment.","Elle a dit bonjour à tous ses collègues en arrivant au bureau.
-She said hello to all her colleagues upon arriving at the office.","Dis bonjour à ta mère de ma part.
+Hello, I have an appointment.","Elle dit bonjour à tout le monde.
+She says hello to everyone.","Dis bonjour à ta mère de ma part.
 Say hello to your mother for me."
 99,1,bonsoir,good evening,"Bonsoir, vous avez une table libre ?
-Good evening, do you have a free table?","On se dit toujours bonsoir quand on se croise dans les escaliers.
-We always say good evening when we cross paths on the stairs.","Bonsoir à tous, je suis ravi d'être parmi vous ce soir.
-Good evening everyone, I am delighted to be with you tonight."
+Good evening, do you have a free table?","On se dit bonsoir dans l'escalier.
+We say good evening on the stairs.","Bonsoir à tous, je suis content d'être ici.
+Good evening everyone, I'm happy to be here."
 100,2,bonne nuit,good night,"Bonne nuit, à demain.
 Good night, see you tomorrow.","Allez, il est tard, bonne nuit les enfants !
 Come on, it's late, good night children!","Je vais me coucher, passez une bonne nuit.
@@ -476,9 +476,9 @@ Pass me the water bottle, please.","N'oublie pas de mettre la bouteille de champ
 Don't forget to chill the bottle of champagne before the guests arrive.","Il a laissé une bouteille vide sur le comptoir après avoir terminé son jus de fruits.
 He left an empty bottle on the counter after finishing his fruit juice."
 120,2,le verre,glass,"Je voudrais un verre d'eau.
-I would like a glass of water.","Fais attention à ne pas marcher pieds nus, il y a des morceaux de verre par terre.
-Be careful not to walk barefoot, there are pieces of glass on the floor.","Seriez-vous d'accord pour aller boire un verre après notre réunion de travail ?
-Would you be up for going out for a drink after our work meeting?"
+I would like a glass of water.","Le verre est vide.
+The glass is empty.","On va boire un verre ?
+Shall we go for a drink?"
 121,2,l'eau,water,"Puis-je avoir un peu d'eau, s'il vous plaît ?
 May I have some water, please?","En été, il est indispensable de boire beaucoup d'eau pour rester bien hydraté.
 In summer, it is essential to drink a lot of water to stay well hydrated.","L'eau de la mer était tellement froide que personne n'a osé se baigner.
@@ -529,8 +529,8 @@ There is too much sugar in this cake recipe, you should use half as much.","Le p
 The pediatrician explained to the parents that children were consuming way too many hidden sugars."
 133,2,le menu,menu,"Pouvez-vous m'apporter le menu, s'il vous plaît ?
 Can you bring me the menu, please?","Le menu de mariage qu'ils ont choisi propose un excellent équilibre entre terre et mer.
-The wedding menu they chose offers an excellent balance between land and sea.","Pour naviguer sur le site, il vous suffit de cliquer sur les catégories dans le menu principal.
-To navigate the site, you simply click on the categories in the main menu."
+The wedding menu they chose offers an excellent balance between land and sea.","Clique sur le menu en haut de la page.
+Click on the menu at the top of the page."
 134,2,l'addition,bill; addition,"Pouvez-vous nous apporter l'addition, s'il vous plaît ?
 Could you bring us the bill, please?","Quand le serveur a apporté l'addition, mon père a insisté pour tout payer lui-même.
 When the waiter brought the bill, my father insisted on paying for everything himself.","Les élèves de première année apprennent l'addition et la soustraction de petits nombres.
@@ -541,8 +541,8 @@ They will have to move next month because the landlord decided to raise the rent
 The rent payment must be made before the fifth day of each month."
 136,2,l'appartement,apartment,"J'habite dans un petit appartement au centre-ville.
 I live in a small apartment downtown.","Cet appartement lumineux bénéficie d'une vue magnifique sur les toits de la ville.
-This bright apartment boasts a magnificent view of the city's rooftops.","Les voisins ont organisé une petite fête dans leur appartement samedi dernier, ce qui m'a empêché de dormir.
-The neighbors threw a small party in their apartment last Saturday, which prevented me from sleeping."
+This bright apartment boasts a magnificent view of the city's rooftops.","Les voisins font une fête dans leur appartement.
+The neighbors are having a party in their apartment."
 137,2,la chambre,room; bedroom,"Ma chambre est au premier étage.
 My room is on the first floor.","Elle a décoré la chambre de son futur bébé avec des tons très doux et apaisants.
 She decorated her future baby's room with very soft and soothing tones.","La femme de ménage s'occupera de nettoyer la chambre d'hôtel pendant notre absence.
@@ -553,8 +553,8 @@ Thai cuisine is highly appreciated for its spicy flavors and fresh ingredients."
 They completely renovated the kitchen by installing new solid wood cabinets."
 139,2,le lit,bed,"Je vais me coucher dans mon lit.
 I'm going to bed.","Ne sautez pas sur le lit, vous risquez de casser les lattes du sommier !
-Don't jump on the bed, you might break the slats of the base!","Le fleuve est sorti de son lit à la suite des pluies diluviennes de la semaine passée.
-The river overflowed its bed following the torrential rains of the past week."
+Don't jump on the bed, you might break the slats of the base!","Le chat dort sur mon lit.
+The cat sleeps on my bed."
 140,2,la table,table,"Mets les livres sur la table.
 Put the books on the table.","J'ai passé des heures à chercher mes clés, et elles étaient simplement posées sur la table basse.
 I spent hours looking for my keys, and they were simply resting on the coffee table.","Aidez-moi à dresser la table avant que nos invités n'arrivent.
@@ -581,8 +581,8 @@ The morning sunlight filtered softly through the bedroom curtains.","Cette enqu�
 This investigation has finally shed light on the real causes of the accident."
 146,2,la douche,shower,"Je prends une douche tous les matins.
 I take a shower every morning.","L'eau de la douche était glaciale ce matin à cause d'une panne du chauffe-eau.
-The shower water was freezing this morning due to a water heater failure.","La décision soudaine de l'annulation du projet a fait l'effet d'une douche froide pour toute l'équipe.
-The sudden decision to cancel the project came as a cold shower for the entire team."
+The shower water was freezing this morning due to a water heater failure.","Je prends une douche chaude.
+I'm taking a hot shower."
 147,2,le réfrigérateur,refrigerator; fridge,"Mettez le lait dans le réfrigérateur.
 Put the milk in the refrigerator.","Pense à vérifier que la porte du réfrigérateur est bien fermée pour ne pas gaspiller d'énergie.
 Remember to check that the refrigerator door is firmly closed so as not to waste energy.","Notre vieux réfrigérateur fait tellement de bruit la nuit qu'il faudra le remplacer bientôt.
@@ -1093,8 +1093,8 @@ I just need a minute to get all my sports gear ready.","Leurs calculs étaient j
 Their calculations were right from the very beginning of the design phase."
 274,2,mal,badly; wrong,"Il chante très mal.
 He sings very badly.","Elle a très mal à la tête depuis ce matin à cause du bruit.
-She has had a bad headache since this morning because of the noise.","Ne le prends pas mal, mais ta cravate rouge ne va pas avec cette chemise bleue.
-Don't take it the wrong way, but your red tie doesn't go with this blue shirt."
+She has had a bad headache since this morning because of the noise.","Ne le prends pas mal.
+Don't take it the wrong way."
 275,3,le pays,country,"Quel est votre pays d'origine ?
 What is your country of origin?","Ce pays nordique offre des paysages magnifiques entre montagnes et fjords.
 This Nordic country offers magnificent landscapes between mountains and fjords.","Beaucoup d'étudiants quittent le pays temporairement pour chercher de meilleures opportunités.
@@ -1148,9 +1148,9 @@ I have a new car.","Le nouveau patron dynamique a complètement réorganisé le 
 The dynamic new boss completely reorganized the company's IT department.","Ces bottes en cuir marron sont de nouveau à la mode dans les boutiques cet hiver.
 These brown leather boots are in fashion again in boutiques this winter."
 288,1,mettre,to put; to place,"Peux-tu mettre la table s'il te plaît ?
-Can you set the table please?","Ne mets surtout pas tes chaussures sales sur le canapé neuf en velours, s'il te plaît.
-Especially do not put your dirty shoes on the new velvet couch, please.","Ils ont mis plus d'une heure entière à trouver une place de parking gratuite en centre-ville.
-It took them more than a whole hour to find a free parking spot downtown."
+Can you set the table please?","Ne mets pas tes chaussures sur le canapé.
+Don't put your shoes on the couch.","Ils ont mis une heure à trouver une place.
+It took them an hour to find a parking spot."
 289,2,la personne,person,"C'est une personne gentille.
 This is a kind person.","Chaque personne majeure devra obligatoirement présenter son billet valide à l'entrée du musée.
 Each adult person will obligatorily have to show their valid ticket at the museum entrance.","Je connais parfaitement la personne idéale et compétente pour ce poste de direction exigeant.
@@ -1189,8 +1189,8 @@ It's now or never if you really want to take advantage of this exceptional in-st
 What do you plan to do with your free days now that you are finally retired?"
 298,2,la fin,end,"C'est la fin du film.
 It's the end of the movie.","Lisez attentivement le document contractuel jusqu'à la fin avant de le signer officiellement.
-Read the contractual document carefully until the end before signing it officially.","À la fin de la longue journée de marche, il était trop épuisé pour préparer un vrai dîner chaud.
-At the end of the long day of walking, he was too exhausted to prepare a real hot dinner."
+Read the contractual document carefully until the end before signing it officially.","À la fin du film, tout le monde a applaudi.
+At the end of the film, everyone clapped."
 299,2,le travail,work; job,"Mon travail est intéressant.
 My job is interesting.","Leur travail acharné et leur détermination constante ont finalement porté leurs fruits cette année.
 Their hard work and constant determination finally paid off this year.","Elle se rend au travail en vélo électrique tous les matins, été comme hiver.
@@ -2936,8 +2936,8 @@ The river is very wide here.","Ce pantalon est un peu trop large pour moi, aurie
 These pants are a bit too wide for me, do you have the next size down?","Il possède une large collection de timbres anciens datant du siècle dernier.
 He owns a large collection of old stamps dating from the last century."
 735,4,la marque,brand; mark,"Quelle est votre marque préférée ?
-What is your favorite brand?","Le soleil a laissé une marque sur le tissu après avoir tapé à travers la vitre.
-The sun left a mark on the fabric after shining through the window.","Je n'achète jamais cette marque d'ordinateurs car elle tombe souvent en panne.
+What is your favorite brand?","Il y a une marque sur la table.
+There's a mark on the table.","Je n'achète jamais cette marque d'ordinateurs car elle tombe souvent en panne.
 I never buy this brand of computers because it breaks down often."
 736,3,la note,note; grade,"J'ai pris des notes pendant la réunion.
 I took notes during the meeting.","Le professeur a donné une excellente note à son essai sur la Révolution française.
@@ -3304,8 +3304,8 @@ I visited my parents.","La visite guidée du château commencera dans exactement
 The guided tour of the castle will begin in exactly fifteen minutes.","Le médecin effectuera une visite de contrôle à votre domicile demain matin.
 The doctor will make a follow-up visit to your home tomorrow morning."
 827,3,drôle,funny; strange,"C'est une histoire drôle.
-It's a funny story.","Je trouve qu'il a eu une drôle de réaction quand je lui ai annoncé la nouvelle.
-I think he had a strange reaction when I told him the news.","Raconte-nous l'histoire très drôle qui t'est arrivée pendant ton voyage en Italie.
+It's a funny story.","Il a eu une drôle de réaction.
+He had a strange reaction.","Raconte-nous l'histoire très drôle qui t'est arrivée pendant ton voyage en Italie.
 Tell us the very funny story that happened to you during your trip to Italy."
 828,4,la commune,municipality; commune,"La commune a organisé un événement.
 The municipality organized an event.","Le maire veut planter de nouveaux arbres dans toute la commune d'ici le printemps.
@@ -3393,8 +3393,8 @@ Her children's education has always been her top priority, despite her difficult
 The government promises to invest massively in public education during the next term."
 849,3,situer,to locate; to be situated,"La ville se situe au bord de la mer.
 The city is located by the sea.","Pourriez-vous situer précisément ce musée sur la carte de la ville, s'il vous plaît ?
-Could you locate this museum precisely on the city map, please?","Le nouvel hôtel de luxe se situe à deux pas de la plage principale du village.
-The new luxury hotel is situated a stone's throw from the village's main beach."
+Could you locate this museum precisely on the city map, please?","L'hôtel se situe près de la plage.
+The hotel is located near the beach."
 850,4,chinois,Chinese,"J'aime la cuisine chinoise.
 I like Chinese cuisine.","Mon partenaire commercial chinois arrivera à l'aéroport demain matin vers dix heures trente.
 My Chinese business partner will arrive at the airport tomorrow morning around ten-thirty.","Ils ont décidé d'apprendre le chinois car c'est une langue très utile dans les affaires.
@@ -3593,8 +3593,8 @@ It was at this precise moment that she realized the magnitude of her mistake.","
 The conductor took years to carry out this ambitious musical project."
 899,4,le salut,salute; greeting,"Il a fait un salut militaire.
 He gave a military salute.","Leur seul salut résidait dans l'arrivée rapide des équipes de secours.
-Their only salvation lay in the quick arrival of the rescue teams.","Le champion a adressé un bref salut à la foule avant de quitter le court de tennis.
-The champion gave a brief wave to the crowd before leaving the tennis court."
+Their only salvation lay in the quick arrival of the rescue teams.","Le champion a fait un salut à la foule.
+The champion gave the crowd a wave."
 900,3,la seconde,second,"Attendez une seconde, s'il vous plaît.
 Wait a second, please.","Le coureur a franchi la ligne d'arrivée avec une seconde d'avance sur son rival.
 The runner crossed the finish line one second ahead of his rival.","Pourriez-vous me prêter votre stylo une petite seconde, s'il vous plaît ?
@@ -3829,8 +3829,8 @@ This psychologist is known for his great listening skills with his patients.","R
 Stay tuned to our radio station to win concert tickets!"
 958,3,direct,direct,"Il a un style direct.
 He has a direct style.","Nous avons pris le train direct pour éviter de perdre du temps avec les correspondances.
-We took the direct train to avoid wasting time with connections.","Ne soyez pas si direct avec lui, car il risque de prendre vos remarques très mal.
-Don't be so blunt with him, because he might take your remarks very badly."
+We took the direct train to avoid wasting time with connections.","Ne sois pas si direct avec lui.
+Don't be so blunt with him."
 959,3,l'application,application; app,"J'ai téléchargé une nouvelle application sur mon téléphone.
 I downloaded a new application on my phone.","L'application stricte de cette nouvelle loi commencera dès la semaine prochaine.
 The strict application of this new law will begin as early as next week.","Si tu cherches un bon restaurant, ouvre simplement cette application sur ton smartphone.
@@ -3868,9 +3868,9 @@ It's the same for me.","Je n'ai jamais vu un paysage pareil lors de mes précéd
 I have never seen such a landscape during my previous trips to Asia.","Tu commandes un café au lait ? Je vais prendre exactement pareil s'il te plaît.
 You're ordering a latte? I'll have exactly the same please."
 968,4,la pose,pose; installation,"Le mannequin a pris une pose élégante.
-The model struck an elegant pose.","Le photographe a demandé aux mariés de maintenir cette pose quelques secondes de plus.
-The photographer asked the bride and groom to hold this pose for a few more seconds.","L'artisan nous a facturé cher pour la pose du nouveau carrelage dans notre salle de bain.
-The craftsman charged us a lot for installing the new tiles in our bathroom."
+The model struck an elegant pose.","Garde la pose !
+Hold that pose!","La pose du carrelage a coûté cher.
+Installing the tiles cost a lot."
 969,3,la maman,mom; mummy,"Ma maman est la meilleure.
 My mom is the best.","La maman de Léo viendra le chercher à l'école juste après la sonnerie de seize heures.
 Leo's mom will come pick him up from school right after the four o'clock bell.","Félicitations aux futurs parents, vous ferez une excellente maman et un super papa !
@@ -3893,16 +3893,16 @@ Knowing how to speak several languages is incredibly useful when traveling abroa
 Would it be useful to review these additional chapters before the math test?"
 974,4,une enquête,survey; inquiry; investigation,"La police a ouvert une enquête.
 The police opened an investigation.","Les journalistes ont mené une longue enquête sur les conditions de travail dans cette usine.
-The journalists conducted a long investigation into the working conditions in this factory.","Si vous répondez à notre enquête de satisfaction, vous recevrez un bon de réduction de dix pour cent.
-If you answer our satisfaction survey, you will receive a ten percent discount coupon."
+The journalists conducted a long investigation into the working conditions in this factory.","Répondez à notre enquête de satisfaction.
+Answer our satisfaction survey."
 975,3,humain,human,"Les droits humains sont universels.
 Human rights are universal.","Le corps humain contient environ soixante pour cent d'eau, ce qui est fascinant.
-The human body contains about sixty percent water, which is fascinating.","L'erreur est humaine, ne vous en faites pas trop pour ce petit oubli dans le dossier.
-To err is human, don't worry too much about this small oversight in the file."
+The human body contains about sixty percent water, which is fascinating.","L'erreur est humaine, ne t'en fais pas.
+To err is human, don't worry."
 976,3,la limite,limit; boundary,"Il y a une limite de vitesse ici.
-There is a speed limit here.","Il a poussé son corps jusqu'à la limite lors du marathon de New York l'année dernière.
-He pushed his body to the limit during the New York marathon last year.","Sais-tu quelle est la limite de poids pour les bagages en cabine avec cette compagnie aérienne ?
-Do you know what the weight limit is for carry-on luggage with this airline?"
+There is a speed limit here.","Il a poussé son corps à la limite.
+He pushed his body to the limit.","Quelle est la limite pour les bagages ?
+What's the limit for luggage?"
 977,3,récent,recent,"C'est un événement récent.
 It's a recent event.","Un sondage récent montre que les jeunes s'intéressent de plus en plus à la politique locale.
 A recent poll shows that young people are increasingly interested in local politics.","Bien que le bâtiment soit récent, il présente déjà de nombreuses fissures sur la façade.
@@ -3916,9 +3916,9 @@ His work is widely recognized.","Tu as largement le temps de boire un café avan
 You have plenty of time to drink a coffee before your train arrives at the station.","Les résultats de ce trimestre dépassent largement nos attentes initiales pour ce nouveau produit.
 The results of this quarter greatly exceed our initial expectations for this new product."
 980,3,la naissance,birth,"La date de naissance est importante.
-The date of birth is important.","Ses parents lui ont offert une belle montre pour célébrer la naissance de son premier enfant.
-His parents gave him a beautiful watch to celebrate the birth of his first child.","Depuis sa naissance, ce chaton refuse de boire le lait que je lui propose le matin.
-Since its birth, this kitten refuses to drink the milk I offer it in the morning."
+The date of birth is important.","Ils ont offert une montre pour la naissance du bébé.
+They gave a watch for the baby's birth.","Depuis sa naissance, il dort très bien.
+Since his birth, he sleeps very well."
 981,3,moderne,modern,"Cette cuisine a un style moderne.
 This kitchen has a modern style.","L'architecture moderne de ce musée contraste fortement avec les bâtiments historiques du quartier.
 The modern architecture of this museum contrasts sharply with the historical buildings in the neighborhood.","Mon grand-père a du mal à s'adapter aux technologies modernes comme les smartphones et les tablettes.
@@ -3945,15 +3945,15 @@ Please send your application file by email before the end of next week.","L'avoc
 The lawyer spent the whole night studying this complex case file to prepare her plea."
 987,4,l'importance,importance,"C'est d'une grande importance.
 It is of great importance.","Il est crucial que vous compreniez l'importance de ce contrat pour l'avenir de notre société.
-It is crucial that you understand the importance of this contract for the future of our company.","Ne donne pas trop d'importance à ses critiques, il est juste jaloux de ton succès professionnel.
-Don't give too much importance to his criticism, he is just jealous of your professional success."
+It is crucial that you understand the importance of this contract for the future of our company.","Ne donne pas trop d'importance à ça.
+Don't give that too much importance."
 988,3,vide,empty,"La bouteille est vide.
-The bottle is empty.","La salle de spectacle était à moitié vide car le chanteur était malade et ne pouvait pas venir.
-The theater was half empty because the singer was sick and couldn't come.","Je me sens complètement vide après avoir regardé ce film triste sur la Seconde Guerre mondiale.
-I feel completely empty after watching this sad movie about the Second World War."
+The bottle is empty.","La salle était à moitié vide.
+The room was half empty.","Je me sens vide après ce film triste.
+I feel empty after this sad film."
 989,1,signifier,to mean; to signify,"Que signifie ce mot ?
-What does this word mean?","Un regard fuyant peut parfois signifier que la personne ment ou qu'elle se sent mal à l'aise.
-Shifty eyes can sometimes signify that the person is lying or feeling uncomfortable.","Le patron lui a fait signifier son licenciement par huissier de justice ce matin même.
+What does this word mean?","Ce regard peut signifier la peur.
+That look can mean fear.","Le patron lui a fait signifier son licenciement par huissier de justice ce matin même.
 The boss had him served with his notice of dismissal by a bailiff this very morning."
 990,1,peut-être,maybe; perhaps,"Il viendra peut-être demain.
 Maybe he will come tomorrow.","C'est peut-être une bonne idée.
@@ -3964,16 +3964,16 @@ Paris is the capital of France.","Les embouteillages sont devenus insupportables
 Traffic jams have become unbearable in the capital since the start of the school year in September.","Quelle était la capitale de l'Empire romain avant que l'empereur Constantin ne la déplace ?
 What was the capital of the Roman Empire before Emperor Constantine moved it?"
 992,3,charger,to load; to charge,"N'oubliez pas de charger votre téléphone.
-Don't forget to charge your phone.","Les déménageurs vont commencer à charger le camion avec nos meubles les plus lourds ce matin.
-The movers will start loading the truck with our heaviest furniture this morning.","Tu devrais te charger de la réservation des billets d'avion pour nos prochaines vacances en Italie.
-You should take charge of booking the plane tickets for our next vacation in Italy."
+Don't forget to charge your phone.","Les déménageurs chargent le camion.
+The movers are loading the truck.","Je me charge de la réservation.
+I'll take care of the booking."
 993,4,l'attaque,attack,"L'attaque a été repoussée.
 The attack was repelled.","L'équipe adverse a mené une attaque surprise dans les dernières minutes, changeant ainsi le score final.
 The opposing team led a surprise attack in the final minutes, thus changing the final score.","Cet homme politique s'est défendu fermement contre l'attaque injustifiée de ses opposants à la télévision.
 This politician strongly defended himself against the unjustified attack from his opponents on television."
 994,4,la religion,religion,"La liberté de religion est un droit fondamental.
-Freedom of religion is a fundamental right.","Dans ce quartier, des personnes de chaque religion vivent ensemble en parfaite harmonie depuis des années.
-In this neighborhood, people of every religion live together in perfect harmony for years.","Ne parlez jamais de politique ou de religion lors d'un premier rendez-vous, c'est trop risqué.
+Freedom of religion is a fundamental right.","Dans ce quartier, chaque religion est respectée.
+In this neighborhood, every religion is respected.","Ne parlez jamais de politique ou de religion lors d'un premier rendez-vous, c'est trop risqué.
 Never talk about politics or religion on a first date, it's too risky."
 995,4,le stade,stadium; stage (of development),"Le concert aura lieu au stade.
 The concert will take place at the stadium.","Les supporters chantaient en chœur dans le stade pour encourager leur équipe locale pendant le match.
@@ -3981,8 +3981,8 @@ The fans sang in chorus in the stadium to encourage their local team during the 
 My grandfather's illness has unfortunately reached a critical stage in the last few days."
 996,3,empêcher,to prevent,"La pluie nous a empêchés de sortir.
 The rain prevented us from going out.","Rien ne m'empêchera de réaliser mon rêve de devenir astronaute et de voyager dans l'espace.
-Nothing will prevent me from achieving my dream of becoming an astronaut and traveling in space.","Leurs parents essaient d'empêcher les enfants de manger trop de bonbons avant le dîner de ce soir.
-Their parents are trying to prevent the children from eating too much candy before tonight's dinner."
+Nothing will prevent me from achieving my dream of becoming an astronaut and traveling in space.","Comment empêcher le chat de sortir ?
+How do we keep the cat from going out?"
 997,3,populaire,popular,"Cette chanson est très populaire.
 This song is very popular.","Ce restaurant thaïlandais est tellement populaire qu'il faut réserver une table au moins deux semaines à l'avance.
 This Thai restaurant is so popular that you have to book a table at least two weeks in advance.","L'art populaire de cette région reflète des traditions vieilles de plusieurs centaines d'années.
@@ -3992,10 +3992,10 @@ There was an accident on the road.","L'accident de la route a causé un énorme 
 The traffic accident caused a huge traffic jam on the highway for almost three hours.","Heureusement, elle n'a été que légèrement blessée lors de son accident de vélo hier après-midi.
 Fortunately, she was only slightly injured during her bicycle accident yesterday afternoon."
 999,4,le camp,camp,"Nous avons monté le camp près de la rivière.
-We set up camp near the river.","Les enfants ont adoré leur séjour au camp de vacances cet été et se sont fait beaucoup d'amis.
-The children loved their stay at summer camp this year and made lots of friends.","Les militaires ont décidé de lever le camp à l'aube pour poursuivre leur mission dans le désert.
-The soldiers decided to break camp at dawn to continue their mission in the desert."
+We set up camp near the river.","Les enfants ont adoré le camp de vacances.
+The children loved the summer camp.","Nous montons le camp près du lac.
+We're setting up camp near the lake."
 1000,3,le salon,living room; lounge,"Nous nous sommes assis dans le salon.
-We sat in the living room.","Elle a redécoré tout le salon avec des couleurs claires pour lui donner un aspect plus lumineux.
-She redecorated the entire living room with light colors to give it a brighter look.","Nous irons au salon de l'automobile à Genève le mois prochain pour découvrir les nouvelles voitures électriques.
-We will go to the Geneva Motor Show next month to discover the new electric cars."
+We sat in the living room.","Elle a repeint le salon en blanc.
+She repainted the living room white.","On regarde la télé dans le salon.
+We watch TV in the living room."

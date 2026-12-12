@@ -1,150 +1,102 @@
 import { useState, type ReactNode } from "react";
-import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from "react-native";
-import Animated, { FadeIn, ReduceMotion, ZoomIn, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from "react-native-reanimated";
-import { Brain, ChevronLeft, ChevronRight, Clock, Dices, Route, Sparkles } from "lucide-react-native";
-import { PRACTICE_MODES, type PracticeMode, type PracticeScope } from "@/domains/practice/config";
-import { Card, HeaderButton, Label, useColors } from "@/components/ui";
-import { CollectionPaper } from "@/components/collection-header";
-import { useInteractionSound } from "@/platform/audio/interaction-sound";
-import { motionTiming } from "@/theme/motion";
+import { ScrollView, StyleSheet, View } from "react-native";
+import { ChevronsUpDown } from "lucide-react-native";
+import type { FunctionReturnType } from "convex/server";
+import type { api } from "@backend/_generated/api";
+import { ActionMenu } from "@/components/action-menu";
+import { Segmented } from "@/components/segmented";
+import { Button, Label, useColors } from "@/components/ui";
+import { radius, space, type } from "@/theme/tokens";
+import { PRACTICE_MODES, type PracticeMode, type PracticeScope } from "./config";
 
-const modesByScope = [
-  { mode: PRACTICE_MODES.SMART, scope: "all", label: "Smart", Icon: Brain,
-    description: "Balances due, new, and neglected terms so your whole library keeps moving" },
-  { mode: PRACTICE_MODES.NEWEST, scope: "all", label: "Newest", Icon: Clock,
-    description: "Focus on your most recently added terms" },
-  { mode: PRACTICE_MODES.HARDEST, scope: "all", label: "Hardest", Icon: Sparkles,
-    description: "Target the terms you struggle with most" },
-  { mode: PRACTICE_MODES.RANDOM, scope: "all", label: "Random", Icon: Dices,
-    description: "A pure shuffle for variety and surprise" },
-  { mode: PRACTICE_MODES.SMART, scope: "everyday_1000", label: "Everyday 1000", Icon: Route,
-    description: "Practice only your Everyday 1000 words" },
+type Preferences = FunctionReturnType<typeof api.domains.practice.interface.preferences>;
+export type PracticeChoices = Preferences & { mode: PracticeMode; scope: PracticeScope };
+
+const sources = [
+  { id: PRACTICE_MODES.SMART, title: "Smart", detail: "A mix of new words and words due for review." },
+  { id: PRACTICE_MODES.NEWEST, title: "Newest", detail: "The latest additions to your Library." },
+  { id: PRACTICE_MODES.HARDEST, title: "Hardest", detail: "Words you’ve had trouble recalling." },
+  { id: PRACTICE_MODES.RANDOM, title: "Random", detail: "A shuffle of words from your Library." },
+  { id: "everyday_1000", title: "Everyday 1000", detail: "Words you’ve unlocked on your Journey." },
 ] as const;
-const durations = [{ label: "Short", size: 5, time: "~5 min" }, { label: "Long", size: 10, time: "~10 min" }] as const;
-const timing = motionTiming("fast");
-const modeArrival = ZoomIn.withInitialValues({ scale: 0.96 })
-  .duration(timing.duration).easing(timing.easing);
-const fade = FadeIn.duration(timing.duration).easing(timing.easing).reduceMotion(ReduceMotion.Never);
+const levels = [
+  { value: "gentle", label: "Gentle", detail: "Recognise new words and type familiar ones. No listening or word order tasks." },
+  { value: "balanced", label: "Balanced", detail: "A mix of recognition and recall as words become familiar." },
+  { value: "stretch", label: "Stretch", detail: "Start typing words from memory sooner." },
+] as const;
+const lengths = [
+  { label: "5", value: "5" },
+  { label: "10", value: "10" },
+  { label: "15", value: "15" },
+] as const;
 
-export function PracticeSetup({ everydayEnabled, subtitle, onStart, header, children }: {
+export function PracticeSetup({ initial, everydayEnabled, termCount, activity, resume, onStart, children }: {
+  initial: PracticeChoices;
   everydayEnabled: boolean;
-  header?: ReactNode;
-  subtitle: string;
-  onStart: (options: { mode: PracticeMode; scope: PracticeScope; size: 5 | 10 }) => void;
+  termCount: number;
+  activity: boolean;
+  resume?: () => void;
+  onStart: (options: PracticeChoices) => void;
   children?: ReactNode;
 }) {
   const colors = useColors();
-  const play = useInteractionSound();
-  const { width } = useWindowDimensions();
-  const wide = width >= 640;
-  const reducedMotion = useReducedMotion();
-  const [activeIndex, setActiveIndex] = useState(0);
-  const [size, setSize] = useState<5 | 10>(5);
-  const [moved, setMoved] = useState(false);
-  const durationPosition = useSharedValue(0);
-  const durationHighlight = useAnimatedStyle(() => ({ left: `${durationPosition.get()}%` }));
-  const modes = everydayEnabled ? modesByScope : modesByScope.filter(({ scope }) => scope === "all");
-  const index = Math.min(activeIndex, modes.length - 1);
-  const mode = modes[index];
-  const { Icon } = mode;
-  const duration = size === 5 ? durations[0] : durations[1];
-
-  function chooseMode(position: number, via: "previous" | "next" | "dot") {
-    if (position === index) return;
-    play(via === "previous" ? "navigation.backward" : via === "next" ? "navigation.forward" : "navigation.tab");
-    setMoved(true);
-    setActiveIndex(position);
-  }
-
-  return (
-    <View style={styles.fill}>
-    <CollectionPaper glyphs={false} />
-    {header}
+  const [selected, setSelected] = useState(initial.scope === "everyday_1000" ? initial.scope : initial.mode);
+  const [sessionSize, setSize] = useState(initial.sessionSize);
+  const [difficulty, setDifficulty] = useState(initial.difficulty);
+  const available = sources.filter(item => everydayEnabled || item.id !== "everyday_1000");
+  const source = available.find(item => item.id === selected) ?? sources[0];
+  const size = termCount ? Math.min(termCount, sessionSize) : sessionSize;
+  const startLabel = termCount ? `Practice ${size} ${size === 1 ? "word" : "words"}` : "Start practice";
+  const title = activity ? "Today’s word review" : termCount === 1 ? "Review this word"
+    : termCount ? "Review saved words" : "Review your words";
+  return <>
     <ScrollView style={styles.fill} contentContainerStyle={styles.scroll}>
-      <View style={styles.frame}>
-        <View style={styles.chooser}>
-          <Label variant="title" style={[styles.center, styles.title]}>Review your words</Label>
-          <Label variant="muted" style={[styles.center, styles.subtitle]}>{subtitle}</Label>
-          <View style={[styles.carousel, wide && styles.carouselWide]}>
-            <HeaderButton icon={ChevronLeft} label="Previous practice mode" disabled={index === 0}
-              onPress={() => chooseMode(index - 1, "previous")} />
-            <Animated.View key={mode.label} entering={!moved ? undefined : reducedMotion ? fade : modeArrival} style={styles.mode}>
-              <Card variant="raised" style={styles.modeCard}>
-                <View style={[styles.emblem, { backgroundColor: colors.accent }]}>
-                  <Icon size={40} color={colors.onAccent} strokeWidth={1.5} />
-                </View>
-                <Label variant="heading" style={styles.modeTitle}>{mode.label}</Label>
-                <Label variant="muted" style={[styles.center, styles.modeDescription]}>{mode.description}</Label>
-              </Card>
-            </Animated.View>
-            <HeaderButton icon={ChevronRight} label="Next practice mode" disabled={index === modes.length - 1}
-              onPress={() => chooseMode(index + 1, "next")} />
-          </View>
-          <View style={styles.dots}>
-            {modes.map((item, position) => (
-              <Pressable key={item.label} accessibilityRole="button" accessibilityLabel={`Select ${item.label} practice mode`}
-                accessibilityState={{ selected: position === index }} onPress={() => chooseMode(position, "dot")} style={styles.dotTarget}>
-                <View style={{ width: position === index ? 24 : 6, height: 6, borderRadius: 3,
-                  backgroundColor: position === index ? colors.accent : colors.muted + "4d" }} />
-              </Pressable>
-            ))}
-          </View>
+      <View style={styles.panel}>
+        <Label variant="title">{title}</Label>
+        {!termCount && !activity && <View style={styles.group}>
+          <ActionMenu title="Which words?" label={`Choose words, ${source.title}`}
+            items={available.map(({ id, title }) => ({ id, title, checked: source.id === id }))}
+            onSelect={id => setSelected(available.find(item => item.id === id)?.id ?? source.id)}>
+            <View style={[styles.source, { backgroundColor: colors.mutedSurface }]}>
+              <Label style={type.label}>Words</Label>
+              <Label style={styles.value}>{source.title}</Label>
+              <ChevronsUpDown size={16} color={colors.muted} />
+            </View>
+          </ActionMenu>
+          <Label variant="muted">{source.detail}</Label>
+        </View>}
+        {(!termCount || termCount > 5) && <View style={styles.group}>
+          <Label style={type.label}>Session length</Label>
+          <Segmented label="Maximum words" value={String(sessionSize)} options={lengths}
+            onChange={value => setSize(value === "5" ? 5 : value === "10" ? 10 : 15)} />
+          <Label variant="muted">Up to {size} words · {size * 2} tasks</Label>
+        </View>}
+        <View style={styles.group}>
+          <Label style={type.label}>Challenge</Label>
+          <Segmented label="Challenge" options={levels} value={difficulty} onChange={setDifficulty} />
+          <Label variant="muted">{levels.find(item => item.value === difficulty)?.detail}</Label>
         </View>
-        <View style={[styles.durations, { borderColor: colors.border, backgroundColor: colors.card }]} accessibilityLabel="Session duration">
-          <View style={styles.durationTrack}>
-            <Animated.View pointerEvents="none" style={[styles.durationFill, { backgroundColor: colors.accent }, durationHighlight]} />
-            {durations.map((item, position) => (
-              <Pressable key={item.size} accessibilityRole="button" accessibilityState={{ selected: size === item.size }}
-                onPress={() => {
-                  if (size === item.size) return;
-                  play("interaction.toggle");
-                  setSize(item.size);
-                  durationPosition.set(reducedMotion ? position * 50 : withTiming(position * 50, motionTiming("ui")));
-                }} style={styles.duration}>
-                <Label color={size === item.size ? colors.onAccent : colors.muted} style={styles.durationText}>{item.label}</Label>
-                <Label color={size === item.size ? colors.onAccent + "cc" : colors.muted} style={styles.durationText}>{item.time}</Label>
-              </Pressable>
-            ))}
-          </View>
-        </View>
-        <View style={styles.actions}>
-          <Pressable accessibilityRole="button" onPress={() => onStart({ mode: mode.mode, scope: mode.scope, size })}
-            style={({ pressed }) => [styles.start, { backgroundColor: colors.accent, opacity: pressed ? 0.78 : 1 }]}>
-            <Label color={colors.onAccent} style={styles.durationLabel}>Start a {duration.label.toLowerCase()} session</Label>
-          </Pressable>
-          <Label variant="caption" style={[styles.center, styles.count]}>{size} words · {size * 2} tasks</Label>
-          {children}
-        </View>
+        {children}
       </View>
     </ScrollView>
+    <View style={styles.footer}>
+      {resume && <Button label="Resume practice" onPress={resume} />}
+      <Button label={resume ? "Start a new session" : startLabel} variant={resume ? "secondary" : "primary"}
+        sound="navigation.forward" onPress={() => onStart({
+          sessionSize, difficulty,
+          scope: source.id === "everyday_1000" ? source.id : "all",
+          mode: source.id === "everyday_1000" ? PRACTICE_MODES.SMART : source.id,
+        })} />
     </View>
-  );
+  </>;
 }
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  scroll: { flexGrow: 1, alignItems: "center", paddingHorizontal: 16 },
-  frame: { flexGrow: 1, width: "100%", maxWidth: 512, paddingBottom: 20, gap: 16 },
-  chooser: { flexGrow: 1, justifyContent: "center", paddingTop: 16 },
-  center: { textAlign: "center" },
-  title: { fontFamily: "Inter-Bold", lineHeight: 36 },
-  subtitle: { marginTop: 8, lineHeight: 20 },
-  carousel: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 8, marginTop: 20, gap: 6 },
-  carouselWide: { paddingHorizontal: 16 },
-  mode: { flex: 1, maxWidth: 260 },
-  modeCard: { minHeight: 234, justifyContent: "center", alignItems: "center", paddingHorizontal: 18, gap: 8 },
-  emblem: { height: 64, width: 64, alignItems: "center", justifyContent: "center", borderRadius: 16, marginBottom: 4 },
-  modeTitle: { fontSize: 24, lineHeight: 30, textAlign: "center" },
-  modeDescription: { lineHeight: 22 },
-  dots: { flexDirection: "row", alignSelf: "center", marginTop: 6 },
-  dotTarget: { width: 36, height: 44, alignItems: "center", justifyContent: "center" },
-  durations: { alignSelf: "center", flexDirection: "row", borderWidth: 1, padding: 4, borderRadius: 28, boxShadow: "0 1px 2px #0000001a" },
-  durationTrack: { flexDirection: "row" },
-  durationFill: { position: "absolute", width: "50%", top: 0, bottom: 0, borderRadius: 22 },
-  duration: { minHeight: 40, width: 138, flexDirection: "row", gap: 8, alignItems: "center", justifyContent: "center", borderRadius: 22 },
-  durationText: { fontSize: 14, lineHeight: 20 },
-  durationLabel: { fontFamily: "Inter-SemiBold" },
-  actions: { gap: 8, paddingHorizontal: 24 },
-  count: { fontSize: 12, lineHeight: 16 },
-  start: { minHeight: 50, alignItems: "center", justifyContent: "center", borderRadius: 28 },
+  scroll: { flexGrow: 1, justifyContent: "center", paddingVertical: space.xl },
+  panel: { alignSelf: "center", width: "100%", maxWidth: 480, paddingHorizontal: space.xl, gap: space.xl },
+  group: { gap: space.sm },
+  source: { flexDirection: "row", alignItems: "center", minHeight: 48, borderRadius: radius.md, gap: space.sm, paddingHorizontal: space.md },
+  value: { flex: 1, textAlign: "right" },
+  footer: { gap: space.sm, width: "100%", maxWidth: 480, alignSelf: "center", paddingHorizontal: space.xl, paddingVertical: space.lg },
 });

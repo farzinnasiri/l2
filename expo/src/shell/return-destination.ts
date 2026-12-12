@@ -50,7 +50,7 @@ export function appDestination(path: string, params: Params = {}): Href {
   if (path === '/practice') {
     copy('mode', value => practiceModes.includes(value));
     copy('scope', value => value === 'everyday_1000' || value === 'all');
-    copy('size', value => value === '5' || value === '10');
+    copy('size', value => value === '5' || value === '10' || value === '15');
     copy('terms', value => value.length <= 700 && value.split(',').every(term => id.test(term.trim())));
   }
 

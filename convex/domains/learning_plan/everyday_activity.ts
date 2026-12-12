@@ -30,7 +30,7 @@ export async function ensureEverydayJourneyActivity(
   if (existing) return existing._id;
 
   const now = Date.now();
-  const completed = journey.lastStepCompletedOn === plan.localDate;
+  const completed = (journey.lastPracticedOn ?? journey.lastStepCompletedOn) === plan.localDate;
   const activityId = await ctx.db.insert("masteryMissions", {
     planId: plan._id,
     learningProfileId: plan.learningProfileId,
@@ -42,7 +42,7 @@ export async function ensureEverydayJourneyActivity(
     cycle: 0,
     activityId: EVERYDAY_1000_ACTIVITY_ID,
     family: "retrieval",
-    title: `Everyday 1000 · ${EVERYDAY_JOURNEY_POLICY.termsPerStep} new terms`,
+    title: "Everyday 1000",
     detail: `${everydayBand(journey.activePriority).label} · Step ${journey.activeStep} of ${EVERYDAY_JOURNEY_POLICY.stepsPerPriority}`,
     reasonCode: "everyday_1000_journey",
     status: completed ? "completed" : "pending",

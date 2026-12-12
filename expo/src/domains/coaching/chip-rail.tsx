@@ -36,7 +36,7 @@ export function GlassChip({ label, icon: Icon, active, warning, busy, disabled, 
       accessibilityState={{ disabled, expanded }} disabled={disabled} onPress={onPress} hitSlop={{ top: 6, bottom: 6 }}>
       {({ pressed }) => <Animated.View style={[{ opacity: disabled ? 0.45 : 1, transform: [{ scale: pressed && !liquidGlass ? 0.96 : 1 }] },
         !reduced && { transitionProperty: 'transform', transitionDuration: 120 }]}>
-        <Glass interactive tint={active ? colors.accent : warning ? colors.warningSoft : undefined} style={styles.chip}>
+        <Glass interactive tint={active ? colors.accent : warning ? colors.warningSoft : liquidGlass ? colors.card + 'a6' : undefined} style={styles.chip}>
           {busy ? <ActivityIndicator size="small" color={foreground} />
             : Icon && <Icon size={15} strokeWidth={2.2} color={iconColor} />}
           <Text numberOfLines={1} style={[styles.label, { color: foreground }]}>{label}</Text>
@@ -47,8 +47,8 @@ export function GlassChip({ label, icon: Icon, active, warning, busy, disabled, 
 }
 
 const styles = StyleSheet.create({
-  rail: { flexGrow: 0, marginHorizontal: -COLUMN_GUTTER },
-  railContent: { paddingHorizontal: COLUMN_GUTTER, paddingBottom: 8, gap: 8, alignItems: 'center' },
+  rail: { flexGrow: 0, flexShrink: 0, minHeight: 48, marginHorizontal: -COLUMN_GUTTER },
+  railContent: { paddingHorizontal: COLUMN_GUTTER, paddingVertical: 6, gap: 8, alignItems: 'center' },
   chip: { height: 36, borderRadius: 18, paddingHorizontal: 13, flexDirection: 'row', alignItems: 'center', gap: 6 },
   label: { fontFamily: 'Inter-Medium', fontSize: 14, lineHeight: 18 },
 });

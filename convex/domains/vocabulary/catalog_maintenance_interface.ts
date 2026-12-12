@@ -1,7 +1,6 @@
 import { ConvexError, v } from "convex/values";
-import { paginationOptsValidator } from "convex/server";
 import { internalMutation } from "../../_generated/server";
-import { termCatalogExampleValidator, termMeaningValidator } from "../../schemaValidators";
+import { languageValidator, termCatalogExampleValidator, termMeaningValidator } from "../../schemaValidators";
 import { catalogMeanings, type Meaning } from "./meanings";
 
 const contentValidator = v.object({
@@ -37,10 +36,11 @@ function sameContent(left: CatalogContent, right: CatalogContent) {
     && sameMeanings(catalogMeanings(left), catalogMeanings(right));
 }
 
-export const reviseItalianExamples = internalMutation({
+export const reviseExamples = internalMutation({
   args: {
     dryRun: v.boolean(),
-    paginationOpts: paginationOptsValidator,
+    language: languageValidator,
+    termIds: v.array(v.id("terms")),
     revisions: v.array(v.object({
       id: v.id("termCatalogEntries"),
       before: contentValidator,
@@ -51,20 +51,18 @@ export const reviseItalianExamples = internalMutation({
     catalogUpdated: v.number(),
     termsUpdated: v.number(),
     customizedTermsSkipped: v.number(),
-    isDone: v.boolean(),
-    continueCursor: v.string(),
   }),
   handler: async (ctx, args) => {
-    if (args.revisions.length > 30 || args.paginationOpts.numItems > 100) {
-      throw new ConvexError("Use at most 30 revisions and 100 Terms per page.");
+    if (args.revisions.length > 30 || args.termIds.length > 100) {
+      throw new ConvexError("Use at most 30 revisions and 100 Terms per batch.");
     }
-    const previousByRank = new Map<number, CatalogContent>();
+    const byRank = new Map<number, { term: string; before: CatalogContent; after: CatalogContent }>();
     let catalogUpdated = 0;
     for (const revision of args.revisions) {
       const entry = await ctx.db.get(revision.id);
-      if (!entry || entry.language !== "it") throw new ConvexError("Expected an Italian catalog entry.");
-      if (previousByRank.has(entry.rank)) throw new ConvexError("Duplicate catalog revision.");
-      previousByRank.set(entry.rank, revision.before);
+      if (!entry || entry.language !== args.language) throw new ConvexError("Unexpected catalog language.");
+      if (byRank.has(entry.rank)) throw new ConvexError("Duplicate catalog revision.");
+      byRank.set(entry.rank, { term: entry.term, before: revision.before, after: revision.after });
       if (sameContent(entry, revision.after)) continue;
       if (!sameContent(entry, revision.before)) throw new ConvexError(`Catalog entry ${entry.term} changed since review.`);
       const meanings = catalogMeanings(revision.after);
@@ -76,18 +74,14 @@ export const reviseItalianExamples = internalMutation({
       if (!args.dryRun) await ctx.db.patch(entry._id, revision.after);
     }
 
-    const page = await ctx.db.query("terms").paginate(args.paginationOpts);
     let termsUpdated = 0;
     let customizedTermsSkipped = 0;
-    for (const term of page.page) {
-      if (term.language !== "it" || term.catalogTrack !== "everyday_1000" || !term.catalogRank) continue;
-      const entry = await ctx.db.query("termCatalogEntries")
-        .withIndex("by_language_and_rank", (q) => q.eq("language", "it").eq("rank", term.catalogRank!))
-        .unique();
-      if (!entry || entry.term !== term.term) continue;
-      const revision = args.revisions.find((item) => item.id === entry._id);
-      const next = revision?.after ?? entry;
-      const previous = previousByRank.get(entry.rank) ?? entry;
+    for (const id of new Set(args.termIds)) {
+      const term = await ctx.db.get(id);
+      if (!term || term.language !== args.language || term.catalogTrack !== "everyday_1000" || !term.catalogRank) continue;
+      const revision = byRank.get(term.catalogRank);
+      if (!revision || revision.term !== term.term) continue;
+      const { before: previous, after: next } = revision;
       const nextMeanings = catalogMeanings(next);
       if (sameMeanings(term.meanings, nextMeanings) && sameExamples(term.catalogExamples ?? [], next.examples)) continue;
       const firstOnly = [{
@@ -106,6 +100,6 @@ export const reviseItalianExamples = internalMutation({
         updatedAt: Date.now(),
       });
     }
-    return { catalogUpdated, termsUpdated, customizedTermsSkipped, isDone: page.isDone, continueCursor: page.continueCursor };
+    return { catalogUpdated, termsUpdated, customizedTermsSkipped };
   },
 });

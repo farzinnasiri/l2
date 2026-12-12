@@ -111,7 +111,7 @@ export function CoachDictation({ disabled, expanded = false, compact = false, la
       disabled={unavailable} accessibilityState={{ disabled: unavailable, busy: locked }} onPress={() => void (recording ? stop() : start())}
       style={{ alignItems: 'center', justifyContent: 'center', width: target, height: target, borderRadius: target / 2,
         backgroundColor: recording ? colors.accentSoft : 'transparent', opacity: unavailable && !locked ? 0.4 : 1 }}>
-      {locked ? <ActivityIndicator size="small" color={colors.muted} /> : <Icon size={compact ? 16 : 20} color={recording ? colors.danger : colors.muted} />}
+      {locked ? <ActivityIndicator size="small" color={colors.muted} /> : <Icon size={compact ? 16 : 20} color={recording ? colors.danger : colors.text} />}
     </Pressable>
   </View>;
 }

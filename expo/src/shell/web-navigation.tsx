@@ -1,7 +1,7 @@
 import { Image } from 'expo-image';
 import { usePathname, type Href } from 'expo-router';
 import { PanelLeftClose, PanelLeftOpen } from 'lucide-react-native';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { useReducedMotion } from 'react-native-reanimated';
 import { Pressable, StyleSheet, View, type GestureResponderEvent, type StyleProp, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -72,59 +72,43 @@ export function WebSidebar({ canExpand }: { canExpand: boolean }) {
   const collapsed = useSidebarCollapsed();
   const expanded = canExpand && !collapsed;
   const reduceMotion = useReducedMotion();
-  const [settling, setSettling] = useState(false);
-  const previous = useRef(expanded);
-  useEffect(() => {
-    if (previous.current === expanded) return;
-    previous.current = expanded;
-    if (reduceMotion) return;
-    setSettling(true);
-    const timer = setTimeout(() => setSettling(false), 32);
-    return () => clearTimeout(timer);
-  }, [expanded, reduceMotion]);
   const glide = reduceMotion ? undefined : {
     transitionProperty: 'width', transitionDuration: `${duration.surface}ms`, transitionTimingFunction: webEasing.sheet,
   } as ViewStyle;
-  const reveal = (settling ? { opacity: 0, transitionDuration: '0ms' } : reduceMotion ? undefined : {
-    opacity: 1, transitionProperty: 'opacity', transitionDuration: `${duration.fast}ms`,
-    transitionDelay: `${duration.surface - duration.fast + 40}ms`, transitionTimingFunction: webEasing.out,
-  }) as ViewStyle | undefined;
   const Toggle = expanded ? PanelLeftClose : PanelLeftOpen;
-  const toggle = canExpand && <Pressable {...navItem} accessibilityRole="button"
-    accessibilityLabel={expanded ? 'Collapse sidebar' : 'Expand sidebar'} onPress={() => setSidebarCollapsed(expanded)}
-    style={[styles.toggle, !expanded && styles.toggleRail]}>
-    <Toggle size={18} color={colors.muted} aria-hidden />
-  </Pressable>;
   return (
     <View style={styles.sidebarSlot}>
       <View accessibilityRole="navigation" accessibilityLabel="Main" style={[styles.sidebar, {
         width: expanded ? uiLayout.sidebarWidth : uiLayout.railWidth, borderColor: colors.border, backgroundColor: colors.card,
         boxShadow: colors.dark ? '0 8px 24px #00000059' : '0 8px 24px #1118270f',
       } as ViewStyle, glide]}>
-        <View style={[styles.sidebarContents, reveal]}>
-        <View style={[styles.brand, !expanded && styles.brandRail]}>
-          <Image source={mark} style={styles.mark} alt="" accessible={false} />
-          {expanded && <Label style={styles.brandLabel}>L2</Label>}
-          {expanded && toggle}
-        </View>
-        {!expanded && toggle}
-        {tabs.map(({ name, href, label, Icon }) => {
-          const selected = name === active;
-          const ink = selected ? colors.accent : colors.text;
-          return <NavLink key={name} name={name} href={href} selected={selected}
-            label={label}
-            style={[styles.item, !expanded && styles.itemRail, selected && { backgroundColor: colors.accentSoft }]}>
-            <Icon size={20} color={ink} strokeWidth={selected ? 2.25 : 1.75} aria-hidden />
-            <Label color={ink} numberOfLines={1} style={expanded ? styles.itemLabel : styles.railLabel}>{label}</Label>
-          </NavLink>;
-        })}
-        <View style={styles.sidebarTools}>
-          <SidebarHistory expanded={expanded} />
-          <LanguageProfileSwitcher appearance={expanded ? 'sidebar' : 'rail'} />
-        </View>
-        <View style={[styles.sidebarEnd, { borderColor: colors.border }]}>
-          <AccountMenu expanded={expanded} />
-        </View>
+        <View style={[styles.sidebarContents, !expanded && styles.railContents]}>
+          <View style={[styles.brand, !canExpand && styles.brandRail]}>
+            {canExpand && <Pressable {...navItem} accessibilityRole="button" aria-expanded={expanded}
+              accessibilityLabel={expanded ? 'Collapse sidebar' : 'Expand sidebar'} onPress={() => setSidebarCollapsed(expanded)}
+              style={[styles.toggle, { color: colors.text } as ViewStyle]}>
+              <Toggle size={20} color={colors.text} aria-hidden />
+            </Pressable>}
+            {(expanded || !canExpand) && <Image source={mark} style={styles.mark} alt="" accessible={false} />}
+            {expanded && <Label style={styles.brandLabel}>L2</Label>}
+          </View>
+          {tabs.map(({ name, href, label, Icon }) => {
+            const selected = name === active;
+            const ink = selected ? colors.accent : colors.text;
+            return <NavLink key={name} name={name} href={href} selected={selected}
+              label={label}
+              style={[styles.item, !expanded && styles.itemRail, selected && { backgroundColor: colors.accentSoft }]}>
+              <Icon size={20} color={ink} strokeWidth={selected ? 2.25 : 1.75} aria-hidden />
+              <Label color={ink} numberOfLines={1} style={expanded ? styles.itemLabel : styles.railLabel}>{label}</Label>
+            </NavLink>;
+          })}
+          <View style={styles.sidebarTools}>
+            <SidebarHistory expanded={expanded} />
+            <LanguageProfileSwitcher appearance={expanded ? 'sidebar' : 'rail'} />
+          </View>
+          <View style={[styles.sidebarEnd, { borderColor: colors.border }]}>
+            <AccountMenu expanded={expanded} />
+          </View>
         </View>
       </View>
     </View>
@@ -133,6 +117,8 @@ export function WebSidebar({ canExpand }: { canExpand: boolean }) {
 
 const navItem = { dataSet: { l2NavItem: '' } };
 const blur = { backdropFilter: 'saturate(180%) blur(20px)' } as ViewStyle;
+
+const railContentWidth = uiLayout.railWidth - 2 * (space.sm + StyleSheet.hairlineWidth);
 
 const styles = StyleSheet.create({
   barRow: { paddingHorizontal: space.lg, paddingTop: space.xs },
@@ -146,12 +132,13 @@ const styles = StyleSheet.create({
   sidebarContents: { flex: 1, gap: space.xxs },
   sidebarTools: { marginTop: 'auto', paddingBottom: space.xs, gap: space.xxs },
   sidebarEnd: { paddingTop: space.sm, borderTopWidth: StyleSheet.hairlineWidth },
-  brand: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingLeft: space.sm, marginBottom: space.sm },
-  brandRail: { justifyContent: 'center', paddingLeft: 0, marginBottom: 0 },
+  railContents: { width: railContentWidth },
+  brand: { height: 48, flexDirection: 'row', alignItems: 'center', gap: space.sm, marginBottom: space.sm },
+  brandRail: { justifyContent: 'center' },
   mark: { width: 30, height: 30 },
-  brandLabel: { ...type.heading, flex: 1 },
-  toggle: { width: 36, height: 36, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center', cursor: 'pointer' } as ViewStyle,
-  toggleRail: { alignSelf: 'center', marginBottom: space.sm },
+  brandLabel: { ...type.heading },
+  toggle: { width: uiLayout.iconTarget, height: uiLayout.iconTarget, marginLeft: (railContentWidth - uiLayout.iconTarget) / 2,
+    borderRadius: radius.md, alignItems: 'center', justifyContent: 'center', cursor: 'pointer' } as ViewStyle,
   item: { minHeight: 40, flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: space.md,
     borderRadius: radius.md, cursor: 'pointer' } as ViewStyle,
   itemRail: { flexDirection: 'column', justifyContent: 'center', gap: space.xxs, paddingHorizontal: 0, paddingVertical: space.sm },

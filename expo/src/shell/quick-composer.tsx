@@ -1,16 +1,14 @@
 import { useRouter } from 'expo-router';
 import { Bookmark, CornerUpLeft, X } from 'lucide-react-native';
-import { useEffect, useRef, useState, useSyncExternalStore, type ComponentRef } from 'react';
-import { Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
 import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { Id } from '@backend/_generated/dataModel';
-import { liquidGlass } from '@/components/glass';
 import { Label, useColors } from '@/components/ui';
 import { bringIntoTalkItems, type BringIntoTalk, CoachAttachmentPreview, handImagesToChat, MAX_COACH_ATTACHMENTS, useCoachAttachments } from '@/domains/coaching/coach-attachments';
-import { CoachDictation } from '@/domains/coaching/coach-dictation';
+import { CoachComposer, type ComposerHandle } from '@/domains/coaching/coach-composer';
 import { ConversationFocusPicker } from '@/domains/coaching/conversation-focus-picker';
-import { PHONE_COMPOSER_HEIGHT, PhoneComposerRow, PhoneSend, phoneComposerText } from '@/domains/coaching/phone-composer';
 import { haptic } from '@/platform/haptics';
 import { KeyboardStickyView } from '@/platform/keyboard/keyboard';
 import { useL2 } from '@/shell/l2-provider';
@@ -59,9 +57,7 @@ function Composer({ replyTo, startWith, profileId, language }: {
   const [text, setText] = useState('');
   const [focus, setFocus] = useState<Focus | null>(null);
   const [choosingFocus, setChoosingFocus] = useState(false);
-  const [dictating, setDictating] = useState(false);
-  const [micError, setMicError] = useState('');
-  const input = useRef<ComponentRef<typeof TextInput>>(null);
+  const input = useRef<ComposerHandle>(null);
   const sent = useRef(false);
   const attachments = useCoachAttachments(profileId);
   const ready = text.trim().length > 0 || attachments.images.length > 0;
@@ -74,7 +70,7 @@ function Composer({ replyTo, startWith, profileId, language }: {
 
   function send() {
     const content = text.trim();
-    if (!ready || attachments.busy || dictating || sent.current) return;
+    if (!ready || attachments.busy || sent.current) return;
     sent.current = true;
     haptic('soft');
     handImagesToChat(attachments.images);
@@ -114,26 +110,16 @@ function Composer({ replyTo, startWith, profileId, language }: {
           <Pressable accessibilityRole="button" accessibilityLabel="Remove the Conversation Focus" hitSlop={12}
             onPress={() => setFocus(null)}><X size={14} color={p.muted} /></Pressable>
         </View>}
-        {!!micError && <View style={[styles.quote, { backgroundColor: p.card }]}>
-          <Label variant="caption" color={p.danger} accessibilityLiveRegion="polite" style={styles.fill}>{micError}</Label>
-        </View>}
         {(attachments.images.length > 0 || !!attachments.error) && <View style={[styles.images, { backgroundColor: p.card }]}>
           <CoachAttachmentPreview attachments={attachments} />
         </View>}
-        <PhoneComposerRow tint={liquidGlass ? p.card + '8c' : undefined} plusLabel="Add photos or a Conversation Focus" plusMenu={{
-          items: bringIntoTalkItems({ images: true, focus: !replyTo && !focus,
-            full: attachments.images.length >= MAX_COACH_ATTACHMENTS || attachments.busy }),
-          onSelect: id => void bringIn(id),
-        }}>
-          {!dictating && <TextInput ref={input} autoFocus={!startWith} multiline value={text} onChangeText={setText} maxLength={4000}
-            placeholder={`Say anything in ${language}…`} placeholderTextColor={p.muted}
-            accessibilityLabel="Message L2" style={[phoneComposerText, styles.input, { color: p.text }]} />}
-          <View style={[styles.actions, dictating && styles.fill]}>
-            <CoachDictation disabled={attachments.busy} expanded={dictating} onBusy={setDictating} onError={setMicError}
-              onText={spoken => setText(current => [current.trimEnd(), spoken].filter(Boolean).join(' ').slice(0, 4000))} />
-            {!dictating && <PhoneSend visible={ready} enabled={ready && !attachments.busy} onPress={send} />}
-          </View>
-        </PhoneComposerRow>
+        <CoachComposer ref={input} maxLength={4000} autoFocus={!startWith} value={text} onChange={setText} onSend={send}
+          disabled={attachments.busy} hasAttachments={!!attachments.images.length} placeholder={`Say anything in ${language}…`}
+          attachMenu={{
+            items: bringIntoTalkItems({ images: true, focus: !replyTo && !focus,
+              full: attachments.images.length >= MAX_COACH_ATTACHMENTS || attachments.busy }),
+            onSelect: id => void bringIn(id),
+          }} />
       </View>
     </KeyboardStickyView>
     <ConversationFocusPicker open={choosingFocus} profileId={profileId} sessionId={null} focus={null}
@@ -148,7 +134,5 @@ const styles = StyleSheet.create({
   stack: { gap: 8 },
   quote: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', maxWidth: '100%',
     borderRadius: 14, paddingHorizontal: 12, paddingVertical: 7 },
-  input: { flex: 1, minWidth: 0, maxHeight: 132 },
-  actions: { flexDirection: 'row', alignItems: 'flex-end', minHeight: PHONE_COMPOSER_HEIGHT },
   images: { alignSelf: 'flex-start', borderRadius: 18, paddingBottom: 8, paddingRight: 8 },
 });

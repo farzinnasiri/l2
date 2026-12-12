@@ -10,7 +10,7 @@ import type { Id } from '@backend/_generated/dataModel';
 import { Button, IconButton, Label, useColors } from '@/components/ui';
 import type { PhrasePack } from '@shared/vocabulary/phrase_pack';
 import { useInteractionSound } from '@/platform/audio/interaction-sound';
-import { Sheet } from '@/components/sheet';
+import { ImageViewer } from '@/components/image-viewer';
 import { MessageMarkdown } from './message-markdown';
 import { CoachFace } from './coach-face';
 import type { CoachMessage, PendingTurn } from './use-coach-conversation';
@@ -123,13 +123,40 @@ function ReactionBadge({ reaction, createdAt }: { reaction: string; createdAt: n
   </Animated.View>;
 }
 
+type ChatImage = NonNullable<PendingTurn['previews']>[number];
+
+function ChatPhoto({ image, width, single, open }: {
+  image: ChatImage; width: number; single: boolean; open: () => void;
+}) {
+  const colors = useColors();
+  const [failed, setFailed] = useState(false);
+  const height = Math.round(width * (single ? 0.75 : 1));
+  return <Pressable accessibilityRole="button" accessibilityLabel={failed ? 'Retry loading photo' : `Enlarge ${image.name}`}
+    onPress={failed ? () => setFailed(false) : open}
+    style={[styles.imageTile, { width, height, backgroundColor: colors.mutedSurface }]}>
+    {failed ? <Label color={colors.text}>Retry photo</Label> :
+      <Image source={{ uri: image.uri }} alt={image.name} contentFit="cover" style={{ width, height }}
+        onError={() => setFailed(true)} />}
+  </Pressable>;
+}
+
+function ChatPhotos({ images }: { images: readonly ChatImage[] }) {
+  const [active, setActive] = useState<ChatImage | null>(null);
+  const [width, setWidth] = useState(230);
+  const single = images.length === 1;
+  return <View style={styles.imageGrid} onLayout={({ nativeEvent }) => setWidth(nativeEvent.layout.width)}>
+    {images.map(image => <ChatPhoto key={image.id + image.uri} image={image} single={single}
+      width={single ? width : Math.floor((width - 5) / 2)} open={() => setActive(image)} />)}
+    {active && <ImageViewer uri={active.uri} alt={active.name} onClose={() => setActive(null)} />}
+  </View>;
+}
+
 export function TurnBubble({ mine, content, images, thinking, failed, hideAvatar, compact, waitingLabel = 'L2 is replying', trailing, reaction, children, ...selection }: {
   mine?: boolean; content?: string; images?: PendingTurn['previews']; thinking?: boolean; failed?: boolean; hideAvatar?: boolean; compact?: boolean; waitingLabel?: string;
   trailing?: ReactNode; reaction?: ReactNode; children?: ReactNode;
 } & CoachSelectionOptions) {
   const colors = useColors();
   const reduced = useReducedMotion();
-  const [activeImage, setActiveImage] = useState<NonNullable<PendingTurn['previews']>[number] | null>(null);
   const plain = phone && !compact;
   const ink = (compact || plain) && mine ? colors.onAccent : colors.text;
   const text = content ? mine
@@ -145,16 +172,7 @@ export function TurnBubble({ mine, content, images, thinking, failed, hideAvatar
   }, plain && [styles.phoneBubble, mine ? styles.phoneMine : styles.phoneReply, {
     backgroundColor: failed ? colors.danger + '1a' : mine ? colors.accent : colors.text + (colors.dark ? '1f' : '0f'),
   }], compact && [styles.compactBubble, mine ? styles.mine : styles.compactReply, { backgroundColor: mine ? colors.accent : colors.mutedSurface }]]}>
-    {!!images?.length && <View style={styles.imageGrid}>
-      {images.map(image => <Pressable key={image.id} accessibilityRole="button" accessibilityLabel={`Enlarge ${image.name}`}
-        onPress={() => setActiveImage(image)} style={[styles.imageTile, { width: images.length === 1 ? '100%' : '48%',
-          aspectRatio: images.length === 1 ? 4 / 3 : 1, backgroundColor: colors.mutedSurface }]}>
-        <Image source={image.uri} alt={image.name} contentFit="cover" style={StyleSheet.absoluteFill} />
-      </Pressable>)}
-    </View>}
-    {activeImage && <Sheet open title={activeImage.name} variant="dialog" onClose={() => setActiveImage(null)}>
-      <Image source={activeImage.uri} alt={activeImage.name} contentFit="contain" style={styles.fullImage} />
-    </Sheet>}
+    {!!images?.length && <ChatPhotos images={images} />}
     {trailing ? <View style={styles.trailingRow}>
       {!!content && <View style={styles.trailingText}><SelectableCoachText text={content} {...selection}>{text}</SelectableCoachText></View>}
       {trailing}
@@ -440,8 +458,7 @@ const styles = StyleSheet.create({
   compactReply: { borderTopLeftRadius: 16, borderBottomLeftRadius: 4 },
   compactText: { fontSize: 14, lineHeight: 20 },
   imageGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 5, width: 230, maxWidth: '100%', marginBottom: 8 },
-  imageTile: { overflow: 'hidden', borderRadius: 12 },
-  fullImage: { width: '100%', height: 420, maxHeight: '100%' },
+  imageTile: { overflow: 'hidden', borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   loading: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 6 },
   translation: { paddingTop: 5, fontSize: 14, lineHeight: 20, width: 0, minWidth: '100%' },
   trailingRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 8, rowGap: 4 },

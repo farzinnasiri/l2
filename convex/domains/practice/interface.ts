@@ -3,7 +3,7 @@ import { ConvexError } from "convex/values";
 import { internalQuery, mutation, query } from "../../_generated/server";
 import type { Doc, Id } from "../../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../../_generated/server";
-import { practiceModeValidator, practiceScopeValidator, practiceSizeValidator, srsLevelValidator } from "../../schemaValidators";
+import { practiceDifficultyValidator, practiceModeValidator, practiceScopeValidator, practiceSizeValidator, srsLevelValidator } from "../../schemaValidators";
 import { requireCompletedLearningProfile, requireOwnedLearningProfile } from "../learning_profile/interface";
 import { completeLearningActivity } from "../learning_plan/evidence";
 import {
@@ -14,6 +14,7 @@ import {
   appendPracticeSessionResult,
   projectRecordedPracticeTermResult,
 } from "./results";
+import { wordsForPracticeContexts } from "./planner";
 import { applyPracticeReview } from "../vocabulary/review";
 import { emitSuccess } from "../../platform/observability/wide_events";
 import {
@@ -26,7 +27,7 @@ type TermDoc = Doc<"terms">;
 
 export function validateExplicitPracticeTermIds(
   termIds: Id<"terms">[],
-  sessionSize: 5 | 10,
+  sessionSize: Doc<"practiceSessions">["requestedSize"],
 ) {
   const requestedIds = [...new Set(termIds)];
   if (requestedIds.length !== termIds.length) {
@@ -73,6 +74,22 @@ async function readPracticeCandidates(
   return [...byId.values()];
 }
 
+async function readFamiliarWords(
+  ctx: MutationCtx,
+  learningProfileId: Id<"learningProfiles">,
+  terms: TermDoc[],
+) {
+  const words = wordsForPracticeContexts(terms);
+  const familiar = await Promise.all([...words].slice(0, 250).map(async word => {
+    const matches = await ctx.db.query("terms")
+      .withIndex("by_learningProfileId_and_termLower", q =>
+        q.eq("learningProfileId", learningProfileId).eq("termLower", word))
+      .take(4);
+    return matches.some(term => term.status >= 2 && !term.isArchived) ? word : null;
+  }));
+  return familiar.filter(word => word !== null);
+}
+
 const selectSessionTerms = query({
   args: {
     learningProfileId: v.id("learningProfiles"),
@@ -91,10 +108,24 @@ const selectSessionTerms = query({
 
     return {
       terms: selectPracticeTerms(candidates, args.sessionSize, args.mode, Date.now(), {
-        ignoreCooldown: args.scope === "everyday_1000",
+        everydayJourney: args.scope === "everyday_1000",
       }),
       hasTerms: candidates.length > 0,
     };
+  },
+});
+
+const preferences = query({
+  args: { learningProfileId: v.id("learningProfiles") },
+  handler: async (ctx, { learningProfileId }) => {
+    await requireCompletedLearningProfile(ctx, learningProfileId);
+    const latest = await ctx.db.query("practiceSessions")
+      .withIndex("by_learningProfileId_and_startedAt", q => q.eq("learningProfileId", learningProfileId))
+      .order("desc").first();
+    return {
+      sessionSize: latest?.requestedSize ?? 10,
+      difficulty: latest?.difficulty ?? "balanced",
+    } as const;
   },
 });
 
@@ -104,6 +135,7 @@ const startSession = mutation({
     sessionSize: practiceSizeValidator,
     mode: practiceModeValidator,
     scope: v.optional(practiceScopeValidator),
+    difficulty: v.optional(practiceDifficultyValidator),
     ...legacyClientClockArgs,
     learningActivityId: v.optional(v.id("masteryMissions")),
     termIds: v.optional(v.array(v.id("terms"))),
@@ -115,7 +147,8 @@ const startSession = mutation({
     );
     let mode = args.mode;
     let scope = args.scope ?? "all";
-    let sessionSize = args.sessionSize;
+    const sessionSize = args.sessionSize;
+    const difficulty = args.difficulty ?? "balanced";
     let explicitTermIds = args.termIds;
     if (args.learningActivityId) {
       const activity = await ctx.db.get(args.learningActivityId);
@@ -123,8 +156,7 @@ const startSession = mutation({
       if (activity.status === "completed" || activity.status === "replaced" || activity.status === "blocked") throw new ConvexError("Practice Activity is unavailable");
       mode = activity.launch.mode;
       scope = activity.launch.scope ?? "all";
-      sessionSize = activity.launch.size;
-      explicitTermIds = activity.launch.termIds ?? explicitTermIds;
+      explicitTermIds = activity.launch.termIds?.slice(0, sessionSize) ?? explicitTermIds;
       if (activity.status === "pending") {
         await ctx.db.patch(activity._id, { status: "in_progress", startedAt: Date.now(), updatedAt: Date.now() });
       }
@@ -153,7 +185,7 @@ const startSession = mutation({
       }
       candidates = everydayJourney?.terms ?? await readPracticeCandidates(ctx, learningProfile._id);
       terms = selectPracticeTerms(candidates, sessionSize, mode, Date.now(), {
-        ignoreCooldown: scope === "everyday_1000",
+        everydayJourney: scope === "everyday_1000",
       });
     }
     if (!terms.length) {
@@ -170,7 +202,7 @@ const startSession = mutation({
     const localDate = scope === "everyday_1000"
       ? (await advanceLearnerDay(ctx, learningProfile)).localDate
       : undefined;
-    const journeyActivity = !args.learningActivityId && localDate && sessionSize === 10
+    const journeyActivity = !args.learningActivityId && localDate
       ? await everydayJourneyActivityForDate(ctx, learningProfile._id, localDate)
       : null;
     const masteryMissionId = args.learningActivityId ?? journeyActivity?._id;
@@ -181,6 +213,7 @@ const startSession = mutation({
         updatedAt: Date.now(),
       });
     }
+    const familiarWords = await readFamiliarWords(ctx, learningProfile._id, terms);
     const sessionId = await ctx.db.insert("practiceSessions", {
       learningProfileId: learningProfile._id,
       language: learningProfile.language,
@@ -191,6 +224,8 @@ const startSession = mutation({
       everydayStep: everydayJourney?.journey.activeStep,
       localDate,
       requestedSize: sessionSize,
+      difficulty,
+      familiarWords,
       termIds: terms.map((term) => term._id),
       completedTermIds: [],
       promotedTermIds: [],
@@ -205,6 +240,7 @@ const startSession = mutation({
       "practice.scope": scope,
       "practice.requested_size": sessionSize,
       "practice.term_count": terms.length,
+      "practice.difficulty": difficulty,
       "practice.from_mastery_mission": args.learningActivityId !== undefined,
       "practice.from_reading_review": Boolean(args.termIds?.length),
       ...(everydayJourney ? {
@@ -220,7 +256,7 @@ const recordResult = mutation({
   args: {
     sessionId: v.id("practiceSessions"),
     termId: v.id("terms"),
-    outcome: v.union(v.literal("promote"), v.literal("review")),
+    outcome: v.union(v.literal("promote"), v.literal("review"), v.literal("unassessed")),
     recalled: v.optional(v.boolean()),
     needsReview: v.boolean(),
   },
@@ -229,7 +265,7 @@ const recordResult = mutation({
     previousLevel: srsLevelValidator,
     nextLevel: srsLevelValidator,
     promoted: v.boolean(),
-    held: v.union(v.literal("not_due"), v.literal("needs_recall"), v.null()),
+    held: v.union(v.literal("not_due"), v.literal("needs_recall"), v.literal("unassessed"), v.null()),
     needsReview: v.boolean(),
     sessionCompleted: v.boolean(),
     journeyCompleted: v.boolean(),
@@ -244,7 +280,15 @@ const recordResult = mutation({
     }
     if (session.status !== "active") throw new ConvexError("Practice session is not active");
     const now = Date.now();
-    const transition = await applyPracticeReview(ctx, {
+    const transition = args.outcome === "unassessed" ? {
+      previousLevel: term.status,
+      nextLevel: term.status,
+      promoted: false,
+      held: "unassessed" as const,
+      journeyCompleted: false,
+      journeyPriority: undefined,
+      journeyMastered: undefined,
+    } : await applyPracticeReview(ctx, {
       term,
       userId,
       outcome: args.outcome,
@@ -257,6 +301,7 @@ const recordResult = mutation({
       termId: term._id,
       promoted: transition.promoted,
       needsReview: args.needsReview,
+      unassessed: args.outcome === "unassessed",
       recordedAt: now,
     });
     if (
@@ -267,8 +312,8 @@ const recordResult = mutation({
       await ctx.db.patch(session._id, { everydayJourneyCompleted: true });
     }
     if (sessionResult.sessionCompleted) {
-      const everydayProgress = await completeEverydayJourneySession(ctx, session);
-      if (everydayProgress) {
+      const everydayProgress = sessionResult.assessedCount ? await completeEverydayJourneySession(ctx, session) : null;
+      if (everydayProgress?.completedStep) {
         await emitSuccess(ctx, "everyday_1000_step_complete", String(userId), {
           "learning_profile.id": String(session.learningProfileId),
           "practice.session_id": String(session._id),
@@ -281,7 +326,7 @@ const recordResult = mutation({
           "everyday.local_date": session.localDate ?? "unknown",
         });
       }
-      if (session.scope !== "everyday_1000" || everydayProgress) {
+      if (sessionResult.assessedCount && (session.scope !== "everyday_1000" || everydayProgress)) {
         await completeLearningActivity(ctx, {
           userId,
           learningProfileId: session.learningProfileId,
@@ -290,7 +335,7 @@ const recordResult = mutation({
           launchKind: "practice",
           sourceKind: "practice_session",
           sourceId: String(session._id),
-          credits: session.requestedSize === 10 ? 3 : 2,
+          credits: sessionResult.assessedCount >= 10 ? 3 : 2,
           occurredAt: now,
         });
       } else if (session.masteryMissionId) {
@@ -309,6 +354,7 @@ const recordResult = mutation({
         "practice.mode": session.mode,
         "practice.scope": session.scope ?? "all",
         "practice.term_count": session.termIds.length,
+        "practice.assessed_count": sessionResult.assessedCount,
         "practice.promoted_count": sessionResult.promotedCount,
         "practice.difficult_count": sessionResult.needsReviewCount,
         "everyday.journey_completed_during_session": (
@@ -317,7 +363,7 @@ const recordResult = mutation({
         ...(session.everydayPriority && session.everydayStep ? {
           "everyday.priority": session.everydayPriority,
           "everyday.step": session.everydayStep,
-          "everyday.step_progressed": everydayProgress !== null,
+          "everyday.step_progressed": Boolean(everydayProgress?.completedStep),
           "everyday.journey_complete": everydayProgress?.journeyComplete ?? false,
         } : {}),
       });
@@ -353,6 +399,8 @@ const getTermsForTaskGeneration = internalQuery({
     return {
       userId,
       language: session.language,
+      difficulty: session.difficulty,
+      familiarWords: session.familiarWords,
       terms: terms as TermDoc[],
     };
   },
@@ -360,6 +408,7 @@ const getTermsForTaskGeneration = internalQuery({
 
 export {
   selectSessionTerms,
+  preferences,
   startSession,
   recordResult,
   getTermsForTaskGeneration,

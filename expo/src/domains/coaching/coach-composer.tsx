@@ -1,8 +1,8 @@
 import { ArrowBigUp, ArrowUp, AudioLines, Check, Keyboard, Lightbulb, Maximize2, Plus, X } from 'lucide-react-native';
 import { useEffect, useEffectEvent, useImperativeHandle, useId, useRef, useState, type ComponentRef, type ReactNode, type Ref } from 'react';
-import { Platform, Pressable, StyleSheet, Text, TextInput, View, useWindowDimensions, type TextStyle, type ViewStyle } from 'react-native';
-import Animated, { FadeIn, FadeOut, LinearTransition, ReduceMotion, useReducedMotion } from 'react-native-reanimated';
-import { Button, IconButton, Label, useColors } from '@/components/ui';
+import { Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions, type TextStyle, type ViewStyle } from 'react-native';
+import Animated, { FadeIn, FadeOut, ReduceMotion, useReducedMotion } from 'react-native-reanimated';
+import { IconButton, Label, useColors } from '@/components/ui';
 import type { ActionMenuItem } from '@/components/action-menu';
 import type { SheetAnchor } from '@/components/sheet';
 import { SPECIAL_CHARACTERS } from '@/domains/learning-profile/language-characters';
@@ -36,6 +36,9 @@ type Props = {
   ref?: Ref<ComposerHandle>;
   embedded?: boolean;
   compactSurface?: boolean;
+  hideDictation?: boolean;
+  maxLength?: number;
+  autoFocus?: boolean;
   onDictatingChange?: (active: boolean) => void;
   template?: ComposerTemplate | null;
   onHintRevealed?: () => void;
@@ -59,15 +62,15 @@ type Props = {
 };
 
 export function CoachComposer({ value, onChange, onSend, disabled, readOnly, attach, attachMenu, attachments,
-  ref, embedded, compactSurface, onDictatingChange, template, onTemplateChange, onHintRevealed, onDropImages, hasAttachments = false,
+  ref, embedded, compactSurface, hideDictation, autoFocus, maxLength = MAX_MESSAGE_LENGTH, onDictatingChange, template, onTemplateChange, onHintRevealed, onDropImages, hasAttachments = false,
   placeholder = 'Chat with L2…', accessibilityLabel = 'Message to L2', stacked = false, language, homeLanguage, speak }: Props) {
   const colors = useColors();
   const { width } = useWindowDimensions();
-  const desktopHome = !!homeLanguage && !stacked;
+  const desktopHome = Platform.OS === 'web' && !!homeLanguage && !stacked;
   const standaloneHome = desktopHome && !embedded;
   const wideEmbedded = !!embedded && !stacked && Platform.OS === 'web';
   // On a phone the composer is one row, as in Messages: + beside a pill that holds the text, the mic and Send.
-  const phone = Platform.OS !== 'web' && stacked;
+  const phone = Platform.OS !== 'web';
   const play = useInteractionSound();
   const surface = useRef<ComponentRef<typeof View>>(null);
   const attachTrigger = useRef<ComponentRef<typeof Pressable>>(null);
@@ -180,7 +183,7 @@ export function CoachComposer({ value, onChange, onSend, disabled, readOnly, att
 
   function placeDraft(next: string, offset = next.length, focus = true) {
     setLengthNotice(false);
-    const bounded = next.slice(0, MAX_MESSAGE_LENGTH);
+    const bounded = next.slice(0, maxLength);
     const position = Math.min(offset, bounded.length);
     selection.current = { start: position, end: position };
     setCursor(selection.current);
@@ -197,7 +200,7 @@ export function CoachComposer({ value, onChange, onSend, disabled, readOnly, att
       const end = Math.min(selection.current?.end ?? start, source.length);
       const position = start + character.length;
       const next = composeProductionTemplateDraft(template.fixed, source.slice(0, start) + character + source.slice(end));
-      if (next.length > MAX_MESSAGE_LENGTH) { setLengthNotice(true); return; }
+      if (next.length > maxLength) { setLengthNotice(true); return; }
       setCursor({ start: position, end: position });
       onChange(next);
       input?.focus();
@@ -205,7 +208,7 @@ export function CoachComposer({ value, onChange, onSend, disabled, readOnly, att
     }
     const start = Math.min(selection.current?.start ?? value.length, value.length);
     const end = Math.min(selection.current?.end ?? start, value.length);
-    if (value.length - (end - start) + character.length > MAX_MESSAGE_LENGTH) { setLengthNotice(true); return; }
+    if (value.length - (end - start) + character.length > maxLength) { setLengthNotice(true); return; }
     placeDraft(value.slice(0, start) + character + value.slice(end), start + character.length);
   }
 
@@ -222,7 +225,7 @@ export function CoachComposer({ value, onChange, onSend, disabled, readOnly, att
       const right = after && !/^[\s,.;:!?…)}\]]/u.test(after) ? ' ' : '';
       const insertion = left + text.trim() + right;
       const next = before + insertion + after;
-      if (next.length + reserve > MAX_MESSAGE_LENGTH) {
+      if (next.length + reserve > maxLength) {
         setLengthNotice(true);
         return false;
       }
@@ -236,6 +239,7 @@ export function CoachComposer({ value, onChange, onSend, disabled, readOnly, att
   function sendDraft() {
     if (!canSend) return;
     setExpanded(false);
+    setShowCharacters(false);
     onSend?.();
     if (template) onTemplateChange?.(null);
   }
@@ -259,12 +263,12 @@ export function CoachComposer({ value, onChange, onSend, disabled, readOnly, att
   </Pressable>;
   const writingHeight = Math.max(phone ? PHONE_COMPOSER_HEIGHT : desktopHome || wideEmbedded ? 54 : 48, value ? inputHeight : 0);
   const input = template ? (
-    <View style={[styles.writing, stacked && styles.stackedWriting, styles.slotRow]}>
+    <View style={[styles.writing, (stacked || phone) && styles.stackedWriting, styles.slotRow]}>
       <Pressable accessibilityRole="button" accessibilityLabel="Edit the whole draft" disabled={slotDisabled} onPress={leaveTemplate}>
         <Label>{template.fixed}</Label>
       </Pressable>
       <TextInput ref={slotInput} accessibilityLabel={template.prompt} placeholder={template.prompt}
-        placeholderTextColor={colors.muted} editable={!slotDisabled} value={slot ?? ''} maxLength={Math.max(0, MAX_MESSAGE_LENGTH - template.fixed.length - 1)}
+        placeholderTextColor={colors.muted} editable={!slotDisabled} value={slot ?? ''} maxLength={Math.max(0, maxLength - template.fixed.length - 1)}
         onChangeText={text => { setCursor(undefined); setLengthNotice(false); onChange(composeProductionTemplateDraft(template.fixed, text)); }}
         selection={cursor} onSelectionChange={({ nativeEvent }) => {
           selection.current = nativeEvent.selection;
@@ -298,7 +302,7 @@ export function CoachComposer({ value, onChange, onSend, disabled, readOnly, att
       </View>}
     </View>
   ) : (
-    <View style={[styles.writing, stacked && styles.stackedWriting, !phone && { minHeight: writingHeight }]}>
+    <View style={[styles.writing, (stacked || phone) && styles.stackedWriting, !phone && { minHeight: writingHeight }]}>
       {Platform.OS === 'web' && !!value && <Text aria-hidden pointerEvents="none"
         onLayout={({ nativeEvent }) => setInputHeight(Math.min(200, Math.max(48, nativeEvent.layout.height)))}
         style={[styles.inputText, (desktopHome || wideEmbedded) && styles.desktopHomeInput, webMeasurement]}>{value + '\u200b'}</Text>}
@@ -306,9 +310,11 @@ export function CoachComposer({ value, onChange, onSend, disabled, readOnly, att
         ref={textInput}
         accessibilityLabel={accessibilityLabel}
         multiline
-        numberOfLines={1}
+        autoFocus={autoFocus}
+        numberOfLines={phone ? undefined : 1}
+        submitBehavior="newline"
         editable={!readOnly}
-        maxLength={MAX_MESSAGE_LENGTH}
+        maxLength={maxLength}
         value={value}
         onChangeText={next => { setCursor(undefined); setLengthNotice(false); onChange(next); }}
         selection={cursor}
@@ -317,13 +323,12 @@ export function CoachComposer({ value, onChange, onSend, disabled, readOnly, att
           if (cursor && nativeEvent.selection.start === cursor.start && nativeEvent.selection.end === cursor.end) setCursor(undefined);
         }}
         placeholder={homeLanguage ? hint || hints[0] : placeholder}
-        placeholderTextColor={colors.muted + 'b3'}
+        placeholderTextColor={colors.muted}
         onFocus={() => setFocused(true)}
         onBlur={() => setFocused(false)}
         // On a phone the field grows by itself, as in Messages; a measured height there lagged a frame and jumped.
         onContentSizeChange={Platform.OS === 'web' ? undefined : ({ nativeEvent }) => {
-          if (phone) setDraftLines(Math.round((nativeEvent.contentSize.height - phoneComposerText.paddingTop - phoneComposerText.paddingBottom) / phoneComposerText.lineHeight));
-          else setInputHeight(Math.min(200, Math.max(48, nativeEvent.contentSize.height)));
+          setDraftLines(Math.round((nativeEvent.contentSize.height - phoneComposerText.paddingTop - phoneComposerText.paddingBottom) / phoneComposerText.lineHeight));
         }}
         style={phone ? [phoneComposerText, styles.phoneInput, { color: colors.text }] : [styles.inputText, (desktopHome || wideEmbedded) && styles.desktopHomeInput,
           styles.input, Platform.OS === 'web' && webInput,
@@ -343,12 +348,12 @@ export function CoachComposer({ value, onChange, onSend, disabled, readOnly, att
       />
     </View>
   );
-  const dictation = (
+  const dictation = !hideDictation && (
     <CoachDictation disabled={disabled} expanded={dictating} onBusy={active => { setDictating(active); if (active) setShowCharacters(false); onDictatingChange?.(active); }} onError={setMicError}
         onText={text => {
           const next = template ? composeProductionTemplateDraft(template.fixed, [slot, text].filter(Boolean).join(' '))
             : [value.trimEnd(), text].filter(Boolean).join(' ');
-          if (next.length > MAX_MESSAGE_LENGTH) { setLengthNotice(true); return; }
+          if (next.length > maxLength) { setLengthNotice(true); return; }
           setLengthNotice(false);
           onChange(next);
         }} />
@@ -396,7 +401,7 @@ export function CoachComposer({ value, onChange, onSend, disabled, readOnly, att
     return <Pressable key={character} accessibilityRole="button" style={styles.control} disabled={slotDisabled} onPress={() => insertCharacter(glyph)}><Label>{glyph}</Label></Pressable>;
   });
   return (
-    <Animated.View ref={surface} layout={Platform.OS === 'web' || phone ? undefined : composerLayout}
+    <Animated.View ref={surface}
       style={[styles.outer, showCharacters && styles.openTray]}>
       {Platform.OS === 'web' && <style href="l2-coach-composer" precedence="default">{composerWebCss}</style>}
       {attachments}
@@ -404,14 +409,14 @@ export function CoachComposer({ value, onChange, onSend, disabled, readOnly, att
       {!!micError && <Label variant="caption" color={colors.danger}>{micError}</Label>}
       {showCharacters && characters && Platform.OS !== 'web' && <View nativeID={characterKeyboardId} accessibilityLabel={`${characters.label} special characters`}
         style={[styles.characterTray, { backgroundColor: colors.card, borderColor: colors.border }]}>
-        <Button label={capitals ? 'Lowercase' : 'Uppercase'} variant="ghost" onPress={() => setCapitals(!capitals)} />
-        {glyphs}
+        <IconButton icon={ArrowBigUp} label={capitals ? 'Lowercase' : 'Uppercase'} selected={capitals} onPress={() => setCapitals(!capitals)} />
+        <ScrollView horizontal keyboardShouldPersistTaps="always" showsHorizontalScrollIndicator={false}>{glyphs}</ScrollView>
       </View>}
       <View {...(Platform.OS === 'web' ? { dataSet: {
         coachComposer: embedded ? 'embedded' : 'standalone',
         desktopHomeComposer: standaloneHome ? '' : undefined,
       } } : {})}
-        style={[styles.composer, desktopHome && styles.desktopHomeComposer, stacked && styles.stacked,
+        style={[styles.composer, desktopHome && styles.desktopHomeComposer, (stacked || phone) && styles.stacked,
           compactSurface && styles.compactSurface, embedded && styles.embedded, wideEmbedded && styles.wideEmbedded,
           {
             backgroundColor: embedded ? 'transparent' : colors.background,
@@ -427,7 +432,7 @@ export function CoachComposer({ value, onChange, onSend, disabled, readOnly, att
           } as ViewStyle,
         ]}>
         {phone ? <PhoneComposerRow plusRef={attachTrigger} onPlus={attach ? () => attach() : undefined} plusMenu={attachMenu?.items.length ? attachMenu : undefined}
-          plusDisabled={disabled || dictating}
+          hidePlus={!attach && !attachMenu?.items.length} plusDisabled={disabled || dictating}
           plusLabel="Bring something into the conversation">
           {!dictating && <View style={styles.writing}>{input}</View>}
           <View style={[styles.phoneActions, dictating && styles.spacer]}>
@@ -437,7 +442,7 @@ export function CoachComposer({ value, onChange, onSend, disabled, readOnly, att
             </Pressable>}
             {!dictating && characterButton}
             {!dictating && !hasDraft && speak && <Pressable accessibilityRole="button" accessibilityLabel="Speak with L2" onPress={speak}
-              disabled={disabled} style={styles.phoneControl}><AudioLines size={19} color={colors.muted} /></Pressable>}
+              disabled={disabled} style={styles.phoneControl}><AudioLines size={20} color={colors.text} /></Pressable>}
             {dictation}
             {!dictating && <PhoneSend visible={hasDraft} enabled={canSend} onPress={sendDraft} />}
           </View>
@@ -457,7 +462,7 @@ export function CoachComposer({ value, onChange, onSend, disabled, readOnly, att
           </View>
         </>}
       </View>
-      {phone && <ExpandedDraft open={expanded && expandable} value={value} placeholder={placeholder} maxLength={MAX_MESSAGE_LENGTH}
+      {phone && <ExpandedDraft open={expanded} value={value} placeholder={placeholder} maxLength={maxLength}
         canSend={canSend} onChange={next => { setLengthNotice(false); onChange(next); }} onCollapse={() => setExpanded(false)} onSend={sendDraft} />}
       {showCharacters && characters && Platform.OS === 'web' && <Animated.View ref={keyboardPanel} nativeID={characterKeyboardId} entering={sendEnter}
         accessibilityLabel={`${characters.label} special characters`}
@@ -480,8 +485,6 @@ export function CoachComposer({ value, onChange, onSend, disabled, readOnly, att
 
 const noHints: readonly string[] = [];
 const { duration, easing } = motionTiming('fast');
-const composerTiming = motionTiming('surface');
-const composerLayout = LinearTransition.duration(composerTiming.duration).easing(composerTiming.easing).reduceMotion(ReduceMotion.System);
 const sendEnter = FadeIn.duration(duration).easing(easing).reduceMotion(ReduceMotion.System);
 const sendExit = FadeOut.duration(duration).easing(easing).reduceMotion(ReduceMotion.System);
 
@@ -544,7 +547,7 @@ const styles = StyleSheet.create({
   desktopSpeak: { paddingHorizontal: 10 },
   speakLabel: { fontSize: 12, fontFamily: 'Inter-SemiBold' },
   openTray: { zIndex: 3 },
-  characterTray: { position: 'absolute', bottom: '100%', left: 0, right: 0, zIndex: 3, marginBottom: 6, flexDirection: 'row', flexWrap: 'wrap', borderWidth: 1, borderRadius: 16, padding: 6 },
+  characterTray: { marginBottom: 6, flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderRadius: 16, padding: 6 },
   stackedWriting: { flex: undefined, flexGrow: 0, flexShrink: 0 },
   writing: { flex: 1, minWidth: 0 },
   composer: { flexDirection: 'row', alignItems: 'flex-end', gap: 8, borderWidth: 1, borderRadius: 24, padding: 8 },
@@ -557,8 +560,8 @@ const styles = StyleSheet.create({
   control: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   phoneSurface: { borderWidth: 0, borderRadius: 0, padding: 0, paddingHorizontal: 0, paddingTop: 0, paddingBottom: 0,
     backgroundColor: 'transparent', boxShadow: 'none' },
-  phoneInput: { width: '100%', maxHeight: 140, paddingHorizontal: 0 },
+  phoneInput: { width: '100%', minHeight: PHONE_COMPOSER_HEIGHT, maxHeight: 140, paddingHorizontal: 0 },
   phoneActions: { flexDirection: 'row', alignItems: 'flex-end', minHeight: PHONE_COMPOSER_HEIGHT },
-  phoneControl: { width: 36, height: PHONE_COMPOSER_HEIGHT, alignItems: 'center', justifyContent: 'center' },
-  phoneExpand: { position: 'absolute', right: 0, bottom: PHONE_COMPOSER_HEIGHT, width: 36, height: 32, alignItems: 'center', justifyContent: 'center' },
+  phoneControl: { width: 40, height: PHONE_COMPOSER_HEIGHT, alignItems: 'center', justifyContent: 'center' },
+  phoneExpand: { position: 'absolute', right: 0, bottom: PHONE_COMPOSER_HEIGHT, width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
 });

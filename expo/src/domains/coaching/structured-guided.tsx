@@ -1,26 +1,22 @@
 import { useAction, useMutation, useQuery } from 'convex/react';
-import { Check, Flag, Target } from 'lucide-react-native';
 import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
-import { Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions, type ViewStyle } from 'react-native';
+import { Platform, ScrollView, StyleSheet, View, useWindowDimensions, type ViewStyle } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { api } from '@backend/_generated/api';
 import type { Id } from '@backend/_generated/dataModel';
 import { Sheet } from '@/components/sheet';
-import { Button, Card, Label, Waiting, useColors } from '@/components/ui';
+import { Button, Label, Waiting } from '@/components/ui';
 import { useInteractionSound } from '@/platform/audio/interaction-sound';
 import { useL2 } from '@/shell/l2-provider';
 import { uiLayout } from '@/theme/layout';
 import type { GuidedLearningAssistance } from '@shared/guided-learning/topic';
 import { LANGUAGES } from '@shared/learning-profile/languages';
-import { CoachComposer, type ComposerHandle, type ComposerTemplate } from './coach-composer';
 import { CoachTurns, LatestCoachTurn, coachLayout, useCoachTranscript } from './coach-transcript';
 import { conversationLayout } from './conversation-layout';
-import { desktopHomeLayout } from './home-layout';
-import { ProductionAssistance } from './production-assistance';
 import { GuidedResult } from './structured-results';
 import { startAllowed, turnAllowed, type Availability, type CoachRecord, type SessionPreset, type TextMode } from './structured-model';
 import { useStructuredOperation, useStructuredReview, useStructuredTurn } from './structured-session-state';
-import { StructuredError, StructuredPage } from './structured-ui';
+import { SessionComposer, SessionHeader, SessionReview, StructuredError, StructuredPage, styles as sessionStyles, useReviewStage } from './structured-ui';
 import type { CoachMessage, PendingTurn } from './use-coach-conversation';
 
 type GuidedSessionProps = {
@@ -49,15 +45,12 @@ export function GuidedSession({ id, session, availability, underOverlayHeader, o
   const operation = useStructuredOperation();
   const [endOpen, setEndOpen] = useState(false);
   const { profile, learningProfileId } = useL2();
-  const colors = useColors();
   const { width } = useWindowDimensions();
   const wide = width >= 640;
   const web = Platform.OS === 'web';
   const play = useInteractionSound();
   const scroller = useRef<ComponentRef<typeof ScrollView>>(null);
-  const composer = useRef<ComposerHandle>(null);
   const [dictating, setDictating] = useState(false);
-  const [template, setTemplate] = useState<ComposerTemplate | null>(null);
   const assistance = useRef<GuidedLearningAssistance[]>([]);
   const submittedAssistance = useRef<{ turnId: string; items: GuidedLearningAssistance[] } | null>(null);
   function recordAssistance(kind: GuidedLearningAssistance['kind']) {
@@ -110,7 +103,7 @@ export function GuidedSession({ id, session, availability, underOverlayHeader, o
     generate: () => generate({ sessionId: id }),
   });
 
-  const reviewStage = useGuidedReviewStage(Boolean(completed), data !== undefined);
+  const reviewStage = useReviewStage(Boolean(completed), data !== undefined);
 
   if (data === undefined || messages === undefined) return <Waiting label="Opening your learning session…" />;
   if (!data) return <StructuredPage><Label variant="muted">This learning session is unavailable.</Label></StructuredPage>;
@@ -142,7 +135,7 @@ export function GuidedSession({ id, session, availability, underOverlayHeader, o
     void operation.run(async () => { await work(); setEndOpen(false); }, fallback);
   };
 
-  return <View style={styles.fill}>
+  return <View style={[styles.fill, underOverlayHeader && (wide ? sessionStyles.threadHeadWide : sessionStyles.threadHeadCompact)]}>
     <Sheet open={endOpen} title="Finish this learning session?" onClose={() => { if (!operation.busy) setEndOpen(false); }}
       variant="dialog" maxWidth={448} bodyStyle={styles.finishDialog}
       heading={<Label variant="heading" style={styles.finishDialogTitle}>Finish this learning session?</Label>}>
@@ -161,17 +154,11 @@ export function GuidedSession({ id, session, availability, underOverlayHeader, o
       </View>
     </Sheet>
     <View style={styles.fill}>
-      <View style={[styles.column, wide && conversationLayout.desktopTranscript, styles.bannerSlot,
-        underOverlayHeader && { paddingTop: wide ? desktopHomeLayout.headerRowHeight + 2 * desktopHomeLayout.headerPaddingY : 66 }]}>
-        <View style={[styles.banner, { backgroundColor: colors.card + 'cc', borderColor: colors.border + '8c' }]}>
-          <View style={[styles.bannerIcon, { backgroundColor: colors.accentSoft }]}>{status === 'completed' ? <Check size={16} color={colors.accent} /> : <Target size={16} color={colors.accent} />}</View>
-          <View style={styles.fill}>
-            <Label numberOfLines={1} style={styles.bannerTitle}>{request.target.label}</Label>
-            <Label variant="caption" numberOfLines={1} style={styles.bannerPhase}>{phaseNames[data.phase]}</Label>
-          </View>
-        </View>
-      </View>
-      <ScrollView ref={scroller} {...scrollProps} keyboardShouldPersistTaps="handled" style={web && styles.bannerFade}
+      <SessionHeader title={request.target.label} detail={phaseNames[data.phase]}
+        finish={active ? { label: 'Finish learning session', disabled: operation.busy || turn.sending || dictating,
+          onPress: () => setEndOpen(true) } : undefined} />
+      <ScrollView ref={scroller} {...scrollProps} keyboardShouldPersistTaps="handled" keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
+        style={[styles.fill, web && styles.bannerFade]}
         contentContainerStyle={[styles.scroll, styles.belowBanner]}>
         <View style={[styles.column, styles.thread, web && conversationLayout.transcript, wide && conversationLayout.desktopTranscript]}>
           <CoachTurns messages={rows} pending={pending} hideAvatar={production}
@@ -185,56 +172,22 @@ export function GuidedSession({ id, session, availability, underOverlayHeader, o
               <Button label="Edit reply" variant="ghost" onPress={turn.edit} />
             </View>
           </> : undefined} />
-          {completed && reviewStage !== 'hidden' && (
-            review && reviewStage === 'ready' ? <GuidedResult review={review} sessionId={id} />
-              : <Card>
-                <Label style={styles.emphasis}>{result.failed ? 'Your review needs another try'
-                  : reviewStage === 'settling' ? 'Session complete' : 'Building your learning review'}</Label>
-                <Label variant="muted">{result.failed ? 'Your session is safe. Try the review again.'
-                  : reviewStage === 'settling' ? 'Take a moment with that last reply. Your review is on the way.'
-                    : 'Looking at how this learning session went.'}</Label>
-                {result.failed && <Button label={result.busy ? 'Trying…' : 'Try again'} variant="secondary"
-                  disabled={result.busy} onPress={result.onRetry} />}
-              </Card>
-          )}
+          {completed && <SessionReview stage={reviewStage} {...result}>
+            {review && <GuidedResult review={review} sessionId={id} />}
+          </SessionReview>}
         </View>
       </ScrollView>
       {away && <LatestCoachTurn unread={unread} onPress={() => follow(true)} />}
     </View>
-    <Animated.View layout={coachLayout} style={[styles.column, styles.dock, web && active && conversationLayout.dock,
-      web && active && styles.activeDock, web && active && wide && conversationLayout.desktopDock]}>
+    <Animated.View layout={web ? coachLayout : undefined} style={sessionStyles.reviewDock}>
       {!canContinue && (active || status === 'paused') && <Label variant="muted">You can’t continue this right now.</Label>}
       {!endOpen && <StructuredError message={operation.error} />}
-      {active && <>
-        <Pressable accessibilityRole="button" accessibilityState={{ disabled: operation.busy || turn.sending || dictating }}
-          disabled={operation.busy || turn.sending || dictating} onPress={() => setEndOpen(true)}
-          style={({ pressed }) => [styles.finish, { backgroundColor: colors.background + 'e6', borderColor: colors.border + 'b3',
-            opacity: operation.busy || turn.sending || dictating ? 0.5 : pressed ? 0.75 : 1 }]}>
-          <Flag size={14} color={colors.muted} />
-          <Label variant="caption" color={colors.muted} style={styles.finishLabel}>Finish</Label>
-        </Pressable>
-        <Animated.View layout={coachLayout} accessibilityRole={production ? "group" : undefined} accessibilityLabel={production ? "Production help" : undefined}
-          style={production && [conversationLayout.productionSurface, {
-          backgroundColor: colors.background, borderColor: colors.accent + '33',
-        }]}>
-          {production && learningProfileId && <ProductionAssistance profileId={learningProfileId} surface="guided_learning"
-            context={latestReply?.content} value={turn.draft} change={turn.setDraft} disabled={sendDisabled || dictating}
-            targetLabel={request.target.label} waiting={turn.sending} template={template}
-            onAssistanceUsed={recordAssistance} onTemplateChange={setTemplate}
-            insert={text => composer.current?.insertAfterCursor(text) ?? false} replace={text => composer.current?.replace(text)} />}
-          <CoachComposer ref={composer} value={turn.draft} onChange={turn.setDraft} disabled={sendDisabled}
-            language={profile?.learningLanguage} stacked={width < 640} embedded={production} onDictatingChange={setDictating}
-            template={template} onTemplateChange={setTemplate}
-            onHintRevealed={() => recordAssistance('hint')}
-            placeholder={profile ? `Reply in ${LANGUAGES[profile.learningLanguage].label}…` : 'Your reply…'}
-            onSend={() => {
-              follow();
-              setTemplate(null);
-              play('interaction.confirm');
-              turn.send();
-            }} />
-        </Animated.View>
-      </>}
+      {active && <SessionComposer draft={turn.draft} setDraft={turn.setDraft} disabled={sendDisabled} waiting={turn.sending}
+        assistance={{ surface: 'guided_learning', context: latestReply?.content, targetLabel: request.target.label,
+          onAssistanceUsed: recordAssistance }}
+        onDictatingChange={setDictating} onHintRevealed={() => recordAssistance('hint')}
+        placeholder={profile ? `Reply in ${LANGUAGES[profile.learningLanguage].label}…` : 'Your reply…'}
+        onSend={() => { follow(); play('interaction.confirm'); turn.send(); }} />}
       {status === 'paused' && <View style={styles.finishActions}>
         <Button label={operation.busy ? 'Working…' : 'Continue session'} disabled={!canContinue || operation.busy} onPress={() =>
           void operation.run(() => resume({ sessionId: id }), 'Couldn’t resume this session.')} />
@@ -254,42 +207,13 @@ export function GuidedSession({ id, session, availability, underOverlayHeader, o
   </View>;
 }
 
-function useGuidedReviewStage(completed: boolean, loaded: boolean) {
-  const [stage, setStage] = useState<'hidden' | 'settling' | 'ready'>('ready');
-  const sawActive = useRef(false);
-  useEffect(() => {
-    if (!loaded) return;
-    if (!completed) {
-      sawActive.current = true;
-      setStage('hidden');
-      return;
-    }
-    if (!sawActive.current) return;
-    const settle = setTimeout(() => setStage('settling'), 1600);
-    const reveal = setTimeout(() => setStage('ready'), 4200);
-    return () => { clearTimeout(settle); clearTimeout(reveal); };
-  }, [completed, loaded]);
-  return stage;
-}
-
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   scroll: { flexGrow: 1 },
   column: { width: '100%', maxWidth: uiLayout.collectionWidth, alignSelf: 'center', paddingHorizontal: 16 },
   thread: { gap: 24, paddingBottom: 32 },
-  bannerSlot: { paddingBottom: 4, zIndex: 1 },
   belowBanner: { paddingTop: 20 },
   bannerFade: { maskImage: 'linear-gradient(to bottom, transparent 0, black 28px)' } as ViewStyle,
-  banner: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 12, borderWidth: 1, borderRadius: 16, boxShadow: '0 1px 2px #0000001a' },
-  bannerIcon: { width: 36, height: 36, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
-  bannerTitle: { fontFamily: 'Inter-SemiBold', fontSize: 14, lineHeight: 20 },
-  bannerPhase: { fontSize: 12, lineHeight: 16, marginTop: 2 },
-  emphasis: { fontFamily: 'Inter-SemiBold' },
-  dock: { gap: 4, paddingTop: 4, paddingBottom: 2 },
-  activeDock: { gap: 8, paddingTop: 0 },
-  finish: { alignSelf: 'flex-end', minHeight: 32, flexDirection: 'row', alignItems: 'center', gap: 6,
-    paddingHorizontal: 12, borderWidth: 1, borderRadius: 16, boxShadow: '0 1px 2px #0000001a' },
-  finishLabel: { fontFamily: 'Inter-SemiBold', fontSize: 12, lineHeight: 16 },
   finishDialog: { paddingHorizontal: 24, paddingTop: 0, paddingBottom: 24, gap: 16 },
   finishDialogTitle: { marginLeft: 8, paddingTop: 14, fontSize: 18, lineHeight: 22 },
   finishDescription: { lineHeight: 20 },

@@ -3,11 +3,10 @@
 import { v } from "convex/values";
 import { action } from "../../_generated/server";
 import { internal } from "../../_generated/api";
-import { generateTasks, withRecallOptions, type PracticeTask } from "../../../shared/practice/logic";
+import type { PracticeTask } from "../../../shared/practice/logic";
+import { generateTasks, termFromDoc, withRecallOptions } from "./planner";
 import { generateDistractors } from "../../platform/ai/service";
-import { termId, type Term } from "../../../shared/vocabulary/model";
 import { createConvexWideEvent, scheduleWideEvent } from "../../platform/observability/wide_events";
-import type { Doc, Id } from "../../_generated/dataModel";
 import { withL2AiTrace } from "../../platform/observability/ai_telemetry";
 
 const DISTRACTOR_TIMEOUT_MS = 5000;
@@ -21,22 +20,6 @@ async function withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T
   ]);
 }
 
-function termFromDoc(doc: Doc<"terms">): Term {
-  return {
-    id: termId(String(doc._id)),
-    term: doc.term,
-    termLower: doc.termLower,
-    meanings: doc.meanings,
-    notes: doc.notes,
-    favorite: doc.favorite,
-    status: doc.status,
-    reviewCount: doc.reviewCount,
-    lastReviewedAt: doc.lastReviewedAt,
-    createdAt: doc.createdAt,
-    updatedAt: doc.updatedAt,
-  };
-}
-
 const generatePracticeTasks = action({
   args: {
     sessionId: v.id("practiceSessions"),
@@ -44,11 +27,11 @@ const generatePracticeTasks = action({
   handler: async (ctx, args): Promise<PracticeTask[]> => {
     const preparation = await ctx.runQuery(internal.domains.practice.interface.getTermsForTaskGeneration, {
       sessionId: args.sessionId,
-    }) as { userId: Id<"users">; terms: Doc<"terms">[]; language: Doc<"practiceSessions">["language"] };
+    });
     const accessPlanKey: string = await ctx.runQuery(internal.domains.access.access_plans_interface.getAccessPlanForUser, {
       userId: preparation.userId,
     });
-    const termDocs = preparation.terms as Doc<"terms">[];
+    const termDocs = preparation.terms;
     const language = preparation.language;
     const terms = termDocs.map(termFromDoc);
     const wideEvent = createConvexWideEvent("practice_preparation")
@@ -66,7 +49,7 @@ const generatePracticeTasks = action({
       .set("practice.selection.mid_level", levelMidCount)
       .set("practice.selection.mastered", masteredCount);
 
-    const tasks = generateTasks(terms, String(args.sessionId));
+    const tasks = generateTasks(terms, String(args.sessionId), preparation);
     wideEvent.endTiming("task_generation");
     wideEvent.set("practice.tasks.total", tasks.length);
     wideEvent.set(
@@ -99,6 +82,7 @@ const generatePracticeTasks = action({
     const generateTaskOptions = async () => await Promise.all(tasks.map(async (task) => {
       if (task.type !== "context-inference" && task.type !== "meaning-recall") return task;
 
+      if (task.response === "typing") return task;
       const meaning = task.term.meanings[task.meaningIndex];
       const example = meaning.examples[task.exampleIndex];
       const recallPrompt = task.type === "context-inference"
