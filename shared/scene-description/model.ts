@@ -2,6 +2,53 @@ export type SceneDescriptionDifficulty = "simple" | "adaptive" | "challenge";
 export type SceneDescriptionComplexity = "focused" | "layered" | "bustling";
 export type SceneDescriptionStyle = "documentary" | "cinematic" | "gouache" | "cut_paper" | "clay";
 
+export type SceneExample = { text: string; translation: string };
+
+/** A pattern the learner can reuse. `frame.text` stops right before the one detail they add. */
+export type SceneStructure = {
+  name: string;
+  pattern: string;
+  explanation: string;
+  forms: string[];
+  examples: SceneExample[];
+  frame: { text: string; prompt: string; instruction: string; hints: string[] };
+};
+
+export type SceneWordKind = "thing" | "action" | "detail" | "connector";
+export type SceneWord = { text: string; meaning: string; kind: SceneWordKind };
+
+/** Prepared once with the scene, so Words and Structure open instantly. */
+export type SceneLesson = { structures: SceneStructure[]; words: SceneWord[] };
+
+/** "Why?" on one of L2's corrections. */
+export type SceneExplanation = {
+  title: string;
+  explanation: string;
+  examples: SceneExample[];
+  contrast?: { instead: string; use: string };
+  frame?: SceneStructure["frame"];
+};
+
+/** Help with one thought, from the smallest clue to the whole sentence. */
+export type SceneSayHelp = {
+  idea: string;
+  word: SceneExample;
+  chunk: SceneExample;
+  frame: SceneStructure["frame"];
+  sentence: SceneExample;
+};
+
+export const MAX_SCENE_WORDS = 24;
+export const MAX_SCENE_STRUCTURE_EXAMPLES = 6;
+export const MAX_SCENE_EXPLANATIONS = 8;
+export const MAX_SCENE_FOCUS_CHARACTERS = 160;
+
+export type ScenePractisedPoint = {
+  label: string;
+  status: "open" | "helped" | "independent";
+  example?: string;
+};
+
 export type SceneDescriptionReviewCriterion = {
   id: "observation" | "connection" | "expression";
   label: string;
@@ -25,6 +72,9 @@ export type SceneDescriptionReview = {
   nextStep: string;
   nextStepTranslation: string;
   termCandidates: SceneDescriptionReviewTermCandidate[];
+  practised?: ScenePractisedPoint[];
+  /** L2's first line if the learner tries this scene again. */
+  retryPrompt?: string;
 };
 
 export const SCENE_DESCRIPTION_STYLES: ReadonlyArray<{

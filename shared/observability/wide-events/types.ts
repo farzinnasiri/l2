@@ -94,6 +94,7 @@ export type WideEventType =
   | "reading_lab_interaction"
   | "scene_description_generate"
   | "scene_description_review_generate"
+  | "scene_description_help"
   | "scene_description_session_complete"
   | "scene_description_interaction"
   | "guided_learning_start"

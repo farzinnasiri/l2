@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { runWithOneTransientRetry } from '@/domains/coaching/transient-action-retry';
-import type { SceneDescriptionQuickAction } from '@/domains/coaching/quick-actions';
+import type { SceneSupport } from '@shared/scene-description/teaching';
 import { newClientTurnId } from './use-coach-conversation';
 import { structuredError } from './structured-model';
 
-type Turn = { content: string; quickAction?: SceneDescriptionQuickAction };
+type Turn = { content: string; sceneSupport?: SceneSupport[] };
 type Pending = Turn & { clientTurnId: string; expectedTurnCount: number; conflict?: boolean; failed?: boolean };
 
 export function useStructuredTurn({ count, allowed, persistedIds, send }: {
@@ -26,16 +26,13 @@ export function useStructuredTurn({ count, allowed, persistedIds, send }: {
     flight.current = true;
     const turn: Pending = {
       content,
-      quickAction: input.quickAction,
+      sceneSupport: input.sceneSupport,
       clientTurnId: retry?.clientTurnId ?? newClientTurnId(),
       expectedTurnCount: retry && !retry.conflict ? retry.expectedTurnCount : count,
     };
-    if (turn.quickAction && visible?.failed && !visible.quickAction) {
-      setDraft(current => current ? `${visible.content}\n${current}` : visible.content);
-    }
     setPending(turn);
     setError(null);
-    if (!turn.quickAction && !retry) setDraft('');
+    if (!retry) setDraft('');
     try { await runWithOneTransientRetry(() => send(turn)); }
     catch (reason) {
       const message = reason instanceof Error ? reason.message : String(reason);
@@ -48,7 +45,7 @@ export function useStructuredTurn({ count, allowed, persistedIds, send }: {
 
   function edit() {
     if (!visible?.failed) return;
-    if (!visible.quickAction) setDraft(current => current ? `${visible.content}\n${current}` : visible.content);
+    setDraft(current => current ? `${visible.content}\n${current}` : visible.content);
     setPending(null);
     setError(null);
   }
@@ -56,8 +53,8 @@ export function useStructuredTurn({ count, allowed, persistedIds, send }: {
   return {
     draft, setDraft, pending: visible, error: visible ? error : null,
     sending: Boolean(visible && !visible.failed),
-    send: () => void submit({ content: draft }),
-    quick: (input: Turn) => void submit(input),
+    send: (sceneSupport?: SceneSupport[]) => void submit({ content: draft, sceneSupport }),
+    sendContent: (content: string) => void submit({ content }),
     retry: visible?.failed && allowed && (!visible.conflict || count !== visible.expectedTurnCount)
       ? () => void submit(visible, visible) : undefined,
     edit,

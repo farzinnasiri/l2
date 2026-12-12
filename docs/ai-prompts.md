@@ -59,7 +59,10 @@ Production Assistance prompt operations are in
 Scene Description prompt operations are owned by `convex/domains/scene_description/prompts/`:
 
 - `scene.prompt.ts` - turns server-derived learner context and bounded setup choices into the exact image prompt, intended visual facts, language opportunities, alt text, and opening question
-- `coach.prompt.ts` - adds scene-grounded supported-production policy to the shared Coach prompt stack while keeping the rendered-image trust boundary explicit
+- `coach.prompt.ts` - teaches the language the learner needs for the picture. It classifies the message (attempt, question, request, chat), judges only the language, and reports the language points the exchange was about. The backend keeps the teaching state (`shared/scene-description/teaching.ts`) and tells the prompt the next step. The coach can't see the drawn picture, so the learner's account of it always wins
+- `lesson.prompt.ts` - prepares the scene's structures and words once, while the image is being made
+- `help.prompt.ts` - private help above the composer: more words, another example, why a correction is right, and building one thought step by step. It never posts a message
+- `review.prompt.ts` - writes the evidence-based review from learner-authored language, with help taken marked
 
 `convex/platform/ai/image_generation.ts` owns the OpenRouter image request and response parsing. Model routing remains in `convex/domains/access/ai_model_policy.ts`.
 

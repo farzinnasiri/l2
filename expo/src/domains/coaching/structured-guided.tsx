@@ -184,7 +184,7 @@ export function GuidedSession({ id, session, availability, underOverlayHeader, o
       {!endOpen && <StructuredError message={operation.error} />}
       {active && <SessionComposer draft={turn.draft} setDraft={turn.setDraft} disabled={sendDisabled} waiting={turn.sending}
         assistance={{ surface: 'guided_learning', context: latestReply?.content, targetLabel: request.target.label,
-          onAssistanceUsed: recordAssistance }}
+          onAssistanceUsed: kind => { if (kind !== 'self_corrected') recordAssistance(kind); } }}
         onDictatingChange={setDictating} onHintRevealed={() => recordAssistance('hint')}
         placeholder={profile ? `Reply in ${LANGUAGES[profile.learningLanguage].label}…` : 'Your reply…'}
         onSend={() => { follow(); play('interaction.confirm'); turn.send(); }} />}

@@ -80,7 +80,7 @@ export async function collectActivityHistory(ctx: ReadCtx, input: {
     roleplays,
     practiceSessions,
     guidedLearningSessions,
-    sceneDescriptionSessions,
+    completedScenes,
     recentPlans,
     exposureEntries,
     recordedEvidence,
@@ -141,6 +141,7 @@ export async function collectActivityHistory(ctx: ReadCtx, input: {
   ]);
 
   const activeTerms = terms.filter((term) => !term.isArchived);
+  const sceneDescriptionSessions = completedScenes.filter((session) => session.credited !== false);
   const recordedSources = new Set(
     recordedEvidence.map((item) => `${item.sourceKind}:${item.sourceId}`),
   );

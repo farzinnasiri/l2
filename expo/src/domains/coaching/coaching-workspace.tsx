@@ -39,7 +39,7 @@ import { StructuredSession } from './structured-sessions';
 import { StructuredSetup } from './structured-setup';
 import { SpeakingSetup } from './structured-speaking';
 import { SpeakingSession } from './structured-speaking-transcript';
-import { StructuredError, StructuredPage } from './structured-ui';
+import { StructuredError, StructuredPage, useSessionAside } from './structured-ui';
 import { MAX_MESSAGE_LENGTH, newClientTurnId, useCoachConversation, type TurnInput } from './use-coach-conversation';
 import { bringIntoTalkItems, CoachAttachmentPreview, MAX_COACH_ATTACHMENTS, takeImagesHandedToChat, useCoachAttachments, type ImageDraft } from './coach-attachments';
 import { ProductionAssistance } from './production-assistance';
@@ -539,6 +539,9 @@ function ProfileWorkspace({ profile, name }: { profile: Profile; name?: string }
       </View>
     </> : undefined} />;
 
+  // Wide scenes put the picture beside the chat, over the margins the glyphs sit in.
+  const roomForAside = useSessionAside();
+  const sessionFillsWidth = savedMode === 'scene_description' && roomForAside;
   const webConversation = Platform.OS === 'web' && !isHome && conversationReady && !isReadingLab;
   const webSetup = Platform.OS === 'web' && Boolean(cardSessionSetup || readingSetup || setupMode && setupMode !== 'speaking');
   const setupClearance = webSetup && (compactConversation ? styles.setupCompact : styles.setupWide);
@@ -548,7 +551,7 @@ function ProfileWorkspace({ profile, name }: { profile: Profile; name?: string }
     <KeyboardAvoidingView style={[styles.fill, { backgroundColor: colors.background }]}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined} automaticOffset>
       <View ref={faceFlight.root} style={styles.fill}>
-      {isHome ? <CoachHomeBackdrop language={profile.learningLanguage} /> : <LanguageGlyphs />}
+      {isHome ? <CoachHomeBackdrop language={profile.learningLanguage} /> : !sessionFillsWidth && <LanguageGlyphs />}
       {!readingFocused && <View style={overlayHeader && styles.overlayHeader}><CoachHomeHeader onBack={path === '/chat' ? () => goBack('/home') : undefined} data={data} historyTrigger={historyTrigger}
         faceRef={faceFlight.header} faceHidden={chatStartShown || faceFlight.flying}
         turnStatus={turnStatus} newConversation={newConversation}

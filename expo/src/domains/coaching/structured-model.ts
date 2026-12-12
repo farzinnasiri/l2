@@ -2,6 +2,7 @@ import type { FunctionReturnType } from 'convex/server';
 import { api } from '@backend/_generated/api';
 import type { Id } from '@backend/_generated/dataModel';
 import type { CoachLearningActivityLaunch } from '@/domains/coaching/learning-activity-entry';
+import type { SceneDescriptionLength } from '@shared/scene-description/policy';
 import type { LearningTarget } from '@shared/guided-learning/learning_target';
 
 export type Availability = FunctionReturnType<typeof api.domains.coach_access.availability_interface.getStatus>;
@@ -10,7 +11,8 @@ export type CoachRecord = NonNullable<FunctionReturnType<typeof api.domains.coac
 export type CoachProfile = NonNullable<FunctionReturnType<typeof api.domains.learning_profile.interface.getActive>>;
 export type StructuredMode = 'roleplay' | 'guided_learning' | 'scene_description' | 'speaking';
 export type TextMode = Exclude<StructuredMode, 'speaking'>;
-export type SessionPreset = Extract<CoachLearningActivityLaunch, { kind: Exclude<TextMode, 'roleplay'> }>
+export type SessionPreset = Extract<CoachLearningActivityLaunch, { kind: 'guided_learning' }>
+  | (Extract<CoachLearningActivityLaunch, { kind: 'scene_description' }> & { length?: SceneDescriptionLength; focus?: string })
   | (Extract<CoachLearningActivityLaunch, { kind: 'roleplay' }> & { learningFocus?: LearningTarget; editableSkill?: boolean });
 export type ActivityEntry = { id: Id<'masteryMissions'>; launch: CoachLearningActivityLaunch };
 export const structuredTitles = {

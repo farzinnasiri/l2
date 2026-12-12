@@ -1,7 +1,7 @@
 import { useAction } from 'convex/react';
-import { AlertCircle, ArrowLeft, ArrowRight, Check, ChevronRight, CornerDownRight, Lightbulb, ScanText } from 'lucide-react-native';
+import { AlertCircle, ArrowLeft, Check, ChevronRight, CornerDownRight, Lightbulb, ScanText, type LucideIcon } from 'lucide-react-native';
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, TextInput, View, useWindowDimensions, type TextStyle, type ViewStyle } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import Animated, { FadeIn, FadeOut, useAnimatedStyle, useReducedMotion, useSharedValue, withSequence, withTiming } from 'react-native-reanimated';
 import { api } from '@backend/_generated/api';
 import type { Id } from '@backend/_generated/dataModel';
@@ -14,36 +14,42 @@ import {
   productionAssistanceAutoCheckCandidate, productionAssistanceCheckKey, productionAssistanceTextKey,
   type ProductionAssistanceIntent, type ProductionAssistanceResult, type ProductionAssistanceSurface, type ProductionSuggestion,
 } from '@shared/coaching/production_assistance';
-import { ChipRail, GlassChip } from './chip-rail';
-import { CoachDictation } from './coach-dictation';
+import { AssistButton, MeaningInput, webPillTransition } from './assist-parts';
+import { ChipRail } from './chip-rail';
 import { CoachFace } from './coach-face';
 import { CoachFaceFlight } from './coach-face-flight';
+import { DraftCheckResult } from './draft-check-result';
 import type { ComposerHandle, ComposerTemplate } from './coach-composer';
 import { coachLayout } from './coach-transcript';
 import { MAX_MESSAGE_LENGTH, newClientTurnId } from './use-coach-conversation';
 
+/** How the learner's draft came to be. `self_corrected` is a fix they wrote after reading a check. */
+export type AssistanceUsed = 'template' | 'generated_answer' | 'correction' | 'self_corrected';
 type Intent = ProductionAssistanceIntent;
 type Help = { key: string; scope: string; draft: string; result: ProductionAssistanceResult };
 type Status = { intent: Intent; key: string; scope: string; draft: string; };
 
 export function ProductionAssistance({
   profileId, surface, context, contextKey, value, change, disabled, waiting, insert, replace, template, onTemplateChange, targetLabel, onAssistanceUsed,
-  faceOverride, leadingActions, externalPanelOpen, onOpenTool, hideDisplayFace, composerDictating,
+  faceOverride, leadingActions, externalPanel, externalPanelOpen, onOpenTool, hideDisplayFace, composerDictating,
 }: {
   profileId: Id<'learningProfiles'>; surface: ProductionAssistanceSurface; context?: string; contextKey?: string;
   value: string; change: (value: string) => void; disabled: boolean; waiting?: boolean; hideDisplayFace?: boolean;
   insert?: ComposerHandle['insertAfterCursor']; replace?: (text: string) => void;
   template?: ComposerTemplate | null; onTemplateChange?: (template: ComposerTemplate | null) => void;
   targetLabel?: string;
-  onAssistanceUsed?: (kind: 'template' | 'generated_answer' | 'correction') => void;
+  onAssistanceUsed?: (kind: AssistanceUsed) => void;
   faceOverride?: ReactNode;
   leadingActions?: ReactNode;
+  /** Help owned by the session, shown where this component shows its own. */
+  externalPanel?: ReactNode;
   externalPanelOpen?: boolean;
   onOpenTool?: () => void;
   composerDictating?: boolean;
 }) {
   const colors = useColors();
   const web = Platform.OS === 'web';
+  const scene = surface === 'scene_description';
   const play = useInteractionSound();
   const { height, width } = useWindowDimensions();
   const wide = width >= 640;
@@ -54,7 +60,6 @@ export function ProductionAssistance({
   const [cueIndex, setCueIndex] = useState(0);
   const [cueVisible, setCueVisible] = useState(false);
   const [cueEngaged, setCueEngaged] = useState(false);
-  const [micError, setMicError] = useState('');
   const [localSlot, setLocalSlot] = useState<ComposerTemplate | null>(null);
   const [slotDraft, setSlotDraft] = useState('');
   const [saved, setSaved] = useState<Partial<Record<Intent, Help>>>({});
@@ -74,7 +79,8 @@ export function ProductionAssistance({
     intent === 'check' ? productionAssistanceCheckKey(value) : productionAssistanceTextKey(value)]);
   const checkKey = key('check');
   const check = saved.check?.key === checkKey && saved.check.result.kind === 'check' ? saved.check.result : null;
-  const autoCheck = productionAssistanceAutoCheckCandidate(value, surface === 'scene_description' ? 2 : 3);
+  // Describing a picture means stopping to think, so a scene checks only when the learner asks.
+  const autoCheck = scene ? '' : productionAssistanceAutoCheckCandidate(value);
   const activeLoading = open && loading[open]?.key === key(open) && loading[open]?.draft === value ? loading[open] : null;
   const busy = !!activeLoading;
   const meaningKey = productionAssistanceTextKey(meaning);
@@ -168,10 +174,10 @@ export function ProductionAssistance({
 
   useEffect(() => {
     setCueVisible(false);
-    if (open || disabled || template || waiting || surface === 'reading_lab' || surface === 'scene_description') return;
+    if (open || disabled || template || waiting || surface === 'reading_lab' || scene) return;
     const timer = setTimeout(() => { setCueIndex(index => index + 1); setCueVisible(true); }, value.trim() ? 1500 : 1900);
     return () => clearTimeout(timer);
-  }, [disabled, open, surface, template, value, waiting]);
+  }, [disabled, open, scene, surface, template, value, waiting]);
 
   function toggle(intent: Intent) {
     const next = open === intent ? null : intent;
@@ -204,7 +210,7 @@ export function ProductionAssistance({
   const meaningPrompt = value.trim() ? 'What do you want to say next?' : 'What do you want to say?';
   const canRequestWording = !disabled && !busy && !dictating && Boolean(meaningKey);
   const readingWording = surface === 'reading_lab' && Boolean(targetLabel);
-  const checkOnly = surface === 'reading_lab' || surface === 'scene_description';
+  const checkOnly = surface === 'reading_lab' || scene;
   const showHelpActions = !template && !localSlot;
   const nextLabel = value.trim() ? 'Keep me going' : 'Help me start';
   const NextIcon = value.trim() ? CornerDownRight : Lightbulb;
@@ -255,31 +261,16 @@ export function ProductionAssistance({
     track('select', open);
   }
 
-  const button = (intent: Intent, label: string, Icon: typeof Lightbulb, recommended = false) => {
-    const active = open === intent && !waiting;
-    const unavailable = disabled || !!waiting;
-    const hasIssue = intent === 'check' && issue;
-    if (!web) return <GlassChip key={intent} label={label} icon={Icon} active={active} warning={!!hasIssue}
-      busy={intent === 'check' && checking} disabled={unavailable} expanded={active} onPress={() => toggle(intent)}
-      accessibilityLabel={hasIssue ? `${label}, suggestion available` : label} />;
-    return <Pressable accessibilityRole="button" accessibilityLabel={intent === 'check' && issue ? `${label}, suggestion available` : label}
-      accessibilityState={{ expanded: active, disabled: unavailable }}
-      disabled={unavailable} onPress={() => toggle(intent)} style={({ pressed }) => [styles.target, { opacity: unavailable ? 0.48 : pressed ? 0.78 : 1 }]}>
-      {({ hovered }: { pressed: boolean; hovered?: boolean }) => {
-        const highlight = !!hovered && !unavailable;
-        const foreground = active ? colors.onAccent : hasIssue ? colors.onWarningSoft : recommended ? colors.accent : highlight ? colors.text : colors.muted;
-        return <Animated.View style={[styles.action, wide && styles.actionWide, intent === 'check' && checkMotion,
-          web && !reduced && webPillTransition, {
-            backgroundColor: active ? colors.accent : hasIssue ? colors.warningSoft : recommended ? colors.accentSoft : highlight ? colors.mutedSurface : colors.background + 'bf',
-            borderColor: active ? colors.accent : hasIssue ? colors.warning + 'b3' : recommended ? colors.accent + (highlight ? '66' : '4d')
-              : highlight ? colors.accent + '40' : colors.border + 'bf',
-          }]}>
-          {intent === 'check' && checking ? <ActivityIndicator size="small" color={foreground} /> : <Icon size={14} color={foreground} />}
-          <Label variant="caption" color={foreground} style={[styles.actionLabel, wide && styles.actionLabelWide]}>{!wide && intent === 'check' ? 'Check' : label}</Label>
-        </Animated.View>;
-      }}
-    </Pressable>;
+  const button = (intent: Intent, label: string, icon: LucideIcon, recommended = false) => {
+    const warning = intent === 'check' && issue;
+    return <AssistButton key={intent} label={label} shortLabel={intent === 'check' && (web || scene) ? 'Check' : label}
+      textOnly={scene} icon={icon} active={open === intent && !waiting} warning={warning} recommended={recommended} busy={intent === 'check' && checking}
+      disabled={disabled || !!waiting} motionStyle={intent === 'check' && checkMotion}
+      accessibilityLabel={warning ? `${label}, suggestion available` : label} onPress={() => toggle(intent)} />;
   };
+
+  const checkButton = showHelpActions && (!checkOnly || !!value.trim())
+    && button('check', 'Check my words', issue ? AlertCircle : check ? Check : ScanText, issue);
 
   const face = <View style={[styles.faceFrame, {
     backgroundColor: colors.accentSoft + 'b3', borderColor: issue ? colors.warning + 'b3' : colors.accent + '33',
@@ -299,27 +290,8 @@ export function ProductionAssistance({
           }} />
           <Label variant="caption" numberOfLines={1} style={styles.optionCopy}>“{meaning}”</Label>
         </View> : <>
-          <View style={[styles.meaningRow, { backgroundColor: colors.background, borderColor: colors.border + 'bf' }]}>
-            <TextInput accessibilityLabel={meaningPrompt} placeholder={dictating ? 'Listening…' : meaningPrompt}
-              placeholderTextColor={colors.muted + '99'} multiline numberOfLines={1} value={meaning} editable={!disabled && !dictating} onChangeText={setMeaning} maxLength={2000}
-              submitBehavior={Platform.OS === 'web' ? 'newline' : 'submit'}
-              onSubmitEditing={() => { if (canRequestWording) void request('express_meaning'); }}
-              onKeyPress={event => {
-                const key = event.nativeEvent as typeof event.nativeEvent & { shiftKey?: boolean; isComposing?: boolean; keyCode?: number };
-                if (Platform.OS !== 'web' || key.key !== 'Enter' || key.shiftKey || key.isComposing || key.keyCode === 229) return;
-                event.preventDefault();
-                if (canRequestWording) void request('express_meaning');
-              }}
-              style={[styles.meaningInput, { color: colors.text }, Platform.OS === 'web' && webMeaningInput]} />
-            <CoachDictation compact label="Explain by voice" disabled={disabled || busy} onBusy={setDictating} onError={setMicError}
-              onText={text => setMeaning(current => [current.trimEnd(), text].filter(Boolean).join(' ').slice(0, 2000))} />
-            <Pressable accessibilityRole="button" accessibilityLabel="Help me say this" disabled={!canRequestWording}
-              onPress={() => void request('express_meaning')}
-              style={({ pressed }) => [styles.requestWording, { backgroundColor: colors.accent, opacity: !canRequestWording ? .35 : pressed ? .78 : 1 }]}>
-              <ArrowRight size={16} color={colors.onAccent} />
-            </Pressable>
-          </View>
-          {micError ? <Label variant="caption" color={colors.danger}>{micError}</Label> : null}
+          <MeaningInput prompt={meaningPrompt} value={meaning} onChange={setMeaning} disabled={disabled || busy} canSubmit={canRequestWording}
+            onDictating={setDictating} onSubmit={() => void request('express_meaning')} />
         </>)}
         {lengthNotice && <Label variant="caption" color={colors.danger} accessibilityLiveRegion="polite">This would exceed the message length limit.</Label>}
         {activeLoading && <Label variant="muted" accessibilityLiveRegion="polite">{expressing ? 'Finding words for that' : 'L2 is preparing help…'}</Label>}
@@ -333,7 +305,17 @@ export function ProductionAssistance({
           {localSlot.hints.map(hint => <Label key={hint} variant="caption">{hint}</Label>)}
           <Button label="Use in draft" disabled={disabled || !/[\p{L}\p{N}]/u.test(slotDraft)}
             onPress={() => accept(composeProductionTemplateDraft(localSlot.fixed, slotDraft))} />
-        </> : result?.kind === 'check' ? <>
+        </> : result?.kind === 'check' && scene ? <DraftCheckResult key={help?.key} draft={help?.draft ?? value} check={result}
+          disabled={disabled || isStale} onApply={() => {
+            accept(result.replacement!);
+            onAssistanceUsed?.('correction');
+            track('select_replacement', 'check');
+          }} onFixMyself={() => {
+            onAssistanceUsed?.('self_corrected');
+            setOpen(null);
+            play('overlay.collapse');
+          }} />
+        : result?.kind === 'check' ? <>
           <Label style={styles.emphasis}>{result.title}</Label>
           <Label variant="muted">{result.explanation}</Label>
           {!!result.replacement && !isStale && <Button label="Use suggested wording" variant="secondary" disabled={disabled} onPress={() => {
@@ -359,14 +341,18 @@ export function ProductionAssistance({
             disabled={disabled || open === 'check' && !value.trim()} onPress={() => void request(open)} />}
       </ScrollView>
     </Animated.View>}
+    {externalPanelOpen && externalPanel && !waiting && <Animated.View entering={panelEnter} exiting={web ? undefined : panelExit} layout={web ? undefined : coachLayout}
+      style={styles.panel}>
+      <ScrollView style={{ maxHeight: Math.min(height * 0.42, 352) }} contentContainerStyle={[styles.result, wide && styles.resultWide]}
+        keyboardShouldPersistTaps="handled" nestedScrollEnabled>{externalPanel}</ScrollView>
+    </Animated.View>}
     {!web ? <ChipRail>
       {faceOverride}
       {(!checkOnly || readingWording) && button('express_meaning', template?.instruction ?? 'Help me say it', Lightbulb, false)}
+      {scene && checkButton}
       {leadingActions}
-      {!template && showHelpActions && (!checkOnly || !!value.trim()) && <>
-        {!checkOnly && button('next_step', nextLabel, NextIcon, !value.trim())}
-        {button('check', 'Check my words', issue ? AlertCircle : check ? Check : ScanText, issue)}
-      </>}
+      {!checkOnly && showHelpActions && button('next_step', nextLabel, NextIcon, !value.trim())}
+      {!scene && checkButton}
     </ChipRail> : <View style={[styles.rail, wide && styles.railWide, template && styles.railTemplate, { borderColor: colors.border + '8c' }]}>
       {faceOverride ?? (checkOnly ? (hideDisplayFace ? null : <View style={styles.face}>{face}</View>)
         : <Pressable accessibilityRole="button" accessibilityLabel={template ? `Help me say it. ${template.instruction}` : 'Help me say it'}
@@ -386,20 +372,17 @@ export function ProductionAssistance({
           </Animated.View>}
         </Pressable>)}
       {!!(leadingActions || !template && showHelpActions && (!checkOnly || readingWording || !!value.trim())) && <View style={[styles.actions, wide && styles.actionsWide]}>
+        {scene && checkButton}
         {leadingActions}
-        {!template && showHelpActions && (!checkOnly || !!value.trim()) && <>
-        {readingWording && button('express_meaning', 'Help me say it', Lightbulb, !value.trim())}
-        {!checkOnly && button('next_step', nextLabel, NextIcon, !value.trim())}
-        {!!(!checkOnly || value.trim()) && button('check', 'Check my words', issue ? AlertCircle : check ? Check : ScanText, issue)}
-        </>}
+        {showHelpActions && readingWording && !!value.trim() && button('express_meaning', 'Help me say it', Lightbulb, !value.trim())}
+        {showHelpActions && !checkOnly && button('next_step', nextLabel, NextIcon, !value.trim())}
+        {!scene && checkButton}
       </View>}
     </View>}
   </View>;
 }
 
 const timing = motionTiming('ui');
-const webMeaningInput = { outlineWidth: 0, resize: 'none' } as TextStyle;
-const webPillTransition = { transition: 'background-color 160ms ease-out, border-color 160ms ease-out' } as ViewStyle;
 const panelEnter = FadeIn.duration(timing.duration).easing(timing.easing);
 const panelExit = FadeOut.duration(motionTiming('fast').duration);
 const styles = StyleSheet.create({
@@ -416,11 +399,6 @@ const styles = StyleSheet.create({
   cueWide: { fontSize: 14, lineHeight: 20 },
   actions: { marginLeft: 'auto', flexDirection: 'row', flexWrap: 'wrap', gap: 4 },
   actionsWide: { gap: 6 },
-  target: { justifyContent: 'center' },
-  action: { flexDirection: 'row', alignItems: 'center', gap: 4, height: 36, borderRadius: 20, borderWidth: 1, paddingHorizontal: 10 },
-  actionLabel: { fontSize: 11, fontFamily: 'Inter-SemiBold' },
-  actionLabelWide: { fontSize: 12 },
-  actionWide: { height: 40, paddingHorizontal: 12 },
   panel: { flexShrink: 1 },
   expandedChevron: { transform: [{ rotate: '90deg' }] },
   result: { paddingHorizontal: 12, paddingTop: 12, paddingBottom: 10, gap: 8 },
@@ -428,9 +406,5 @@ const styles = StyleSheet.create({
   option: { flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1, borderRadius: 12, padding: 10 },
   optionCopy: { flex: 1, minWidth: 0 },
   emphasis: { fontFamily: 'Inter-SemiBold' },
-  meaningRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 6, padding: 6, borderRadius: 16, borderWidth: 1, boxShadow: '0 1px 2px #0000001a' },
-  meaningInput: { flex: 1, minWidth: 0, minHeight: 40, maxHeight: 96, paddingHorizontal: 10, paddingVertical: 8,
-    fontFamily: 'Inter-Regular', fontSize: 14, lineHeight: 20, textAlignVertical: 'top' },
-  requestWording: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
   meaningSummary: { flexDirection: 'row', alignItems: 'center', gap: 8 },
 });

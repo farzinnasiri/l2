@@ -170,6 +170,7 @@ describe("Scene Description session interface", () => {
         learnerContent: "Vedo una donna in cucina.",
         coachContent: "Bene. Che cosa sta facendo?",
         modelDirection: "continue",
+        learnerMove: "attempt",
       });
     }
 
@@ -203,5 +204,108 @@ describe("Scene Description session interface", () => {
     }));
     expect(learningState.daysSinceProduction).toBe(0);
     expect(learningState.heatmap.at(-1)).toBeGreaterThan(0);
+  });
+
+  const plan = {
+    title: "Two people and a map", sceneSummary: "A woman points at a map.", imagePrompt: "map", altText: "Two people",
+    visibleElements: ["a map"], languageOpportunities: ["actions"], openingQuestion: "Cosa sta facendo la donna?",
+  };
+
+  async function activeScene(request: { difficulty: "simple" | "adaptive"; length?: "quick" }) {
+    const base = await fixture();
+    const coachSession = await base.learner.mutation(api.domains.coaching.interface.createGeneral, {
+      learningProfileId: base.learningProfileId,
+    });
+    const created = await base.learner.mutation(internal.domains.scene_description.interface.createPending, {
+      coachSessionId: coachSession.id,
+      clientRequestId: "teaching-scene",
+      request: { ...request, complexity: "focused", language: "Italian" },
+      style: "gouache",
+    });
+    const id = created.session!._id;
+    const imageStorageId = await base.t.run((ctx) => ctx.storage.store(new Blob(["image"])));
+    await base.learner.mutation(internal.domains.scene_description.interface.complete, {
+      id, plan, imageStorageId, imageMediaType: "image/png", imageModel: "test",
+    });
+    let turns = 0;
+    const say = async (learnerContent: string, coachContent: string, turn: Partial<{
+      observations: { label: string; result: "missed" | "asked" | "explained" | "used_with_help" | "used_alone"; example?: string }[];
+      learnerMove: "attempt" | "question" | "request" | "chat";
+      sceneSupport: ("words" | "structure" | "sentence" | "correction" | "self_corrected")[];
+      modelDirection: "continue" | "begin_closing" | "complete";
+    }> = {}) => {
+      const result = await base.learner.mutation(internal.domains.scene_description.interface.appendTurn, {
+        id, clientTurnId: `turn-${turns}`, expectedTurnCount: turns, learnerContent, coachContent,
+        learnerMove: "attempt", modelDirection: "continue", ...turn,
+      });
+      turns += 1;
+      return result.sceneDescriptionSession!;
+    };
+    return { ...base, id, say };
+  }
+
+  it("follows one difficulty from a miss to independent use, and won't close while it's open", async () => {
+    const { say } = await activeScene({ difficulty: "adaptive", length: "quick" });
+    const label = "stare + gerundio";
+    const missed = await say("La donna è indicando la mappa", "**La donna sta indicando la mappa.**", {
+      observations: [{ label, result: "missed", example: "sta indicando" }],
+    });
+    expect(missed.teaching).toMatchObject({ justTaught: label, points: [{ label, status: "open", misses: 1 }] });
+
+    const copied = await say("La donna sta indicando la mappa.", "Sì. And the man?", { observations: [{ label, result: "used_alone" }] });
+    expect(copied.teaching?.points[0]?.status).toBe("helped");
+    await say("perché?", "Because…", { learnerMove: "question", observations: [{ label, result: "asked" }] });
+    await say("non so", "Try again", { learnerMove: "chat" });
+    const held = await say("boh", "…", { learnerMove: "chat", modelDirection: "begin_closing" });
+    expect(held.closingState).toBe("active");
+
+    const alone = await say("L'uomo sta guardando la mappa", "Esatto", { observations: [{ label, result: "used_alone" }] });
+    expect(alone.teaching?.points[0]?.status).toBe("independent");
+    const closing = await say("Ci sono due sedie", "One more", { modelDirection: "begin_closing" });
+    expect(closing.closingState).toBe("winding_down");
+  });
+
+  it("lets the learner leave early without credit, and carries open points into a retry", async () => {
+    const { t, learner, learningProfileId, id, say } = await activeScene({ difficulty: "simple" });
+    await expect(learner.mutation(api.domains.scene_description.interface.finish, { sceneDescriptionSessionId: id }))
+      .rejects.toThrow("Reply to L2 once");
+    await say("c'è due persone", "**Ci sono due persone.**", { observations: [{ label: "c'è / ci sono", result: "missed" }] });
+    const finished = await learner.mutation(api.domains.scene_description.interface.finish, { sceneDescriptionSessionId: id });
+    expect(finished).toMatchObject({ status: "completed", credited: false });
+    await expect(learner.mutation(internal.domains.scene_description.interface.beginReview, { id }))
+      .resolves.toMatchObject({ shouldGenerate: false });
+    const evidence = await t.run((ctx) => ctx.db.query("activityEvidence")
+      .withIndex("by_learningProfileId_and_occurredAt", (q) => q.eq("learningProfileId", learningProfileId)).collect());
+    expect(evidence).toHaveLength(0);
+
+    const retry = await learner.mutation(api.domains.scene_description.interface.retry, { sceneDescriptionSessionId: id });
+    expect(retry.sceneDescriptionSession).toMatchObject({
+      request: { difficulty: "simple" }, plan, teaching: { points: [{ label: "c'è / ci sono", status: "helped", misses: 0 }] },
+    });
+  });
+
+  it("keeps private help out of the conversation", async () => {
+    const { t, learner, other, id } = await activeScene({ difficulty: "adaptive" });
+    const lesson = {
+      structures: [{
+        name: "Say what someone is doing", pattern: "stare + gerundio", explanation: "…", forms: [], examples: [],
+        frame: { text: "La donna sta", prompt: "add an action", instruction: "Say what she is doing.", hints: ["indicando"] },
+      }],
+      words: [{ text: "la mappa", meaning: "map", kind: "thing" as const }],
+    };
+    await learner.mutation(internal.domains.scene_description.interface.saveLesson, { id, lesson });
+    await learner.mutation(internal.domains.scene_description.interface.addWords, {
+      id, words: [{ text: "La mappa", meaning: "map", kind: "thing" }, { text: "indicare", meaning: "to point at", kind: "action" }],
+    });
+    await learner.mutation(internal.domains.scene_description.interface.addStructureExample, {
+      id, structureName: "Say what someone is doing", example: { text: "L'uomo sta pensando.", translation: "The man is thinking." },
+    });
+    await expect(other.mutation(internal.domains.scene_description.interface.addWords, { id, words: [] })).rejects.toThrow("not found");
+    const session = await learner.query(api.domains.scene_description.interface.get, { sceneDescriptionSessionId: id });
+    expect(session.lesson?.words.map((word) => word.text)).toEqual(["indicare", "la mappa"]);
+    expect(session.lesson?.structures[0]?.examples).toHaveLength(1);
+    expect(session.turnCount).toBe(0);
+    const messages = await t.run((ctx) => ctx.db.query("chatMessages").collect());
+    expect(messages).toHaveLength(1);
   });
 });

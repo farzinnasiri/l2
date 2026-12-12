@@ -49,6 +49,10 @@ import {
   readingLabScenarioValidator,
   readingLabStatusValidator,
   sceneDescriptionPlanValidator,
+  sceneExplanationValidator,
+  sceneLessonValidator,
+  sceneSupportValidator,
+  sceneTeachingValidator,
   sceneDescriptionRequestValidator,
   sceneDescriptionClosingStateValidator,
   sceneDescriptionCompletionReasonValidator,
@@ -1030,6 +1034,8 @@ export default defineSchema({
     clientTurnId: v.optional(v.string()),
     quickAction: v.optional(coachQuickActionValidator),
     recallEligible: v.optional(v.boolean()),
+    /** Help taken while writing this reply, in a Scene Description Session. */
+    sceneSupport: v.optional(v.array(sceneSupportValidator)),
     createdAt: v.number(),
   })
     .index("by_sessionId_and_createdAt", ["sessionId", "createdAt"])
@@ -1371,6 +1377,15 @@ export default defineSchema({
     request: sceneDescriptionRequestValidator,
     style: sceneDescriptionStyleValidator,
     plan: v.optional(sceneDescriptionPlanValidator),
+    lesson: v.optional(sceneLessonValidator),
+    teaching: v.optional(sceneTeachingValidator),
+    explanations: v.optional(v.array(v.object({
+      messageId: v.id("chatMessages"),
+      explanation: sceneExplanationValidator,
+    }))),
+    attemptCount: v.optional(v.number()),
+    /** False when the learner left before the session counted toward the Learning Plan. */
+    credited: v.optional(v.boolean()),
     imageStorageId: v.optional(v.id("_storage")),
     imageMediaType: v.optional(v.string()),
     imageModel: v.optional(v.string()),

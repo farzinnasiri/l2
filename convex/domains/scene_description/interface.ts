@@ -10,6 +10,12 @@ import {
   sceneDescriptionReviewValidator,
   sceneDescriptionStatusValidator,
   sceneDescriptionStyleValidator,
+  sceneExplanationValidator,
+  sceneLearnerMoveValidator,
+  sceneLessonValidator,
+  scenePointObservationValidator,
+  sceneSupportValidator,
+  sceneWordValidator,
 } from "../../schemaValidators";
 import {
   createGeneralCoachSession,
@@ -22,10 +28,18 @@ import { completeLearningActivity } from "../learning_plan/evidence";
 import { emitSuccess } from "../../platform/observability/wide_events";
 import {
   SCENE_DESCRIPTION_MAXIMUM_TURNS,
-  SCENE_DESCRIPTION_MINIMUM_TURNS,
   advanceSceneDescriptionSession,
   canFinishSceneDescription,
+  canReviewSceneDescription,
+  sceneDescriptionEarnsCredit,
 } from "../../../shared/scene-description/policy";
+import { advanceSceneTeaching, carriedSceneTeaching, sceneTeachingFocus } from "../../../shared/scene-description/teaching";
+import {
+  MAX_SCENE_EXPLANATIONS,
+  MAX_SCENE_STRUCTURE_EXAMPLES,
+  MAX_SCENE_WORDS,
+  type SceneDescriptionDifficulty,
+} from "../../../shared/scene-description/model";
 import { requireOwnedSceneDescriptionSession } from "./sessions";
 
 type SceneCompletionReason = "learner" | "coach" | "maximum_turns";
@@ -42,8 +56,13 @@ async function completeSceneDescriptionSession(
 ) {
   if (input.session.status === "completed") return input.session;
   const now = Date.now();
+  const credited = sceneDescriptionEarnsCredit({
+    authoredTurnCount: input.session.authoredTurnCount ?? input.turnCount,
+    attemptCount: input.session.attemptCount,
+  });
   await ctx.db.patch(input.session._id, {
     status: "completed",
+    credited,
     turnCount: input.turnCount,
     closingState: "winding_down",
     closingStartedAtTurn: input.closingStartedAtTurn,
@@ -60,21 +79,24 @@ async function completeSceneDescriptionSession(
     }),
     ctx.db.patch(input.session.chatSessionId, { updatedAt: now }),
   ]);
-  await completeLearningActivity(ctx, {
-    userId: input.userId,
-    learningProfileId: input.session.learningProfileId,
-    activityId: input.session.masteryMissionId,
-    family: "production",
-    launchKind: "scene_description",
-    sourceKind: "scene_description_session",
-    sourceId: String(input.session._id),
-    credits: 4,
-    occurredAt: now,
-  });
+  if (credited) {
+    await completeLearningActivity(ctx, {
+      userId: input.userId,
+      learningProfileId: input.session.learningProfileId,
+      activityId: input.session.masteryMissionId,
+      family: "production",
+      launchKind: "scene_description",
+      sourceKind: "scene_description_session",
+      sourceId: String(input.session._id),
+      credits: 4,
+      occurredAt: now,
+    });
+  }
   await emitSuccess(ctx, "scene_description_session_complete", String(input.userId), {
     "scene.id": String(input.session._id),
     "scene.turn_count": input.turnCount,
     "scene.completion_reason": input.reason,
+    "scene.credited": credited,
   });
   return (await ctx.db.get(input.session._id))!;
 }
@@ -136,6 +158,11 @@ const createPending = internalMutation({
           request: args.request,
           style: args.style,
           plan: undefined,
+          lesson: undefined,
+          teaching: undefined,
+          explanations: undefined,
+          attemptCount: 0,
+          credited: undefined,
           imageStorageId: undefined,
           imageMediaType: undefined,
           imageModel: undefined,
@@ -176,6 +203,7 @@ const createPending = internalMutation({
       style: args.style,
       turnCount: 0,
       authoredTurnCount: 0,
+      attemptCount: 0,
       closingState: "active",
       createdAt: now,
       updatedAt: now,
@@ -207,6 +235,7 @@ const complete = internalMutation({
   args: {
     id: v.id("sceneDescriptionSessions"),
     plan: sceneDescriptionPlanValidator,
+    lesson: v.optional(sceneLessonValidator),
     imageStorageId: v.id("_storage"),
     imageMediaType: v.string(),
     imageModel: v.string(),
@@ -232,6 +261,7 @@ const complete = internalMutation({
     await ctx.db.patch(session._id, {
       status: "ready",
       plan: args.plan,
+      lesson: args.lesson,
       imageStorageId: args.imageStorageId,
       imageMediaType: args.imageMediaType,
       imageModel: args.imageModel,
@@ -265,6 +295,9 @@ const appendTurn = internalMutation({
     coachContent: v.string(),
     coachExpression: v.optional(l2ExpressionValidator),
     quickAction: v.optional(coachQuickActionValidator),
+    sceneSupport: v.optional(v.array(sceneSupportValidator)),
+    learnerMove: v.optional(sceneLearnerMoveValidator),
+    observations: v.optional(v.array(scenePointObservationValidator)),
     modelDirection: v.union(
       v.literal("continue"),
       v.literal("begin_closing"),
@@ -280,10 +313,26 @@ const appendTurn = internalMutation({
     const existing = await getCoachTurnByClientId(ctx, generalConversation, args.clientTurnId);
     if (existing) return { ...existing, sceneDescriptionSession: session };
 
+    const previousCoachMessage = await ctx.db.query("chatMessages")
+      .withIndex("by_sessionId_and_sequence", (q) => q.eq("sessionId", session.chatSessionId))
+      .order("desc")
+      .first();
+    const learnerMove = args.learnerMove ?? "chat";
+    const teaching = advanceSceneTeaching(session.teaching, {
+      turn: (session.turnCount ?? 0) + 1,
+      observations: args.observations ?? [],
+      learnerMove,
+      learnerContent: args.learnerContent,
+      previousCoachContent: previousCoachMessage?.role === "assistant" ? previousCoachMessage.content : undefined,
+      support: args.sceneSupport,
+      quickAction: Boolean(args.quickAction),
+    });
     const lifecycle = advanceSceneDescriptionSession({
       currentTurnCount: session.turnCount ?? 0,
+      length: session.request.length,
       closingStartedAtTurn: session.closingStartedAtTurn,
       modelDirection: args.modelDirection,
+      hasOpenPoint: Boolean(sceneTeachingFocus(teaching)),
     });
     const turn = await appendCoachTurn(ctx, generalConversation, {
       clientTurnId: args.clientTurnId,
@@ -292,14 +341,18 @@ const appendTurn = internalMutation({
       coachContent: args.coachContent,
       coachExpression: args.coachExpression,
       quickAction: args.quickAction,
+      sceneSupport: args.sceneSupport,
       accessClaimId: args.accessClaimId,
     });
     const authoredTurnCount = (session.authoredTurnCount ?? 0) + (args.quickAction ? 0 : 1);
+    const attemptCount = session.attemptCount === undefined
+      ? undefined
+      : session.attemptCount + (learnerMove === "attempt" && !args.quickAction ? 1 : 0);
 
     if (lifecycle.completed) {
-      await ctx.db.patch(session._id, { authoredTurnCount });
+      await ctx.db.patch(session._id, { authoredTurnCount, attemptCount, teaching });
       const completedSession = await completeSceneDescriptionSession(ctx, {
-        session,
+        session: { ...session, authoredTurnCount, attemptCount, teaching },
         userId,
         reason: lifecycle.completionReason ?? "coach",
         turnCount: lifecycle.turnCount,
@@ -311,6 +364,8 @@ const appendTurn = internalMutation({
     await ctx.db.patch(session._id, {
       turnCount: lifecycle.turnCount,
       authoredTurnCount,
+      attemptCount,
+      teaching,
       closingState: lifecycle.closingStartedAtTurn === undefined ? "active" : "winding_down",
       closingStartedAtTurn: lifecycle.closingStartedAtTurn,
       updatedAt: Date.now(),
@@ -326,8 +381,8 @@ const finish = mutation({
     if (session.status === "completed") return session;
     if (session.status !== "ready") throw new ConvexError("Scene Description Session is not active");
     const turnCount = session.turnCount ?? 0;
-    if (!canFinishSceneDescription(turnCount)) {
-      throw new ConvexError(`Finish is available after ${SCENE_DESCRIPTION_MINIMUM_TURNS} Coach Turns`);
+    if (!canFinishSceneDescription(session.authoredTurnCount ?? turnCount)) {
+      throw new ConvexError("Reply to L2 once before finishing");
     }
     return await completeSceneDescriptionSession(ctx, {
       session,
@@ -359,7 +414,9 @@ const beginReview = internalMutation({
   handler: async (ctx, args) => {
     const { session } = await requireOwnedSceneDescriptionSession(ctx, args.id);
     if (session.status !== "completed") throw new ConvexError("Scene Description Session is not completed");
-    if (session.review) return { shouldGenerate: false, session };
+    if (session.review || !canReviewSceneDescription(session.authoredTurnCount ?? session.turnCount ?? 0)) {
+      return { shouldGenerate: false, session };
+    }
     const now = Date.now();
     const leaseIsFresh = session.reviewStatus === "generating"
       && session.reviewGenerationStartedAt !== undefined
@@ -413,6 +470,13 @@ const failReview = internalMutation({
   },
 });
 
+/** Less help when the learner finished everything alone; the same help while something still needed support. */
+function retryDifficulty(session: Doc<"sceneDescriptionSessions">): SceneDescriptionDifficulty {
+  const points = session.teaching?.points ?? [];
+  if (!points.length || points.some((point) => point.status !== "independent")) return session.request.difficulty;
+  return session.request.difficulty === "simple" ? "adaptive" : "challenge";
+}
+
 const retry = mutation({
   args: { sceneDescriptionSessionId: v.id("sceneDescriptionSessions") },
   handler: async (ctx, args) => {
@@ -431,14 +495,17 @@ const retry = mutation({
       coachSessionId,
       clientRequestId: `retry:${session._id}:${now}`,
       status: "ready",
-      request: session.request,
+      request: { ...session.request, difficulty: retryDifficulty(session) },
       style: session.style,
       plan: session.plan,
+      lesson: session.lesson,
+      teaching: carriedSceneTeaching(session.teaching),
       imageStorageId: session.imageStorageId,
       imageMediaType: session.imageMediaType,
       imageModel: session.imageModel,
       turnCount: 0,
       authoredTurnCount: 0,
+      attemptCount: 0,
       closingState: "active",
       openingMessageSequence: 0,
       createdAt: now,
@@ -448,7 +515,7 @@ const retry = mutation({
     await ctx.db.insert("chatMessages", {
       sessionId: generalConversationId,
       role: "assistant",
-      content: session.plan.openingQuestion,
+      content: session.review?.retryPrompt ?? session.plan.openingQuestion,
       expression: "thinking",
       sequence: 0,
       createdAt: now,
@@ -468,6 +535,94 @@ const retry = mutation({
       coachSession: await loadCoachSessionView(ctx, coachSession),
       sceneDescriptionSession: await ctx.db.get(sceneDescriptionSessionId),
     };
+  },
+});
+
+const HELP_CONTEXT_MESSAGES = 6;
+
+/** The scene and the end of the conversation, for private help above the composer. */
+const getHelpContext = internalQuery({
+  args: { id: v.id("sceneDescriptionSessions"), messageId: v.optional(v.id("chatMessages")) },
+  handler: async (ctx, args) => {
+    const { session } = await requireOwnedSceneDescriptionSession(ctx, args.id);
+    const anchor = args.messageId ? await ctx.db.get(args.messageId) : null;
+    if (args.messageId && anchor?.sessionId !== session.chatSessionId) throw new ConvexError("Message not found");
+    const messages = await ctx.db.query("chatMessages")
+      .withIndex("by_sessionId_and_sequence", (q) => anchor?.sequence === undefined
+        ? q.eq("sessionId", session.chatSessionId)
+        : q.eq("sessionId", session.chatSessionId).lte("sequence", anchor.sequence))
+      .order("desc")
+      .take(HELP_CONTEXT_MESSAGES);
+    return { session, messages: messages.reverse() };
+  },
+});
+
+const saveLesson = internalMutation({
+  args: { id: v.id("sceneDescriptionSessions"), lesson: sceneLessonValidator },
+  handler: async (ctx, args) => {
+    const { session } = await requireOwnedSceneDescriptionSession(ctx, args.id);
+    if (!session.lesson) await ctx.db.patch(session._id, { lesson: args.lesson, updatedAt: Date.now() });
+    return null;
+  },
+});
+
+const addWords = internalMutation({
+  args: { id: v.id("sceneDescriptionSessions"), words: v.array(sceneWordValidator) },
+  handler: async (ctx, args) => {
+    const { session } = await requireOwnedSceneDescriptionSession(ctx, args.id);
+    if (!session.lesson) throw new ConvexError("Scene words are not ready");
+    const known = new Set(session.lesson.words.map((word) => word.text.toLocaleLowerCase()));
+    const added = args.words.filter((word) => {
+      const key = word.text.toLocaleLowerCase();
+      if (known.has(key)) return false;
+      known.add(key);
+      return true;
+    });
+    await ctx.db.patch(session._id, {
+      // New words lead their group, so asking for more visibly changes the open panel.
+      lesson: { ...session.lesson, words: [...added, ...session.lesson.words].slice(0, MAX_SCENE_WORDS) },
+      updatedAt: Date.now(),
+    });
+    return null;
+  },
+});
+
+const addStructureExample = internalMutation({
+  args: {
+    id: v.id("sceneDescriptionSessions"),
+    structureName: v.string(),
+    example: v.object({ text: v.string(), translation: v.string() }),
+  },
+  handler: async (ctx, args) => {
+    const { session } = await requireOwnedSceneDescriptionSession(ctx, args.id);
+    if (!session.lesson) throw new ConvexError("Scene structures are not ready");
+    await ctx.db.patch(session._id, {
+      lesson: {
+        ...session.lesson,
+        structures: session.lesson.structures.map((structure) => structure.name === args.structureName
+          ? { ...structure, examples: [...structure.examples, args.example].slice(0, MAX_SCENE_STRUCTURE_EXAMPLES) }
+          : structure),
+      },
+      updatedAt: Date.now(),
+    });
+    return null;
+  },
+});
+
+const saveExplanation = internalMutation({
+  args: {
+    id: v.id("sceneDescriptionSessions"),
+    messageId: v.id("chatMessages"),
+    explanation: sceneExplanationValidator,
+  },
+  handler: async (ctx, args) => {
+    const { session } = await requireOwnedSceneDescriptionSession(ctx, args.id);
+    const others = (session.explanations ?? []).filter((item) => item.messageId !== args.messageId);
+    await ctx.db.patch(session._id, {
+      explanations: [...others, { messageId: args.messageId, explanation: args.explanation }].slice(-MAX_SCENE_EXPLANATIONS),
+      updatedAt: Date.now(),
+    });
+    return null;
   },
 });
 
@@ -499,4 +654,9 @@ export {
   finalizeReview,
   failReview,
   fail,
+  getHelpContext,
+  saveLesson,
+  addWords,
+  addStructureExample,
+  saveExplanation,
 };

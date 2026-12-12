@@ -5,6 +5,7 @@ import type { ConversationFocusSource } from "./model_focus";
 import type { LanguageCode } from "../../../shared/learning-profile/languages";
 import type { ReadingLabSession } from "../reading/model";
 import type { CoachSurfaceContext } from "./presence/model";
+import type { SceneSupport } from "../../../shared/scene-description/teaching";
 import type { DailyMood } from "../../../shared/learner-state/mood";
 import type { DesiredLanguageSelf } from "../../../shared/learning-profile/desired_language_self_catalog";
 
@@ -55,7 +56,7 @@ export type ConversationRecallContext = {
 
 export type CoachFlowContext =
   | { kind: "general" }
-  | { kind: "scene_description"; session: Doc<"sceneDescriptionSessions"> }
+  | { kind: "scene_description"; session: Doc<"sceneDescriptionSessions">; support?: SceneSupport[] }
   | {
       kind: "reading_lab";
       session: ReadingLabSession;

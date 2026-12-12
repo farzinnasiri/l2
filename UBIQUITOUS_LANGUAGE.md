@@ -138,6 +138,8 @@ See [Challenges](docs/product/lock-in-challenges.md).
 | **Roleplay Review**               | The evidence-based assessment produced after a roleplay session.                                                                                  | Score, feedback, summary                        |
 | **Scene Description Session**     | A coach-session mode in which the learner describes one generated visual with L2's support.                                                       | Image mode, picture exercise, visual chat       |
 | **Generated Scene**               | The persisted image and generation plan owned by a scene-description session.                                                                     | AI image, picture prompt, scene card            |
+| **Scene Lesson**                  | The structures and words prepared once for a Generated Scene and opened from its composer.                                                        | Hints, glossary, cheat sheet                    |
+| **Language Point**                | One reusable piece of language taught in a scene, tracked as open, used with help, or used alone.                                                 | Mistake, error, skill                           |
 | **Scene Description Review**      | The evidence-based assessment produced after a completed Scene Description Session.                                                               | Picture score, scene summary, image feedback    |
 | **Speaking Session**              | A timestamped, full-duplex coach-session mode in which the learner and L2 speak and may interrupt each other.                                     | Voice chat, call, audio chat                    |
 

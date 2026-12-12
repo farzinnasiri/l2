@@ -1,7 +1,7 @@
 import { useAction, useMutation, useQuery } from 'convex/react';
 import { useEffect, useRef, useState } from 'react';
-import { StyleSheet, View, useWindowDimensions } from 'react-native';
-import { BrainCircuit, Eye, ImagePlus, MessageCircle, RotateCcw, Sparkles } from 'lucide-react-native';
+import { StyleSheet, View } from 'react-native';
+import { BrainCircuit, ImagePlus, MessageCircle, RotateCcw } from 'lucide-react-native';
 import Svg, { Circle } from 'react-native-svg';
 import { api } from '@backend/_generated/api';
 import type { Id } from '@backend/_generated/dataModel';
@@ -10,26 +10,28 @@ import { useInteractionSound } from '@/platform/audio/interaction-sound';
 import { useL2 } from '@/shell/l2-provider';
 import { LANGUAGES } from '@shared/learning-profile/languages';
 import { Button, Card, Label, useColors, Waiting } from '@/components/ui';
-import { SCENE_DESCRIPTION_QUICK_ACTION_MESSAGES, sceneDescriptionQuickActionState } from '@/domains/coaching/quick-actions';
 import { roleplayProductionAssistanceContext } from '@/domains/roleplay/production-assistance-context';
 import { calculateRoleplayPaceTargetMs, roleplayPaceBand } from '@shared/roleplay/pace';
 import { customLearningTarget } from '@/domains/guided-learning/learning-target-catalog';
-import { canFinishSceneDescription, SCENE_DESCRIPTION_MINIMUM_TURNS } from '@shared/scene-description/policy';
+import { canFinishSceneDescription, canReviewSceneDescription, sceneDescriptionEarnsCredit } from '@shared/scene-description/policy';
+import { sceneTeachingFocus, type SceneSupport } from '@shared/scene-description/teaching';
+import type { AssistanceUsed } from './production-assistance';
 import { startAllowed, turnAllowed, type Availability, type CoachRecord, type SessionPreset, type TextMode } from './structured-model';
 import { useStructuredOperation, useStructuredReview, useStructuredTurn } from './structured-session-state';
 import { ReviewStatus, SessionHeader, SessionReview, useReviewStage, StructuredError, StructuredMessage, StructuredPage, StructuredThread, styles } from './structured-ui';
 import { RoleplayCallView } from './roleplay-call-view';
 import { RoleplayTextView } from './roleplay-text-view';
-import type { RoleplayChannelProps, RoleplayTurnEvidence } from './structured-ui';
+import type { RoleplayChannelProps, RoleplayTurnEvidence, SessionComposerTools } from './structured-ui';
 import { RoleplayIncompleteResult, RoleplayResult, SceneResult } from './structured-results';
 import { GuidedSession } from './structured-guided';
 import { runWithOneTransientRetry } from '@/domains/coaching/transient-action-retry';
 import { newClientTurnId } from './use-coach-conversation';
-import { GlassChip } from './chip-rail';
 import { MessageBubble, TurnBubble } from './coach-message';
 import { useStructuredRoleplayPace } from './structured-roleplay-pace';
 import { useRoleplayHelp } from './structured-roleplay-help';
 import { useSceneControls } from './structured-scene-controls';
+import { useSceneHelp } from './structured-scene-help';
+import { SceneNotes } from './structured-scene-notes';
 
 type SessionProps = {
   underOverlayHeader?: boolean;
@@ -64,7 +66,7 @@ function TurnStatus({ turn, userSaved, audioOnly }: {
       <StructuredError message={turn.error} />
       <View style={styles.actions}>
         <Button label="Retry" variant="secondary" disabled={!turn.retry} onPress={() => turn.retry?.()} />
-        <Button label={turn.pending.quickAction ? 'Dismiss' : 'Edit reply'} variant="ghost" onPress={turn.edit} />
+        <Button label="Edit reply" variant="ghost" onPress={turn.edit} />
       </View>
     </Card>}
   </>;
@@ -198,7 +200,7 @@ function RoleplaySession({ id, session, availability, underOverlayHeader, onRest
     onSend: (content, evidence) => {
       if (!allowed || turn.pending || !content.trim() || content.trim().length > 2000) return false;
       turnEvidence.current = evidence;
-      turn.quick({ content });
+      turn.sendContent(content);
       if (evidence.supportFlags?.usedSuggestion) turn.setDraft(turn.draft);
       return true;
     },
@@ -318,6 +320,10 @@ const paceStyles = StyleSheet.create({
   landing: { alignItems: 'center', padding: 8, borderRadius: 12 },
 });
 
+const SCENE_SUPPORT: Record<AssistanceUsed, SceneSupport> = {
+  template: 'structure', generated_answer: 'sentence', correction: 'correction', self_corrected: 'self_corrected',
+};
+
 function SceneSession({ id, session, availability, underOverlayHeader, onOpen, onRestart, onHome }: SessionProps & { id: Id<'sceneDescriptionSessions'> }) {
   const data = useQuery(api.domains.scene_description.interface.get, { sceneDescriptionSessionId: id });
   const messages = useQuery(api.domains.coaching.interface.listTurns, { coachSessionId: session.id });
@@ -328,98 +334,136 @@ function SceneSession({ id, session, availability, underOverlayHeader, onOpen, o
   const operation = useStructuredOperation();
   const scene = useSceneControls(data);
   const [dictating, setDictating] = useState(false);
+  const [leaving, setLeaving] = useState(false);
   const play = useInteractionSound();
-  const { width } = useWindowDimensions();
-  const compact = width < 640;
   const { profile } = useL2();
+  const tools = useRef<SessionComposerTools>(null);
+  // Help taken for the reply being written. It goes with the reply, so L2 knows what the learner built alone.
+  const support = useRef(new Set<SceneSupport>());
   const active = data?.status === 'ready';
   const canContinue = turnAllowed('scene_description', availability, session);
   const allowed = Boolean(active && messages && canContinue && !operation.busy);
   const turn = useStructuredTurn({
     count: session.turnCount, allowed,
     persistedIds: messages?.filter(message => message.role === 'assistant').map(message => message.clientTurnId) ?? [],
-    send: ({ content, clientTurnId, expectedTurnCount, quickAction }) => send({
-      coachSessionId: session.id, content, clientTurnId, expectedTurnCount, quickAction,
+    send: ({ content, clientTurnId, expectedTurnCount, sceneSupport }) => send({
+      coachSessionId: session.id, content, clientTurnId, expectedTurnCount, sceneSupport,
     }),
   });
+  const latestReply = messages?.findLast(message => message.role === 'assistant' && message.content.trim());
+  const help = useSceneHelp({
+    scene: data, replyId: latestReply?._id, draft: turn.draft, tools,
+    disabled: !allowed || turn.sending || dictating,
+    onSupport: used => support.current.add(used),
+  });
+  const authored = data?.authoredTurnCount ?? data?.turnCount ?? 0;
+  const reviewable = canReviewSceneDescription(authored);
   const result = useStructuredReview({
-    needed: data?.status === 'completed' && !data.review, status: data?.reviewStatus,
+    needed: data?.status === 'completed' && !data.review && reviewable, status: data?.reviewStatus,
     generate: () => generate({ sceneDescriptionSessionId: id }),
   });
   const reviewStage = useReviewStage(data?.status === 'completed', data !== undefined);
+  const hasDraft = Boolean(turn.draft.trim());
+  useEffect(() => { if (!hasDraft) support.current.clear(); }, [hasDraft]);
   if (data === undefined || messages === undefined) return <Waiting label="Opening your scene…" />;
   if (!data) return <StructuredPage>
     <Label variant="muted">This scene is unavailable.</Label>
     <Button label="Back to Chat" variant="ghost" onPress={onHome} />
   </StructuredPage>;
-  const { status, review, request, closingState } = data;
-  const turnCount = data.turnCount ?? 0;
-  const canFinish = canFinishSceneDescription(turnCount);
-  const retrySetup = () => onRestart('scene_description', {
-    kind: 'scene_description', topic: request.topic ?? '', difficulty: request.difficulty, complexity: request.complexity,
-  });
+  const { status, review, request, closingState, teaching } = data;
+  const preset = {
+    kind: 'scene_description' as const, topic: request.topic ?? '', difficulty: request.difficulty, complexity: request.complexity, length: request.length,
+  };
   if (status === 'failed') return <StructuredPage>
     <Label variant="heading">Couldn’t create your scene</Label>
     <Label variant="muted">Your setup choices are still here. Try creating the scene again.</Label>
-    <Button label="Try again" disabled={!startAllowed('scene_description', availability)} onPress={() => { play('interaction.confirm'); retrySetup(); }} />
+    <Button label="Try again" disabled={!startAllowed('scene_description', availability)} onPress={() => {
+      play('interaction.confirm');
+      onRestart('scene_description', { ...preset, focus: request.focus });
+    }} />
     <Button label="Back to Chat" variant="ghost" onPress={onHome} />
   </StructuredPage>;
   if (status !== 'ready' && status !== 'completed') return <Waiting label="Creating your scene…" />;
-  const opening = data.plan?.openingQuestion;
-  const openingIndex = opening ? messages.findLastIndex(message => message.role === 'assistant' && message.content === opening) : -1;
-  const quickActions = sceneDescriptionQuickActionState(openingIndex < 0 ? 0
-    : messages.slice(openingIndex + 1).filter(message => message.role === 'user').length);
-  const latestReply = messages.findLast(message => message.role === 'assistant' && message.content.trim());
+  const focus = sceneTeachingFocus(teaching);
+  const points = teaching?.points ?? [];
+  const toPractise = points.filter(point => point.status !== 'independent');
+  const counts = sceneDescriptionEarnsCredit({ authoredTurnCount: authored, attemptCount: data.attemptCount });
+  const canStart = startAllowed('scene_description', availability);
 
-  return <StructuredThread underOverlayHeader={underOverlayHeader} draft={turn.draft} setDraft={turn.setDraft} disabled={!allowed || turn.sending} waiting={turn.sending} onSend={active ? turn.send : undefined}
-    placeholder={profile ? `Say anything in ${LANGUAGES[profile.learningLanguage].label}…` : 'Say what you notice…'}
+  const finishScene = () => void operation.run(async () => {
+    await finish({ sceneDescriptionSessionId: id });
+    setLeaving(false);
+    play('hero.complete');
+  }, 'Couldn’t finish this scene.');
+
+  const nextActions = <>
+    <Button label="Try this scene again" icon={RotateCcw} style={reviewActions.scene} disabled={operation.busy || !canStart}
+      onPress={() => void operation.run(async () => {
+        const next = await repeat({ sceneDescriptionSessionId: id });
+        if (!next.coachSession) throw new Error('A new session was not created.');
+        onOpen(next.coachSession.id);
+      }, 'Couldn’t restart this scene.')} />
+    <View style={reviewActions.sceneRow}>
+      <Button label={toPractise.length ? 'Practise this in a new scene' : 'New scene'} icon={ImagePlus} style={reviewActions.sceneSecondary} variant="secondary"
+        disabled={!canStart} onPress={() => onRestart('scene_description', toPractise.length
+          ? { ...preset, topic: '', focus: toPractise.slice(0, 2).map(point => point.label).join(', ') } : undefined)} />
+      <Button label="Back to chat" icon={MessageCircle} style={reviewActions.sceneSecondary} variant="secondary" onPress={onHome} />
+    </View>
+    <StructuredError message={operation.error} />
+  </>;
+
+  return <StructuredThread underOverlayHeader={underOverlayHeader} draft={turn.draft} setDraft={turn.setDraft} disabled={!allowed || turn.sending} waiting={turn.sending}
+    onSend={active ? () => { setLeaving(false); turn.send([...support.current]); } : undefined}
+    placeholder={profile ? `Say it in ${LANGUAGES[profile.learningLanguage].label}, or ask L2 anything…` : 'Say what you notice…'}
     header={<SessionHeader title={scene.title} leading={scene.lens} onOpen={scene.open} openLabel="Open full scene"
-      detail={!active ? 'Scene review' : closingState === 'winding_down' ? 'One last detail'
-        : canFinish ? `${turnCount} turns` : `${turnCount} / ${SCENE_DESCRIPTION_MINIMUM_TURNS} to finish`}
+      detail={!active ? 'Scene review' : closingState === 'winding_down' ? 'Nearly done' : focus ? `Working on ${focus.label}` : 'Describe what you see'}
       finish={active ? {
-        label: canFinish ? 'Finish scene' : `Finish scene after ${SCENE_DESCRIPTION_MINIMUM_TURNS} turns. ${turnCount} so far.`,
-        busy: operation.busy, disabled: !canFinish || operation.busy || turn.sending || dictating,
-        onPress: () => void operation.run(async () => {
-          await finish({ sceneDescriptionSessionId: id });
-          play('hero.complete');
-        }, 'Couldn’t finish this scene.'),
-      } : undefined} />}
+        label: 'Finish scene', busy: operation.busy,
+        disabled: !canFinishSceneDescription(authored) || operation.busy || turn.sending || dictating,
+        onPress: () => counts ? finishScene() : setLeaving(current => !current),
+      } : undefined}>{scene.layoutToggle}</SessionHeader>}
+    aside={scene.aside(<SceneNotes points={active ? points : []} structures={data.lesson?.structures ?? []} onOpenStructure={active && allowed ? help.openStructure : undefined} />)}
     reference={scene.reference} onReferencePassed={scene.onReferencePassed}
-    onDictatingChange={setDictating}
-    assistance={{ surface: 'scene_description', context: latestReply?.content }}
+    onDictatingChange={setDictating} tools={tools}
+    assistance={{
+      surface: 'scene_description', context: latestReply?.content, externalPanel: help.panel, externalPanelOpen: help.open, onOpenTool: help.close,
+      onAssistanceUsed: used => support.current.add(SCENE_SUPPORT[used]),
+    }}
     controls={active ? <>
       <TurnAccess allowed={canContinue} />
+      {leaving && <Card variant="quiet" style={reviewActions.leaving}>
+        <Label>{reviewable ? 'Finish now? You’ll get a review, but this scene is too short to count toward today’s plan.'
+          : 'Finish now? There isn’t enough for a review yet.'}</Label>
+        <View style={styles.actions}>
+          <Button label="Finish" variant="secondary" style={reviewActions.leavingAction} disabled={operation.busy} onPress={finishScene} />
+          <Button label="Keep going" variant="ghost" style={reviewActions.leavingAction} onPress={() => setLeaving(false)} />
+        </View>
+      </Card>}
       <StructuredError message={operation.error} />
     </> : undefined}
-    dockActions={active ? [quickActions.development, quickActions.vocabulary].map(({ id, label, compactLabel }) =>
-      <GlassChip key={id} icon={id === quickActions.development.id ? Eye : Sparkles} label={compact ? compactLabel : label}
-        accessibilityLabel={label} disabled={!allowed || turn.sending || dictating}
-        onPress={() => turn.quick({ content: SCENE_DESCRIPTION_QUICK_ACTION_MESSAGES[id], quickAction: id })} />) : undefined}>
+    dockActions={active ? help.actions : undefined}>
     {scene.viewer}
     {messages.map(message => <MessageBubble key={message._id} message={message} />)}
-    <TurnStatus turn={turn} userSaved={messages.some(message => message.role === 'user' && message.clientTurnId === turn.pending?.clientTurnId)} />
-    {status === 'completed' && <SessionReview stage={reviewStage} {...result}>
-      {review && <SceneResult review={review} profileId={session.learningProfileId} actions={<>
-        <Button label="Try this scene again" icon={RotateCcw} style={reviewActions.scene} disabled={operation.busy || !startAllowed('scene_description', availability)}
-          onPress={() => void operation.run(async () => {
-            const next = await repeat({ sceneDescriptionSessionId: id });
-            if (!next.coachSession) throw new Error('A new session was not created.');
-            onOpen(next.coachSession.id);
-          }, 'Couldn’t restart this scene.')} />
-        <View style={reviewActions.sceneRow}>
-          <Button label="New scene" icon={ImagePlus} style={reviewActions.sceneSecondary} variant="secondary"
-            disabled={!startAllowed('scene_description', availability)} onPress={() => onRestart('scene_description')} />
-          <Button label="Back to chat" icon={MessageCircle} style={reviewActions.sceneSecondary} variant="secondary" onPress={onHome} />
-        </View>
-        <StructuredError message={operation.error} />
-      </>} />}
-    </SessionReview>}
+    <TurnStatus turn={{ ...turn, edit: () => {
+      for (const used of turn.pending?.sceneSupport ?? []) support.current.add(used);
+      turn.edit();
+    } }} userSaved={messages.some(message => message.role === 'user' && message.clientTurnId === turn.pending?.clientTurnId)} />
+    {status === 'completed' && (reviewable ? <SessionReview stage={reviewStage} {...result}>
+      {review && <SceneResult review={review} counted={data.credited !== false} profileId={session.learningProfileId} actions={nextActions} />}
+    </SessionReview> : <Card variant="raised" style={reviewActions.ended}>
+      <Label variant="heading">Scene ended</Label>
+      <Label variant="muted">There wasn’t enough to review this time. The picture is still here if you want another go.</Label>
+      {nextActions}
+    </Card>)}
   </StructuredThread>;
 }
 
 const reviewActions = StyleSheet.create({
   short: { minHeight: 32, paddingVertical: 4, paddingHorizontal: 10, borderRadius: 8 },
+  leaving: { marginBottom: 8, gap: 8 },
+  leavingAction: { minHeight: 36, paddingVertical: 6, paddingHorizontal: 12, borderRadius: 18 },
+  ended: { gap: 12 },
   scene: { minHeight: 36, paddingVertical: 5, borderRadius: 12 },
-  sceneRow: { flexDirection: 'row', gap: 8 },
-  sceneSecondary: { flex: 1, minHeight: 36, paddingVertical: 5, paddingHorizontal: 6, borderRadius: 12 },
+  sceneRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  sceneSecondary: { flexGrow: 1, flexBasis: 220, minHeight: 36, paddingVertical: 5, paddingHorizontal: 6, borderRadius: 12 },
 });

@@ -3,6 +3,8 @@
 import { createWideEvent } from "@shared/observability/wide-events";
 
 export type SceneDescriptionInteraction =
+  | "beside_hidden"
+  | "beside_shown"
   | "lens_collapsed"
   | "lens_restored"
   | "lens_shown"

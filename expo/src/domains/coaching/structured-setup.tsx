@@ -20,6 +20,8 @@ import type { RoleplayCastMode, RoleplayDifficulty } from '@shared/roleplay/mode
 import { roleplaySituations, type RoleplayChannel, type RoleplayExerciseRef } from './structured-roleplay-situations';
 import { pickSituationVariation } from '@shared/roleplay/surprise_situations';
 import type { SceneDescriptionComplexity, SceneDescriptionDifficulty } from '@shared/scene-description/model';
+import type { SceneDescriptionLength } from '@shared/scene-description/policy';
+import { localValue } from '@/platform/storage/local-value';
 import { sceneSubjectsForLearner } from '@/domains/scene-description/subjects';
 import { newClientTurnId } from './use-coach-conversation';
 import { startAllowed, structuredError, type ActivityEntry, type Availability, type CoachProfile, type SessionPreset, type TextMode } from './structured-model';
@@ -255,24 +257,54 @@ const complexityOptions = [
   { id: 'layered', label: 'Layered' },
   { id: 'bustling', label: 'Bustling' },
 ] as const;
+const lengthOptions = [
+  { id: 'quick', label: 'Quick', detail: 'About 5 replies' },
+  { id: 'standard', label: 'Standard', detail: 'About 10 replies' },
+  { id: 'extended', label: 'Extended', detail: '15 replies or more' },
+] as const;
+
+type SceneSettings = { difficulty: SceneDescriptionDifficulty; complexity: SceneDescriptionComplexity; length: SceneDescriptionLength };
+const defaultSceneSettings: SceneSettings = { difficulty: 'adaptive', complexity: 'layered', length: 'standard' };
+
+/** The last choices on this device, so "Surprise me" starts the kind of scene this learner prefers. */
+function readSceneSettings(key: string): SceneSettings {
+  try {
+    const stored = JSON.parse(localValue.get(key) ?? '{}') as Partial<SceneSettings>;
+    const known = <T extends string>(options: readonly { id: T }[], value: unknown, fallback: T) =>
+      options.find(option => option.id === value)?.id ?? fallback;
+    return {
+      difficulty: known(supportOptions, stored.difficulty, defaultSceneSettings.difficulty),
+      complexity: known(complexityOptions, stored.complexity, defaultSceneSettings.complexity),
+      length: known(lengthOptions, stored.length, defaultSceneSettings.length),
+    };
+  } catch { return defaultSceneSettings; }
+}
 
 function SceneSetup(props: SetupProps) {
   const launch = props.preset ?? props.activity?.launch;
-  const preset = launch?.kind === 'scene_description' ? launch : undefined;
+  const preset: Extract<SessionPreset, { kind: 'scene_description' }> | undefined = launch?.kind === 'scene_description' ? launch : undefined;
   const setup = useLaunch(props);
   const generate = useAction(api.domains.scene_description.actions_interface.generate);
   const play = useInteractionSound();
+  const settingsKey = `l2:scene-settings:${props.profile.learningProfileId}`;
+  const [remembered] = useState(() => readSceneSettings(settingsKey));
   const [stage, setStage] = useState(preset ? 'review' : 'choice');
   const [topic, setTopic] = useState(preset?.topic ?? '');
-  const [difficulty, setDifficulty] = useState<SceneDescriptionDifficulty>(preset?.difficulty ?? 'adaptive');
-  const [complexity, setComplexity] = useState<SceneDescriptionComplexity>(preset?.complexity ?? 'layered');
+  const [focus, setFocus] = useState(preset?.focus);
+  const [difficulty, setDifficulty] = useState(preset?.difficulty ?? remembered.difficulty);
+  const [complexity, setComplexity] = useState(preset?.complexity ?? remembered.complexity);
+  const [length, setLength] = useState(preset?.length ?? remembered.length);
   const subjects = sceneSubjectsForLearner({ interestAreas: props.profile.interestAreas, interests: props.profile.interests });
-  const steps = ['Subject', 'Support', 'Detail', 'Review'];
-  const stages = ['choice', 'topic', 'difficulty', 'complexity', 'review'];
+  const steps = ['Subject', 'Practice', 'Review'];
+  const stages = ['choice', 'topic', 'practice', 'review'];
   const index = stages.indexOf(stage);
+  const supportLabel = supportOptions.find(item => item.id === difficulty)?.label;
+  const lengthLabel = lengthOptions.find(item => item.id === length)?.label;
 
   function createScene() {
-    const request = { topic: topic.trim() || undefined, difficulty, complexity, learningActivityId: props.activity?.id };
+    // A scene from today's plan has its own settings, which say nothing about what the learner prefers.
+    if (!props.activity) try { localValue.set(settingsKey, JSON.stringify({ difficulty, complexity, length })); } catch {}
+    const request = { topic: topic.trim() || undefined, difficulty, complexity, length, focus, learningActivityId: props.activity?.id };
     void setup.launch(JSON.stringify(request), async (coachSessionId, clientRequestId) => {
       const created = await generate({ ...request, coachSessionId, clientRequestId });
       if (!created?.coachSessionId || created.status !== 'ready') throw new Error('Scene is unavailable.');
@@ -285,17 +317,17 @@ function SceneSetup(props: SetupProps) {
     actions={<SetupActions label="Try again" onBack={setup.clearError} disabled={!setup.allowed}
       onContinue={() => { play('interaction.confirm'); createScene(); }} />}>
       <SetupHeading>Couldn’t create your scene</SetupHeading>
-      <Label variant="muted">{topic.trim() || 'A surprise scene'} · {supportOptions.find(item => item.id === difficulty)?.label} · {complexityOptions.find(item => item.id === complexity)?.label}</Label>
+      <Label variant="muted">{topic.trim() || 'A surprise scene'} · {supportLabel} · {lengthLabel}</Label>
       <StructuredError message={setup.error} />
   </SetupStage>;
   return <SetupStage stage={stage} progress={index > 0 ? { steps, activeStep: index - 1 } : null}
     actions={index > 0 && <SetupActions onBack={() => setStage(stages[index - 1])} onContinue={stage === 'review' ? createScene : () => setStage(stages[index + 1])}
-      label={stage === 'review' ? 'Create scene' : stage === 'complexity' ? 'Review' : 'Continue'} disabled={stage === 'review' && !setup.allowed} />}>
+      label={stage === 'review' ? 'Create scene' : stage === 'practice' ? 'Review' : 'Continue'} disabled={stage === 'review' && !setup.allowed} />}>
     {stage === 'choice' && <>
       <SetupHeading>New scene</SetupHeading>
       <Label variant="muted" style={styles.setupIntro}>L2 will make an image, then help you describe what you notice.</Label>
-      <Choice icon={Sparkles} primary label="Surprise me" detail="L2 chooses the topic and details" disabled={!setup.allowed} onPress={createScene} />
-      <Choice icon={SlidersHorizontal} label="I'll choose" detail="Choose the subject and challenge" onPress={() => setStage('topic')} />
+      <Choice icon={Sparkles} primary label="Surprise me" detail={`L2 chooses the picture · ${supportLabel} · ${lengthLabel}`} disabled={!setup.allowed} onPress={createScene} />
+      <Choice icon={SlidersHorizontal} label="I'll choose" detail="Choose the subject, support and length" onPress={() => setStage('topic')} />
     </>}
     {stage === 'topic' && <>
       <SetupHeading>What should we look at?</SetupHeading>
@@ -307,19 +339,22 @@ function SceneSetup(props: SetupProps) {
       <StructuredInput accessibilityLabel="Your idea" placeholder="A train station, a family cooking, or leave this open…" value={topic}
         multiline maxLength={500} onChangeText={setTopic} />
     </>}
-    {stage === 'difficulty' && <>
-      <SetupHeading>How much support?</SetupHeading>
+    {stage === 'practice' && <>
+      <SetupHeading>How do you want to practise?</SetupHeading>
+      <Label variant="muted">Support changes how much L2 shows you before you try.</Label>
       <Options options={supportOptions} value={difficulty} onChange={setDifficulty} />
-    </>}
-    {stage === 'complexity' && <>
-      <SetupHeading>How much is happening?</SetupHeading>
-      <Options options={complexityOptions} value={complexity} onChange={setComplexity} />
+      <Label variant="muted">You can finish earlier whenever you like.</Label>
+      <Options options={lengthOptions} value={length} onChange={setLength} />
     </>}
     {stage === 'review' && <>
       <SetupHeading>{topic.trim() || 'A surprise scene'}</SetupHeading>
-      <Label variant="muted">L2 will open with one thing to notice.</Label>
-      <Label>Support · {supportOptions.find(item => item.id === difficulty)?.label}</Label>
-      <Label>Detail · {complexityOptions.find(item => item.id === complexity)?.label}</Label>
+      <Label variant="muted">{supportLabel} · {lengthLabel}</Label>
+      {!!focus && <View style={styles.actions}>
+        <Label>To practise · {focus}</Label>
+        <Button label="Remove" variant="ghost" onPress={() => setFocus(undefined)} />
+      </View>}
+      <Label variant="muted">How much is in the picture</Label>
+      <Options options={complexityOptions} value={complexity} onChange={setComplexity} />
     </>}
   </SetupStage>;
 }

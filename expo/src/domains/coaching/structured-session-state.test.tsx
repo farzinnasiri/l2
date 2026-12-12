@@ -45,17 +45,11 @@ it('retries the same failed turn without duplicating it or losing a newer draft'
   expect(result.current.draft).toBe('E anche un tavolo.');
 });
 
-it('allows scene help after a failed reply and dismisses failed help without overwriting the draft', async () => {
-  const send = vi.fn().mockRejectedValue(new Error('Invalid structured output'));
+it('keeps the help a reply was written with when the same reply is retried', async () => {
+  const send = vi.fn().mockRejectedValueOnce(new Error('Invalid structured output')).mockResolvedValue(undefined);
   const { result } = renderHook(() => useStructuredTurn({ count: 5, allowed: true, persistedIds: [], send }));
-  act(() => result.current.setDraft('Vedo la strada.'));
-  await act(async () => result.current.send());
-  act(() => result.current.setDraft('E un tavolo.'));
-  await act(async () => result.current.quick({ content: 'Give me some useful words.', quickAction: 'scene_vocabulary' }));
-  expect(send).toHaveBeenCalledTimes(2);
-  expect(result.current.pending?.quickAction).toBe('scene_vocabulary');
-  act(() => result.current.edit());
-  expect(result.current.pending).toBeNull();
-  expect(result.current.error).toBeNull();
-  expect(result.current.draft).toBe('Vedo la strada.\nE un tavolo.');
+  act(() => result.current.setDraft('La donna sta indicando la mappa.'));
+  await act(async () => result.current.send(['words', 'structure']));
+  await act(async () => result.current.retry?.());
+  expect(send.mock.calls.map(([turn]) => turn.sceneSupport)).toEqual([['words', 'structure'], ['words', 'structure']]);
 });

@@ -1,6 +1,5 @@
 export type ReadingQuickAction = "main_idea" | "vocabulary" | "grammar" | "discuss";
 export type GeneralConversationQuickAction = "simplify" | "explain_more" | "help_reply";
-export type SceneDescriptionQuickAction = "scene_observe" | "scene_spatial" | "scene_infer" | "scene_vocabulary";
 export type FocusQuickAction =
   | "term_nuance"
   | "term_memory"
@@ -35,27 +34,6 @@ export const GENERAL_CONVERSATION_QUICK_ACTIONS: Array<{ id: GeneralConversation
   { id: "explain_more", label: "Explain more" },
   { id: "help_reply", label: "Help me reply" },
 ];
-
-export const SCENE_DESCRIPTION_QUICK_ACTION_MESSAGES: Record<SceneDescriptionQuickAction, string> = {
-  scene_observe: "Help me begin with one thing I can see.",
-  scene_spatial: "Help me add the next useful detail to my scene description.",
-  scene_infer: "Ask me what might be happening in the scene.",
-  scene_vocabulary: "Give me a few useful words for this scene.",
-};
-
-export function sceneDescriptionQuickActionState(learnerTurnCount: number) {
-  const hasStarted = learnerTurnCount > 0;
-  return {
-    development: hasStarted
-      ? { id: "scene_spatial" as const, label: "Help me say more", compactLabel: "Say more" }
-      : { id: "scene_observe" as const, label: "Help me begin", compactLabel: "Begin" },
-    vocabulary: {
-      id: "scene_vocabulary" as const,
-      label: hasStarted ? "More useful words" : "Useful words",
-      compactLabel: hasStarted ? "More words" : "Words",
-    },
-  };
-}
 
 export const FOCUS_QUICK_ACTION_MESSAGES: Record<FocusQuickAction, string> = {
   term_nuance: "Help me understand the nuance of this term.",

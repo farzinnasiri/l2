@@ -1597,6 +1597,89 @@ export const sceneDescriptionReviewTermCandidateValidator = v.object({
   contextPhrase: v.optional(v.string()),
 });
 
+const scenePointStatusValidator = v.union(v.literal("open"), v.literal("helped"), v.literal("independent"));
+
+export const sceneSupportValidator = v.union(
+  v.literal("words"),
+  v.literal("structure"),
+  v.literal("sentence"),
+  v.literal("correction"),
+  v.literal("self_corrected"),
+);
+
+export const sceneLearnerMoveValidator = v.union(
+  v.literal("attempt"),
+  v.literal("question"),
+  v.literal("request"),
+  v.literal("chat"),
+);
+
+export const scenePointObservationValidator = v.object({
+  label: v.string(),
+  result: v.union(
+    v.literal("missed"),
+    v.literal("asked"),
+    v.literal("explained"),
+    v.literal("used_with_help"),
+    v.literal("used_alone"),
+  ),
+  example: v.optional(v.string()),
+});
+
+export const sceneTeachingValidator = v.object({
+  points: v.array(v.object({
+    label: v.string(),
+    status: scenePointStatusValidator,
+    misses: v.number(),
+    uses: v.number(),
+    lastTurn: v.number(),
+    example: v.optional(v.string()),
+  })),
+  justTaught: v.optional(v.string()),
+});
+
+const sceneExampleValidator = v.object({ text: v.string(), translation: v.string() });
+const sceneFrameValidator = v.object({
+  text: v.string(),
+  prompt: v.string(),
+  instruction: v.string(),
+  hints: v.array(v.string()),
+});
+
+export const sceneWordValidator = v.object({
+  text: v.string(),
+  meaning: v.string(),
+  kind: v.union(v.literal("thing"), v.literal("action"), v.literal("detail"), v.literal("connector")),
+});
+
+export const sceneLessonValidator = v.object({
+  structures: v.array(v.object({
+    name: v.string(),
+    pattern: v.string(),
+    explanation: v.string(),
+    forms: v.array(v.string()),
+    examples: v.array(sceneExampleValidator),
+    frame: sceneFrameValidator,
+  })),
+  words: v.array(sceneWordValidator),
+});
+
+export const sceneExplanationValidator = v.object({
+  title: v.string(),
+  explanation: v.string(),
+  examples: v.array(sceneExampleValidator),
+  contrast: v.optional(v.object({ instead: v.string(), use: v.string() })),
+  frame: v.optional(sceneFrameValidator),
+});
+
+export const sceneSayHelpValidator = v.object({
+  idea: v.string(),
+  word: sceneExampleValidator,
+  chunk: sceneExampleValidator,
+  frame: sceneFrameValidator,
+  sentence: sceneExampleValidator,
+});
+
 export const sceneDescriptionReviewValidator = v.object({
   summary: v.string(),
   summaryTranslation: v.string(),
@@ -1605,13 +1688,27 @@ export const sceneDescriptionReviewValidator = v.object({
   nextStep: v.string(),
   nextStepTranslation: v.string(),
   termCandidates: v.array(sceneDescriptionReviewTermCandidateValidator),
+  practised: v.optional(v.array(v.object({
+    label: v.string(),
+    status: scenePointStatusValidator,
+    example: v.optional(v.string()),
+  }))),
+  retryPrompt: v.optional(v.string()),
 });
+
+export const sceneDescriptionLengthValidator = v.union(
+  v.literal("quick"),
+  v.literal("standard"),
+  v.literal("extended"),
+);
 
 export const sceneDescriptionRequestValidator = v.object({
   topic: v.optional(v.string()),
   difficulty: sceneDescriptionDifficultyValidator,
   complexity: sceneDescriptionComplexityValidator,
   language: v.string(),
+  length: v.optional(sceneDescriptionLengthValidator),
+  focus: v.optional(v.string()),
 });
 
 export const sceneDescriptionPlanValidator = v.object({

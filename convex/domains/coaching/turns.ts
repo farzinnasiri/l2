@@ -58,6 +58,7 @@ export async function appendCoachTurn(
     showInHistory?: boolean;
     indexForRecall?: boolean;
     quickAction?: CoachQuickAction;
+    sceneSupport?: Doc<"chatMessages">["sceneSupport"];
   },
 ) {
   const existing = await getCoachTurnByClientId(ctx, generalConversation, input.clientTurnId);
@@ -99,6 +100,7 @@ export async function appendCoachTurn(
     sequence,
     clientTurnId: input.clientTurnId,
     quickAction: input.quickAction,
+    sceneSupport: input.sceneSupport?.length ? input.sceneSupport : undefined,
     reaction: input.learnerReaction,
     recallEligible: input.indexForRecall || undefined,
     createdAt: now,

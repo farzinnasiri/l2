@@ -30,7 +30,7 @@ import {
 } from "../../platform/ai/access";
 import { withL2AiTrace } from "../../platform/observability/ai_telemetry";
 import type { CoachProfile } from "./model_runtime";
-import { coachQuickActionValidator, coachSurfaceRefValidator } from "../../schemaValidators";
+import { coachQuickActionValidator, coachSurfaceRefValidator, sceneSupportValidator } from "../../schemaValidators";
 import type { CoachSurfaceContext } from "./presence/model";
 import { verifiedReadingLabSelection } from "../reading/lab_session";
 import { retrieveConversationRecall } from "./recall/retrieval";
@@ -81,6 +81,7 @@ const sendTurn = action({
       context: v.string(),
     })),
     surface: v.optional(coachSurfaceRefValidator),
+    sceneSupport: v.optional(v.array(sceneSupportValidator)),
     homeContext: v.optional(v.object({ localDate: v.optional(v.string()), timeZone: v.optional(v.string()) })),
   },
   handler: async (ctx, args): Promise<CoachTurnResult> => {
@@ -534,7 +535,7 @@ const sendTurn = action({
           history,
           quickAction: args.quickAction as CoachQuickAction | undefined,
           flow: sceneDescriptionSession?.status === "ready"
-            ? { kind: "scene_description", session: sceneDescriptionSession }
+            ? { kind: "scene_description", session: sceneDescriptionSession, support: args.sceneSupport }
             : readingLabSession?.status === "ready"
               ? { kind: "reading_lab", session: readingLabSession, selection: readingLabSelection }
               : { kind: "general" },
@@ -592,6 +593,9 @@ const sendTurn = action({
               coachContent: aiResponse.content,
               coachExpression: aiResponse.expression,
               quickAction: args.quickAction,
+              sceneSupport: args.sceneSupport,
+              learnerMove: aiResponse.learnerMove,
+              observations: aiResponse.observations,
               modelDirection: aiResponse.sessionDirection ?? "continue",
               accessClaimId: reservation.claimId,
             }
@@ -657,6 +661,9 @@ const sendTurn = action({
       event
         .set("scene.turn_count", completedTurn.sceneDescriptionSession?.turnCount ?? 0)
         .set("scene.direction", aiResponse.sessionDirection ?? "none")
+        .set("scene.learner_move", aiResponse.learnerMove ?? "none")
+        .set("scene.support", args.sceneSupport?.join(",") || "none")
+        .set("scene.open_points", completedTurn.sceneDescriptionSession?.teaching?.points.filter((point) => point.status === "open").length ?? 0)
         .set("scene.status", completedTurn.sceneDescriptionSession?.status ?? "none")
         .endTiming("total")
         .success();

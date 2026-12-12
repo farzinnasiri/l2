@@ -91,7 +91,7 @@ it("uses native structured output for uncatalogued models and recovers fenced JS
   const fetch = vi.fn(async () => completion({ content: [{ type: "text", text: `\x60\x60\x60json\n${JSON.stringify(reply)}\n\x60\x60\x60` }] }));
   vi.stubGlobal("fetch", fetch);
   await expect(structuredOutput(replySchema, "Describe the photo", {
-    model: "sceneDescriptionCoach", name: "scene_description_coach_turn", maxTokens: 500,
+    model: "readingCoach", name: "scene_description_coach_turn", maxTokens: 500,
   })).resolves.toEqual(reply);
   expect(fetch).toHaveBeenCalledTimes(1);
 });
@@ -103,13 +103,13 @@ it("validates every structured response and falls back without fabricating missi
     .mockResolvedValueOnce(completion({ content: null, tool_calls: [toolCall("scene_description_coach_turn", reply)] }));
   vi.stubGlobal("fetch", fetch);
   await expect(structuredOutput(replySchema, "Reply", {
-    model: "sceneDescriptionCoach", name: "scene_description_coach_turn",
+    model: "readingCoach", name: "scene_description_coach_turn",
   })).resolves.toEqual(reply);
   expect(fetch.mock.calls.map(([, init]) => JSON.parse(String(init.body)).model))
     .toEqual(["google/gemini-4-neon", "google/gemini-4-hydrogen"]);
   fetch.mockImplementation(async () => completion({ content: JSON.stringify({ message: "" }) }));
   await expect(structuredOutput(replySchema, "Reply", {
-    model: "sceneDescriptionCoach", name: "scene_description_coach_turn",
+    model: "readingCoach", name: "scene_description_coach_turn",
   })).rejects.toThrow("invalid structured output");
 });
 
@@ -126,7 +126,7 @@ it("aborts a stalled structured response body and tries the fallback", async () 
   });
   vi.stubGlobal("fetch", fetch);
   const pending = structuredOutput(replySchema, "Reply", {
-    model: "sceneDescriptionCoach", name: "scene_description_coach_turn", timeoutMs: 100,
+    model: "readingCoach", name: "scene_description_coach_turn", timeoutMs: 100,
   });
   await vi.advanceTimersByTimeAsync(100);
   await expect(pending).resolves.toEqual(reply);
@@ -255,11 +255,11 @@ it("recovers a Google schema-state rejection using JSON mode and still rejects i
     return completion({ content: JSON.stringify(validOutput ? reply : { ...reply, message: "" }) });
   });
   vi.stubGlobal("fetch", fetch);
-  await expect(structuredOutput(replySchema, "Reply", { model: "sceneDescriptionCoach", name: "reply" })).resolves.toEqual(reply);
+  await expect(structuredOutput(replySchema, "Reply", { model: "readingCoach", name: "reply" })).resolves.toEqual(reply);
   expect(fetch).toHaveBeenCalledTimes(2);
   expect(JSON.parse(String(fetch.mock.calls[1][1]?.body)).response_format).toEqual({ type: "json_object" });
   validOutput = false;
-  await expect(structuredOutput(replySchema, "Reply", { model: "sceneDescriptionCoach", name: "reply" })).rejects.toThrow("invalid structured output");
+  await expect(structuredOutput(replySchema, "Reply", { model: "readingCoach", name: "reply" })).rejects.toThrow("invalid structured output");
 });
 
 

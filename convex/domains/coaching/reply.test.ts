@@ -1,12 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { runCoachTurn, runExpressiveCoachTurn } from "../../platform/ai/coach_turn";
+import { runCoachTurn, runSceneCoachTurn } from "../../platform/ai/coach_turn";
 import { runGeneralConversationTurn } from "../../platform/ai/general_conversation";
 import { generateCoachReply } from "./reply";
 import type { CoachProfile } from "./model_runtime";
 
 vi.mock("../../platform/ai/coach_turn", () => ({
   runCoachTurn: vi.fn(),
-  runExpressiveCoachTurn: vi.fn(),
+  runSceneCoachTurn: vi.fn(),
 }));
 
 vi.mock("../../platform/ai/general_conversation", () => ({
@@ -14,7 +14,7 @@ vi.mock("../../platform/ai/general_conversation", () => ({
 }));
 
 const mockedRunCoachTurn = vi.mocked(runCoachTurn);
-const mockedRunExpressiveCoachTurn = vi.mocked(runExpressiveCoachTurn);
+const mockedRunSceneCoachTurn = vi.mocked(runSceneCoachTurn);
 const mockedRunGeneralConversationTurn = vi.mocked(runGeneralConversationTurn);
 
 const profile = {
@@ -228,10 +228,12 @@ describe("generateCoachReply", () => {
   });
 
   it("preserves the expression returned by the Scene Description coach", async () => {
-    mockedRunExpressiveCoachTurn.mockResolvedValue({
+    mockedRunSceneCoachTurn.mockResolvedValue({
       content: "Certo.",
       expression: "happy",
       sessionDirection: "continue",
+      learnerMove: "attempt",
+      observations: [],
     });
 
     const reply = await generateCoachReply({
@@ -263,7 +265,7 @@ describe("generateCoachReply", () => {
     });
 
     expect(mockedRunCoachTurn).not.toHaveBeenCalled();
-    expect(mockedRunExpressiveCoachTurn).toHaveBeenCalledOnce();
-    expect(reply).toEqual({ content: "Certo.", expression: "happy", sessionDirection: "continue" });
+    expect(mockedRunSceneCoachTurn).toHaveBeenCalledOnce();
+    expect(reply).toMatchObject({ content: "Certo.", expression: "happy", sessionDirection: "continue" });
   });
 });

@@ -1,7 +1,7 @@
 import type { Doc } from '@backend/_generated/dataModel';
 import type { LanguageCode } from '@shared/learning-profile/languages';
 import { Check, ChevronRight, Flag } from 'lucide-react-native';
-import { useEffect, useLayoutEffect, useRef, useState, type ComponentRef, type ComponentType, type ReactNode } from 'react';
+import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type ComponentRef, type ComponentType, type ReactNode, type Ref } from 'react';
 import { AccessibilityInfo, ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions, type StyleProp, type ViewStyle, type TextInputProps } from 'react-native';
 import Animated, { FadeIn, FadeInLeft, FadeInRight, ReduceMotion } from 'react-native-reanimated';
 import { motionTiming } from '@/theme/motion';
@@ -12,7 +12,8 @@ import type { ProductionAssistanceSurface } from '@shared/coaching/production_as
 import { CoachComposer, type ComposerHandle, type ComposerTemplate } from './coach-composer';
 import { LatestCoachTurn, coachLayout } from './coach-transcript';
 import { CoachReplyActions, SelectableCoachText, TurnBubble } from './coach-message';
-import { ProductionAssistance } from './production-assistance';
+import { ProductionAssistance, type AssistanceUsed } from './production-assistance';
+import { composeProductionTemplateDraft, extractProductionContinuation } from '@shared/coaching/production_assistance';
 import { conversationLayout } from './conversation-layout';
 
 import { desktopHomeLayout } from './home-layout';
@@ -227,7 +228,16 @@ export function StructuredMessage({ mine, scene, speaker, content, translation, 
   </View>;
 }
 
+/** Lets help owned by a session write into its composer. */
+export type SessionComposerTools = {
+  insert: (text: string) => boolean;
+  /** Starts the reply with a frame and puts the cursor in its missing detail. */
+  useFrame: (frame: { text: string; prompt: string; instruction: string; hints: string[] }) => boolean;
+  focus: () => void;
+};
+
 type SessionComposerProps = {
+  tools?: Ref<SessionComposerTools>;
   draft: string;
   setDraft: (value: string) => void;
   onSend: () => void;
@@ -244,14 +254,15 @@ type SessionComposerProps = {
     context?: string;
     targetLabel?: string;
     faceOverride?: ReactNode;
+    externalPanel?: ReactNode;
     externalPanelOpen?: boolean;
     onOpenTool?: () => void;
-    onAssistanceUsed?: (kind: 'template' | 'generated_answer' | 'correction') => void;
+    onAssistanceUsed?: (kind: AssistanceUsed) => void;
   };
 };
 
 export function SessionComposer({ draft, setDraft, onSend, disabled, waiting, assistance, placeholder,
-  dockActions, onDictatedDraft, onDictatingChange, onSuggestionUsed, onHintRevealed }: SessionComposerProps) {
+  tools, dockActions, onDictatedDraft, onDictatingChange, onSuggestionUsed, onHintRevealed }: SessionComposerProps) {
   const colors = useColors();
   const { learningProfileId, profile } = useL2();
   const compact = useWindowDimensions().width < 640;
@@ -260,6 +271,24 @@ export function SessionComposer({ draft, setDraft, onSend, disabled, waiting, as
   const [template, setTemplate] = useState<ComposerTemplate | null>(null);
   const composer = useRef<ComposerHandle>(null);
   const web = Platform.OS === 'web';
+  useImperativeHandle(tools, () => ({
+    insert(text) {
+      if (!template) return composer.current?.insertAfterCursor(text) !== false;
+      const filled = composeProductionTemplateDraft(draft, text);
+      setDraft(filled);
+      return true;
+    },
+    useFrame(frame) {
+      const { text, ...slot } = frame;
+      const existing = draft.trim();
+      const start = existing ? composer.current?.insertAfterCursor(extractProductionContinuation(existing, text), { reserve: 2, focus: false }) : text;
+      if (!start) return false;
+      if (!existing) setDraft(start);
+      setTemplate({ fixed: start, ...slot });
+      return true;
+    },
+    focus: () => composer.current?.focus(),
+  }));
   return <Animated.View layout={web ? coachLayout : undefined} accessibilityRole="group" accessibilityLabel="Production help"
     style={web && [conversationLayout.productionSurface, { backgroundColor: colors.background, borderColor: colors.accent + '33' }]}>
     {learningProfileId ? <ProductionAssistance profileId={learningProfileId} {...assistance} value={draft}
@@ -282,7 +311,7 @@ export function SessionComposer({ draft, setDraft, onSend, disabled, waiting, as
 }
 
 export function StructuredThread({ children, header, controls, panel, reference, onReferencePassed,
-  reviewDock, underOverlayHeader, initiallyFollow = true, onSend, assistance, ...composer }: {
+  reviewDock, aside, underOverlayHeader, initiallyFollow = true, onSend, assistance, ...composer }: {
   children: ReactNode;
   header?: ReactNode;
   controls?: ReactNode;
@@ -290,6 +319,8 @@ export function StructuredThread({ children, header, controls, panel, reference,
   reference?: ReactNode;
   onReferencePassed?: (passed: boolean) => void;
   reviewDock?: ReactNode;
+  /** Kept in view beside the conversation. Only pass it when the window has room (see useSessionAside). */
+  aside?: ReactNode;
   underOverlayHeader?: boolean;
   initiallyFollow?: boolean;
   onSend?: () => void;
@@ -312,7 +343,9 @@ export function StructuredThread({ children, header, controls, panel, reference,
     scroller.current?.scrollToEnd({ animated: false });
   }
 
-  return <View style={[styles.fill, underOverlayHeader && (wide ? styles.threadHeadWide : styles.threadHeadCompact)]}>
+  return <View style={[styles.fill, !!aside && styles.threadBeside, underOverlayHeader && (wide ? styles.threadHeadWide : styles.threadHeadCompact)]}>
+    {aside && <ScrollView style={styles.aside} contentContainerStyle={styles.asideContent} showsVerticalScrollIndicator={false}>{aside}</ScrollView>}
+    <View style={styles.fill}>
     {header}
     <View style={styles.fill}>
       <ScrollView ref={scroller} style={styles.fill} contentContainerStyle={[styles.column, styles.threadColumn]}
@@ -339,7 +372,16 @@ export function StructuredThread({ children, header, controls, panel, reference,
       {reviewDock}
       {onSend && assistance && <SessionComposer {...composer} assistance={assistance} onSend={() => { latest(); onSend(); }} />}
     </View>}
+    </View>
   </View>;
+}
+
+const ASIDE_MINIMUM_WINDOW = 1120;
+
+/** Whether a session has room for a column beside its conversation, next to the app's own sidebar. */
+export function useSessionAside() {
+  const { width } = useWindowDimensions();
+  return Platform.OS === 'web' && width >= ASIDE_MINIMUM_WINDOW;
 }
 
 export type RoleplayTurnEvidence = Pick<Doc<'roleplayMessages'>, 'actualInput' | 'supportFlags'>;
@@ -480,6 +522,9 @@ export const styles = StyleSheet.create({
   setupActionButton: { flex: 1, minHeight: 44, borderRadius: 22 },
   grow: { flexGrow: 1 },
   threadColumn: { paddingBottom: 24, gap: 18 },
+  threadBeside: { flexDirection: 'row', width: '100%', maxWidth: 1240, alignSelf: 'center', gap: 8, paddingLeft: 24 },
+  aside: { flexGrow: 0, flexShrink: 0, width: '40%' },
+  asideContent: { gap: 16, paddingTop: 8, paddingBottom: 24 },
   threadHeadWide: { paddingTop: desktopHomeLayout.headerRowHeight + 2 * desktopHomeLayout.headerPaddingY + 16 },
   threadHeadCompact: { paddingTop: 72 },
   reviewDock: { width: '100%', maxWidth: desktopHomeLayout.contentWidth + 2 * uiLayout.mobileGutter, alignSelf: 'center',

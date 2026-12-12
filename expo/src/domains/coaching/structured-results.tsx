@@ -1,4 +1,4 @@
-import { useAction, useMutation, useQuery } from 'convex/react';
+import { useAction, useQuery } from 'convex/react';
 import { useId, useState, type ComponentProps, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Bookmark, BookOpen, ChevronRight, Clock3, Languages } from 'lucide-react-native';
@@ -7,7 +7,6 @@ import { api } from '@backend/_generated/api';
 import type { Doc, Id } from '@backend/_generated/dataModel';
 import { PronunciationButton } from '@/domains/vocabulary/pronunciation-button';
 import { getReviewScoreBand, normalizeReviewScore, reviewGaugeArc, reviewGaugeGeometry, reviewGaugePoint, reviewScoreToneColors } from '@/domains/coaching/review-score';
-import { useInteractionSound } from '@/platform/audio/interaction-sound';
 import { useL2 } from '@/shell/l2-provider';
 import { Button, Card, IconButton, Label, useColors } from '@/components/ui';
 import type { GuidedLearningReview } from '@shared/guided-learning/model';
@@ -15,6 +14,8 @@ import type { RoleplayReview } from '@shared/roleplay/model';
 import type { SceneDescriptionReview } from '@shared/scene-description/model';
 import { useStructuredOperation } from './structured-session-state';
 import { StructuredError, styles } from './structured-ui';
+import { ScenePoint } from './structured-scene-notes';
+import { useTermSaver } from './use-term-saver';
 
 export function RoleplayResult({ review, profileId, actions, messages }: {
   review: RoleplayReview;
@@ -118,36 +119,48 @@ function RoleplayMoments({ messages }: { messages: Doc<'roleplayMessages'>[] }) 
   </ReviewBlock>;
 }
 
-export function SceneResult({ review, profileId, actions }: {
+export function SceneResult({ review, counted, profileId, actions }: {
   review: SceneDescriptionReview;
+  counted: boolean;
   profileId: Id<'learningProfiles'>;
   actions: ReactNode;
 }) {
+  const [open, setOpen] = useState(false);
+  const colors = useColors();
   const { width } = useWindowDimensions();
   const wide = width >= 640;
+  const practised = review.practised ?? [];
   const band = getReviewScoreBand(normalizeReviewScore(review.score));
   return <Card variant="raised" style={reviewStyles.card}>
-    <ReviewBlock style={wide ? reviewStyles.wideHeader : reviewStyles.sceneHeader}>
-      <ReviewGauge score={review.score} large />
-      <View style={[reviewStyles.headerCopy, wide && reviewStyles.grow]}>
-        <ReviewHeading>Scene review</ReviewHeading>
-        <Label variant="heading" style={reviewStyles.sceneVerdict}>{band.title}</Label>
-        <ReviewText text={review.summary} translation={review.summaryTranslation} centered={!wide} labeled />
-      </View>
-    </ReviewBlock>
-    {review.criteria.map(criterion => <ReviewBlock key={criterion.id} style={wide && reviewStyles.wideHeader}>
-      <ReviewGauge score={criterion.score} />
-      <View style={[reviewStyles.headerCopy, wide && reviewStyles.grow]}>
-        <ReviewHeading>{criterion.label}</ReviewHeading>
-        <ReviewText text={criterion.rationale} translation={criterion.rationaleTranslation} labeled />
-      </View>
-    </ReviewBlock>)}
     <ReviewBlock>
-      <ReviewHeading>Next</ReviewHeading>
-      <ReviewText text={review.nextStep} translation={review.nextStepTranslation} labeled />
+      <ReviewHeading>Scene review</ReviewHeading>
+      <ReviewText text={review.summary} translation={review.summaryTranslation} lead />
+      {!counted && <Label variant="caption">This one was too short to count toward your plan.</Label>}
+    </ReviewBlock>
+    {practised.length > 0 && <ReviewBlock>
+      <ReviewHeading>What you practised</ReviewHeading>
+      <View style={reviewStyles.points}>{practised.map(point => <ScenePoint key={point.label} point={point} />)}</View>
+    </ReviewBlock>}
+    <ReviewBlock>
+      <ReviewHeading>Try next</ReviewHeading>
+      <ReviewText text={review.nextStep} translation={review.nextStepTranslation} />
     </ReviewBlock>
     <ReviewTerms candidates={review.termCandidates} profileId={profileId} scene />
-    <ReviewBlock last style={wide && reviewStyles.footerWide}>{actions}</ReviewBlock>
+    <ReviewBlock style={wide && reviewStyles.footerWide}>{actions}</ReviewBlock>
+    <ReviewBlock last>
+      <Pressable accessibilityRole="button" aria-expanded={open} onPress={() => setOpen(!open)} style={reviewStyles.scoreRow}>
+        <Label variant="muted" style={reviewStyles.grow}>Score</Label>
+        <Label style={reviewStyles.actionLabel}>{normalizeReviewScore(review.score)}/10 · {band.title}</Label>
+        <ChevronRight size={16} color={open ? colors.accent : colors.muted} style={open && reviewStyles.openChevron} />
+      </Pressable>
+      {open && review.criteria.map(criterion => <View key={criterion.id} style={[reviewStyles.scoreDetail, wide && reviewStyles.wideHeader]}>
+        <ReviewGauge score={criterion.score} />
+        <View style={[reviewStyles.headerCopy, wide && reviewStyles.grow]}>
+          <Label style={reviewStyles.term}>{criterion.label}</Label>
+          <ReviewText text={criterion.rationale} translation={criterion.rationaleTranslation} labeled />
+        </View>
+      </View>)}
+    </ReviewBlock>
   </Card>;
 }
 
@@ -247,7 +260,7 @@ function ReviewGauge({ score, large, fluid }: { score: number; large?: boolean; 
   </View>;
 }
 
-function ReviewText({ text, translation, centered, labeled }: { text: string; translation?: string; centered?: boolean; labeled?: boolean }) {
+function ReviewText({ text, translation, centered, labeled, lead }: { text: string; translation?: string; centered?: boolean; labeled?: boolean; lead?: boolean }) {
   const { profile } = useL2();
   const translate = useAction(api.platform.ai.interface.translateCoachText);
   const [english, setEnglish] = useState(translation);
@@ -260,7 +273,7 @@ function ReviewText({ text, translation, centered, labeled }: { text: string; tr
     void operation.run(async () => { setEnglish(await translate({ text })); setOpen(true); }, 'Couldn’t translate this text.');
   }
   return <View style={reviewStyles.reviewText}>
-    <Label variant={labeled ? 'muted' : 'body'} style={[labeled && reviewStyles.rationale, centered && reviewStyles.centered]}>{text}</Label>
+    <Label variant={labeled ? 'muted' : 'body'} style={[labeled && reviewStyles.rationale, centered && reviewStyles.centered, lead && reviewStyles.lead]}>{text}</Label>
     <View style={[reviewStyles.row, centered && reviewStyles.centerRow]}>
       {profile && <PronunciationButton text={text} language={profile.learningLanguage} label="Listen" compact quiet showLabel={labeled} />}
       {labeled ? <Pressable accessibilityRole="button" aria-expanded={open} disabled={operation.busy}
@@ -301,41 +314,21 @@ function ReviewTerm({ candidate, profileId }: {
   candidate: { term: string; meaning: string; contextPhrase?: string };
   profileId: Id<'learningProfiles'>;
 }) {
-  const getMeaning = useAction(api.platform.ai.interface.getTermMeaning);
-  const save = useMutation(api.domains.vocabulary.interface.addOrAppendMeaning);
-  const archive = useMutation(api.domains.vocabulary.interface.archive);
   const colors = useColors();
-  const play = useInteractionSound();
-  const [outcome, setOutcome] = useState<string>();
-  const [savedId, setSavedId] = useState<Id<'terms'>>();
-  const operation = useStructuredOperation();
+  const { saved, busy, error, outcome, toggle } = useTermSaver(profileId, candidate);
   return <View>
     <View style={reviewStyles.termRow}>
       <View style={reviewStyles.grow}>
         <Label style={reviewStyles.term}>{candidate.term}</Label>
         <Label variant="muted" style={reviewStyles.description}>{candidate.meaning}</Label>
       </View>
-      <Pressable accessibilityRole="button" accessibilityLabel={`${savedId ? 'Archive' : 'Save'} ${candidate.term}`}
-        aria-busy={operation.busy} disabled={operation.busy} style={reviewStyles.bookmark}
-        onPress={() => void operation.run(async () => {
-          if (savedId) {
-            await archive({ id: savedId });
-            setSavedId(undefined);
-            setOutcome('Archived from your Term Library');
-          } else {
-            const { term, translation, grammaticalContext, examples } = await getMeaning({ term: candidate.term, contextSentence: candidate.contextPhrase ?? candidate.term });
-            const result = await save({ learningProfileId: profileId, term, meaning: { translation, grammaticalContext, examples } });
-            setSavedId(result.id);
-            setOutcome(result.created ? 'Saved to your Term Library' : result.restored ? 'Restored to your Term Library'
-              : result.duplicate ? 'Already in your Term Library' : 'Meaning added to your Term');
-          }
-          play('interaction.confirm');
-        }, savedId ? 'Couldn’t archive this term.' : 'Couldn’t save this term.')}>
-        <Bookmark size={16} color={savedId ? colors.accent : colors.muted} fill={savedId ? colors.accent : 'none'} />
+      <Pressable accessibilityRole="button" accessibilityLabel={`${saved ? 'Archive' : 'Save'} ${candidate.term}`}
+        aria-busy={busy} disabled={busy} style={reviewStyles.bookmark} onPress={toggle}>
+        <Bookmark size={16} color={saved ? colors.accent : colors.muted} fill={saved ? colors.accent : 'none'} />
       </Pressable>
     </View>
     {!!outcome && <Label variant="caption" accessibilityLiveRegion="polite">{outcome}</Label>}
-    <StructuredError message={operation.error} />
+    <StructuredError message={error} />
   </View>;
 }
 
@@ -381,7 +374,6 @@ const reviewStyles = StyleSheet.create({
   sceneHeader: { alignItems: 'center', gap: 20 },
   headerCopy: { gap: 4 },
   verdict: { fontFamily: 'Inter-Black', fontSize: 27, lineHeight: 32, letterSpacing: -0.7 },
-  sceneVerdict: { fontFamily: 'Inter-Black', fontSize: 24, lineHeight: 29, letterSpacing: -0.5 },
   centered: { textAlign: 'center' },
   centerRow: { justifyContent: 'center' },
   grow: { flex: 1, minWidth: 0 },
@@ -391,6 +383,10 @@ const reviewStyles = StyleSheet.create({
   gauge: { aspectRatio: 1, borderRadius: 999, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   details: { position: 'absolute', bottom: 12, right: 16, width: 32, height: 32, borderRadius: 16, borderWidth: 1,
     alignItems: 'center', justifyContent: 'center' },
+  lead: { fontSize: 18, lineHeight: 27 },
+  points: { gap: 14, paddingTop: 4 },
+  scoreRow: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  scoreDetail: { gap: 16, paddingVertical: 12 },
   criteria: { flexDirection: 'row', gap: 8 },
   criterionGauge: { flex: 1, alignItems: 'center', gap: 8 },
   description: { fontSize: 14, lineHeight: 20 },

@@ -244,6 +244,7 @@ import type * as platform_ai_live from "../platform/ai/live.js";
 import type * as platform_ai_models from "../platform/ai/models.js";
 import type * as platform_ai_openrouter_cost from "../platform/ai/openrouter_cost.js";
 import type * as platform_ai_phrase_pack from "../platform/ai/phrase_pack.js";
+import type * as platform_ai_plain_text from "../platform/ai/plain_text.js";
 import type * as platform_ai_reading_import from "../platform/ai/reading_import.js";
 import type * as platform_ai_reading_lab from "../platform/ai/reading_lab.js";
 import type * as platform_ai_service from "../platform/ai/service.js";
@@ -506,6 +507,7 @@ declare const fullApi: ApiFromModules<{
   "platform/ai/models": typeof platform_ai_models;
   "platform/ai/openrouter_cost": typeof platform_ai_openrouter_cost;
   "platform/ai/phrase_pack": typeof platform_ai_phrase_pack;
+  "platform/ai/plain_text": typeof platform_ai_plain_text;
   "platform/ai/reading_import": typeof platform_ai_reading_import;
   "platform/ai/reading_lab": typeof platform_ai_reading_lab;
   "platform/ai/service": typeof platform_ai_service;

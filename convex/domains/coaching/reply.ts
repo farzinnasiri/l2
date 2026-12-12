@@ -8,11 +8,10 @@ import { buildGeneralConversationModePrompt, buildRecentMovesPrompt } from "./pr
 import { buildQuickActionPrompt } from "./prompts/quick-action.prompt";
 import type { CoachTurnContext } from "./model_runtime";
 import { buildConversationFocusPrompt } from "./prompts/conversation-focus.prompt";
-import { runCoachTurn, runExpressiveCoachTurn } from "../../platform/ai/coach_turn";
+import { runCoachTurn, runSceneCoachTurn, type SceneCoachReply } from "../../platform/ai/coach_turn";
 import { runGeneralConversationTurn, type GeneralConversationReply } from "../../platform/ai/general_conversation";
 import { buildCoachSurfacePrompt } from "./presence/prompts/surface-context.prompt";
 import { buildSceneDescriptionCoachPrompt } from "../scene_description/prompts/coach.prompt";
-import type { SceneDescriptionSessionDirection } from "../../../shared/scene-description/policy";
 import { buildConversationRecallPrompt } from "./prompts/conversation-recall.prompt";
 import { buildDailyMoodPrompt } from "./prompts/daily-mood.prompt";
 import { buildSessionPhrasePackPrompt } from "../../../shared/vocabulary/phrase_pack";
@@ -22,6 +21,9 @@ import { buildLearnerPortraitPrompt } from "./prompts/learner-portrait-context.p
 import { emptyLearnerPortraitNotes } from "./learner_portrait";
 
 const MAX_HISTORY_IMAGES_IN_PROMPT = 4;
+/** The teaching state carries what matters from earlier in a scene. */
+const SCENE_HISTORY_MESSAGES = 16;
+const SCENE_MAX_RESPONSE_TOKENS = 900;
 
 function historyMessages(history: CoachMessage[]) {
   let remainingImages = MAX_HISTORY_IMAGES_IN_PROMPT;
@@ -140,7 +142,7 @@ export function buildGeneralCoachTurn(context: CoachTurnContext, now = new Date(
 export async function generateCoachReply(
   context: CoachTurnContext,
   tools?: ConversationTool[],
-): Promise<GeneralConversationReply & { sessionDirection?: SceneDescriptionSessionDirection }> {
+): Promise<GeneralConversationReply & Partial<Omit<SceneCoachReply, "content" | "expression">>> {
   if (context.flow.kind === "general") {
     const turn = buildGeneralCoachTurn(context);
     logCoachPromptStack("general", turn.messages);
@@ -153,22 +155,21 @@ export async function generateCoachReply(
     );
   }
 
+  const isScene = context.flow.kind === "scene_description";
   const request = {
     mode: context.flow.kind,
     profile: context.profile,
     learningLanguage: context.learningLanguage,
     flowPrompt: context.flow.kind === "scene_description"
-      ? buildSceneDescriptionCoachPrompt(context.flow.session)
+      ? buildSceneDescriptionCoachPrompt(context.flow.session, context.flow.support)
       : buildFlowPrompt(context.flow),
     extraSystemPrompts: context.quickAction ? [buildQuickActionPrompt(context.quickAction)] : undefined,
-    history: historyMessages(context.history),
+    history: historyMessages(isScene ? context.history.slice(-SCENE_HISTORY_MESSAGES) : context.history),
     userMessage: context.userMessage,
-    temperature: 0.75,
-    maxTokens: COACHING_CONFIG.maxResponseTokens,
+    temperature: isScene ? 0.5 : 0.75,
+    maxTokens: isScene ? SCENE_MAX_RESPONSE_TOKENS : COACHING_CONFIG.maxResponseTokens,
   };
-  if (context.flow.kind === "scene_description") {
-    return await runExpressiveCoachTurn(request);
-  }
+  if (isScene) return await runSceneCoachTurn(request);
   const content = await runCoachTurn(request);
   return { content };
 }
