@@ -144,24 +144,12 @@ jobs:
             yarn) corepack enable || npm install -g yarn ;;
           esac
 
-      - name: Find pnpm store
-        id: pnpm-store
-        if: steps.plan.outputs.package_manager == 'pnpm'
-        shell: bash
-        run: echo "path=$(pnpm store path --silent)" >> "$GITHUB_OUTPUT"
-
-      - name: Restore pnpm store
-        if: steps.plan.outputs.package_manager == 'pnpm'
-        uses: actions/cache@v4
-        with:
-          path: ${{ steps.pnpm-store.outputs.path }}
-          key: pnpm-store-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml', 'expo/pnpm-lock.yaml') }}
-          restore-keys: pnpm-store-${{ runner.os }}-
-
       - name: Install JS dependencies
         shell: bash
         run: |
           set -euo pipefail
+          # No cache for the packages: restoring one took 88 s and saving it 119 s,
+          # against under a minute to download them again.
           # Install with the project's real package manager. Resolving a bun or
           # pnpm project with npm produces a different tree than the developer
           # tested against and skips postinstall steps like patch-package.
@@ -223,6 +211,9 @@ jobs:
       - name: Set up ccache
         if: inputs.platform == 'ios'
         shell: bash
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: '1'
+          HOMEBREW_NO_INSTALL_CLEANUP: '1'
         run: |
           set -euo pipefail
           brew install ccache >/dev/null
@@ -236,8 +227,13 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/Library/Caches/ccache
-          key: ccache-${{ inputs.profile }}-${{ github.sha }}
-          restore-keys: ccache-${{ inputs.profile }}-
+          # One cache holds both apps' files, so any build keeps them all alive:
+          # GitHub drops a cache nobody has used for a week. The apps don't share
+          # files (Xcode puts the app's name in the paths). The profile is in the
+          # key because a key is saved only once: without it, the second app built
+          # from a commit would never save what it compiled.
+          key: ccache-all-${{ inputs.profile }}-${{ github.sha }}
+          restore-keys: ccache-all-
 
       - name: Install pods
         if: inputs.platform == 'ios'
@@ -249,6 +245,21 @@ jobs:
           RCT_USE_PREBUILT_RNCORE: '1'
           RCT_USE_RN_DEP: '1'
         run: pod install
+
+      - name: Point React Native's compiler wrapper at ccache
+        # The wrapper runs `$CCACHE_BINARY clang`, but Xcode keeps that build
+        # setting to itself, so it was empty: every file went straight to clang
+        # and the cache stayed at 0 MB. The paths are written in instead.
+        if: inputs.platform == 'ios'
+        shell: bash
+        run: |
+          set -euo pipefail
+          CCACHE=$(command -v ccache)
+          for f in node_modules/react-native/scripts/xcode/ccache-clang.sh node_modules/react-native/scripts/xcode/ccache-clang++.sh; do
+            sed -i '' "s#exec \$CCACHE_BINARY #export CCACHE_DIR=\"$HOME/Library/Caches/ccache\"; exec \"$CCACHE\" #" "$f"
+            # React Native changed the wrapper: say so, rather than go back to slow builds unnoticed.
+            grep -q "exec \"$CCACHE\" clang" "$f" || { echo "::error::$f no longer runs \$CCACHE_BINARY clang"; exit 1; }
+          done
 
       - name: Resolve Xcode scheme
         id: xcode
@@ -291,7 +302,6 @@ jobs:
           INSTALL_TOKEN: ${{ secrets.EAS_INSTALL_TOKEN }}
           BUNDLE_ID: ${{ steps.plan.outputs.ios_bundle_identifier }}
           SCHEME: ${{ steps.xcode.outputs.scheme }}
-          CONFIGURATION: ${{ steps.plan.outputs.build_configuration }}
         run: |
           set -euo pipefail
           if [ -z "${ASC_KEY_ID:-}" ] || [ -z "${ASC_ISSUER_ID:-}" ] || [ -z "${ASC_API_KEY:-}" ]; then
@@ -304,8 +314,9 @@ jobs:
           fi
           if [ -z "$BUNDLE_ID" ]; then
             # A dynamic app config: read what prebuild wrote into the project.
-            BUNDLE_ID=$(xcodebuild -showBuildSettings -workspace "ios/$SCHEME.xcworkspace" -scheme "$SCHEME" \
-              -configuration "$CONFIGURATION" 2>/dev/null | awk '$1 == "PRODUCT_BUNDLE_IDENTIFIER" { print $3; exit }')
+            # Straight from the file: asking xcodebuild for it is slow.
+            BUNDLE_ID=$(sed -n 's/.*PRODUCT_BUNDLE_IDENTIFIER = "\{0,1\}\([^";]*\)"\{0,1\};.*/\1/p' "ios/$SCHEME.xcodeproj/project.pbxproj" | sort -u)
+            [ "$(echo "$BUNDLE_ID" | grep -c .)" = "1" ] || { echo "::error::Expected one bundle id in the project, found: ${BUNDLE_ID:-none}"; exit 1; }
           fi
           # The profile must name the certificate the build is signed with.
           echo "$P12" | base64 --decode > "$RUNNER_TEMP/adhoc-dist.p12"
@@ -324,20 +335,27 @@ jobs:
           const fail = (message) => { console.log(`::error::${message}`); process.exit(1); };
           const warn = (message) => console.log(`::warning::${message}`);
 
-          // App Store Connect API token: ES256 JWT, 20-minute lifetime.
+          // App Store Connect API token: ES256 JWT. Apple's limit is 20 minutes by its own clock, so stay under it.
           const pem = env.ASC_API_KEY.includes('BEGIN') ? env.ASC_API_KEY : Buffer.from(env.ASC_API_KEY, 'base64').toString();
           const b64 = (value) => Buffer.from(JSON.stringify(value)).toString('base64url');
           const now = Math.floor(Date.now() / 1000);
-          const unsigned = `${b64({ alg: 'ES256', kid: env.ASC_KEY_ID, typ: 'JWT' })}.${b64({ iss: env.ASC_ISSUER_ID, iat: now, exp: now + 1200, aud: 'appstoreconnect-v1' })}`;
+          const unsigned = `${b64({ alg: 'ES256', kid: env.ASC_KEY_ID, typ: 'JWT' })}.${b64({ iss: env.ASC_ISSUER_ID, iat: now, exp: now + 900, aud: 'appstoreconnect-v1' })}`;
           const jwt = `${unsigned}.${sign('sha256', Buffer.from(unsigned), { key: pem, dsaEncoding: 'ieee-p1363' }).toString('base64url')}`;
 
-          async function asc(method, path, body) {
+          async function asc(method, path, body, tries = 3) {
             const res = await fetch(path.startsWith('http') ? path : `${ASC}${path}`, {
               method,
               headers: { authorization: `Bearer ${jwt}`, ...(body ? { 'content-type': 'application/json' } : {}) },
               body: body ? JSON.stringify(body) : undefined,
             });
             if (res.status === 204) return null;
+            // Apple now and then refuses a good token, or has a bad moment. A refused
+            // call did nothing, so it can be sent again; a failed write might have.
+            if (tries > 1 && (res.status === 401 || res.status === 429 || (res.status >= 500 && method === 'GET'))) {
+              console.log(`App Store Connect ${method} ${path.split('?')[0]} answered ${res.status}; trying again.`);
+              await new Promise((done) => setTimeout(done, 5000));
+              return asc(method, path, body, tries - 1);
+            }
             const json = await res.json().catch(() => ({}));
             if (!res.ok) {
               const detail = (json.errors ?? []).map((e) => e.detail ?? e.title).join('; ');
@@ -483,7 +501,6 @@ jobs:
           P12_PASSWORD: ${{ secrets.EAS_IOS_P12_PASSWORD }}
           BUNDLE_ID: ${{ steps.plan.outputs.ios_bundle_identifier }}
           SCHEME: ${{ steps.xcode.outputs.scheme }}
-          CONFIGURATION: ${{ steps.plan.outputs.build_configuration }}
         run: |
           set -euo pipefail
           if [ -z "${ASC_KEY_ID:-}" ] || [ -z "${ASC_ISSUER_ID:-}" ] || [ -z "${ASC_API_KEY:-}" ]; then
@@ -496,8 +513,9 @@ jobs:
           fi
           if [ -z "$BUNDLE_ID" ]; then
             # A dynamic app config (APP_VARIANT): read what prebuild wrote into the project.
-            BUNDLE_ID=$(xcodebuild -showBuildSettings -workspace "ios/$SCHEME.xcworkspace" -scheme "$SCHEME" \
-              -configuration "$CONFIGURATION" 2>/dev/null | awk '$1 == "PRODUCT_BUNDLE_IDENTIFIER" { print $3; exit }')
+            # Straight from the file: asking xcodebuild for it is slow.
+            BUNDLE_ID=$(sed -n 's/.*PRODUCT_BUNDLE_IDENTIFIER = "\{0,1\}\([^";]*\)"\{0,1\};.*/\1/p' "ios/$SCHEME.xcodeproj/project.pbxproj" | sort -u)
+            [ "$(echo "$BUNDLE_ID" | grep -c .)" = "1" ] || { echo "::error::Expected one bundle id in the project, found: ${BUNDLE_ID:-none}"; exit 1; }
           fi
           echo "$P12" | base64 --decode > "$RUNNER_TEMP/store-dist.p12"
           CERT_SERIAL=$( { openssl pkcs12 -in "$RUNNER_TEMP/store-dist.p12" -nokeys -passin env:P12_PASSWORD 2>/dev/null \
@@ -517,16 +535,23 @@ jobs:
           const pem = env.ASC_API_KEY.includes('BEGIN') ? env.ASC_API_KEY : Buffer.from(env.ASC_API_KEY, 'base64').toString();
           const b64 = (value) => Buffer.from(JSON.stringify(value)).toString('base64url');
           const now = Math.floor(Date.now() / 1000);
-          const unsigned = `${b64({ alg: 'ES256', kid: env.ASC_KEY_ID, typ: 'JWT' })}.${b64({ iss: env.ASC_ISSUER_ID, iat: now, exp: now + 1200, aud: 'appstoreconnect-v1' })}`;
+          const unsigned = `${b64({ alg: 'ES256', kid: env.ASC_KEY_ID, typ: 'JWT' })}.${b64({ iss: env.ASC_ISSUER_ID, iat: now, exp: now + 900, aud: 'appstoreconnect-v1' })}`;
           const jwt = `${unsigned}.${sign('sha256', Buffer.from(unsigned), { key: pem, dsaEncoding: 'ieee-p1363' }).toString('base64url')}`;
 
-          async function asc(method, path, body) {
+          async function asc(method, path, body, tries = 3) {
             const res = await fetch(path.startsWith('http') ? path : `${ASC}${path}`, {
               method,
               headers: { authorization: `Bearer ${jwt}`, ...(body ? { 'content-type': 'application/json' } : {}) },
               body: body ? JSON.stringify(body) : undefined,
             });
             if (res.status === 204) return null;
+            // Apple now and then refuses a good token, or has a bad moment. A refused
+            // call did nothing, so it can be sent again; a failed write might have.
+            if (tries > 1 && (res.status === 401 || res.status === 429 || (res.status >= 500 && method === 'GET'))) {
+              console.log(`App Store Connect ${method} ${path.split('?')[0]} answered ${res.status}; trying again.`);
+              await new Promise((done) => setTimeout(done, 5000));
+              return asc(method, path, body, tries - 1);
+            }
             const json = await res.json().catch(() => ({}));
             if (!res.ok) {
               const detail = (json.errors ?? []).map((e) => e.detail ?? e.title).join('; ');
@@ -711,6 +736,11 @@ jobs:
           set -euo pipefail
           SCHEME='${{ steps.xcode.outputs.scheme }}'
           CONFIG='${{ steps.plan.outputs.build_configuration }}'
+          # Xcode 27 otherwise compiles Apple's frameworks (UIKit and the rest)
+          # again for each library's own set of flags.
+          SETTINGS=(SWIFT_ENABLE_EXPLICIT_MODULES=NO)
+          # Only a store build needs the symbol files Apple reads crashes with.
+          if [ '${{ steps.plan.outputs.export_method }}' = 'ad-hoc' ]; then SETTINGS+=(DEBUG_INFORMATION_FORMAT=dwarf); fi
           set +e
           xcodebuild archive \
             -workspace "ios/$SCHEME.xcworkspace" \
@@ -719,6 +749,7 @@ jobs:
             -destination "generic/platform=iOS" \
             -archivePath "$RUNNER_TEMP/$SCHEME.xcarchive" \
             OTHER_CODE_SIGN_FLAGS="--keychain ${{ steps.signing.outputs.keychain }}" \
+            "${SETTINGS[@]}" \
             2>&1 | tee "$RUNNER_TEMP/xcodebuild.log" | xcpretty
           # xcpretty only prettifies; xcodebuild's own exit status is the verdict.
           # Swallowing it (`|| true`) turned compile errors into green builds.
@@ -791,8 +822,8 @@ jobs:
           tar -czf "build/$(basename "$APP" .app)-simulator.tar.gz" -C "$(dirname "$APP")" "$(basename "$APP")"
 
       - name: ccache stats
-        # Hit rate in the log, and the cache trimmed before it's saved, so
-        # three profiles' caches fit in GitHub's 10 GB alongside pods and pnpm.
+        # Hit rate in the log, and the cache trimmed before it's saved, so a
+        # few builds' worth fit in GitHub's 10 GB.
         if: always() && inputs.platform == 'ios'
         shell: bash
         run: |
