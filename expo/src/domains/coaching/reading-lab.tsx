@@ -1,17 +1,16 @@
 import { useAction, useMutation, useQuery } from 'convex/react';
 import type { FunctionArgs } from 'convex/server';
 import { router } from 'expo-router';
-import { useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from 'react';
-import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { useEffect, useEffectEvent, useMemo, useRef, useState, type ComponentRef, type ReactNode } from 'react';
+import { Linking, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { api } from '@backend/_generated/api';
 import type { Doc, Id } from '@backend/_generated/dataModel';
-import { Bookmark, BookOpen, Check, ChevronRight, Compass, ExternalLink, Languages, Maximize2, Minimize2, Newspaper, PenLine, Sparkles, X } from 'lucide-react-native';
+import { Bookmark, BookOpen, Check, ChevronRight, Clock3, Compass, ExternalLink, Globe, Languages, Maximize2, Minimize2, MessageCircle, Newspaper, PenLine, RotateCcw, SlidersHorizontal, X } from 'lucide-react-native';
 import Animated, { FadeIn, FadeOut, ReduceMotion } from 'react-native-reanimated';
-import { Button, Card, Field, IconButton, Label, useColors } from '@/components/ui';
+import { Button, Card, IconButton, Label, useColors } from '@/components/ui';
 import { runWithOneTransientRetry } from '@/domains/coaching/transient-action-retry';
 import { ADJACENT_TOPICS } from '@shared/reading/lab/topics';
 import { INTEREST_AREA_LABELS } from '@shared/learning-profile/profile_options';
-import { readingLabPreviousStage, readingLabProgress, type ReadingLabSetupStage } from '@/domains/reading/lab/setup';
 import type { LearningActivityLaunch } from '@/domains/coaching/learning-activity-entry';
 
 type ReadingActivityLaunch = Extract<LearningActivityLaunch, { kind: 'reading_lab' }>;
@@ -23,11 +22,14 @@ import { motionTiming } from '@/theme/motion';
 import { ReadingText } from '@/domains/reading/reading-text';
 import { paragraphSentences } from '@/domains/reading/reading-position';
 import { ReadingNarrationControls, useReadingNarration } from '@/domains/reading/reading-narration';
-import { ReadingReflection } from '@/domains/reading/reading-reflection';
+import { ReadingReflection, readingEstimateLabel } from '@/domains/reading/reading-reflection';
 import { CoachFace } from './coach-face';
 import { LatestCoachTurn, useCoachTranscript } from './coach-transcript';
 import { useStructuredOperation } from './structured-session-state';
-import { Choice, Options, SetupActions, SetupHeading, SetupStage, StructuredError, styles as structuredStyles } from './structured-ui';
+import { difficultyChoices, PracticeCreation, PracticeProposal, ProposalArt, ProposalChooser, ProposalSetting, proposalStyles } from './practice/proposal';
+import { StructuredError } from './structured-ui';
+import { PracticeHeader } from './practice/header';
+import { PracticeResult } from './structured-results';
 import { newClientTurnId, type CoachMessage, type CoachSession } from './use-coach-conversation';
 
 const generateReading = api.domains.reading.lab_actions_interface.generate;
@@ -35,7 +37,6 @@ type ReadingRequest = FunctionArgs<typeof generateReading>;
 const FORMATS = [['essay', 'Essay', 'Reflective argument'], ['article', 'Article', 'Explainer'], ['dialogue', 'Dialogue', 'Conversation'], ['letter', 'Letter', 'Personal note']] as const;
 const LENGTHS = [['short', 'Short', '2 min read'], ['medium', 'Medium', '4 min read'], ['long', 'Long', '7 min read']] as const;
 const NEWS_REGIONS = { it: 'Italy', de: 'Germany', es: 'Spain', fr: 'France' } as const;
-const DIFFICULTIES = [['simple', 'Simple', 'Stays at your level'], ['adaptive', 'Adaptive', 'A small stretch'], ['challenge', 'Challenge', 'Pushes further']] as const;
 
 const generationSteps = [
   ['queued', 'Checking profile'],
@@ -57,14 +58,14 @@ export function ReadingLabSetup({ learningProfileId, session, article, allowed, 
   preset?: ReadingActivityLaunch;
   activityId?: Id<'masteryMissions'>;
 }) {
-  const colors = useColors();
   const { profile } = useL2();
   const localRegion = NEWS_REGIONS[profile?.learningLanguage ?? 'it'];
   const regionOptions = [{ id: localRegion, label: localRegion }, { id: 'World', label: 'World' }];
   const create = useMutation(api.domains.coaching.interface.createGeneral);
   const generate = useAction(generateReading);
   const initial = article?.request ?? preset;
-  const [stage, setStage] = useState<ReadingLabSetupStage>(article && article.status !== 'ready' ? 'generating' : initial ? 'review' : 'choice');
+  const [stage, setStage] = useState<'proposal' | 'generating'>(article && article.status !== 'ready' ? 'generating' : 'proposal');
+  const [choosing, setChoosing] = useState(false);
   const [topics] = useState<Topic[]>(() => {
     const areas = interestAreas?.length ? interestAreas : ['philosophy', 'news_events', 'work_office'];
     const related = areas.flatMap(area => (ADJACENT_TOPICS[area] ?? []).map(label => ({ label, source: 'adjacent' as const, area })));
@@ -77,8 +78,9 @@ export function ReadingLabSetup({ learningProfileId, session, article, allowed, 
       ...related.slice(0, 6),
     ];
   });
-  const [topic, setTopic] = useState<Topic | null>(initial?.topic
-    ? { label: initial.topic, source: initial.topicSource, area: article?.request.domainId ?? preset?.interestAreaId } : topics[0] ?? null);
+  const [topic, setTopic] = useState<Topic | null>(() => initial?.topic
+    ? { label: initial.topic, source: initial.topicSource, area: article?.request.domainId ?? preset?.interestAreaId }
+    : initial?.topicSource === 'news' ? { source: 'news', label: 'Today’s News' } : randomTopic(topics));
   const [newsRegion, setNewsRegion] = useState<string>(article?.request.newsRegion ?? localRegion);
   const [newsFocus, setNewsFocus] = useState(article?.request.topicSource === 'news' && article.request.topic !== 'Top stories'
     ? article.request.topic : '');
@@ -103,11 +105,6 @@ export function ReadingLabSetup({ learningProfileId, session, article, allowed, 
     mounted.current = true;
     return () => { mounted.current = false; };
   }, []);
-
-  const setupProgress = readingLabProgress(stage);
-  const progress = isNews && setupProgress
-    ? { steps: ['Topic', 'Length', 'Difficulty', 'Review'], activeStep: setupProgress.activeStep - 1 }
-    : setupProgress;
 
   useEffect(() => {
     const active = session ?? liveSession.current;
@@ -166,124 +163,171 @@ export function ReadingLabSetup({ learningProfileId, session, article, allowed, 
   }
 
   function surprise() {
-    const related = topics.filter(item => item.source === 'adjacent');
-    const pool = related.length ? related : topics;
-    const chosen = {
-      topic: pool[Math.floor(Math.random() * pool.length)] ?? { label: 'Everyday life', source: 'interest' as const },
-      format: FORMATS[Math.floor(Math.random() * FORMATS.length)][0],
-      length: LENGTHS[Math.floor(Math.random() * LENGTHS.length)][0],
-      difficulty: 'adaptive' as const,
-    };
-    setTopic(chosen.topic);
-    setFormat(chosen.format);
-    setLength(chosen.length);
-    setDifficulty(chosen.difficulty);
-    setStage('review');
+    setTopic(randomTopic(topics, topic));
+    setFormat(FORMATS[Math.floor(Math.random() * FORMATS.length)][0]);
+    setFailure(null);
   }
+
+  function pick(next: Topic) {
+    setTopic(next);
+    setChoosing(false);
+    setFailure(null);
+  }
+
+  const art = <ProposalArt icon={isNews ? Newspaper : BookOpen} />;
+  const topicLabel = topic?.label.trim() ?? '';
+  const title = isNews ? `Today’s news · ${newsRegion}` : topicLabel ? topicLabel[0].toLocaleUpperCase() + topicLabel.slice(1) : 'Your reading';
+  const formatLabel = FORMATS.find(item => item[0] === effectiveFormat)?.[1].toLowerCase() ?? 'reading';
+  const description = isNews ? newsFocus.trim() ? `The day’s stories about ${newsFocus.trim()}, written for your level.` : 'The day’s main stories, written for your level.'
+    : `${/^[aeiou]/.test(formatLabel) ? 'An' : 'A'} ${formatLabel} about ${topic?.label.trim() || 'your topic'}, written for your level.`;
+  const lengthOption = LENGTHS.find(item => item[0] === length);
+  const support = difficultyChoices(profile?.proficiencyLevel);
 
   if (stage === 'generating') {
     const current = Math.max(0, generationSteps.findIndex(([status]) => status === generation?.status));
-    return <SetupStage stage={stage} actions={reportedFailure && <SetupActions label="Try again"
-      onBack={() => { setFailure(null); setStage('review'); }} onContinue={() => void start()} disabled={!allowed} />}>
-      <SetupHeading>{reportedFailure ? 'Couldn’t create the reading' : 'L2 is writing your Reading'}</SetupHeading>
-      {reportedFailure ? <StructuredError message={reportedFailure} /> : <>
-        <ActivityIndicator color={colors.accent} />
-        <View accessibilityRole="progressbar" accessibilityLabel={generationSteps[current][1]}
-          accessibilityValue={{ min: 0, max: generationSteps.length, now: current + 1 }} style={styles.choiceGroup}>
-          {generationSteps.map(([status, label], index) => <Label key={status}
-            color={index === current ? colors.accent : colors.muted}>
-            {index < current ? '✓  ' : ''}{label}
-          </Label>)}
-        </View>
-      </>}
-    </SetupStage>;
+    return <PracticeCreation stage="reading-progress" art={art} title={title} description={description}
+      detail={`${support.find(item => item.id === difficulty)?.label} · ${lengthOption?.[2]}`}
+      failure={reportedFailure ? { heading: 'We couldn’t write the reading.', body: reportedFailure } : undefined}
+      stages={generationSteps.map(([, label], index) => ({ label, state: index < current ? 'done' : index === current ? 'current' : 'next' }))}
+      status={generationSteps[current][1]}
+      actions={reportedFailure ? <>
+        <Button label="Try again" disabled={!allowed} style={proposalStyles.primary} onPress={() => void start()} />
+        <Button label="Change it" variant="secondary" onPress={() => { setFailure(null); setStage('proposal'); }} />
+      </> : null} />;
   }
 
-  const nextStage = { format: 'topic', topic: 'length', length: 'support', support: 'review' } as const;
-
-  const selectedFormat = FORMATS.find(item => item[0] === effectiveFormat);
-  const selectedLength = LENGTHS.find(item => item[0] === length);
-  function chooseNews() {
-    setTopic({ source: 'news', label: 'Today’s News' });
-    setStage('topic');
-  }
-
-  function back() {
-    if (isNews && stage === 'topic') { setStage('choice'); return; }
-    const previous = readingLabPreviousStage(stage);
-    setStage(previous === 'exit' ? 'choice' : previous);
-  }
-
-  const actions = stage === 'review' ? <SetupActions label="Start" onBack={preset ? undefined : back}
-    disabled={!allowed || !topic?.label.trim()} onContinue={() => void start()} />
-    : stage !== 'choice' && stage !== 'ready' && <SetupActions onBack={back} disabled={stage === 'topic' && !topic?.label.trim()}
-      label={stage === 'support' ? 'Review' : 'Continue'} onContinue={() => setStage(nextStage[stage])} />;
-  return <SetupStage stage={stage} progress={progress} actions={actions}>
-    {stage === 'choice' && <>
-      <SetupHeading>New reading</SetupHeading>
-      <View style={structuredStyles.introChoices}>
-        <Choice icon={Sparkles} primary label="Surprise me" disabled={!allowed} onPress={surprise} />
-        <Choice icon={PenLine} label="I'll choose" detail="You pick everything" onPress={() => {
-          if (isNews) setTopic(topics[0] ?? null);
-          setStage('format');
-        }} />
-        <Choice icon={Newspaper} label="Today’s News" onPress={chooseNews} />
-      </View>
+  return <PracticeProposal stage="reading-proposal" art={art} title={title} description={description}
+    settings={<>
+      <ProposalSetting label="Format" icon={PenLine} fixed={isNews} disabled={generating}
+        options={FORMATS.map(([id, label]) => ({ id, label }))} value={effectiveFormat} onChange={setFormat} />
+      <ProposalSetting label="Length" icon={Clock3} disabled={generating}
+        options={LENGTHS.map(([id, label, detail]) => ({ id, label: `${label} · ${detail}` }))} value={length} onChange={setLength} />
+      <ProposalSetting label="Difficulty" icon={SlidersHorizontal} disabled={generating} options={support} value={difficulty} onChange={setDifficulty} />
+      {isNews && <ProposalSetting label="Region" icon={Globe} disabled={generating} options={regionOptions} value={newsRegion} onChange={setNewsRegion} />}
     </>}
-    {stage === 'format' && <Choices title="Format" options={FORMATS} value={format} onSelect={setFormat} />}
-    {stage === 'topic' && isNews && <>
-      <SetupHeading>Today’s News</SetupHeading>
-      <Options options={regionOptions} value={newsRegion} onChange={setNewsRegion} />
-      <Field label="News focus (optional)" placeholder="e.g. Serie A or Culture" value={newsFocus} onChangeText={setNewsFocus} maxLength={100} />
-    </>}
-    {stage === 'topic' && !isNews && <>
-      <SetupHeading>Topic</SetupHeading>
-      <Choice icon={Newspaper} label="Today’s News" onPress={chooseNews} />
-      {(['interest', 'adjacent'] as const).map(source => {
-        const group = topics.filter(item => item.source === source);
-        return group.length > 0 && <View key={source} style={styles.choiceGroup}>
-          <Label variant="caption">{source === 'interest' ? 'Interests' : 'Related'}</Label>
-          <View style={styles.choices}>{group.map(item => <Choice key={`${item.area}:${item.label}`} label={item.label}
-            selected={topic?.label === item.label && topic.source === item.source} onPress={() => setTopic(item)} />)}</View>
-        </View>;
-      })}
-      <Field label="Your idea" placeholder="Or write your own topic" value={topic?.source === 'custom' ? topic.label : ''}
-        onChangeText={label => setTopic(label ? { label, source: 'custom' } : topics[0] ?? null)} maxLength={500} />
-    </>}
-    {stage === 'length' && <Choices title="Length" options={LENGTHS} value={length} onSelect={setLength} />}
-    {stage === 'support' && <Choices title={isNews ? 'Difficulty' : 'Support'} options={DIFFICULTIES} value={difficulty} onSelect={setDifficulty} />}
-    {stage === 'review' && <>
-      <SetupHeading>{isNews ? `Today’s News · ${newsRegion}` : `${format === 'essay' || format === 'article' ? 'An' : 'A'} ${format} on ${topic?.label.trim() || 'your topic'}`}</SetupHeading>
-      {isNews && !!newsFocus.trim() && <Label>{newsFocus.trim()}</Label>}
-      {!isNews && <Label>Format · {selectedFormat?.[1]}</Label>}
-      <Label>Length · {selectedLength?.[1]} · {selectedLength?.[2]}</Label>
-      <Label>{isNews ? 'Difficulty' : 'Support'} · {DIFFICULTIES.find(item => item[0] === difficulty)?.[1]}</Label>
-    </>}
-    {!allowed && <Label variant="muted">Reading Lab isn’t available right now.</Label>}
-  </SetupStage>;
+    error={reportedFailure ?? (allowed ? null : 'Reading Lab isn’t available right now.')}
+    primary={{ label: generating ? 'Starting your reading…' : 'Create reading', disabled: !allowed || generating || (!isNews && !topic?.label.trim()), onPress: () => void start() }}
+    surprise={preset ? undefined : { disabled: generating, onPress: surprise }}
+    choose={preset ? undefined : { disabled: generating, onPress: () => setChoosing(true) }}>
+    <ProposalChooser open={choosing} title="Choose your reading" inputLabel={isNews ? 'News focus' : 'Your idea'}
+      placeholder={isNews ? 'A news focus, e.g. Serie A or culture' : 'Or write your own topic'}
+      useLabel={isNews ? 'Use this focus' : 'Use this idea'}
+      initial={isNews ? newsFocus : topic?.source === 'custom' ? topic.label : ''}
+      onUse={text => { if (isNews) { setNewsFocus(text); setChoosing(false); } else pick({ label: text, source: 'custom' }); }}
+      onClose={() => setChoosing(false)}
+      groups={[
+        { heading: 'Today’s news', choices: regionOptions.map(region => ({ id: `news:${region.id}`, label: `Top stories · ${region.label}`,
+          selected: isNews && newsRegion === region.id, onPress: () => { setNewsRegion(region.id); pick({ source: 'news', label: 'Today’s News' }); } })) },
+        ...(['interest', 'adjacent'] as const).map(source => ({ heading: source === 'interest' ? 'Your interests' : 'Related',
+          choices: topics.filter(item => item.source === source).map(item => ({ id: `${item.area}:${item.label}`, label: item.label,
+            selected: topic?.label === item.label && topic.source === item.source, onPress: () => pick(item) })) })),
+      ]} />
+  </PracticeProposal>;
 }
 
-function Choices<T extends string>({ title, options, value, disabled, onSelect }: {
-  title: string;
-  options: readonly (readonly [T, string, string?])[];
-  value?: T;
-  disabled?: boolean;
-  onSelect: (value: T) => void;
-}) {
-  return (
-    <View style={styles.choiceGroup}>
-      <SetupHeading>{title}</SetupHeading>
-      <View style={styles.choices}>
-        {options.map(([id, label, detail]) => <Choice key={id} label={label} detail={detail} selected={id === value} disabled={disabled} onPress={() => onSelect(id)} />)}
-      </View>
-    </View>
-  );
+function randomTopic(topics: Topic[], current?: Topic | null): Topic {
+  const related = topics.filter(item => item.source === 'adjacent' && item.label !== current?.label);
+  const pool = related.length ? related : topics.filter(item => item.label !== current?.label);
+  return pool[Math.floor(Math.random() * pool.length)] ?? { label: 'Everyday life', source: 'interest' };
 }
 
 export type ReadingLabPassage = { text: string; context: string };
 
-export function ReadingLabArticle({ article, onDiscuss, onExit, onFocusChange, onGlossChange, onFollow, orientationInDock }: {
+export type ReadingLabFinishing = ReturnType<typeof useReadingLabFinish>;
+
+/**
+ * Finishing a reading, shared by the header's Finish and the reader: mark it read, ask how clear it felt,
+ * then show the review at the end of the reading.
+ */
+export function useReadingLabFinish(article: Doc<'readingLabPieces'> | null, onReviewed?: () => void) {
+  const play = useInteractionSound();
+  const markRead = useMutation(api.domains.reading.lab_interface.markRead);
+  const recordComprehension = useMutation(api.domains.reading.lab_interface.recordComprehension);
+  const flight = useRef(false);
+  const [working, setWorking] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [reflectionOpen, setReflectionOpen] = useState(false);
+  const [estimate, setEstimate] = useState(article?.comprehensionEstimate);
+  const [supportNeeded, setSupportNeeded] = useState(false);
+
+  async function update(work: () => Promise<unknown>, failure: string) {
+    if (flight.current) return;
+    flight.current = true;
+    setWorking(true);
+    setError(null);
+    try { await work(); }
+    catch { setError(failure); play('notification.warning'); }
+    finally { flight.current = false; setWorking(false); }
+  }
+
+  function reflect() {
+    setError(null);
+    setEstimate(article?.comprehensionEstimate);
+    setReflectionOpen(true);
+  }
+
+  function finish() {
+    if (!article) return;
+    void update(async () => {
+      await markRead({ id: article._id });
+      reflect();
+      play('hero.complete');
+    }, 'Couldn’t save your reading progress.');
+  }
+
+  function close(withSound = false) {
+    if (working) return;
+    setError(null);
+    setReflectionOpen(false);
+    if (withSound) play('overlay.close');
+    onReviewed?.();
+  }
+
+  function save() {
+    if (!article || !estimate) return;
+    void update(async () => {
+      const result = await recordComprehension({ id: article._id, estimate });
+      play('interaction.confirm');
+      setReflectionOpen(false);
+      if (result.recommendedAction === 'reread_with_support') {
+        setSupportNeeded(true);
+        captureReadingLabInteraction(article._id, 'reflection_support', { 'reading.comprehension_estimate': estimate });
+      }
+      onReviewed?.();
+    }, 'Couldn’t save this reflection.');
+  }
+
+  const sheet = <Sheet open={reflectionOpen} title="How clear did it feel?" onClose={() => close()} dismissible={!working} variant="dialog" maxWidth={576} sound={false}>
+    <ReadingReflection value={estimate} disabled={working} onChange={next => {
+      if (next === estimate) return;
+      play('interaction.subtle');
+      setEstimate(next);
+    }} />
+    <StructuredError message={error} />
+    <View style={styles.reflectionActions}>
+      <Button label="Not now" variant="ghost" disabled={working} onPress={() => close(true)} />
+      <Button label={working ? 'Saving…' : 'Done'} disabled={working || !estimate} onPress={save} />
+    </View>
+  </Sheet>;
+
+  return { working, error: reflectionOpen ? null : error, reflectionOpen, supportNeeded, finish, reflect, sheet,
+    clearSupport: () => setSupportNeeded(false) };
+}
+
+/** The practice header for a reading: its title, where the learner is, and Finish. */
+export function ReadingLabHeader({ article, finishing, onHome, onHistory }: {
+  article: Doc<'readingLabPieces'>; finishing: ReadingLabFinishing; onHome: () => void; onHistory?: () => void;
+}) {
+  const started = Boolean(article.startedReadingAt);
+  const minutes = LENGTHS.find(item => item[0] === article.request.length)?.[2];
+  const detail = article.consumedAt ? 'Reading review' : !started && article.orientation ? 'Before you read' : minutes ? `Reading · ${minutes}` : 'Reading';
+  return <PracticeHeader title={article.title || article.topic || 'Reading Lab'} detail={detail} onHome={onHome} onHistory={onHistory}
+    finish={started && !article.consumedAt ? { label: 'Finish reading', disabled: finishing.working, busy: finishing.working, onPress: finishing.finish } : undefined} />;
+}
+
+export function ReadingLabArticle({ article, finishing, onDiscuss, onExit, onFocusChange, onGlossChange, onFollow, orientationInDock }: {
   article: Doc<'readingLabPieces'>;
+  finishing: ReadingLabFinishing;
   onDiscuss?: (passage?: ReadingLabPassage) => void;
   orientationInDock?: boolean;
   onExit?: () => void;
@@ -296,17 +340,14 @@ export function ReadingLabArticle({ article, onDiscuss, onExit, onFocusChange, o
   const play = useInteractionSound();
   const { profile } = useL2();
   const startReading = useMutation(api.domains.reading.lab_interface.startReading);
-  const markRead = useMutation(api.domains.reading.lab_interface.markRead);
-  const recordComprehension = useMutation(api.domains.reading.lab_interface.recordComprehension);
   const savedTerms = useQuery(api.domains.reading.gloss_interface.listSavedTermIds, article.consumedAt ? { readingLabSessionId: article._id } : 'skip');
   const flight = useRef(false);
   const [working, setWorking] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [translations, setTranslations] = useState(false);
+  // After an unclear first read, the second pass starts with translations on.
+  const [translationChoice, setTranslations] = useState<boolean | null>(null);
+  const translations = translationChoice ?? finishing.supportNeeded;
   const [orientationOpen, setOrientationOpen] = useState(false);
-  const [reflectionOpen, setReflectionOpen] = useState(false);
-  const [estimate, setEstimate] = useState(article.comprehensionEstimate);
-  const [supportNeeded, setSupportNeeded] = useState(false);
   const [focused, setFocused] = useState(false);
   const started = Boolean(article.startedReadingAt);
   const paragraphs = useMemo(() => article.paragraphs ?? [], [article.paragraphs]);
@@ -335,40 +376,10 @@ export function ReadingLabArticle({ article, onDiscuss, onExit, onFocusChange, o
     }, 'Couldn’t open the reading.');
   }
 
-  function finishReading() {
-    void update(async () => {
-      await markRead({ id: article._id });
-      narration.stop();
-      setEstimate(article.comprehensionEstimate);
-      setReflectionOpen(true);
-      play('hero.complete');
-    }, 'Couldn’t save your reading progress.');
-  }
-
-  function saveReflection() {
-    if (!estimate) return;
-    void update(async () => {
-      const result = await recordComprehension({ id: article._id, estimate });
-      play('interaction.confirm');
-      setReflectionOpen(false);
-      if (result.recommendedAction === 'reread_with_support') {
-        narration.stop();
-        setTranslations(true);
-        setSupportNeeded(true);
-        captureReadingLabInteraction(article._id, 'reflection_support', { 'reading.comprehension_estimate': estimate });
-      } else {
-        onExit?.();
-      }
-    }, 'Couldn’t save this reflection.');
-  }
-
-  function closeReflection(withSound = false) {
-    if (working) return;
-    setError(null);
-    setReflectionOpen(false);
-    if (withSound) play('overlay.close');
-    onExit?.();
-  }
+  const { reflectionOpen, supportNeeded } = finishing;
+  // Finishing can start from the header, so the narration stops when the reflection opens.
+  const stopNarration = useEffectEvent(() => narration.stop());
+  useEffect(() => { if (reflectionOpen) stopNarration(); }, [reflectionOpen]);
 
   function toggleFocus() {
     const next = !focused;
@@ -389,8 +400,9 @@ export function ReadingLabArticle({ article, onDiscuss, onExit, onFocusChange, o
       <BookOpen color={colors.accent} size={24} />
       <Label variant="title" style={styles.introTitle}>{title}</Label>
       <ReadingLabLibraryControls article={article} />
-      <Label variant="muted" style={styles.introTitle}>Start with L2’s short orientation. The reading will open when you are ready.</Label>
-      <Button label={working ? 'Opening…' : 'Open reading'} disabled={working} onPress={begin} />
+      <Label variant="muted" style={styles.introTitle}>{orientationInDock ? 'Read L2’s short note below, then start reading.'
+        : 'Start with L2’s short orientation. The reading will open when you are ready.'}</Label>
+      {!orientationInDock && <Button label={working ? 'Opening…' : 'Start reading'} disabled={working} onPress={begin} />}
       <StructuredError message={error} />
     </Card> : <Card style={styles.article}>
       <View style={[styles.readerHeader, { borderColor: colors.border }]}>
@@ -420,27 +432,26 @@ export function ReadingLabArticle({ article, onDiscuss, onExit, onFocusChange, o
             onDiscuss(passage);
           })} />
         {!reflectionOpen && <StructuredError message={error} />}
-        {supportNeeded && <Card variant="quiet" style={styles.choiceGroup}>
-          <Label variant="heading">Translations are on for a supported second pass.</Label>
-          <Label variant="muted">Read again at your pace, or replay the piece from the beginning.</Label>
-          {canListen && <Button label="Replay reading" variant="secondary"
-            onPress={() => { setSupportNeeded(false); narration.playFrom(0); }} />}
-        </Card>}
-        <View style={[styles.completion, { borderColor: colors.border }]}>
-          {article.consumedAt ? !reflectionOpen && <View style={styles.completionActions}>
-            {savedTerms && savedTerms.length > 0 && (
-              <Button label={`Practice saved terms (${savedTerms.length})`} variant="secondary" disabled={working}
+        {!article.consumedAt ? <View style={[styles.completion, { borderColor: colors.border }]}>
+          <Button label={finishing.working ? 'Saving…' : 'Finish reading'} icon={Check} style={styles.markRead}
+            disabled={finishing.working} onPress={finishing.finish} />
+          <StructuredError message={finishing.error} />
+        </View> : !reflectionOpen && <View style={styles.completion}>
+          <PracticeResult title="Reading review" profileId={article.learningProfileId} practised={[]} terms={[]}
+            summary={{ text: readingEstimateLabel(article.comprehensionEstimate) ?? 'You finished this reading.', plain: true }}
+            next={supportNeeded ? { text: 'Read it once more with translations on, at your pace.', plain: true } : undefined}
+            actions={<View style={styles.reviewActions}>
+              {savedTerms && savedTerms.length > 0 && <Button label={`Practise saved words (${savedTerms.length})`} style={proposalStyles.primary}
                 onPress={() => {
                   captureReadingLabInteraction(article._id, 'practice_saved_terms', { 'practice.term_count': savedTerms.length });
                   router.push({ pathname: '/practice', params: { terms: savedTerms.slice(0, 15).join(',') } });
-                }} />
-            )}
-            <Button label="Done" style={styles.readingDone} disabled={working} onPress={() => {
-              narration.stop();
-              setError(null); setEstimate(article.comprehensionEstimate); setReflectionOpen(true);
-            }} />
-          </View> : <Button label={working ? 'Saving…' : 'Mark as read'} icon={Check} style={styles.markRead} disabled={working} onPress={finishReading} />}
-        </View>
+                }} />}
+              {canListen && <Button label="Listen again" icon={RotateCcw} variant="secondary"
+                onPress={() => { finishing.clearSupport(); narration.playFrom(0); }} />}
+              <Button label="How clear was it?" variant="secondary" disabled={finishing.working} onPress={finishing.reflect} />
+              {onExit && <Button label="Back to chat" icon={MessageCircle} variant="secondary" onPress={onExit} />}
+            </View>} />
+        </View>}
       </View>
     </Card>}
     {!focused && !orientationInDock && <View style={styles.choices}>
@@ -461,18 +472,6 @@ export function ReadingLabArticle({ article, onDiscuss, onExit, onFocusChange, o
       <Label>{orientation.targetLanguage}</Label>
       <Label variant="muted">{orientation.english}</Label>
     </Card>}
-    <Sheet open={reflectionOpen} title="How clear did it feel?" onClose={() => closeReflection()} dismissible={!working} variant="dialog" maxWidth={576} sound={false}>
-      <ReadingReflection value={estimate} disabled={working} onChange={next => {
-        if (next === estimate) return;
-        play('interaction.subtle');
-        setEstimate(next);
-      }} />
-      <StructuredError message={error} />
-      <View style={styles.reflectionActions}>
-        <Button label="Not now" variant="ghost" disabled={working} onPress={() => closeReflection(true)} />
-        <Button label={working ? 'Saving…' : 'Done'} disabled={working || !estimate} onPress={saveReflection} />
-      </View>
-    </Sheet>
   </View>;
 }
 
@@ -661,7 +660,7 @@ const styles = StyleSheet.create({
   title: { flex: 1 },
   discussion: { borderWidth: 1, padding: 8, borderRadius: 16, gap: 8 },
   markRead: { borderRadius: 24 },
-  readingDone: { minHeight: 36, paddingVertical: 6, paddingHorizontal: 24, borderRadius: 18 },
+  reviewActions: { gap: 8 },
   discussionRail: { minHeight: 69, paddingHorizontal: 16, paddingVertical: 10, borderBottomWidth: 1,
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   discussionRailCompact: { flexDirection: 'column', alignItems: 'flex-start', paddingHorizontal: 12, gap: 10 },

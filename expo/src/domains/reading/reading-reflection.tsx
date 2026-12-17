@@ -17,6 +17,11 @@ const estimates = [
     detail: "I understood what the piece was saying, even if I missed some detail.", color: "#207c49", Icon: Lightbulb },
 ] as const;
 type Estimate = typeof estimates[number]["value"];
+
+/** How the learner said the reading felt, in their words. */
+export function readingEstimateLabel(value: string | undefined) {
+  return estimates.find((estimate) => estimate.value === value)?.label;
+}
 const fade = motionTiming("ui");
 const resultIn = FadeIn.duration(fade.duration).easing(fade.easing);
 const thumbRadius = 14;

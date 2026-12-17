@@ -16,7 +16,7 @@ import { readingMinutes } from "./reader-model";
 import { readingPassages, resumeSentenceIndex, sentenceProgress } from "./reading-position";
 import { ReadingNarrationControls, useReadingNarration } from "./reading-narration";
 import { ReadingCompanion, type ReadingDiscussion } from "./reading-coach";
-import { ReadingLabArticle } from "@/domains/coaching/reading-lab";
+import { ReadingLabArticle, useReadingLabFinish } from "@/domains/coaching/reading-lab";
 import { useInteractionSound } from "@/platform/audio/interaction-sound";
 import { uiLayout } from "@/theme/layout";
 import { motionTiming } from "@/theme/motion";
@@ -562,6 +562,7 @@ function LabReader({ session, learningProfileId }: { session: Doc<"readingLabPie
   const close = useCallback(() => {
     goBack(readingsHref);
   }, [router]);
+  const finishing = useReadingLabFinish(session, () => scroll.current?.scrollToEnd({ animated: true }));
 
   useReaderFocus(back);
 
@@ -592,10 +593,11 @@ function LabReader({ session, learningProfileId }: { session: Doc<"readingLabPie
         onLayout={({ nativeEvent }) => { scrollHeight.current = nativeEvent.layout.height; }}
         onScroll={({ nativeEvent }) => { scrollOffset.current = nativeEvent.contentOffset.y; }} scrollEventThrottle={80}>
         <View style={[readerStyles.body, readerStyles.labReaderWidth]}>
-          <ReadingLabArticle article={session} onExit={close} onFocusChange={setFocused} onGlossChange={setGlossOpen} onFollow={follow}
+          <ReadingLabArticle article={session} finishing={finishing} onExit={close} onFocusChange={setFocused} onGlossChange={setGlossOpen} onFollow={follow}
             onDiscuss={selection => setDiscussion({ selection })} />
         </View>
       </ScrollView>
+      {finishing.sheet}
       <ReadingCompanion learningProfileId={learningProfileId} surface={{ kind: "reading_lab", readingLabSessionId: session._id }}
         request={discussion} suspended={focused || glossOpen} onOpenChange={setCompanionOpen} />
     </View>

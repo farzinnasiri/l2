@@ -96,10 +96,11 @@ type ReviewCriterion = { id: string; label: string; score: number; rationale: st
 export function PracticeResult({ title, headline, summary, notice, practised, next, terms, profileId, actions, score, children }: {
   title: string;
   headline?: string;
-  summary: { text: string; translation?: string };
+  /** `plain` text is already in English, so it has no Listen or Translate. */
+  summary: { text: string; translation?: string; plain?: boolean };
   notice?: string;
   practised: PracticePoint[];
-  next?: { text: string; translation?: string };
+  next?: { text: string; translation?: string; plain?: boolean };
   terms: Array<{ term: string; meaning: string; contextPhrase?: string }>;
   profileId: Id<'learningProfiles'>;
   actions: ReactNode;
@@ -114,7 +115,7 @@ export function PracticeResult({ title, headline, summary, notice, practised, ne
     <ReviewBlock>
       <ReviewHeading>{title}</ReviewHeading>
       {!!headline && <Label variant="heading">{headline}</Label>}
-      <ReviewText key={summary.text} text={summary.text} translation={summary.translation} lead />
+      <ReviewText key={summary.text} text={summary.text} translation={summary.translation} plain={summary.plain} lead />
       {!!notice && <Label variant="caption">{notice}</Label>}
     </ReviewBlock>
     {practised.length > 0 && <ReviewBlock>
@@ -123,7 +124,7 @@ export function PracticeResult({ title, headline, summary, notice, practised, ne
     </ReviewBlock>}
     {next && <ReviewBlock>
       <ReviewHeading>Try next</ReviewHeading>
-      <ReviewText key={next.text} text={next.text} translation={next.translation} />
+      <ReviewText key={next.text} text={next.text} translation={next.translation} plain={next.plain} />
     </ReviewBlock>}
     {terms.length > 0 && <ReviewTerms candidates={terms} profileId={profileId} scene />}
     <ReviewBlock style={wide && reviewStyles.footerWide} last={!children && !score}>{actions}</ReviewBlock>
@@ -252,7 +253,7 @@ function reviewProse(value: string) {
   return value.replaceAll('\\"', '"');
 }
 
-function ReviewText({ text: original, translation, centered, labeled, lead }: { text: string; translation?: string; centered?: boolean; labeled?: boolean; lead?: boolean }) {
+function ReviewText({ text: original, translation, centered, labeled, lead, plain }: { text: string; translation?: string; centered?: boolean; labeled?: boolean; lead?: boolean; plain?: boolean }) {
   const text = reviewProse(original);
   const { profile } = useL2();
   const translate = useAction(api.platform.ai.interface.translateCoachText);
@@ -267,13 +268,13 @@ function ReviewText({ text: original, translation, centered, labeled, lead }: { 
   }
   return <View style={reviewStyles.reviewText}>
     <Label variant={labeled ? 'muted' : 'body'} style={[labeled && reviewStyles.rationale, centered && reviewStyles.centered, lead && reviewStyles.lead]}>{text}</Label>
-    <View style={[reviewStyles.row, centered && reviewStyles.centerRow]}>
+    {!plain && <View style={[reviewStyles.row, centered && reviewStyles.centerRow]}>
       {profile && <PronunciationButton text={text} language={profile.learningLanguage} label="Listen" compact quiet showLabel={labeled} />}
       {labeled ? <Pressable accessibilityRole="button" aria-expanded={open} disabled={operation.busy}
         onPress={toggle} style={reviewStyles.translationControl}>
         <Languages size={16} color={colors.muted} /><Label variant="caption" style={reviewStyles.actionLabel}>{translationLabel}</Label>
       </Pressable> : <IconButton icon={Languages} selected={open} disabled={operation.busy} label={translationLabel} onPress={toggle} />}
-    </View>
+    </View>}
     {open && !!english && <Label style={[reviewStyles.translation, { backgroundColor: colors.mutedSurface }]}>{reviewProse(english)}</Label>}
     <StructuredError message={operation.error} />
   </View>;

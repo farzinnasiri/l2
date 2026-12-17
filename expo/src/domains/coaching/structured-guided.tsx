@@ -122,7 +122,10 @@ export function GuidedSession({ id, session, availability, underOverlayHeader, o
   }
 
   if (data === undefined || messages === undefined) return <Waiting label="Opening your learning session…" />;
-  if (!data) return <StructuredPage><Label variant="muted">This learning session is unavailable.</Label></StructuredPage>;
+  if (!data) return <StructuredPage>
+    <Label variant="muted">This learning session is unavailable.</Label>
+    <Button label="Back to Chat" variant="ghost" onPress={onHome} />
+  </StructuredPage>;
   const { status, request, review } = data;
   const preset: SessionPreset = {
     kind: 'guided_learning', target: request.target, difficulty: request.difficulty,
@@ -137,6 +140,7 @@ export function GuidedSession({ id, session, availability, underOverlayHeader, o
   if (status === 'failed') return <StructuredPage>
     <Label variant="heading">This learning session needs another try</Label>
     <Button label="Set up again" disabled={!startAllowed('guided_learning', availability)} onPress={restart} />
+    <Button label="Back to Chat" variant="ghost" onPress={onHome} />
   </StructuredPage>;
 
   const points = guidedPractisedPoints(requirements, messages, review?.coverage);

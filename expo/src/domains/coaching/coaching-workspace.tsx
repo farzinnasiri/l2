@@ -32,7 +32,7 @@ import { desktopHomeLayout } from './home-layout';
 import { CoachHomeHeader } from './coach-home-header';
 import { CoachTurns, LatestCoachTurn, useCoachTranscript } from './coach-transcript';
 import { conversationLayout, conversationMask } from './conversation-layout';
-import { ReadingLabSetup, ReadingLabArticle, ReadingLabDiscussion, type ReadingLabPassage } from './reading-lab';
+import { ReadingLabSetup, ReadingLabArticle, ReadingLabDiscussion, ReadingLabHeader, useReadingLabFinish, type ReadingLabPassage } from './reading-lab';
 import { StructuredActivityEntry } from './structured-entry';
 import { structuredEnabled, structuredError, structuredMode, type SessionPreset, type StructuredMode } from './structured-model';
 import { StructuredSession } from './structured-sessions';
@@ -168,6 +168,8 @@ function ProfileWorkspace({ profile, name }: { profile: Profile; name?: string }
   const focus = useQuery(api.domains.coaching.interface.getConversationFocus,
     session?.mode === 'general' && session.origin === 'chat' && !session.readingLabSessionId
       ? { coachSessionId: session.id } : 'skip');
+  const roleplay = useQuery(api.domains.roleplay.interface.get, session?.roleplaySessionId && session.mode === 'roleplay'
+    ? { roleplaySessionId: session.roleplaySessionId } : 'skip');
   const guided = useQuery(api.domains.guided_learning.interface.get,
     session?.mode === 'guided_learning' && session.guidedLearningSessionId ? { sessionId: session.guidedLearningSessionId } : 'skip');
   const pauseGuided = useMutation(api.domains.guided_learning.interface.pause);
@@ -194,6 +196,7 @@ function ProfileWorkspace({ profile, name }: { profile: Profile; name?: string }
     : (coachSessionId ? generalTurn : availability?.capabilities.general_conversation)?.allowed === false);
   const canSend = !busy && !pending && !blocked && !openingPending && !readingSetup && !(activeFocus && !activeFocus.available) && (!coachSessionId || Boolean(isSupported && turns !== undefined));
   const loadedArticle = article?.status === 'ready' ? article : null;
+  const readingFinish = useReadingLabFinish(loadedArticle, () => scroller.current?.scrollToEnd({ animated: true }));
   const readingFocused = Boolean(loadedArticle && params.readingFocus === '1');
   const readingOrientationPending = Boolean(loadedArticle?.orientation && !loadedArticle.startedReadingAt);
   const currentDiscussion = readingDiscussion?.id === loadedArticle?._id ? readingDiscussion : null;
@@ -540,6 +543,9 @@ function ProfileWorkspace({ profile, name }: { profile: Profile; name?: string }
   const webConversation = Platform.OS === 'web' && !isHome && conversationReady && !isReadingLab;
   const webSetup = Platform.OS === 'web' && Boolean(cardSessionSetup || readingSetup || setupMode && setupMode !== 'speaking');
   const setupClearance = webSetup && (compactConversation ? styles.setupCompact : styles.setupWide);
+  // On the phone a practice draws its own header (Back, title, Finish); a call keeps the app's header for its way back.
+  const practiceOwnsHeader = Platform.OS !== 'web' && Boolean(session) && !setupMode && !activityId && (Boolean(loadedArticle) || savedMode === 'scene_description'
+    || savedMode === 'guided_learning' || savedMode === 'roleplay' && roleplay != null && roleplay.channel !== 'call');
   const overlayHeader = webConversation || webSetup || Platform.OS === 'web' && (savedMode === 'guided_learning' || savedMode === 'roleplay' || savedMode === 'scene_description');
 
   return (
@@ -547,7 +553,7 @@ function ProfileWorkspace({ profile, name }: { profile: Profile; name?: string }
       behavior={Platform.OS === 'ios' ? 'padding' : undefined} automaticOffset>
       <View ref={faceFlight.root} style={styles.fill}>
       {isHome ? <CoachHomeBackdrop language={profile.learningLanguage} /> : !sessionFillsWidth && <LanguageGlyphs />}
-      {!readingFocused && !(savedMode === 'scene_description' && Platform.OS !== 'web') && <View style={overlayHeader && styles.overlayHeader}><CoachHomeHeader onBack={path === '/chat' ? () => goBack('/home') : undefined} data={data} historyTrigger={historyTrigger}
+      {!readingFocused && !practiceOwnsHeader && <View style={overlayHeader && styles.overlayHeader}><CoachHomeHeader onBack={path === '/chat' ? () => goBack('/home') : undefined} data={data} historyTrigger={historyTrigger}
         faceRef={faceFlight.header} faceHidden={chatStartShown || faceFlight.flying}
         newConversation={newConversation}
         onUtilityOpen={() => setHistoryOpen(false)}
@@ -615,13 +621,17 @@ function ProfileWorkspace({ profile, name }: { profile: Profile; name?: string }
         </View>
       ) : (
         <View key="conversation" style={styles.fill}>
+          {loadedArticle && !readingFocused && <View style={styles.column}>
+            <ReadingLabHeader article={loadedArticle} finishing={readingFinish} onHome={() => selectSession('')} onHistory={() => setHistoryOpen(true)} />
+          </View>}
+          {loadedArticle && readingFinish.sheet}
           <ScrollView ref={scroller} style={[styles.fill, webConversation && conversationMask, loadedArticle && !readingFocused && styles.readingScroll]} {...scrollProps} keyboardShouldPersistTaps="handled"
             keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
             contentContainerStyle={[!loadedArticle && styles.threadContent,
               webConversation && (compactConversation ? conversationLayout.phoneHeaderClearance : conversationLayout.desktopHeaderClearance)]}>
             <View style={[styles.column, styles.thread, !loadedArticle && styles.threadEnd, loadedArticle && !compactConversation && styles.readingThreadWide,
               webConversation && conversationLayout.transcript, webConversation && !compactConversation && conversationLayout.desktopTranscript]}>
-              {loadedArticle && <ReadingLabArticle article={loadedArticle} orientationInDock onExit={() => selectSession('')}
+              {loadedArticle && <ReadingLabArticle article={loadedArticle} finishing={readingFinish} orientationInDock onExit={() => selectSession('')}
                 onFocusChange={next => router.setParams({ readingFocus: next ? '1' : undefined })} onDiscuss={passage => {
                 if (readingFocused) router.setParams({ readingFocus: undefined });
                 if (!readingDiscussionOpen) play('overlay.expand');

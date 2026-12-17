@@ -206,7 +206,10 @@ function RoleplaySession({ id, session, availability, underOverlayHeader, onRest
   }
 
   if (data === undefined || messages === undefined) return <Waiting label="Opening your roleplay…" />;
-  if (!data) return <StructuredPage><Label variant="muted">This roleplay is unavailable.</Label></StructuredPage>;
+  if (!data) return <StructuredPage>
+    <Label variant="muted">This roleplay is unavailable.</Label>
+    <Button label="Back to Chat" variant="ghost" onPress={onHome} />
+  </StructuredPage>;
   const { status, scenario, review, request } = data;
   const setupPreset = {
     kind: 'roleplay' as const, situation: request.situation, learningFocus: request.learningFocus,
@@ -216,6 +219,7 @@ function RoleplaySession({ id, session, availability, underOverlayHeader, onRest
   if (status === 'failed' || status === 'draft') return <StructuredPage>
     <Label variant="heading">{status === 'failed' ? 'The scenario needs another try' : 'The scenario is still being prepared'}</Label>
     <Button label="Set up another roleplay" disabled={!startAllowed('roleplay', availability)} onPress={() => onRestart('roleplay', setupPreset)} />
+    <Button label="Back to Chat" variant="ghost" onPress={onHome} />
   </StructuredPage>;
 
   function begin() {
@@ -291,6 +295,7 @@ function RoleplaySession({ id, session, availability, underOverlayHeader, onRest
 
   const texting = data.channel === 'text_messages';
   if (status === 'ready' && !texting) return <StructuredPage>
+    {Platform.OS !== 'web' && <PracticeHeader title={scenario?.title || 'Roleplay'} detail="Ready when you are" onHome={onHome} onHistory={onHistory} />}
     <Card><RoleplayBrief session={data} heading /></Card>
     <TurnAccess allowed={canContinue} />
     <StructuredError message={operation.error} />

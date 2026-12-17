@@ -1,11 +1,11 @@
 import { useAction, useMutation, useQuery } from 'convex/react';
-import { BookOpen, CalendarClock, CircleHelp, Dices, Handshake, History, ListTree, MessageCircleMore, MessagesSquare, RefreshCcw, Scale, ScanEye, Store, Target, type LucideIcon } from 'lucide-react-native';
+import { BookOpen, CalendarClock, CircleHelp, Handshake, History, ListTree, MessageCircleMore, MessageSquareText, MessagesSquare, Phone, RefreshCcw, Scale, ScanEye, SlidersHorizontal, Target, Users, type LucideIcon } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
-import { Platform, View, useWindowDimensions } from 'react-native';
+import { Platform, View } from 'react-native';
 import { api } from '@backend/_generated/api';
 import type { Id } from '@backend/_generated/dataModel';
 import { readGuidedLearningSetupCache, writeGuidedLearningSetupCache, type GuidedLearningSetupContextCache } from '@/domains/guided-learning/setup-context-cache';
-import { Button, Label, Waiting } from '@/components/ui';
+import { Label } from '@/components/ui';
 import { runWithOneTransientRetry } from '@/domains/coaching/transient-action-retry';
 import { COMMUNICATION_FAMILIES } from '@shared/guided-learning/communication_catalog';
 import { LANGUAGE_ESSENTIAL_INDEX } from '@shared/guided-learning/essentials_index';
@@ -17,11 +17,10 @@ import { LANGUAGES } from '@shared/learning-profile/languages';
 import { PROFICIENCY_LEVELS, learningContentLevel } from '@shared/learning-profile/proficiency';
 import type { RoleplayCastMode, RoleplayDifficulty } from '@shared/roleplay/model';
 import { roleplaySituations, type RoleplayChannel, type RoleplayExerciseRef } from './structured-roleplay-situations';
-import { pickSituationVariation } from '@shared/roleplay/surprise_situations';
+import { difficultyChoices, PracticeProposal, ProposalArt, ProposalChooser, ProposalSetting } from './practice/proposal';
 import { SceneProposal } from './scene-creation';
 import { newClientTurnId } from './use-coach-conversation';
 import { startAllowed, structuredError, type ActivityEntry, type Availability, type CoachProfile, type SessionPreset, type TextMode } from './structured-model';
-import { Choice, Options, SetupActions, SetupHeading, SetupStage, StructuredError, StructuredInput, StructuredPage, styles, supportOptions } from './structured-ui';
 
 type SetupProps = {
   mode: TextMode;
@@ -86,19 +85,31 @@ export function StructuredSetup(props: SetupProps) {
 }
 
 const castOptions = [
-  { id: 'auto', label: 'Auto' },
+  { id: 'auto', label: 'L2 chooses' },
   { id: 'one', label: 'One person' },
-  { id: 'multi', label: 'Multiple people' },
-  { id: 'moving', label: 'Moving scene' },
+  { id: 'multi', label: 'A few people' },
+  { id: 'moving', label: 'A moving scene' },
 ] as const;
 const pressure = { simple: 'gentle', adaptive: 'realistic', challenge: 'chaotic' } as const;
 
 const channelOptions = [
-  { id: 'call', label: 'Practice Call' },
+  { id: 'in_person', label: 'In person' },
   { id: 'text_messages', label: 'Practice Text' },
-  { id: 'in_person', label: 'In Person' },
+  { id: 'call', label: 'Practice Call' },
 ] as const;
+const channelIcons: Record<RoleplayChannel, LucideIcon> = { in_person: Users, text_messages: MessageSquareText, call: Phone };
 
+type RoleplayMoment = { kind: 'scene'; bucket: (typeof roleplaySituations)[number]; scene: (typeof roleplaySituations)[number]['scenes'][number] }
+  | { kind: 'custom'; text: string }
+  | { kind: 'skill'; target: LearningTarget };
+
+function randomMoment(current?: RoleplayMoment): RoleplayMoment {
+  const all = roleplaySituations.flatMap(bucket => bucket.scenes.map(scene => ({ kind: 'scene' as const, bucket, scene })));
+  const options = all.filter(item => current?.kind !== 'scene' || item.scene.id !== current.scene.id);
+  return options[Math.floor(Math.random() * options.length)] ?? all[0];
+}
+
+/** Roleplay starts like every practice: one suggested moment, a few settings, Start. */
 function RoleplaySetup(props: SetupProps) {
   const launch = props.preset ?? props.activity?.launch;
   const preset: (Extract<SessionPreset, { kind: 'roleplay' }> & {
@@ -108,62 +119,37 @@ function RoleplaySetup(props: SetupProps) {
   }) | undefined = launch?.kind === 'roleplay' ? launch : undefined;
   const setup = useLaunch(props);
   const generate = useAction(api.domains.roleplay.actions_interface.generateScenario);
-  const suggest = useAction(api.domains.roleplay.actions_interface.suggestSituation);
   const start = useMutation(api.domains.roleplay.interface.start);
   const handoffTarget = props.preset?.kind === 'roleplay' && props.preset.editableSkill ? props.preset.learningFocus : undefined;
   const prescribed = Boolean(preset && !handoffTarget);
-  const [stage, setStage] = useState(handoffTarget ? 'moment' : preset ? 'review' : 'path');
-  const [path, setPath] = useState<'situation' | 'skill'>(handoffTarget ? 'skill' : 'situation');
-  const [bucket, setBucket] = useState(roleplaySituations[1]);
-  const [scene, setScene] = useState(bucket.scenes[0]);
-  const [custom, setCustom] = useState(handoffTarget ? '' : preset?.situation ?? '');
-  const handoffCategory = LEARNING_TARGET_CATEGORIES.find(item => item.id === handoffTarget?.categoryId) ?? LEARNING_TARGET_CATEGORIES[0];
-  const [category, setCategory] = useState(handoffCategory);
-  const [skill, setSkill] = useState<LearningTarget>(handoffTarget ?? category.targets[0]);
-  const [customSkill, setCustomSkill] = useState('');
+  const [moment, setMoment] = useState<RoleplayMoment>(() => handoffTarget ? { kind: 'skill', target: handoffTarget }
+    : preset?.situation ? { kind: 'custom', text: preset.situation }
+    : preset?.learningFocus ? { kind: 'skill', target: preset.learningFocus } : randomMoment());
   const [difficulty, setDifficulty] = useState<RoleplayDifficulty>(preset?.difficulty ?? 'adaptive');
   const [selectedChannel, setChannel] = useState<RoleplayChannel>();
-  const channel = selectedChannel ?? preset?.channel
-    ?? (path === 'situation' && !custom.trim() ? scene.channel : undefined)
-    ?? 'in_person';
+  const channel = selectedChannel ?? preset?.channel ?? (moment.kind === 'scene' ? moment.scene.channel : undefined) ?? 'in_person';
   const [cast, setCast] = useState<RoleplayCastMode | 'auto'>(preset?.castMode ?? 'auto');
   const [automaticCast] = useState(() => castOptions[1 + Math.floor(Math.random() * 3)].id as RoleplayCastMode);
+  const [choosing, setChoosing] = useState(false);
   const presetFocus = prescribed && props.preset?.kind === 'roleplay' ? props.preset.learningFocus : undefined;
-  const focus = presetFocus ?? (path === 'skill' ? customSkill.trim() ? customLearningTarget(customSkill) : skill : undefined);
-  const situationLabel = focus?.label ?? (custom.trim() || scene.title);
-  const canSuggest = props.availability?.capabilities.roleplay_suggestion.allowed === true;
-  const stages = ['path', 'family', 'moment', 'difficulty', 'cast', 'review'];
-  const index = stages.indexOf(stage);
-  const progress = !prescribed && index > 0 ? {
-    steps: path === 'skill' ? ['Family', 'Skill', 'Support', 'People', 'Review'] : ['Setting', 'Moment', 'Support', 'People', 'Review'],
-    activeStep: index - 1,
-  } : null;
-  const [suggesting, setSuggesting] = useState(false);
-  // Surprise me proposes a whole roleplay to review, like Describe a scene's proposal; Change it opens the steps.
-  const [surprised, setSurprised] = useState(false);
+  const focus = presetFocus ?? (moment.kind === 'skill' ? moment.target : undefined);
+  const title = moment.kind === 'scene' ? moment.scene.title : moment.kind === 'skill' ? moment.target.label
+    : presetFocus?.label ?? (prescribed ? 'Your roleplay' : 'Your situation');
+  const description = moment.kind === 'scene' ? moment.scene.seed : moment.kind === 'skill'
+    ? `${moment.target.outcome} L2 builds a real moment where you need it.` : moment.text;
 
-  function suggestSituation(mode: 'surprise' | 'remix' | 'shape') {
-    if (!canSuggest || setup.busy) return;
-    setSuggesting(true);
-    void setup.run(async () => {
-      const source = mode === 'surprise' ? roleplaySituations[Math.floor(Math.random() * roleplaySituations.length)] : bucket;
-      const seed = mode === 'surprise' ? source.scenes[Math.floor(Math.random() * source.scenes.length)] : scene;
-      const coachSessionId = await setup.ensureParent();
-      setCustom(await suggest({ coachSessionId, clientRequestId: newClientTurnId(), mode, bucket: source.label,
-        baseSituation: mode === 'shape' ? custom.trim() : seed.seed,
-        variation: mode === 'shape' ? undefined : pickSituationVariation() }));
-      setBucket(source);
-      setScene(seed);
-      setPath('situation');
-      setSurprised(mode === 'surprise');
-      setStage(mode === 'surprise' ? 'review' : 'moment');
-    }, 'Couldn’t suggest a situation.').finally(() => setSuggesting(false));
+  function pick(next: RoleplayMoment) {
+    setMoment(next);
+    setChannel(undefined);
+    setChoosing(false);
+    setup.clearError();
   }
 
   function launchRoleplay() {
-    const focusedSituation = focus ? `Create a realistic situation where the participant needs to ${focus.outcome.toLowerCase()}` : '';
+    const situation = moment.kind === 'custom' ? moment.text : moment.kind === 'scene' ? moment.scene.seed
+      : `Create a realistic situation where the participant needs to ${moment.target.outcome.toLowerCase()}`;
     const request = {
-      situation: (presetFocus ? custom.trim() : focusedSituation) || custom.trim() || scene.seed,
+      situation,
       learningFocus: focus,
       pressure: prescribed && preset ? preset.pressure : pressure[difficulty],
       difficulty,
@@ -181,88 +167,33 @@ function RoleplaySetup(props: SetupProps) {
     });
   }
 
-  if (setup.busy && !suggesting) return <StructuredPage setup>
-    <Waiting label="Building your moment…" />
-    <Label variant="title">{situationLabel}</Label>
-    <Label variant="muted">{supportOptions.find(item => item.id === difficulty)?.label} · {castOptions.find(item => item.id === cast)?.label}</Label>
-  </StructuredPage>;
-  return <SetupStage stage={stage} progress={progress}
-    actions={index > 0 && <SetupActions onBack={prescribed ? undefined : () => {
-      if (surprised && stage === 'review') { setSurprised(false); setStage('path'); return; }
-      setStage(stages[index - 1]);
-    }}
-      onContinue={stage === 'review' ? launchRoleplay : () => setStage(stages[index + 1])}
-      label={stage === 'review' ? channel === 'call' ? 'Prepare call' : channel === 'text_messages' ? 'Open conversation' : 'Start roleplay' : stage === 'cast' ? 'Review' : 'Continue'}
-      disabled={setup.busy || stage === 'review' && !setup.allowed} />}>
-    {stage === 'path' && <>
-      <SetupHeading>New roleplay</SetupHeading>
-      <Label variant="muted" style={styles.setupIntro}>Start from a real moment or a skill you want to use.</Label>
-      <Choice icon={Dices} primary label={suggesting ? 'Finding a moment…' : 'Surprise me'} detail="L2 chooses a useful situation"
-        disabled={!canSuggest || setup.busy} onPress={() => suggestSituation('surprise')} />
-      <Choice icon={Store} label="Choose a situation" detail="Pick a setting, then a challenge" disabled={setup.busy}
-        onPress={() => { setPath('situation'); setStage('family'); }} />
-      <Choice icon={Target} label="Train a skill" detail="Choose what you want to handle" disabled={setup.busy}
-        onPress={() => { setPath('skill'); setStage('family'); }} />
+  const startLabel = channel === 'call' ? 'Prepare call' : channel === 'text_messages' ? 'Open conversation' : 'Start roleplay';
+  return <PracticeProposal stage="roleplay-proposal" art={<ProposalArt icon={channelIcons[channel]} />}
+    title={title} description={description}
+    focus={moment.kind === 'skill' && !prescribed ? { label: moment.target.label, onRemove: setup.busy ? undefined : () => pick(randomMoment()) } : undefined}
+    settings={<>
+      <ProposalSetting label="Channel" icon={channelIcons[channel]} options={channelOptions} value={channel} disabled={setup.busy} onChange={setChannel} />
+      <ProposalSetting label="Difficulty" icon={SlidersHorizontal} options={difficultyChoices(props.profile.proficiencyLevel)} value={difficulty}
+        fixed={prescribed} disabled={setup.busy} onChange={setDifficulty} />
+      {channel === 'in_person' && <ProposalSetting label="People" icon={Users} options={castOptions} value={cast} disabled={setup.busy} onChange={setCast} />}
     </>}
-    {stage === 'family' && (path === 'situation' ? <>
-      <SetupHeading>Where are you?</SetupHeading>
-      <Label variant="muted">Choose the kind of real-life setting.</Label>
-      <View style={styles.actions}>{roleplaySituations.map(item => <Choice key={item.id} label={item.label} selected={item === bucket}
-        onPress={() => { setBucket(item); setScene(item.scenes[0]); setCustom(''); }} />)}</View>
-    </> : <>
-      <SetupHeading>What kind of skill?</SetupHeading>
-      <Label variant="muted">Choose one family. You’ll pick the exact outcome next.</Label>
-      <View style={styles.actions}>{LEARNING_TARGET_CATEGORIES.map(item => <Choice key={item.id} label={item.label} selected={item === category}
-        onPress={() => { setCategory(item); setSkill(item.targets[0]); setCustomSkill(''); }} />)}</View>
-    </>)}
-    {stage === 'moment' && (path === 'situation' ? <>
-      <SetupHeading>What happens?</SetupHeading>
-      {bucket.scenes.map(item => <Choice key={item.id} label={item.title} detail={item.seed} selected={!custom.trim() && item === scene}
-        disabled={setup.busy} onPress={() => { setScene(item); setCustom(''); }} />)}
-      <StructuredInput accessibilityLabel="Your own situation" placeholder="Write your own situation…" maxLength={700}
-        multiline editable={!setup.busy} value={custom} onChangeText={setCustom} />
-      {custom.length > 0 && <Button label="Clear" variant="ghost" disabled={setup.busy} onPress={() => setCustom('')} />}
-      {canSuggest && <View style={styles.actions}>
-        <Button label={suggesting ? 'Finding a moment…' : 'Remix'} variant="secondary" disabled={setup.busy} onPress={() => suggestSituation('remix')} />
-        <Button label="Shape my idea" variant="ghost" disabled={setup.busy || !custom.trim()} onPress={() => suggestSituation('shape')} />
-      </View>}
-    </> : <>
-      <SetupHeading>What do you want to handle?</SetupHeading>
-      {(handoffTarget && category === handoffCategory && !category.targets.some(item => item.id === handoffTarget.id) ? [handoffTarget, ...category.targets] : category.targets).map(item => <Choice key={item.id} label={item.label} detail={item.outcome} selected={!customSkill.trim() && item.id === skill.id}
-        onPress={() => { setSkill(item); setCustomSkill(''); }} />)}
-      <StructuredInput accessibilityLabel="Something specific" placeholder="e.g. explain a medical symptom" maxLength={120} value={customSkill} onChangeText={setCustomSkill} />
-    </>)}
-    {stage === 'difficulty' && <>
-      <SetupHeading>How demanding?</SetupHeading>
-      <Label variant="muted">This changes the language, pace, and amount of pressure.</Label>
-      <Options options={supportOptions} value={difficulty} onChange={setDifficulty} />
-    </>}
-    {stage === 'cast' && <>
-      <SetupHeading>Who is in the scene?</SetupHeading>
-      <Label variant="muted">Let L2 decide, or choose the social shape yourself.</Label>
-      <Options options={castOptions} value={cast} onChange={setCast} />
-    </>}
-    {stage === 'review' && surprised && <>
-      <SetupHeading>Here’s a moment</SetupHeading>
-      <Label>{situationLabel}</Label>
-      <View style={styles.actions}>
-        <Button label={suggesting ? 'Finding a moment…' : 'Surprise again'} variant="secondary" disabled={setup.busy || !canSuggest}
-          onPress={() => suggestSituation('surprise')} />
-        <Button label="Change it" variant="ghost" disabled={setup.busy} onPress={() => { setSurprised(false); setStage('moment'); }} />
-      </View>
-    </>}
-    {stage === 'review' && !surprised && <>
-      <SetupHeading>{prescribed ? 'Your prescribed roleplay' : situationLabel}</SetupHeading>
-      <Label variant="muted">{prescribed ? situationLabel : 'L2 will build a real exchange around this moment.'}</Label>
-    </>}
-    {stage === 'review' && <>
-      <Label>Support · {supportOptions.find(item => item.id === difficulty)?.label}</Label>
-      {prescribed && preset && <Label>Pressure · {preset.pressure[0].toUpperCase() + preset.pressure.slice(1)}</Label>}
-      <Options options={channelOptions} value={channel} onChange={setChannel} />
-      {channel === 'in_person' && <Label>People · {cast === 'auto' ? 'L2 chooses' : castOptions.find(item => item.id === cast)?.label}</Label>}
-    </>}
-    <StructuredError message={setup.error} />
-  </SetupStage>;
+    error={setup.error}
+    primary={{ label: setup.busy ? 'Building your moment…' : setup.error ? 'Try again' : startLabel, disabled: setup.busy || !setup.allowed, onPress: launchRoleplay }}
+    surprise={prescribed ? undefined : { disabled: setup.busy, onPress: () => pick(randomMoment(moment)) }}
+    choose={prescribed ? undefined : { disabled: setup.busy, onPress: () => setChoosing(true) }}>
+    <ProposalChooser open={choosing} title="Choose your moment" inputLabel="Your own situation" placeholder="Write your own situation…"
+      initial={moment.kind === 'custom' ? moment.text : ''} onUse={text => pick({ kind: 'custom', text })} onClose={() => setChoosing(false)}
+      groups={[
+        ...roleplaySituations.map(bucket => ({ heading: bucket.label, choices: bucket.scenes.map(scene => ({
+          id: `${bucket.id}:${scene.id}`, label: scene.title, detail: scene.seed,
+          selected: moment.kind === 'scene' && moment.scene.id === scene.id, onPress: () => pick({ kind: 'scene', bucket, scene }),
+        })) })),
+        ...LEARNING_TARGET_CATEGORIES.map(category => ({ heading: `Practise a skill · ${category.label}`, choices: category.targets.map(target => ({
+          id: `${category.id}:${target.id}`, label: target.label, detail: target.outcome,
+          selected: moment.kind === 'skill' && moment.target.id === target.id, onPress: () => pick({ kind: 'skill', target }),
+        })) })),
+      ]} />
+  </PracticeProposal>;
 }
 
 function SceneSetup(props: SetupProps) {
@@ -278,20 +209,25 @@ function SceneSetup(props: SetupProps) {
     })} />;
 }
 
+type GuidedChoice = { kind: 'skill'; familyId: string; targetId: string }
+  | { kind: 'chapter'; chapterId: string; slot: string | null }
+  | { kind: 'target'; target: LearningTarget };
+
+function randomSkill(current?: GuidedChoice): GuidedChoice {
+  const all = COMMUNICATION_FAMILIES.flatMap(family => family.targets.map(target => ({ kind: 'skill' as const, familyId: family.id, targetId: target.id })));
+  const options = all.filter(item => current?.kind !== 'skill' || item.targetId !== current.targetId || item.familyId !== current.familyId);
+  return options[Math.floor(Math.random() * options.length)] ?? all[0];
+}
+
+/** Learn with L2 starts like every practice: one suggested skill or chapter, a few settings, Start. */
 function GuidedSetup(props: SetupProps) {
   const launch = props.preset ?? props.activity?.launch;
   const preset = launch?.kind === 'guided_learning' ? launch : undefined;
   const setup = useLaunch(props);
   const start = useAction(api.domains.guided_learning.actions_interface.start);
-  const focused = Boolean(preset && !preset.selection);
-  const [category, setCategory] = useState(() => LEARNING_TARGET_CATEGORIES.find(item => item.id === preset?.target.categoryId) ?? LEARNING_TARGET_CATEGORIES[0]);
-  const [focusedTarget, setFocusedTarget] = useState<LearningTarget | null>(preset?.target ?? null);
-  const [customTarget, setCustomTarget] = useState(preset?.target.id === 'custom' ? preset.target.label : '');
-  const editableTarget = customTarget.trim() ? customLearningTarget(customTarget) : focusedTarget;
-  const initialSelection = preset?.selection;
-  const initialChapter = LANGUAGE_ESSENTIAL_INDEX.find(item => item.id === initialSelection?.topicId);
-  const [path, setPath] = useState<'essentials' | 'skills'>(initialSelection?.familyId ? 'skills' : 'essentials');
-  const [stage, setStage] = useState(preset ? 'review' : 'path');
+  const prescribed = Boolean(preset?.selection);
+  const [choice, setChoice] = useState<GuidedChoice>(() => preset && !preset.selection ? { kind: 'target', target: preset.target } : randomSkill());
+  const [choosing, setChoosing] = useState(false);
   const [parent, setParent] = useState<Id<'coachSessions'> | null>(null);
   const liveContext = useQuery(api.domains.guided_learning.interface.getSetupContext, parent ? { coachSessionId: parent } : 'skip');
   const cacheKey = props.profile.learningProfileId;
@@ -301,61 +237,46 @@ function GuidedSetup(props: SetupProps) {
     setCached({ key: cacheKey, value: liveContext ?? readGuidedContext(cacheKey) });
   }, [cacheKey, liveContext]);
   const context = liveContext ?? (cached.key === cacheKey ? cached.value : undefined);
-  const wide = useWindowDimensions().width >= 640;
   const level = learningContentLevel(context?.proficiencyLevel ?? props.profile.proficiencyLevel ?? 1);
   const language = context?.languageCode ?? props.profile.learningLanguage;
-  const [chapterLevel, setChapterLevel] = useState(initialChapter?.levelId ?? level);
-  const [chapterId, setChapterId] = useState<string | null>(initialChapter?.id ?? null);
-  const [slot, setSlot] = useState<string | null>(initialSelection?.mode === 'lesson' ? 'lesson' : initialSelection?.practiceSlotId ?? null);
-  const [family, setFamily] = useState(() => COMMUNICATION_FAMILIES.find(item => item.id === initialSelection?.familyId) ?? COMMUNICATION_FAMILIES[0]);
-  const [targetId, setTargetId] = useState(initialSelection?.targetId ?? family.targets[0].id);
   const [difficulty, setDifficulty] = useState<GuidedLearningDifficulty>(preset?.difficulty ?? 'adaptive');
-  const chapters = LANGUAGE_ESSENTIAL_INDEX.filter(item => item.languageCode === language && item.levelId === chapterLevel);
-  const chapter = chapters.find(item => item.id === chapterId) ?? chapters.find(item => !guidedLearningTopicRequiresAudio(item.id));
   const chapterProgress = context?.progress ?? [];
+  const family = choice.kind === 'skill' ? COMMUNICATION_FAMILIES.find(item => item.id === choice.familyId) ?? COMMUNICATION_FAMILIES[0] : undefined;
+  const communication = choice.kind === 'skill' && family ? family.targets.find(item => item.id === choice.targetId) ?? family.targets[0] : undefined;
+  const chapter = choice.kind === 'chapter' ? LANGUAGE_ESSENTIAL_INDEX.find(item => item.id === choice.chapterId) : undefined;
   const progress = chapterProgress.find(item => item.topicId === chapter?.id);
-  const communication = family.targets.find(item => item.id === targetId) ?? family.targets[0];
   const slots = chapter ? Array.from({ length: chapter.practiceCount }, (_, index) => `${chapter.id}.practice-${index + 1}`) : [];
+  const slot = choice.kind === 'chapter' ? choice.slot : null;
   const lesson = slot === 'lesson' || !slot && !progress?.lessonCompletedAt;
   const nextSlot = slots.find(id => !progress?.passedPracticeSlotIds.includes(id));
   const selectedSlot = !lesson ? slot ?? nextSlot ?? null : null;
-  const topicId = `${language}.communication.${family.id}.${communication.id}.l${level}`;
-  const [editingPreset, setEditingPreset] = useState(false);
-  // Surprise me proposes one communication skill to review before starting; Change it opens the steps.
-  const [surprised, setSurprised] = useState(false);
+  const topicId = family && communication ? `${language}.communication.${family.id}.${communication.id}.l${level}` : '';
 
-  function surprise() {
-    const families = COMMUNICATION_FAMILIES.filter(item => item.targets.length);
-    const nextFamily = families[Math.floor(Math.random() * families.length)];
-    const options = nextFamily.targets.filter(item => item.id !== targetId || nextFamily.id !== family.id);
-    const next = options[Math.floor(Math.random() * options.length)] ?? nextFamily.targets[0];
-    setFamily(nextFamily);
-    setTargetId(next.id);
-    setPath('skills');
-    setSurprised(true);
-    setStage('review');
-  }
   const request: { target: LearningTarget; selection?: GuidedLearningSelectionInput; difficulty: GuidedLearningDifficulty } | undefined =
-    focused ? editableTarget ? { target: editableTarget, difficulty } : undefined
-      : preset && !editingPreset ? { target: preset.target, selection: preset.selection, difficulty: preset.difficulty } : path === 'skills' ? {
-      target: { id: topicId, categoryId: family.id, label: communication.label, outcome: communication.outcome, strategy: 'communication' },
-      selection: { mode: 'practice', topicId, practiceSlotId: null, familyId: family.id, targetId: communication.id },
-      difficulty,
-    } : chapter ? {
-      target: { id: chapter.id, categoryId: 'language_essentials', label: chapter.title, outcome: chapter.outcome, strategy: 'systems' },
-      selection: { mode: lesson ? 'lesson' : 'practice', topicId: chapter.id, practiceSlotId: selectedSlot },
-      difficulty: 'adaptive',
-    } : undefined;
-  const stages = focused ? ['category', 'focused-target', 'support', 'review'] : path === 'essentials' ? ['path', 'level', 'chapter', 'session', 'review'] : ['path', 'family', 'target', 'support', 'review'];
-  const steps = focused ? ['Area', 'Target', 'Support', 'Review'] : path === 'essentials' ? ['Level', 'Chapter', 'Session', 'Review'] : ['Area', 'Target', 'Support', 'Review'];
-  const index = stages.indexOf(stage);
+    prescribed && preset ? { target: preset.target, selection: preset.selection, difficulty: preset.difficulty }
+      : choice.kind === 'target' ? { target: choice.target, difficulty }
+      : family && communication ? {
+        target: { id: topicId, categoryId: family.id, label: communication.label, outcome: communication.outcome, strategy: 'communication' },
+        selection: { mode: 'practice', topicId, practiceSlotId: null, familyId: family.id, targetId: communication.id },
+        difficulty,
+      } : chapter ? {
+        target: { id: chapter.id, categoryId: 'language_essentials', label: chapter.title, outcome: chapter.outcome, strategy: 'systems' },
+        selection: { mode: lesson ? 'lesson' : 'practice', topicId: chapter.id, practiceSlotId: selectedSlot },
+        difficulty: 'adaptive',
+      } : undefined;
   const mode = request?.selection?.mode ?? 'practice';
+  const essentials = prescribed ? preset?.target.categoryId === 'language_essentials' : choice.kind === 'chapter';
 
-  function openChapters() {
-    setPath('essentials');
-    setStage('level');
-    setChapterLevel(level);
-    if (!parent) void setup.run(async () => { setParent(await setup.ensureParent()); }, 'Couldn’t get your chapters. Try again.');
+  function pick(next: GuidedChoice) {
+    setChoice(next);
+    setChoosing(false);
+    setup.clearError();
+  }
+
+  function openChooser() {
+    setChoosing(true);
+    // Chapter progress lives with the learner's sessions; fetch it once, the list shows without it meanwhile.
+    if (!parent) void setup.run(async () => { setParent(await setup.ensureParent()); }, 'Couldn’t get your chapter progress.');
   }
 
   function startLearning() {
@@ -368,122 +289,54 @@ function GuidedSetup(props: SetupProps) {
     });
   }
 
-  if ((setup.busy && (stage === 'review' || !context)) || ((stage === 'level' || stage === 'session') && parent && !context)) {
-    return <Waiting label={stage === 'review' ? `Starting ${request?.target.label ?? 'your session'}…` : 'Getting your chapters…'} />;
-  }
+  const sessionOptions = chapter ? [
+    { id: 'lesson', label: progress?.lessonCompletedAt ? 'Lesson · done' : 'Lesson' },
+    ...slots.map((id, index) => {
+      const passed = progress?.passedPracticeSlotIds.includes(id);
+      const unlocked = Boolean(progress?.lessonCompletedAt && (index === 0 || progress.passedPracticeSlotIds.includes(slots[index - 1])));
+      return { id, label: `Practice ${index + 1}${passed ? ' · passed' : unlocked ? '' : ' · locked'}`, disabled: !unlocked };
+    }),
+  ] : [];
+  const levels = PROFICIENCY_LEVELS.filter(item => item.id > 0 && item.id <= level);
+  const Icon = essentials ? BookOpen : family ? communicationIcons[family.icon] ?? Target : Target;
 
-  return <SetupStage stage={stage}
-    progress={focused || index > 0 ? { steps, activeStep: focused ? index : index - 1 } : null}
-    actions={(index > 0 || focused) && <SetupActions onBack={index > 0 ? () => {
-      setEditingPreset(true);
-      if (surprised && stage === 'review') { setSurprised(false); setStage('path'); return; }
-      if (stage === 'review' && path === 'essentials' && !focused && !parent) {
-        void setup.run(async () => { setParent(await setup.ensureParent()); }, 'Couldn’t get your chapters. Try again.');
-      }
-      setStage(stages[index - 1]);
-    } : undefined}
-      label={stage === 'review' ? focused ? 'Start learning' : `Start ${mode}` : stage === 'session' || stage === 'support' ? 'Review' : 'Continue'}
-      disabled={stage === 'review' ? !request || !setup.allowed : stage === 'level' ? !context
-        : stage === 'focused-target' ? !editableTarget : stage === 'chapter' ? !chapter : stage === 'session' && !lesson && !selectedSlot}
-      onContinue={stage === 'review' ? startLearning : () => setStage(stages[index + 1])} />}>
-    {stage === 'path' && <>
-      <SetupHeading>Learn with L2</SetupHeading>
-      <View style={styles.introChoices}>
-        <Choice icon={Dices} primary label="Surprise me" detail="L2 picks a skill you can use this week" onPress={surprise} />
-        <Choice icon={BookOpen} label="Language essentials" detail={`${LANGUAGES[language].label}, chapter by chapter`} onPress={openChapters} />
-        <Choice icon={Target} label="Communication skills" detail="Practice something you need to do"
-          onPress={() => { setPath('skills'); setStage('family'); }} />
-      </View>
+  return <PracticeProposal stage="guided-proposal" art={<ProposalArt icon={Icon} />}
+    title={request?.target.label ?? 'Learn with L2'} description={request?.target.outcome}
+    settings={<>
+      <ProposalSetting label="Area" icon={essentials ? BookOpen : Target} fixed value="kind"
+        options={[{ id: 'kind', label: essentials ? `${LANGUAGES[language].label} essentials` : family?.label ?? 'A skill you need' }]} onChange={() => {}} />
+      {chapter && !prescribed ? <ProposalSetting label="Session" icon={ListTree} options={sessionOptions} value={lesson ? 'lesson' : selectedSlot ?? 'lesson'}
+        disabled={setup.busy} onChange={id => pick({ kind: 'chapter', chapterId: chapter.id, slot: id })} />
+        : essentials && <ProposalSetting label="Session" icon={ListTree} fixed value={mode} options={[{ id: mode, label: mode === 'lesson' ? 'Lesson' : 'Practice' }]} onChange={() => {}} />}
+      {!essentials && <ProposalSetting label="Difficulty" icon={SlidersHorizontal} options={difficultyChoices(props.profile.proficiencyLevel)}
+        value={request?.difficulty ?? difficulty} fixed={prescribed} disabled={setup.busy} onChange={setDifficulty} />}
     </>}
-    {stage === 'level' && <>
-      <SetupHeading>{LANGUAGES[language].label} essentials</SetupHeading>
-      <View style={wide ? styles.setupGridWide : styles.setupGrid}>
-        {PROFICIENCY_LEVELS.filter(item => item.id > 0).map(item => {
-          const topics = LANGUAGE_ESSENTIAL_INDEX.filter(chapter => chapter.languageCode === language && chapter.levelId === item.id);
-          const complete = topics.filter(chapter => chapterProgress.some(entry => entry.topicId === chapter.id
-            && entry.lessonCompletedAt && entry.passedPracticeSlotIds.length >= chapter.practiceCount)).length;
-          return <Choice key={item.id} style={wide ? styles.setupGridCell : undefined} label={item.title} selected={item.id === chapterLevel} disabled={item.id > level}
-            detail={item.id > level ? 'Locked' : item.id === level ? 'Your level' : `${complete}/${topics.length}`}
-            onPress={() => { setChapterLevel(item.id); setChapterId(null); setSlot(null); }} />;
-        })}
-      </View>
-      {!!setup.error && <Button label="Retry chapter progress" variant="secondary" onPress={openChapters} />}
-    </>}
-    {stage === 'chapter' && <>
-      <SetupHeading>{PROFICIENCY_LEVELS.find(item => item.id === chapterLevel)?.title}</SetupHeading>
-      <Label variant="muted">Choose a chapter.</Label>
-      <View style={wide ? styles.setupGridWide : styles.setupGrid}>
-        {chapters.map(item => {
-          const saved = chapterProgress.find(entry => entry.topicId === item.id);
-          const needsAudio = guidedLearningTopicRequiresAudio(item.id);
-          const count = saved?.passedPracticeSlotIds.length ?? 0;
-          return <Choice key={item.id} style={wide ? styles.setupGridCell : undefined} label={item.title} selected={chapter?.id === item.id}
-            detail={needsAudio ? 'Listening and speaking support coming later' : !saved?.lessonCompletedAt ? `Lesson + ${item.practiceCount} practices`
-              : count >= item.practiceCount ? 'Complete' : `${count} of ${item.practiceCount} practices`}
-            disabled={needsAudio} onPress={() => { setChapterId(item.id); setSlot(null); }} />;
-        })}
-      </View>
-    </>}
-    {stage === 'session' && chapter && <>
-      <SetupHeading>{chapter.title}</SetupHeading>
-      <Label variant="muted">{chapter.outcome}</Label>
-      <Choice label="Lesson" selected={lesson} detail={progress?.lessonCompletedAt ? 'Complete' : 'Next'}
-        onPress={() => setSlot('lesson')} />
-      {slots.map((id, index) => {
-        const passed = progress?.passedPracticeSlotIds.includes(id);
-        const unlocked = Boolean(progress?.lessonCompletedAt && (index === 0 || progress.passedPracticeSlotIds.includes(slots[index - 1])));
-        return <Choice key={id} label={`Practice ${index + 1}`} selected={selectedSlot === id} disabled={!unlocked}
-          detail={passed ? 'Passed' : unlocked ? 'Ready' : 'Locked'} onPress={() => setSlot(id)} />;
-      })}
-    </>}
-    {stage === 'family' && <>
-      <SetupHeading>Communication skills</SetupHeading>
-      <View style={wide ? styles.setupGridWide : styles.setupGrid}>
-        {COMMUNICATION_FAMILIES.map(item => <Choice key={item.id} style={wide ? styles.setupGridCell : undefined} label={item.label} icon={communicationIcons[item.icon] ?? Target} selected={item.id === family.id}
-            onPress={() => { setFamily(item); setTargetId(item.targets[0].id); }} />)}
-      </View>
-    </>}
-    {stage === 'target' && <>
-      <SetupHeading>What do you want to practice?</SetupHeading>
-      {family.targets.map(item => <Choice key={item.id} label={item.label} detail={item.outcome} selected={item.id === targetId}
-        onPress={() => setTargetId(item.id)} />)}
-    </>}
-    {stage === 'category' && focused && <>
-      <SetupHeading>What kind of skill?</SetupHeading>
-      <Label variant="muted">Choose one family. You’ll pick the exact skill next.</Label>
-      {LEARNING_TARGET_CATEGORIES.map(item => <Choice key={item.id} label={item.label} selected={item.id === category.id}
-        onPress={() => { setCategory(item); setFocusedTarget(item.targets[0] ?? null); setCustomTarget(''); }} />)}
-    </>}
-    {stage === 'focused-target' && <>
-      <SetupHeading>What do you want to do?</SetupHeading>
-      {category.targets.map(item => <Choice key={item.id} label={item.label} detail={item.outcome}
-        selected={item.id === focusedTarget?.id && !customTarget.trim()} onPress={() => { setFocusedTarget(item); setCustomTarget(''); }} />)}
-      <Label>Something specific</Label>
-      <StructuredInput accessibilityLabel="Something specific" placeholder="e.g. explain a medical symptom"
-        maxLength={120} multiline value={customTarget} onChangeText={value => {
-          setCustomTarget(value);
-          if (value) setFocusedTarget(null);
-        }} />
-    </>}
-    {stage === 'support' && <>
-      <SetupHeading>How much support?</SetupHeading>
-      <Options options={supportOptions} value={difficulty} onChange={setDifficulty} />
-    </>}
-    {stage === 'review' && request && <>
-      <SetupHeading>{request.target.label}</SetupHeading>
-      <Label variant="muted">{request.target.outcome}</Label>
-      {surprised && <View style={styles.actions}>
-        <Button label="Surprise again" variant="secondary" disabled={setup.busy} onPress={surprise} />
-        <Button label="Change it" variant="ghost" disabled={setup.busy} onPress={() => { setSurprised(false); setStage('target'); }} />
-      </View>}
-      {focused ? <Label>Area · {category.label}</Label> : <>
-        <Label>Language · {LANGUAGES[language].label}</Label>
-        <Label>Session · {mode === 'lesson' ? 'Lesson' : 'Practice'}</Label>
-      </>}
-      {(path === 'skills' || preset && !preset.selection) && <Label>Support · {supportOptions.find(item => item.id === request.difficulty)?.label}</Label>}
-    </>}
-    <StructuredError message={setup.error} />
-  </SetupStage>;
+    error={setup.error}
+    primary={{ label: setup.busy && !choosing ? 'Starting…' : setup.error ? 'Try again' : mode === 'lesson' ? 'Start lesson' : 'Start practice',
+      disabled: !request || !setup.allowed || setup.busy, onPress: startLearning }}
+    surprise={prescribed ? undefined : { disabled: setup.busy, onPress: () => pick(randomSkill(choice)) }}
+    choose={prescribed ? undefined : { disabled: setup.busy && !choosing, onPress: openChooser }}>
+    <ProposalChooser open={choosing} title="Choose what to learn" inputLabel="Something specific" placeholder="e.g. explain a medical symptom"
+      initial={choice.kind === 'target' && choice.target.id === 'custom' ? choice.target.label : ''}
+      onUse={text => pick({ kind: 'target', target: customLearningTarget(text) })} onClose={() => setChoosing(false)}
+      groups={[
+        ...COMMUNICATION_FAMILIES.map(item => ({ heading: item.label, choices: item.targets.map(target => ({
+          id: `${item.id}:${target.id}`, label: target.label, detail: target.outcome,
+          selected: choice.kind === 'skill' && choice.familyId === item.id && choice.targetId === target.id,
+          onPress: () => pick({ kind: 'skill', familyId: item.id, targetId: target.id }),
+        })) })),
+        ...levels.map(item => ({ heading: `${LANGUAGES[language].label} essentials · ${item.title}`, choices: LANGUAGE_ESSENTIAL_INDEX
+          .filter(entry => entry.languageCode === language && entry.levelId === item.id).map(entry => {
+            const saved = chapterProgress.find(progressEntry => progressEntry.topicId === entry.id);
+            const needsAudio = guidedLearningTopicRequiresAudio(entry.id);
+            const count = saved?.passedPracticeSlotIds.length ?? 0;
+            return { id: entry.id, label: entry.title, disabled: needsAudio, selected: choice.kind === 'chapter' && choice.chapterId === entry.id,
+              detail: needsAudio ? 'Listening and speaking support coming later' : !saved?.lessonCompletedAt ? `Lesson + ${entry.practiceCount} practices`
+                : count >= entry.practiceCount ? 'Complete' : `${count} of ${entry.practiceCount} practices`,
+              onPress: () => pick({ kind: 'chapter', chapterId: entry.id, slot: null }) };
+          }) })),
+      ]} />
+  </PracticeProposal>;
 }
 
 const communicationIcons: Record<string, LucideIcon> = {
