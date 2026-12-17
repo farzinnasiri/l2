@@ -60,7 +60,7 @@ function Today({ learningProfileId }: { learningProfileId: Id<'learningProfiles'
   const p = useColors();
   const { profile, user } = useL2();
   const { top } = useSafeAreaInsets();
-  const { width } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
   const params = useLocalSearchParams<{ view?: string }>();
   const data = useQuery(api.domains.learning_plan.today_interface.get, { learningProfileId });
   const checkIn = useQuery(api.domains.coaching.check_ins_interface.getToday, { learningProfileId });
@@ -73,6 +73,7 @@ function Today({ learningProfileId }: { learningProfileId: Id<'learningProfiles'
   const now = new Date();
   const slot = slotFor(now.getHours());
   const sky = SKIES[slot];
+  const skyColors = p.dark ? sky.dark : sky.light;
   const ink = sky.ink === 'dark' && !p.dark ? '#10304e' : '#f4f6ff';
   const language = profile ? LANGUAGES[profile.learningLanguage] : LANGUAGES.it;
   const firstName = user?.displayName && !user.displayName.includes('@') ? user.displayName.trim().split(/[\s._-]+/)[0] : null;
@@ -103,10 +104,12 @@ function Today({ learningProfileId }: { learningProfileId: Id<'learningProfiles'
     <ScrollView style={styles.fill} contentInsetAdjustmentBehavior="never" showsVerticalScrollIndicator={false}
       contentContainerStyle={{ paddingBottom: 140 }}>
       <View style={{ height: sceneHeight }} accessibilityLabel={`${date}. ${slot} in the hills.`}>
+        {/* Pulling down past the top shows more sky, not the page background. */}
+        <View pointerEvents="none" style={[styles.skyAbove, { height, top: 1 - height, backgroundColor: skyColors[0] }]} />
         <Svg width="100%" height="100%" style={StyleSheet.absoluteFill} pointerEvents="none">
           <Defs>
             <LinearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
-              {(p.dark ? sky.dark : sky.light).map((color, index, all) =>
+              {skyColors.map((color, index, all) =>
                 <Stop key={color + index} offset={index / (all.length - 1)} stopColor={color} />)}
             </LinearGradient>
           </Defs>
@@ -231,6 +234,7 @@ function WeekCard({ overview, onOpen }: {
 
 const styles = StyleSheet.create({
   fill: { flex: 1, minWidth: 0 },
+  skyAbove: { position: 'absolute', left: 0, right: 0 },
   head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, minHeight: 44 },
   date: { fontFamily: 'Inter-Bold', fontSize: 17, lineHeight: 22, letterSpacing: -0.3 },
   headActions: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
