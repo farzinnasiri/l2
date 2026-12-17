@@ -12,7 +12,7 @@ export type CoachProfile = NonNullable<FunctionReturnType<typeof api.domains.lea
 export type StructuredMode = 'roleplay' | 'guided_learning' | 'scene_description' | 'speaking';
 export type TextMode = Exclude<StructuredMode, 'speaking'>;
 export type SessionPreset = Extract<CoachLearningActivityLaunch, { kind: 'guided_learning' }>
-  | (Extract<CoachLearningActivityLaunch, { kind: 'scene_description' }> & { length?: SceneDescriptionLength; focus?: string })
+  | (Extract<CoachLearningActivityLaunch, { kind: 'scene_description' }> & { length?: SceneDescriptionLength; focus?: string; learningActivityId?: Id<'masteryMissions'> })
   | (Extract<CoachLearningActivityLaunch, { kind: 'roleplay' }> & { learningFocus?: LearningTarget; editableSkill?: boolean });
 export type ActivityEntry = { id: Id<'masteryMissions'>; launch: CoachLearningActivityLaunch };
 export const structuredTitles = {

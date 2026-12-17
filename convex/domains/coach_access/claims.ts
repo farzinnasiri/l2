@@ -233,3 +233,18 @@ export async function markCoachResultPersisted(
     updatedAt: now,
   });
 }
+
+export async function settleSceneGeneration(
+  ctx: MutationCtx,
+  claimId: Id<"coachAccessClaims">,
+  session: Pick<Doc<"sceneDescriptionSessions">, "learningProfileId" | "clientRequestId" | "chatSessionId">,
+  result: "ready" | "failed",
+) {
+  const claim = await ctx.db.get(claimId);
+  if (!claim || claim.capability !== "scene_description_start" || claim.learningProfileId !== session.learningProfileId
+    || claim.accessKey !== `scene-description:${session.chatSessionId}:${session.clientRequestId}`) {
+    throw new ConvexError("Scene reservation does not match this session");
+  }
+  if (result === "ready") await consumeCoachAccessClaim(ctx, claim);
+  else await releaseCoachAccessClaim(ctx, claim);
+}

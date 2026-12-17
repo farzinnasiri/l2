@@ -1,7 +1,7 @@
 export const L2_MESSAGE_CATEGORY = "l2_message";
 export const REPLY_ACTION = "reply";
 
-export type NotificationKind = "check_in" | "l2_reply";
+export type NotificationKind = "check_in" | "l2_reply" | "scene_ready";
 
 export type NotificationData = {
   kind: NotificationKind;

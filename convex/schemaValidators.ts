@@ -1652,6 +1652,15 @@ export const sceneWordValidator = v.object({
   kind: v.union(v.literal("thing"), v.literal("action"), v.literal("detail"), v.literal("connector")),
 });
 
+export const scenePhotoDetailsValidator = v.array(v.object({
+  x: v.number(),
+  y: v.number(),
+  text: v.string(),
+  meaning: v.string(),
+  phrase: v.string(),
+  translation: v.string(),
+}));
+
 export const sceneLessonValidator = v.object({
   structures: v.array(v.object({
     name: v.string(),
@@ -1702,7 +1711,12 @@ export const sceneDescriptionLengthValidator = v.union(
   v.literal("extended"),
 );
 
+export const scenePlannerProfileValidator = coachProfileValidator.pick(
+  "_id", "proficiencyLevel", "desiredLanguageSelf", "interestAreas", "interests", "accessPlanKey",
+);
+
 export const sceneDescriptionRequestValidator = v.object({
+  title: v.optional(v.string()),
   topic: v.optional(v.string()),
   difficulty: sceneDescriptionDifficultyValidator,
   complexity: sceneDescriptionComplexityValidator,

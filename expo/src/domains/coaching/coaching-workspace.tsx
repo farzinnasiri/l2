@@ -552,7 +552,7 @@ function ProfileWorkspace({ profile, name }: { profile: Profile; name?: string }
       behavior={Platform.OS === 'ios' ? 'padding' : undefined} automaticOffset>
       <View ref={faceFlight.root} style={styles.fill}>
       {isHome ? <CoachHomeBackdrop language={profile.learningLanguage} /> : !sessionFillsWidth && <LanguageGlyphs />}
-      {!readingFocused && <View style={overlayHeader && styles.overlayHeader}><CoachHomeHeader onBack={path === '/chat' ? () => goBack('/home') : undefined} data={data} historyTrigger={historyTrigger}
+      {!readingFocused && !(savedMode === 'scene_description' && Platform.OS !== 'web') && <View style={overlayHeader && styles.overlayHeader}><CoachHomeHeader onBack={path === '/chat' ? () => goBack('/home') : undefined} data={data} historyTrigger={historyTrigger}
         faceRef={faceFlight.header} faceHidden={chatStartShown || faceFlight.flying}
         turnStatus={turnStatus} newConversation={newConversation}
         onUtilityOpen={() => setHistoryOpen(false)}
@@ -604,7 +604,7 @@ function ProfileWorkspace({ profile, name }: { profile: Profile; name?: string }
             </View>
       ) : savedMode && session ? (
         savedMode === 'speaking' && session.speakingSessionId ? <SpeakingSession key={session.id} id={session.speakingSessionId} onExit={() => selectSession('')} />
-          : <StructuredSession key={session.id} session={session} availability={availability} underOverlayHeader={overlayHeader} onOpen={selectSession} onRestart={openMode} onHome={() => selectSession('')} />
+          : <StructuredSession key={session.id} session={session} onHistory={() => setHistoryOpen(true)} availability={availability} underOverlayHeader={overlayHeader} onOpen={selectSession} onRestart={openMode} onHome={() => selectSession('')} />
       ) : session === null || (session && !isSupported) ? (
         <View style={styles.empty}>
           <Label variant="muted">{session ? 'This session type is still moving to the new L2 app.' : 'This session is unavailable for the current Learning Profile.'}</Label>

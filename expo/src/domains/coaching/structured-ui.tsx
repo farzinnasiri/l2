@@ -1,20 +1,20 @@
 import type { Doc } from '@backend/_generated/dataModel';
 import type { LanguageCode } from '@shared/learning-profile/languages';
 import { Check, ChevronRight, Flag } from 'lucide-react-native';
-import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type ComponentRef, type ComponentType, type ReactNode, type Ref } from 'react';
+import { createContext, useContext, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type ComponentRef, type ComponentType, type ReactNode, type Ref } from 'react';
 import { AccessibilityInfo, ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions, type StyleProp, type ViewStyle, type TextInputProps } from 'react-native';
-import Animated, { FadeIn, FadeInLeft, FadeInRight, ReduceMotion } from 'react-native-reanimated';
+import Animated, { FadeIn, FadeInLeft, FadeInRight, ReduceMotion, useReducedMotion } from 'react-native-reanimated';
 import { motionTiming } from '@/theme/motion';
 import { uiLayout } from '@/theme/layout';
 import { Button, Card, Label, useColors } from '@/components/ui';
 import { useL2 } from '@/shell/l2-provider';
 import type { ProductionAssistanceSurface } from '@shared/coaching/production_assistance';
-import { CoachComposer, type ComposerHandle, type ComposerTemplate } from './coach-composer';
+import { CoachComposer, type ComposerHandle, type ComposerTemplate, type DraftSelection } from './coach-composer';
 import { LatestCoachTurn, coachLayout } from './coach-transcript';
 import { CoachReplyActions, SelectableCoachText, TurnBubble } from './coach-message';
 import { ProductionAssistance, type AssistanceUsed } from './production-assistance';
-import { composeProductionTemplateDraft, extractProductionContinuation } from '@shared/coaching/production_assistance';
 import { conversationLayout } from './conversation-layout';
+import { openSentenceStart, withoutWordsAlreadyBefore } from './reply-draft';
 
 import { desktopHomeLayout } from './home-layout';
 
@@ -175,30 +175,29 @@ export function StructuredError({ message }: { message: string | null }) {
   return message ? <Text accessibilityLiveRegion="polite" style={{ color: colors.danger }}>{message}</Text> : null;
 }
 
-export function SessionHeader({ title, detail, leading, onOpen, openLabel, children, finish }: {
+export function SessionHeader({ title, detail, onOpen, openLabel, children, finish }: {
   title: string;
   detail?: string;
-  leading?: ReactNode;
   onOpen?: () => void;
   openLabel?: string;
   children?: ReactNode;
-  finish?: { label: string; disabled: boolean; busy?: boolean; onPress: () => void };
+  finish?: { label: string; disabled: boolean; busy?: boolean; emphasized?: boolean; onPress: () => void };
 }) {
   const colors = useColors();
+  const finishInk = finish?.emphasized ? colors.accent : colors.muted;
   const copy = <View style={styles.fill}>
     <Label numberOfLines={1} style={styles.sessionTitle}>{title}</Label>
     {!!detail && <Label variant="caption" numberOfLines={1}>{detail}</Label>}
   </View>;
   return <View style={[styles.sessionHeader, { borderBottomColor: colors.border }]}>
-    {leading}
     {onOpen ? <Pressable accessibilityRole="button" accessibilityLabel={openLabel}
       onPress={onOpen} style={styles.context}>{copy}<ChevronRight color={colors.muted} size={16} /></Pressable> : copy}
     {children}
     {finish && <Pressable accessibilityRole="button" accessibilityLabel={finish.label}
       accessibilityState={{ disabled: finish.disabled, busy: finish.busy }} disabled={finish.disabled} onPress={finish.onPress}
       style={({ pressed }) => [styles.finish, { opacity: finish.disabled && !finish.busy ? 0.55 : pressed ? 0.7 : 1 }]}>
-      {finish.busy ? <ActivityIndicator size="small" color={colors.accent} /> : <Flag size={15} color={colors.muted} />}
-      <Label style={styles.sessionTitle}>Finish</Label>
+      {finish.busy ? <ActivityIndicator size="small" color={colors.accent} /> : <Flag size={15} color={finishInk} />}
+      <Label style={styles.sessionTitle} color={finish.emphasized ? colors.accent : undefined}>Finish</Label>
     </Pressable>}
   </View>;
 }
@@ -230,10 +229,21 @@ export function StructuredMessage({ mine, scene, speaker, content, translation, 
 
 /** Lets help owned by a session write into its composer. */
 export type SessionComposerTools = {
-  insert: (text: string) => boolean;
-  /** Starts the reply with a frame and puts the cursor in its missing detail. */
-  useFrame: (frame: { text: string; prompt: string; instruction: string; hints: string[] }) => boolean;
+  insert: (text: string, selection?: DraftSelection) => boolean;
+  selection: () => DraftSelection;
+  isFocused: () => boolean;
+  replaceWithStart: (text: string) => boolean;
+  replaceWithSentence: (text: string) => boolean;
   focus: () => void;
+};
+
+type DraftEdit = {
+  text: string;
+  range: DraftSelection;
+  after: string;
+  supplied: boolean;
+  restoreSupport: () => void;
+  previous?: DraftEdit;
 };
 
 type SessionComposerProps = {
@@ -249,9 +259,12 @@ type SessionComposerProps = {
   waiting?: boolean;
   placeholder?: string;
   dockActions?: ReactNode;
+  onBeforeDraftEdit?: () => () => void;
+  composerOverlay?: ReactNode;
   assistance: {
     surface: ProductionAssistanceSurface;
     context?: string;
+    contextKey?: string;
     targetLabel?: string;
     faceOverride?: ReactNode;
     externalPanel?: ReactNode;
@@ -262,56 +275,104 @@ type SessionComposerProps = {
 };
 
 export function SessionComposer({ draft, setDraft, onSend, disabled, waiting, assistance, placeholder,
-  tools, dockActions, onDictatedDraft, onDictatingChange, onSuggestionUsed, onHintRevealed }: SessionComposerProps) {
+  tools, dockActions, onBeforeDraftEdit, composerOverlay, onDictatedDraft, onDictatingChange, onSuggestionUsed, onHintRevealed }: SessionComposerProps) {
   const colors = useColors();
   const { learningProfileId, profile } = useL2();
   const compact = useWindowDimensions().width < 640;
+  const scene = assistance.surface === 'scene_description';
+  const [composing, setComposing] = useState(false);
   const [dictating, setDictating] = useState(false);
   const dictatingRef = useRef(false);
   const [template, setTemplate] = useState<ComposerTemplate | null>(null);
   const composer = useRef<ComposerHandle>(null);
   const web = Platform.OS === 'web';
+  const [undo, setUndo] = useState<DraftEdit>();
+  const selection = () => composer.current?.selection() ?? { start: draft.length, end: draft.length };
+  function edit(apply: () => string | false, { range = selection(), supplied = !draft.trim() } = {}) {
+    const restoreSupport = onBeforeDraftEdit?.();
+    const after = apply();
+    if (after === false) return false;
+    if (restoreSupport && draft !== after) {
+      setUndo({ text: draft, range, after, supplied, restoreSupport, previous: undo?.after === draft ? undo : undefined });
+    }
+    return true;
+  }
+  function replaceDraft(next: string) {
+    return edit(() => {
+      if (!composer.current) return false;
+      composer.current.replace(next);
+      return next;
+    }, { supplied: true });
+  }
+  useEffect(() => {
+    if (undo && (undo.after !== draft || waiting)) setUndo(undefined);
+  }, [draft, waiting, undo]);
   useImperativeHandle(tools, () => ({
-    insert(text) {
-      if (!template) return composer.current?.insertAfterCursor(text) !== false;
-      const filled = composeProductionTemplateDraft(draft, text);
-      setDraft(filled);
-      return true;
+    selection,
+    isFocused: () => composer.current?.isFocused() ?? false,
+    insert(text, range = selection()) {
+      const phrase = withoutWordsAlreadyBefore(draft.slice(0, range.start), text);
+      return edit(() => composer.current?.insertAfterCursor(phrase, { selection: range }) ?? false, { range });
     },
-    useFrame(frame) {
-      const { text, ...slot } = frame;
-      const existing = draft.trim();
-      const start = existing ? composer.current?.insertAfterCursor(extractProductionContinuation(existing, text), { reserve: 2, focus: false }) : text;
-      if (!start) return false;
-      if (!existing) setDraft(start);
-      setTemplate({ fixed: start, ...slot });
-      return true;
-    },
+    replaceWithStart: text => replaceDraft(openSentenceStart(text)),
+    replaceWithSentence: text => replaceDraft(text.trim()),
     focus: () => composer.current?.focus(),
   }));
-  return <Animated.View layout={web ? coachLayout : undefined} accessibilityRole="group" accessibilityLabel="Production help"
-    style={web && [conversationLayout.productionSurface, { backgroundColor: colors.background, borderColor: colors.accent + '33' }]}>
-    {learningProfileId ? <ProductionAssistance profileId={learningProfileId} {...assistance} value={draft}
-      change={value => { if (value !== draft) onSuggestionUsed?.(); setDraft(value); }} disabled={disabled || dictating}
-      waiting={waiting} template={template} onTemplateChange={setTemplate} leadingActions={dockActions} composerDictating={dictating}
-      insert={(text, options) => {
-        const inserted = composer.current?.insertAfterCursor(text, options) ?? false;
-        if (inserted !== false) onSuggestionUsed?.();
-        return inserted;
-      }} replace={text => { onSuggestionUsed?.(); composer.current?.replace(text); }} />
-      : <View style={styles.dockTools}>{assistance.faceOverride}{dockActions}</View>}
-    <CoachComposer ref={composer} value={draft} onChange={value => {
-      if (dictatingRef.current) onDictatedDraft?.(value);
-      setDraft(value);
-    }} disabled={disabled} embedded stacked={compact} language={profile?.learningLanguage}
-      onDictatingChange={value => { dictatingRef.current = value; setDictating(value); onDictatingChange?.(value); }}
-      onHintRevealed={onHintRevealed} template={template} onTemplateChange={setTemplate} placeholder={placeholder ?? 'Your reply…'}
-      onSend={() => { setTemplate(null); onSend(); }} />
-  </Animated.View>;
+  return <>
+    {composerOverlay}
+    <Animated.View layout={web ? coachLayout : undefined} accessibilityRole="group" accessibilityLabel="Production help"
+      style={[web && [conversationLayout.productionSurface, { backgroundColor: colors.background, borderColor: colors.accent + '33' }],
+        !!composerOverlay && styles.hidden]}>
+      {learningProfileId ? <ProductionAssistance profileId={learningProfileId} {...assistance} value={draft}
+        change={value => { if (value !== draft) onSuggestionUsed?.(); setDraft(value); }} disabled={disabled || dictating || composing || !!composerOverlay}
+        generatedDraft={!!undo?.supplied && undo.after === draft} onReturnToDraft={() => composer.current?.focus()}
+        waiting={waiting} template={template} onTemplateChange={setTemplate} leadingActions={dockActions} composerDictating={dictating}
+        insert={(text, options) => {
+          const inserted = composer.current?.insertAfterCursor(text, options) ?? false;
+          if (inserted !== false) onSuggestionUsed?.();
+          return inserted;
+        }} replace={text => { onSuggestionUsed?.(); edit(() => { composer.current?.replace(text); return text; }); }} />
+        : <View style={styles.dockTools}>{assistance.faceOverride}{dockActions}</View>}
+      {undo && undo.after === draft && !waiting && <View style={styles.undoRow}>
+        <Label variant="caption" accessibilityLiveRegion="polite">Draft updated</Label>
+        <Pressable accessibilityRole="button" accessibilityLabel="Undo draft change" hitSlop={6} disabled={disabled || dictating || composing} onPress={() => {
+          undo.restoreSupport();
+          composer.current?.restore(undo.text, undo.range);
+          setUndo(undo.previous);
+        }}><Label color={colors.accent} style={styles.sessionTitle}>Undo</Label></Pressable>
+      </View>}
+      <CoachComposer ref={composer} value={draft} onChange={value => {
+        if (dictatingRef.current) onDictatedDraft?.(value);
+        setDraft(value);
+      }} disabled={disabled} embedded stacked={compact && !scene} onComposingChange={scene ? setComposing : undefined}
+        compactSurface={compact && scene} language={profile?.learningLanguage}
+        onDictatingChange={value => { dictatingRef.current = value; setDictating(value); onDictatingChange?.(value); }}
+        onHintRevealed={onHintRevealed} template={template} onTemplateChange={setTemplate} placeholder={placeholder ?? 'Your reply…'}
+        onSend={() => { setTemplate(null); onSend(); }} />
+    </Animated.View>
+  </>;
 }
 
+type PlaceRow = (id: string, top: number, height: number) => void;
+const ThreadRows = createContext<PlaceRow | null>(null);
+
+/** A turn in a StructuredThread, measured so an arriving long reply opens at its first line. */
+export function ThreadRow({ id, pending, style, children }: { id: string; pending?: boolean; style?: StyleProp<ViewStyle>; children: ReactNode }) {
+  const place = useContext(ThreadRows);
+  const [startedPending] = useState(pending);
+  return <View onLayout={({ nativeEvent: { layout } }) => place?.(id, layout.y, layout.height)}>
+    {startedPending && !pending
+      ? <Animated.View entering={stageEntrance} style={style}>{children}</Animated.View>
+      : <View style={style}>{children}</View>}
+  </View>;
+}
+
+const FOLLOW_DISTANCE = 96;
+const PINNED_DISTANCE = 8;
+const REPLY_ANCHOR_GAP = 12;
+
 export function StructuredThread({ children, header, controls, panel, reference, onReferencePassed,
-  reviewDock, aside, underOverlayHeader, initiallyFollow = true, onSend, assistance, ...composer }: {
+  reviewDock, aside, underOverlayHeader, initiallyFollow = true, turn, latestReply, reviewRow, onSend, assistance, ...composer }: {
   children: ReactNode;
   header?: ReactNode;
   controls?: ReactNode;
@@ -323,24 +384,80 @@ export function StructuredThread({ children, header, controls, panel, reference,
   aside?: ReactNode;
   underOverlayHeader?: boolean;
   initiallyFollow?: boolean;
+  /** Changes when a turn is added or settles. Without it every growth follows; with it, a bubble that grows in place keeps the reader where they are. */
+  turn?: string;
+  /** The ThreadRow of L2's newest reply, pending or settled. A reply that arrives taller than the view opens at its first line. */
+  latestReply?: string;
+  reviewRow?: string;
   onSend?: () => void;
   assistance?: SessionComposerProps['assistance'];
 } & Omit<SessionComposerProps, 'onSend' | 'assistance'>) {
   const wide = useWindowDimensions().width >= 640;
+  const reduced = useReducedMotion();
   const scroller = useRef<ComponentRef<typeof ScrollView>>(null);
   const following = useRef(initiallyFollow);
   const offset = useRef(0);
+  const fromEnd = useRef(0);
+  const viewport = useRef(0);
   const referenceBottom = useRef<number | undefined>(undefined);
+  const replyAtOpen = useRef(latestReply);
+  const reviewLayout = useRef<{ id: string; top: number; height: number } | null>(null);
+  const anchoredReply = useRef<string | undefined>(undefined);
+  const holding = useRef<number | null>(null);
+  const settledTurn = useRef(turn);
   const [away, setAway] = useState(false);
+
+  function toEnd(animated = false) {
+    scroller.current?.scrollToEnd({ animated: animated && !reduced });
+  }
+
+  const placeRow = useRef<PlaceRow>(() => undefined);
+  useLayoutEffect(() => {
+    placeRow.current = (id, top, height) => {
+      const review = id === reviewRow;
+      if (review) reviewLayout.current = { id, top, height };
+      if (!review && (id !== latestReply || id === replyAtOpen.current)) return;
+      if (id === anchoredReply.current || !following.current || !viewport.current || height <= viewport.current) return;
+      anchoredReply.current = id;
+      following.current = false;
+      holding.current = Math.max(0, top - REPLY_ANCHOR_GAP);
+      setAway(true);
+      scroller.current?.scrollTo({ y: holding.current, animated: !review && !reduced });
+    };
+  });
+  const [place] = useState<PlaceRow>((): PlaceRow => (id, top, height) => placeRow.current(id, top, height));
+
+  const covered = !!composer.composerOverlay;
+  const beforeOverlay = useRef<{ y: number; following: boolean } | null>(null);
+  useLayoutEffect(() => {
+    if (covered) {
+      beforeOverlay.current = { y: offset.current, following: following.current };
+      return;
+    }
+    const saved = beforeOverlay.current;
+    if (!saved) return;
+    beforeOverlay.current = null;
+    following.current = saved.following;
+    const frame = requestAnimationFrame(() => {
+      if (saved.following) scroller.current?.scrollToEnd({ animated: false });
+      else scroller.current?.scrollTo({ y: saved.y, animated: false });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [covered]);
 
   function updateReference() {
     onReferencePassed?.(referenceBottom.current !== undefined && offset.current >= referenceBottom.current - 1);
   }
 
-  function latest() {
+  function follow() {
     following.current = true;
+    holding.current = null;
     setAway(false);
-    scroller.current?.scrollToEnd({ animated: false });
+  }
+
+  function latest() {
+    follow();
+    toEnd(true);
   }
 
   return <View style={[styles.fill, !!aside && styles.threadBeside, underOverlayHeader && (wide ? styles.threadHeadWide : styles.threadHeadCompact)]}>
@@ -348,15 +465,33 @@ export function StructuredThread({ children, header, controls, panel, reference,
     <View style={styles.fill}>
     {header}
     <View style={styles.fill}>
+      <ThreadRows.Provider value={place}>
       <ScrollView ref={scroller} style={styles.fill} contentContainerStyle={[styles.column, styles.threadColumn]}
         keyboardShouldPersistTaps="handled" keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
-        onContentSizeChange={() => { if (following.current) scroller.current?.scrollToEnd({ animated: false }); }}
-        onLayout={() => { if (following.current) scroller.current?.scrollToEnd({ animated: false }); }}
+        onContentSizeChange={() => {
+          const newTurn = turn === undefined || turn !== settledTurn.current;
+          settledTurn.current = turn;
+          if (following.current && (newTurn || fromEnd.current <= PINNED_DISTANCE)) toEnd();
+        }}
+        onLayout={({ nativeEvent }) => {
+          viewport.current = nativeEvent.layout.height;
+          const review = reviewLayout.current;
+          if (review && review.id === reviewRow) place(review.id, review.top, review.height);
+          if (following.current) toEnd();
+        }}
+        onScrollBeginDrag={() => { holding.current = null; }}
         onScroll={({ nativeEvent }) => {
+          const movement = nativeEvent.contentOffset.y - offset.current;
           offset.current = nativeEvent.contentOffset.y;
-          following.current = nativeEvent.contentSize.height - nativeEvent.layoutMeasurement.height - offset.current < 96;
-          setAway(!following.current);
+          fromEnd.current = nativeEvent.contentSize.height - nativeEvent.layoutMeasurement.height - offset.current;
           updateReference();
+          if (holding.current !== null) {
+            if (Math.abs(offset.current - holding.current) > 2) return;
+            holding.current = null;
+          }
+          if (turn !== undefined && following.current && fromEnd.current >= FOLLOW_DISTANCE && movement >= -1) return;
+          following.current = fromEnd.current < FOLLOW_DISTANCE;
+          setAway(!following.current);
         }} scrollEventThrottle={16}>
         {!!reference && <View onLayout={({ nativeEvent: { layout } }) => {
           referenceBottom.current = layout.y + layout.height;
@@ -364,13 +499,14 @@ export function StructuredThread({ children, header, controls, panel, reference,
         }}>{reference}</View>}
         {children}
       </ScrollView>
+      </ThreadRows.Provider>
       {away && <LatestCoachTurn unread={0} onPress={latest} />}
     </View>
     {!!(reviewDock || controls || onSend) && <View style={styles.reviewDock}>
       {controls}
       {panel}
       {reviewDock}
-      {onSend && assistance && <SessionComposer {...composer} assistance={assistance} onSend={() => { latest(); onSend(); }} />}
+      {onSend && assistance && <SessionComposer {...composer} assistance={assistance} onSend={() => { follow(); onSend(); }} />}
     </View>}
     </View>
   </View>;
@@ -489,6 +625,8 @@ export const styles = StyleSheet.create({
   context: { flex: 1, minWidth: 0, minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 4 },
   finish: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, minHeight: 44, paddingHorizontal: 4 },
   speaker: { gap: 4 },
+  hidden: { display: 'none' },
+  undoRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 16, minHeight: 38 },
   dockTools: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 },
   fill: { flex: 1 },
   section: { gap: 10 },

@@ -1,3 +1,4 @@
+import { scenePracticePreferences } from "./domains/scene_description/preferences";
 import { customChallengeValidator } from "./domains/learning_plan/challenge_validators";
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
@@ -51,6 +52,7 @@ import {
   sceneDescriptionPlanValidator,
   sceneExplanationValidator,
   sceneLessonValidator,
+  scenePhotoDetailsValidator,
   sceneSupportValidator,
   sceneTeachingValidator,
   sceneDescriptionRequestValidator,
@@ -1374,6 +1376,11 @@ export default defineSchema({
     clientRequestId: v.string(),
     masteryMissionId: v.optional(v.id("masteryMissions")),
     status: sceneDescriptionStatusValidator,
+    generation: v.optional(v.number()),
+    generationClaimId: v.optional(v.id("coachAccessClaims")),
+    readyNotification: v.optional(v.boolean()),
+    readyNotificationSentAt: v.optional(v.number()),
+    openedAt: v.optional(v.number()),
     request: sceneDescriptionRequestValidator,
     style: sceneDescriptionStyleValidator,
     plan: v.optional(sceneDescriptionPlanValidator),
@@ -1387,6 +1394,7 @@ export default defineSchema({
     /** False when the learner left before the session counted toward the Learning Plan. */
     credited: v.optional(v.boolean()),
     imageStorageId: v.optional(v.id("_storage")),
+    photoDetails: v.optional(scenePhotoDetailsValidator),
     imageMediaType: v.optional(v.string()),
     imageModel: v.optional(v.string()),
     turnCount: v.optional(v.number()),
@@ -1395,6 +1403,7 @@ export default defineSchema({
     closingStartedAtTurn: v.optional(v.number()),
     completionReason: v.optional(sceneDescriptionCompletionReasonValidator),
     openingMessageSequence: v.optional(v.number()),
+    practicePreferences: v.optional(scenePracticePreferences),
     review: v.optional(sceneDescriptionReviewValidator),
     reviewStatus: v.optional(sceneDescriptionReviewStatusValidator),
     reviewGenerationStartedAt: v.optional(v.number()),
@@ -1405,6 +1414,7 @@ export default defineSchema({
     readyAt: v.optional(v.number()),
     completedAt: v.optional(v.number()),
   })
+    .index("by_profile_opened_created", ["learningProfileId", "openedAt", "createdAt"])
     .index("by_learningProfileId_and_status_and_createdAt", [
       "learningProfileId",
       "status",

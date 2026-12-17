@@ -104,7 +104,7 @@ export function tidyExample(example: { text: string; translation: string }) {
   return { text: clean(example.text, 200), translation: clean(example.translation, 240) };
 }
 
-export async function generateSceneLesson(profile: CoachProfile, input: {
+export async function generateSceneLesson(profile: Pick<CoachProfile, "proficiencyLevel" | "accessPlanKey">, input: {
   language: string;
   difficulty: SceneDescriptionDifficulty;
   scene: SceneFacts;

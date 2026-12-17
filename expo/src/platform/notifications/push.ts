@@ -101,7 +101,10 @@ async function sendReply(response: Notifications.NotificationResponse) {
 function installNotificationHandling() {
   if (!pushAvailable) return;
   Notifications.setNotificationHandler({
-    handleNotification: async () => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: true, shouldSetBadge: false }),
+    handleNotification: async notification => {
+      const show = readNotificationData(notification.request.content.data)?.kind !== 'scene_ready' || AppState.currentState !== 'active';
+      return { shouldShowBanner: show, shouldShowList: show, shouldPlaySound: show, shouldSetBadge: false };
+    },
   });
   void Notifications.setNotificationCategoryAsync(L2_MESSAGE_CATEGORY, [{
     identifier: REPLY_ACTION,

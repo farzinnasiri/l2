@@ -7,14 +7,14 @@ import { useInteractionSound } from '@/platform/audio/interaction-sound';
 import { useColors } from '@/theme/appearance';
 import { duration, easing } from '@/theme/motion';
 import { radius, space } from '@/theme/tokens';
-import { SheetHeader } from './sheet-chrome';
+import { SheetFooter, SheetHeader } from './sheet-chrome';
 import type { SheetProps } from './sheet-types';
 
 const GUTTER = space.lg;
 
 export function Popover({
   open, title, onClose, onClosed, children, anchor, anchorWidth = 232, compact = false, heading, closeLabel,
-  focusClose, focusTarget, dismissible = true, sound = true, soundVolume = 1, bodyStyle, headerStyle,
+  focusClose, focusTarget, dismissible = true, sound = true, soundVolume = 1, bodyStyle, headerStyle, footer, footerStyle,
 }: SheetProps & { anchor: NonNullable<SheetProps['anchor']> }) {
   const p = useColors();
   const { width, height } = useWindowDimensions();
@@ -105,6 +105,7 @@ export function Popover({
           contentContainerStyle={[styles.body, compact && styles.compactBody, bodyStyle]}>
           {children}
         </ScrollView>
+        {!!footer && <SheetFooter style={footerStyle}>{footer}</SheetFooter>}
       </Animated.View>
     </Modal>
   );

@@ -1,13 +1,14 @@
 "use node";
 
-import { ConvexError, v } from "convex/values";
-import { action, type ActionCtx } from "../../_generated/server";
+import { ConvexError, v, type Infer } from "convex/values";
+import { action, internalAction, type ActionCtx } from "../../_generated/server";
 import { internal } from "../../_generated/api";
 import type { Doc, Id } from "../../_generated/dataModel";
 import {
   sceneDescriptionComplexityValidator,
   sceneDescriptionDifficultyValidator,
   sceneDescriptionLengthValidator,
+  scenePlannerProfileValidator,
   sceneSayHelpValidator,
 } from "../../schemaValidators";
 import { boundedText, requireAiAccess } from "../../platform/ai/access";
@@ -46,6 +47,7 @@ function selectedStyle(seed: string) {
 const generate = action({
   args: {
     coachSessionId: v.id("coachSessions"),
+    title: v.optional(v.string()),
     topic: v.optional(v.string()),
     difficulty: sceneDescriptionDifficultyValidator,
     complexity: sceneDescriptionComplexityValidator,
@@ -53,6 +55,7 @@ const generate = action({
     focus: v.optional(v.string()),
     learningActivityId: v.optional(v.id("masteryMissions")),
     clientRequestId: v.string(),
+    background: v.optional(v.boolean()),
   },
   handler: async (ctx, args): Promise<Doc<"sceneDescriptionSessions"> | null> => {
     const launchContext = await ctx.runQuery(internal.domains.coaching.interface.getLaunchContext, {
@@ -65,6 +68,7 @@ const generate = action({
     const topic = args.topic?.trim()
       ? boundedText(args.topic, "Scene topic", 500)
       : undefined;
+    const title = args.title?.trim() ? boundedText(args.title, "Scene title", 80) : undefined;
     const focus = args.focus?.trim()
       ? boundedText(args.focus, "Practice focus", MAX_SCENE_FOCUS_CHARACTERS)
       : undefined;
@@ -83,139 +87,132 @@ const generate = action({
       args.complexity,
       String(learningProfile._id),
     ].join(":"));
-    const event = createConvexWideEvent("scene_description_generate")
-      .setUser(String(profile._id), { proficiencyLevel: profile.proficiencyLevel })
-      .set("scene.difficulty", args.difficulty)
-      .set("scene.complexity", args.complexity)
-      .set("scene.style", style)
-      .set("scene.topic_supplied", Boolean(topic))
-      .set("scene.length", args.length ?? "standard")
-      .set("scene.focus_supplied", Boolean(focus))
-      .startTiming("total");
-    let pending: Doc<"sceneDescriptionSessions"> | null = null;
-    let storedImageId: Id<"_storage"> | null = null;
-    let resultPersisted = false;
-
+    const { _id, proficiencyLevel, desiredLanguageSelf, interestAreas, interests, accessPlanKey } = profile;
+    const planner = { _id, proficiencyLevel, desiredLanguageSelf, interestAreas, interests, accessPlanKey };
     try {
-      const pendingResult = await ctx.runMutation(
-        internal.domains.scene_description.interface.createPending,
-        {
-          coachSessionId: args.coachSessionId,
-          clientRequestId: args.clientRequestId,
-          learningActivityId: args.learningActivityId,
-          request: {
-            ...(topic ? { topic } : {}),
-            difficulty: args.difficulty,
-            complexity: args.complexity,
-            language,
-            ...(args.length ? { length: args.length } : {}),
-            ...(focus ? { focus } : {}),
-          },
-          style,
-          accessLeaseExpiresAt: reservation.leaseExpiresAt,
-          retryIncomplete: reservation.acquired,
-        },
-      );
-      pending = pendingResult.session as Doc<"sceneDescriptionSessions"> | null;
-      if (!pending) throw new Error("Could not create the Scene Description Session.");
-      if (!pendingResult.created) {
-        if (pending.status === "ready") {
-          await ctx.runMutation(internal.domains.coach_access.interface.settleByAccessKey, {
-            accessKey: `scene-description:${launchContext.generalConversationId}:${args.clientRequestId}`,
-          });
-        }
-        return pending;
-      }
-      const activeSession = pending;
-
-      const generated = await withL2AiTrace(ctx, {
-        actorId: String(profile._id),
-        feature: "scene_description_generation",
-        sessionId: String(activeSession._id),
-        correlationId: args.clientRequestId,
-        properties: {
-          "scene.difficulty": args.difficulty,
-          "scene.complexity": args.complexity,
-          "scene.style": style,
-        },
-      }, async (trace) => {
-        event.set("ai.trace_id", trace.traceId);
-        await ctx.runMutation(internal.domains.scene_description.interface.updateStatus, {
-          id: activeSession._id,
-          status: "planning",
-        });
-        const proposedPlan = await planSceneDescription(profile, {
-          topic,
-          difficulty: args.difficulty,
-          complexity: args.complexity,
-          style,
-          language,
-          focus,
-        });
-        const plan = {
-          ...proposedPlan,
-          imagePrompt: enforceSceneImagePrompt(proposedPlan.imagePrompt, style),
-        };
-        await ctx.runMutation(internal.domains.scene_description.interface.updateStatus, {
-          id: activeSession._id,
-          status: "generating",
-        });
-        // The lesson is written while the picture is drawn, so it adds no wait. Without it the scene still works, and the
-        // helpers prepare it when they are first opened.
-        const [image, lesson] = await Promise.all([
-          generateSceneImage(plan.imagePrompt, profile.accessPlanKey),
-          generateSceneLesson(profile, { language, difficulty: args.difficulty, scene: plan, focus }).catch(() => null),
-        ]);
-        event.set("scene.lesson_ready", Boolean(lesson));
-        return { plan, image, lesson };
+      const pending = await ctx.runMutation(internal.domains.scene_description.interface.createPending, {
+        coachSessionId: args.coachSessionId,
+        clientRequestId: args.clientRequestId,
+        learningActivityId: args.learningActivityId,
+        request: { title, topic, difficulty: args.difficulty, complexity: args.complexity, language, length: args.length, focus },
+        style,
+        accessLeaseExpiresAt: reservation.leaseExpiresAt,
+        retryIncomplete: reservation.acquired,
+        background: args.background ? { claimId: reservation.claimId, profile: planner } : undefined,
       });
-
-      const bytes = Uint8Array.from(Buffer.from(generated.image.base64, "base64"));
-      if (bytes.byteLength === 0 || bytes.byteLength > MAX_IMAGE_BYTES) {
-        throw new ConvexError("Generated image size is invalid.");
-      }
-      storedImageId = await ctx.storage.store(new Blob([bytes], { type: generated.image.mediaType }));
-      const completed = await ctx.runMutation(internal.domains.scene_description.interface.complete, {
-        id: activeSession._id,
-        plan: generated.plan,
-        lesson: generated.lesson ?? undefined,
-        imageStorageId: storedImageId,
-        imageMediaType: generated.image.mediaType,
-        imageModel: generated.image.model,
-        coachAccessClaimId: reservation.claimId,
-      }) as Doc<"sceneDescriptionSessions"> | null;
-      resultPersisted = true;
-
-      await ctx.runMutation(internal.domains.coach_access.interface.consume, { claimId: reservation.claimId });
-      event
-        .endTiming("total")
-        .set("scene.id", String(activeSession._id))
-        .set("scene.image_bytes", bytes.byteLength)
-        .set("scene.image_model", generated.image.model)
-        .success();
-      await scheduleWideEvent(ctx, event);
-      return completed;
+      if (!pending.session) throw new Error("Could not create the Scene Description Session.");
+      if (args.background || !pending.created) return pending.session;
+      return await renderScene(ctx, pending.session._id, planner, undefined, reservation.claimId);
     } catch (error) {
-      if (!resultPersisted) {
-        if (storedImageId) await ctx.storage.delete(storedImageId);
-        if (pending) {
-          await ctx.runMutation(internal.domains.scene_description.interface.fail, {
-            id: pending._id,
-            error: error instanceof Error ? error.message : "Scene generation failed.",
-          });
-        }
+      if (reservation.acquired) {
         await ctx.runMutation(internal.domains.coach_access.interface.release, { claimId: reservation.claimId });
-      } else {
-        await ctx.runMutation(internal.domains.coach_access.interface.settleByAccessKey, {
-          accessKey: `scene-description:${launchContext.generalConversationId}:${args.clientRequestId}`,
-        });
       }
-      event.endTiming("total").failure(error instanceof Error ? error : "Unknown error");
-      await scheduleWideEvent(ctx, event);
       throw error;
     }
   },
 });
+
+const draw = internalAction({
+  args: { id: v.id("sceneDescriptionSessions"), generation: v.number(), profile: scenePlannerProfileValidator },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    await renderScene(ctx, args.id, args.profile, args.generation);
+    return null;
+  },
+});
+
+async function renderScene(
+  ctx: ActionCtx,
+  id: Id<"sceneDescriptionSessions">,
+  profile: Infer<typeof scenePlannerProfileValidator>,
+  generation?: number,
+  claimId?: Id<"coachAccessClaims">,
+): Promise<Doc<"sceneDescriptionSessions"> | null> {
+  const active = await ctx.runMutation(internal.domains.scene_description.interface.updateStatus, {
+    id, generation, status: "planning",
+  });
+  if (!active) return null;
+  const { request, style } = active;
+  const { difficulty, complexity, focus, language } = request;
+  const event = createConvexWideEvent("scene_description_generate")
+    .setUser(String(profile._id), { proficiencyLevel: profile.proficiencyLevel })
+    .set("scene.difficulty", difficulty)
+    .set("scene.complexity", complexity)
+    .set("scene.style", style)
+    .set("scene.topic_supplied", Boolean(request.topic))
+    .set("scene.length", request.length ?? "standard")
+    .set("scene.focus_supplied", Boolean(focus))
+    .set("scene.id", String(id))
+    .set("scene.background", generation !== undefined)
+    .startTiming("total");
+  let storedImageId: Id<"_storage"> | undefined;
+  let resultPersisted = false;
+  try {
+    const generated = await withL2AiTrace(ctx, {
+      actorId: String(profile._id),
+      feature: "scene_description_generation",
+      sessionId: String(id),
+      correlationId: active.clientRequestId,
+      properties: { "scene.difficulty": difficulty, "scene.complexity": complexity, "scene.style": style },
+    }, async (trace) => {
+      event.set("ai.trace_id", trace.traceId);
+      const proposed = await planSceneDescription(profile, { ...request, style });
+      const plan = { ...proposed, title: request.title ?? proposed.title, imagePrompt: enforceSceneImagePrompt(proposed.imagePrompt, style) };
+      const drawing = await ctx.runMutation(internal.domains.scene_description.interface.updateStatus, {
+        id, generation, status: "generating",
+      });
+      if (!drawing) throw new Error("Scene is no longer waiting for a picture.");
+      const preparing = generateSceneLesson(profile, { language, difficulty, scene: plan, focus }).catch(() => null);
+      const image = await generateSceneImage(plan.imagePrompt, profile.accessPlanKey);
+      const bytes = Uint8Array.from(Buffer.from(image.base64, "base64"));
+      if (bytes.byteLength === 0 || bytes.byteLength > MAX_IMAGE_BYTES) {
+        throw new ConvexError("Generated image size is invalid.");
+      }
+      storedImageId = await ctx.storage.store(new Blob([bytes], { type: image.mediaType }));
+      const lesson = await Promise.race([preparing, Promise.resolve(null)]);
+      const completed = await ctx.runMutation(internal.domains.scene_description.interface.complete, {
+        id, generation, plan, lesson: lesson ?? undefined,
+        imageStorageId: storedImageId,
+        imageMediaType: image.mediaType,
+        imageModel: image.model,
+        coachAccessClaimId: active.generationClaimId ?? claimId,
+      });
+      resultPersisted = true;
+      if (claimId) await ctx.runMutation(internal.domains.coach_access.interface.consume, { claimId });
+      event
+        .endTiming("total")
+        .set("scene.image_bytes", bytes.byteLength)
+        .set("scene.image_model", image.model)
+        .set("scene.lesson_ready", Boolean(lesson))
+        .success();
+      if (!lesson) {
+        const lateLesson = await preparing;
+        if (lateLesson) {
+          await ctx.runMutation(internal.domains.scene_description.interface.saveLesson, {
+            id, generation, lesson: lateLesson,
+          });
+        }
+      }
+      return completed;
+    });
+    await scheduleWideEvent(ctx, event);
+    return generated;
+  } catch (error) {
+    if (!resultPersisted) {
+      await ctx.runMutation(internal.domains.scene_description.interface.fail, {
+        id, generation, error: "Scene generation failed.",
+      });
+      if (storedImageId) await ctx.storage.delete(storedImageId);
+    } else if (claimId) {
+      await ctx.runMutation(internal.domains.coach_access.interface.settleByAccessKey, {
+        accessKey: `scene-description:${active.chatSessionId}:${active.clientRequestId}`,
+      });
+    }
+    event.endTiming("total").failure(error instanceof Error ? error : "Unknown error");
+    await scheduleWideEvent(ctx, event);
+    throw error;
+  }
+}
 
 function sceneTranscript(messages: Doc<"chatMessages">[]) {
   return messages.map((message) => {
@@ -404,7 +401,7 @@ const help = action({
             return null;
           }
           case "why": {
-            const explanation = await explainCorrection({ ...input, point: session.teaching?.justTaught });
+            const explanation = await explainCorrection(input);
             await ctx.runMutation(internal.domains.scene_description.interface.saveExplanation, {
               id, messageId: request.messageId, explanation,
             });
@@ -425,4 +422,4 @@ const help = action({
   },
 });
 
-export { generate, generateReview, help };
+export { draw, generate, generateReview, help };

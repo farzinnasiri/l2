@@ -1,9 +1,10 @@
 import { useAction, useMutation, useQuery } from 'convex/react';
 import { useEffect, useRef, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Keyboard, Platform, StyleSheet, View } from 'react-native';
 import { BrainCircuit, ImagePlus, MessageCircle, RotateCcw } from 'lucide-react-native';
 import Svg, { Circle } from 'react-native-svg';
 import { api } from '@backend/_generated/api';
+import { createWideEvent } from '@shared/observability/wide-events';
 import type { Id } from '@backend/_generated/dataModel';
 import { Sheet } from '@/components/sheet';
 import { useInteractionSound } from '@/platform/audio/interaction-sound';
@@ -14,11 +15,11 @@ import { roleplayProductionAssistanceContext } from '@/domains/roleplay/producti
 import { calculateRoleplayPaceTargetMs, roleplayPaceBand } from '@shared/roleplay/pace';
 import { customLearningTarget } from '@/domains/guided-learning/learning-target-catalog';
 import { canFinishSceneDescription, canReviewSceneDescription, sceneDescriptionEarnsCredit } from '@shared/scene-description/policy';
-import { sceneTeachingFocus, type SceneSupport } from '@shared/scene-description/teaching';
+import type { SceneSupport } from '@shared/scene-description/teaching';
 import type { AssistanceUsed } from './production-assistance';
 import { startAllowed, turnAllowed, type Availability, type CoachRecord, type SessionPreset, type TextMode } from './structured-model';
 import { useStructuredOperation, useStructuredReview, useStructuredTurn } from './structured-session-state';
-import { ReviewStatus, SessionHeader, SessionReview, useReviewStage, StructuredError, StructuredMessage, StructuredPage, StructuredThread, styles } from './structured-ui';
+import { ReviewStatus, SessionHeader, StructuredError, StructuredMessage, StructuredPage, StructuredThread, ThreadRow, styles } from './structured-ui';
 import { RoleplayCallView } from './roleplay-call-view';
 import { RoleplayTextView } from './roleplay-text-view';
 import type { RoleplayChannelProps, RoleplayTurnEvidence, SessionComposerTools } from './structured-ui';
@@ -26,15 +27,21 @@ import { RoleplayIncompleteResult, RoleplayResult, SceneResult } from './structu
 import { GuidedSession } from './structured-guided';
 import { runWithOneTransientRetry } from '@/domains/coaching/transient-action-retry';
 import { newClientTurnId } from './use-coach-conversation';
-import { MessageBubble, TurnBubble } from './coach-message';
+import { MessageBubble, PhoneBubble, TurnBubble } from './coach-message';
 import { useStructuredRoleplayPace } from './structured-roleplay-pace';
 import { useRoleplayHelp } from './structured-roleplay-help';
+import { haptic } from '@/platform/haptics';
+import { SceneActions, SceneHeader, useOpenedScene } from './scene-practice';
+import { SCENE_REPLY_TARGETS, SceneCreation } from './scene-creation';
+import { CoachFace } from './coach-face';
+import { ScenePoint } from './structured-scene-notes';
 import { useSceneControls } from './structured-scene-controls';
 import { useSceneHelp } from './structured-scene-help';
 import { SceneNotes } from './structured-scene-notes';
 
 type SessionProps = {
   underOverlayHeader?: boolean;
+  onHistory?: () => void;
   session: CoachRecord;
   availability: Availability | undefined;
   onOpen: (id: Id<'coachSessions'>) => void;
@@ -62,14 +69,29 @@ function TurnStatus({ turn, userSaved, audioOnly }: {
   if (!turn.pending || (audioOnly && turn.sending)) return null;
   return <>
     {!userSaved && <StructuredMessage mine content={turn.pending.content} />}
-    {turn.sending ? <TurnBubble hideAvatar thinking /> : <Card>
-      <StructuredError message={turn.error} />
-      <View style={styles.actions}>
-        <Button label="Retry" variant="secondary" disabled={!turn.retry} onPress={() => turn.retry?.()} />
-        <Button label="Edit reply" variant="ghost" onPress={turn.edit} />
-      </View>
-    </Card>}
+    {turn.sending ? <TurnBubble hideAvatar thinking /> : <TurnFailure turn={turn} />}
   </>;
+}
+
+function TurnFailure({ turn }: { turn: Pick<ReturnType<typeof useStructuredTurn>, 'error' | 'retry' | 'edit'> }) {
+  return <Card>
+    <StructuredError message={turn.error} />
+    <View style={styles.actions}>
+      <Button label="Retry" variant="secondary" disabled={!turn.retry} onPress={() => turn.retry?.()} />
+      <Button label="Edit reply" variant="ghost" onPress={turn.edit} />
+    </View>
+  </Card>;
+}
+
+/** Keys a scene turn by the id its optimistic copy and L2's reply share, so a row keeps its place from pending to settled. */
+function sceneTurnRows(messages: { _id: string; role: string; clientTurnId?: string }[]) {
+  const used = new Set<string>();
+  return messages.map(message => {
+    const shared = message.clientTurnId && `${message.clientTurnId}:${message.role}`;
+    const id = shared && !used.has(shared) ? shared : `${message._id}:${message.role}`;
+    used.add(id);
+    return id;
+  });
 }
 
 function TurnAccess({ allowed }: { allowed: boolean }) {
@@ -324,7 +346,7 @@ const SCENE_SUPPORT: Record<AssistanceUsed, SceneSupport> = {
   template: 'structure', generated_answer: 'sentence', correction: 'correction', self_corrected: 'self_corrected',
 };
 
-function SceneSession({ id, session, availability, underOverlayHeader, onOpen, onRestart, onHome }: SessionProps & { id: Id<'sceneDescriptionSessions'> }) {
+function SceneSession({ id, session, availability, underOverlayHeader, onOpen, onRestart, onHome, onHistory }: SessionProps & { id: Id<'sceneDescriptionSessions'> }) {
   const data = useQuery(api.domains.scene_description.interface.get, { sceneDescriptionSessionId: id });
   const messages = useQuery(api.domains.coaching.interface.listTurns, { coachSessionId: session.id });
   const send = useAction(api.domains.coaching.actions_interface.sendTurn);
@@ -332,7 +354,10 @@ function SceneSession({ id, session, availability, underOverlayHeader, onOpen, o
   const finish = useMutation(api.domains.scene_description.interface.finish);
   const repeat = useMutation(api.domains.scene_description.interface.retry);
   const operation = useStructuredOperation();
-  const scene = useSceneControls(data);
+  const [translation, setTranslation] = useState<{ id: string; request: number }>();
+  const photoDraft = useRef<{ focused: boolean; selection: { start: number; end: number } } | null>(null);
+  const native = Platform.OS !== 'web';
+  useOpenedScene(id, (data?.status === 'ready' || data?.status === 'failed') && !!data.generation && data.openedAt === undefined);
   const [dictating, setDictating] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const play = useInteractionSound();
@@ -353,8 +378,37 @@ function SceneSession({ id, session, availability, underOverlayHeader, onOpen, o
   const latestReply = messages?.findLast(message => message.role === 'assistant' && message.content.trim());
   const help = useSceneHelp({
     scene: data, replyId: latestReply?._id, draft: turn.draft, tools,
+    hintDepth: data?.practicePreferences?.hint, alwaysTranslate: data?.practicePreferences?.alwaysTranslate,
+    onTranslate: latestReply ? () => {
+      help.close();
+      setTranslation(previous => ({ id: latestReply._id, request: (previous?.request ?? 0) + 1 }));
+    } : undefined,
     disabled: !allowed || turn.sending || dictating,
     onSupport: used => support.current.add(used),
+  });
+  const focusWriter = () => requestAnimationFrame(() => tools.current?.focus());
+  const scene = useSceneControls(data, {
+    draft: turn.draft, disabled: !allowed || dictating || turn.sending,
+    onOpenPhoto: () => {
+      help.close();
+      setLeaving(false);
+      if (!scene.beside && tools.current) {
+        photoDraft.current = { focused: tools.current.isFocused(), selection: tools.current.selection() };
+        Keyboard.dismiss();
+      }
+    },
+    onClosePhoto: () => {
+      if (photoDraft.current?.focused) focusWriter();
+      photoDraft.current = null;
+    },
+    onWords: help.openWords,
+    onInsert: text => {
+      if (!allowed || !tools.current?.insert(text, scene.beside ? undefined : photoDraft.current?.selection)) return false;
+      support.current.add('words');
+      photoDraft.current = null;
+      focusWriter();
+      return true;
+    },
   });
   const authored = data?.authoredTurnCount ?? data?.turnCount ?? 0;
   const reviewable = canReviewSceneDescription(authored);
@@ -362,7 +416,6 @@ function SceneSession({ id, session, availability, underOverlayHeader, onOpen, o
     needed: data?.status === 'completed' && !data.review && reviewable, status: data?.reviewStatus,
     generate: () => generate({ sceneDescriptionSessionId: id }),
   });
-  const reviewStage = useReviewStage(data?.status === 'completed', data !== undefined);
   const hasDraft = Boolean(turn.draft.trim());
   useEffect(() => { if (!hasDraft) support.current.clear(); }, [hasDraft]);
   if (data === undefined || messages === undefined) return <Waiting label="Opening your scene…" />;
@@ -374,17 +427,13 @@ function SceneSession({ id, session, availability, underOverlayHeader, onOpen, o
   const preset = {
     kind: 'scene_description' as const, topic: request.topic ?? '', difficulty: request.difficulty, complexity: request.complexity, length: request.length,
   };
-  if (status === 'failed') return <StructuredPage>
-    <Label variant="heading">Couldn’t create your scene</Label>
-    <Label variant="muted">Your setup choices are still here. Try creating the scene again.</Label>
-    <Button label="Try again" disabled={!startAllowed('scene_description', availability)} onPress={() => {
-      play('interaction.confirm');
-      onRestart('scene_description', { ...preset, focus: request.focus });
-    }} />
-    <Button label="Back to Chat" variant="ghost" onPress={onHome} />
-  </StructuredPage>;
-  if (status !== 'ready' && status !== 'completed') return <Waiting label="Creating your scene…" />;
-  const focus = sceneTeachingFocus(teaching);
+  const sceneName = data.plan?.title ?? request.title ?? 'Scene Description';
+  if (status !== 'ready' && status !== 'completed') return <>
+    {native && <SceneHeader title={sceneName} detail={status === 'failed' ? 'Couldn’t create the picture' : 'Creating your picture'} onHome={onHome} onHistory={onHistory} />}
+    <SceneCreation scene={data} onHome={onHome} onEdit={() => onRestart('scene_description', {
+      ...preset, focus: request.focus, learningActivityId: data.masteryMissionId,
+    })} />
+  </>;
   const points = teaching?.points ?? [];
   const toPractise = points.filter(point => point.status !== 'independent');
   const counts = sceneDescriptionEarnsCredit({ authoredTurnCount: authored, attemptCount: data.attemptCount });
@@ -396,6 +445,34 @@ function SceneSession({ id, session, availability, underOverlayHeader, onOpen, o
     play('hero.complete');
   }, 'Couldn’t finish this scene.');
 
+  function openReplyHelp(open: () => void) {
+    setLeaving(false);
+    if (!scene.beside) scene.closePhoto();
+    open();
+  }
+
+  const finishBlocked = operation.busy || turn.sending || dictating;
+  const finishAction = active && canFinishSceneDescription(authored) && !finishBlocked
+    ? () => { help.close(); if (counts) finishScene(); else setLeaving(true); } : undefined;
+  const nearlyDone = closingState === 'winding_down';
+  const headerFinish = active ? {
+    label: 'Finish scene', disabled: !finishAction, busy: operation.busy, emphasized: nearlyDone,
+    onPress: () => finishAction?.(),
+  } : undefined;
+  const replyTarget = SCENE_REPLY_TARGETS[request.length ?? 'standard'];
+  const detail = !active ? 'Scene review' : nearlyDone ? 'Nearly done'
+    : !authored ? `About ${replyTarget} replies`
+      : authored < replyTarget ? `${authored} of about ${replyTarget} replies` : `${authored} replies`;
+  const pending = turn.pending;
+  const pendingSaved = messages.some(message => message.role === 'user' && message.clientTurnId === pending?.clientTurnId);
+  const rowIds = sceneTurnRows(messages);
+  const latestReplyRow = pending ? `${pending.clientTurnId}:assistant`
+    : latestReply && rowIds[messages.indexOf(latestReply)];
+  const speaker = native && <View style={reviewActions.speaker}><CoachFace size={21} animated={false} /><Label variant="caption">L2</Label></View>;
+  const editPending = () => {
+    for (const used of pending?.sceneSupport ?? []) support.current.add(used);
+    turn.edit();
+  };
   const nextActions = <>
     <Button label="Try this scene again" icon={RotateCcw} style={reviewActions.scene} disabled={operation.busy || !canStart}
       onPress={() => void operation.run(async () => {
@@ -413,20 +490,37 @@ function SceneSession({ id, session, availability, underOverlayHeader, onOpen, o
   </>;
 
   return <StructuredThread underOverlayHeader={underOverlayHeader} draft={turn.draft} setDraft={turn.setDraft} disabled={!allowed || turn.sending} waiting={turn.sending}
-    onSend={active ? () => { setLeaving(false); turn.send([...support.current]); } : undefined}
-    placeholder={profile ? `Say it in ${LANGUAGES[profile.learningLanguage].label}, or ask L2 anything…` : 'Say what you notice…'}
-    header={<SessionHeader title={scene.title} leading={scene.lens} onOpen={scene.open} openLabel="Open full scene"
-      detail={!active ? 'Scene review' : closingState === 'winding_down' ? 'Nearly done' : focus ? `Working on ${focus.label}` : 'Describe what you see'}
-      finish={active ? {
-        label: 'Finish scene', busy: operation.busy,
-        disabled: !canFinishSceneDescription(authored) || operation.busy || turn.sending || dictating,
-        onPress: () => counts ? finishScene() : setLeaving(current => !current),
-      } : undefined}>{scene.layoutToggle}</SessionHeader>}
-    aside={scene.aside(<SceneNotes points={active ? points : []} structures={data.lesson?.structures ?? []} onOpenStructure={active && allowed ? help.openStructure : undefined} />)}
+    onSend={active ? () => {
+      haptic('soft');
+      help.close();
+      setLeaving(false);
+      turn.send([...support.current]);
+    } : undefined}
+    onBeforeDraftEdit={() => {
+      const prior = new Set(support.current);
+      return () => {
+        support.current = prior;
+        createWideEvent('scene_description_interaction').set('event.source', 'client')
+          .set('scene.id', id).set('scene.action', 'draft_edit_undone').success().emit();
+      };
+    }}
+    composerOverlay={scene.photoPanel}
+    placeholder={profile ? `Reply in ${LANGUAGES[profile.learningLanguage].label}` : 'Your reply'}
+    turn={`${messages.length}:${pending?.clientTurnId ?? ''}:${pending?.failed ? 'failed' : ''}:${status}:${review ? 'review' : ''}`}
+    latestReply={latestReplyRow} reviewRow={review ? id : undefined}
+    header={native ? <SceneHeader title={sceneName} detail={detail} lens={scene.lens} onHome={onHome} onHistory={onHistory} finish={headerFinish} />
+      : <SessionHeader title={sceneName} onOpen={scene.lens ? undefined : scene.open} openLabel="Open full scene" detail={detail}
+        finish={headerFinish}>
+        {scene.lens}
+        {scene.layoutToggle}
+      </SessionHeader>}
+    aside={scene.aside(<SceneNotes points={active ? points : []} structures={data.lesson?.structures ?? []} onOpenStructure={active && allowed ? index => openReplyHelp(() => help.openStructure(index)) : undefined} />)}
     reference={scene.reference} onReferencePassed={scene.onReferencePassed}
     onDictatingChange={setDictating} tools={tools}
     assistance={{
-      surface: 'scene_description', context: latestReply?.content, externalPanel: help.panel, externalPanelOpen: help.open, onOpenTool: help.close,
+      surface: 'scene_description', context: latestReply?.content, contextKey: `${id}:${latestReply?._id ?? ''}`,
+      externalPanel: help.panel, externalPanelOpen: help.open || !!scene.photoPanel || leaving,
+      onOpenTool: () => { help.close(); setLeaving(false); },
       onAssistanceUsed: used => support.current.add(SCENE_SUPPORT[used]),
     }}
     controls={active ? <>
@@ -441,24 +535,50 @@ function SceneSession({ id, session, availability, underOverlayHeader, onOpen, o
       </Card>}
       <StructuredError message={operation.error} />
     </> : undefined}
-    dockActions={active ? help.actions : undefined}>
+    dockActions={active ? <SceneActions scene={data} disabled={!allowed || turn.sending || dictating}
+      hintOpen={help.open} onHint={() => { if (help.open) help.close(); else openReplyHelp(help.openHint); }}
+      onOptions={() => { help.close(); setLeaving(false); return tools.current?.isFocused() ?? false; }}
+      onReturn={focusWriter} onPhoto={() => scene.photoOpen ? scene.closePhoto() : scene.openPhoto()}
+      photoOpen={scene.photoOpen} onFinish={finishAction} onHome={onHome} onHistory={onHistory} /> : undefined}>
     {scene.viewer}
-    {messages.map(message => <MessageBubble key={message._id} message={message} />)}
-    <TurnStatus turn={{ ...turn, edit: () => {
-      for (const used of turn.pending?.sceneSupport ?? []) support.current.add(used);
-      turn.edit();
-    } }} userSaved={messages.some(message => message.role === 'user' && message.clientTurnId === turn.pending?.clientTurnId)} />
-    {status === 'completed' && (reviewable ? <SessionReview stage={reviewStage} {...result}>
-      {review && <SceneResult review={review} counted={data.credited !== false} profileId={session.learningProfileId} actions={nextActions} />}
-    </SessionReview> : <Card variant="raised" style={reviewActions.ended}>
+    {help.privateSheet}
+    {[...messages.map((message, index) => message.role !== 'assistant'
+      ? <ThreadRow key={rowIds[index]} id={rowIds[index]}>
+        {native && message.role === 'user' ? <PhoneBubble mine message={message} /> : <MessageBubble message={message} />}
+      </ThreadRow>
+      : <ThreadRow key={rowIds[index]} id={rowIds[index]} style={reviewActions.reply}>
+        {speaker}
+        <MessageBubble message={message} language={profile?.learningLanguage} translationRequest={latestReply?._id === message._id ? {
+          always: !!data.practicePreferences?.alwaysTranslate, request: translation?.id === message._id ? translation.request : 0,
+        } : undefined} replyAction={active && latestReply?._id === message._id && help.canExplain && <Button variant="ghost" label="Why?"
+          disabled={!allowed || dictating || turn.sending} style={reviewActions.why} onPress={() => openReplyHelp(help.openWhy)} />} />
+      </ThreadRow>),
+    ...pending ? [
+      !pendingSaved && <ThreadRow key={`${pending.clientTurnId}:user`} id={`${pending.clientTurnId}:user`}>
+        {native ? <PhoneBubble mine message={pending} /> : <StructuredMessage mine content={pending.content} />}
+      </ThreadRow>,
+      <ThreadRow key={`${pending.clientTurnId}:assistant`} id={`${pending.clientTurnId}:assistant`} pending style={reviewActions.reply}>
+        {turn.sending && speaker}
+        {turn.sending ? <TurnBubble thinking /> : <TurnFailure turn={{ ...turn, edit: editPending }} />}
+      </ThreadRow>,
+    ] : []]}
+    {status === 'completed' && (reviewable ? review
+      ? <ThreadRow id={id}><SceneResult review={review} counted={data.credited !== false} profileId={session.learningProfileId} actions={nextActions} /></ThreadRow>
+      : <ReviewStatus {...result} />
+      : <Card variant="raised" style={reviewActions.ended}>
       <Label variant="heading">Scene ended</Label>
-      <Label variant="muted">There wasn’t enough to review this time. The picture is still here if you want another go.</Label>
+      {data.practicePreferences?.feedback === 'review' && points.length
+        ? points.map(point => <ScenePoint key={point.label} point={point} />)
+        : <Label variant="muted">There wasn’t enough to review this time. The picture is still here if you want another go.</Label>}
       {nextActions}
     </Card>)}
   </StructuredThread>;
 }
 
 const reviewActions = StyleSheet.create({
+  reply: { gap: 5 },
+  why: { minHeight: 36, paddingHorizontal: 8, paddingVertical: 4 },
+  speaker: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   short: { minHeight: 32, paddingVertical: 4, paddingHorizontal: 10, borderRadius: 8 },
   leaving: { marginBottom: 8, gap: 8 },
   leavingAction: { minHeight: 36, paddingVertical: 6, paddingHorizontal: 12, borderRadius: 18 },

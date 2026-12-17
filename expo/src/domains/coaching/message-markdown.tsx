@@ -1,15 +1,15 @@
 import { Children, createContext, memo, useContext } from 'react';
-import { Linking, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Linking, Platform, ScrollView, StyleSheet, Text, View, type StyleProp, type TextStyle } from 'react-native';
 import ReactMarkdown, { type Components } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { useColors } from '@/components/ui';
 
-const CompactMarkdown = createContext(false);
+const MarkdownText = createContext<{ compact: boolean; selectable?: boolean; textStyle?: StyleProp<TextStyle> }>({ compact: false });
 
 function Paragraph({ children, style }: Pick<React.ComponentProps<typeof Text>, 'children' | 'style'>) {
   const colors = useColors();
-  const compact = useContext(CompactMarkdown);
-  return <Text selectable={Platform.OS === 'web'} style={[styles.text, compact && styles.compact, { color: colors.text }, style]}>{children}</Text>;
+  const { compact, selectable, textStyle } = useContext(MarkdownText);
+  return <Text selectable={selectable ?? Platform.OS === 'web'} style={[styles.text, compact && styles.compact, { color: colors.text }, textStyle, style]}>{children}</Text>;
 }
 
 function List({ children, start }: { children: React.ReactNode; start?: number }) {
@@ -83,10 +83,13 @@ const stripRootWhitespace = () => (tree: { children: { type: string; value?: str
 };
 const rehypePlugins = [stripRootWhitespace];
 
-export const MessageMarkdown = memo(function MessageMarkdown({ text, compact = false }: { text: string; compact?: boolean }) {
-  return <CompactMarkdown.Provider value={compact}><View style={styles.markdown}>
+/** `textStyle` sets the ink and size of every paragraph, so a translation can read as secondary text and keep its formatting. */
+export const MessageMarkdown = memo(function MessageMarkdown({ text, compact = false, selectable, textStyle }: {
+  text: string; compact?: boolean; selectable?: boolean; textStyle?: StyleProp<TextStyle>;
+}) {
+  return <MarkdownText.Provider value={{ compact, selectable, textStyle }}><View style={styles.markdown}>
     <ReactMarkdown components={components} remarkPlugins={plugins} rehypePlugins={rehypePlugins} skipHtml>{text}</ReactMarkdown>
-  </View></CompactMarkdown.Provider>;
+  </View></MarkdownText.Provider>;
 });
 
 const styles = StyleSheet.create({

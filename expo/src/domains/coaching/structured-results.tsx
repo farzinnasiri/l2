@@ -130,7 +130,6 @@ export function SceneResult({ review, counted, profileId, actions }: {
   const { width } = useWindowDimensions();
   const wide = width >= 640;
   const practised = review.practised ?? [];
-  const band = getReviewScoreBand(normalizeReviewScore(review.score));
   return <Card variant="raised" style={reviewStyles.card}>
     <ReviewBlock>
       <ReviewHeading>Scene review</ReviewHeading>
@@ -150,7 +149,7 @@ export function SceneResult({ review, counted, profileId, actions }: {
     <ReviewBlock last>
       <Pressable accessibilityRole="button" aria-expanded={open} onPress={() => setOpen(!open)} style={reviewStyles.scoreRow}>
         <Label variant="muted" style={reviewStyles.grow}>Score</Label>
-        <Label style={reviewStyles.actionLabel}>{normalizeReviewScore(review.score)}/10 · {band.title}</Label>
+        {open && <Label style={reviewStyles.actionLabel}>{normalizeReviewScore(review.score)}/10</Label>}
         <ChevronRight size={16} color={open ? colors.accent : colors.muted} style={open && reviewStyles.openChevron} />
       </Pressable>
       {open && review.criteria.map(criterion => <View key={criterion.id} style={[reviewStyles.scoreDetail, wide && reviewStyles.wideHeader]}>
@@ -260,7 +259,12 @@ function ReviewGauge({ score, large, fluid }: { score: number; large?: boolean; 
   </View>;
 }
 
-function ReviewText({ text, translation, centered, labeled, lead }: { text: string; translation?: string; centered?: boolean; labeled?: boolean; lead?: boolean }) {
+function reviewProse(value: string) {
+  return value.replaceAll('\\"', '"');
+}
+
+function ReviewText({ text: original, translation, centered, labeled, lead }: { text: string; translation?: string; centered?: boolean; labeled?: boolean; lead?: boolean }) {
+  const text = reviewProse(original);
   const { profile } = useL2();
   const translate = useAction(api.platform.ai.interface.translateCoachText);
   const [english, setEnglish] = useState(translation);
@@ -281,7 +285,7 @@ function ReviewText({ text, translation, centered, labeled, lead }: { text: stri
         <Languages size={16} color={colors.muted} /><Label variant="caption" style={reviewStyles.actionLabel}>{translationLabel}</Label>
       </Pressable> : <IconButton icon={Languages} selected={open} disabled={operation.busy} label={translationLabel} onPress={toggle} />}
     </View>
-    {open && !!english && <Label style={[reviewStyles.translation, { backgroundColor: colors.mutedSurface }]}>{english}</Label>}
+    {open && !!english && <Label style={[reviewStyles.translation, { backgroundColor: colors.mutedSurface }]}>{reviewProse(english)}</Label>}
     <StructuredError message={operation.error} />
   </View>;
 }

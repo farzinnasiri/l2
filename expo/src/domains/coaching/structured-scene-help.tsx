@@ -1,317 +1,463 @@
 import { useAction } from 'convex/react';
 import type { FunctionReturnType } from 'convex/server';
-import { Blocks, CircleHelp, CornerDownLeft, Languages, Lightbulb, Plus } from 'lucide-react-native';
-import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ArrowLeft, ChevronRight, CornerDownLeft, Ellipsis, Languages, Plus, X } from 'lucide-react-native';
+import { useEffect, useEffectEvent, useRef, useState, type ComponentRef, type ReactNode, type RefObject } from 'react';
+import { BackHandler, Keyboard, Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions, type ViewStyle } from 'react-native';
 import { api } from '@backend/_generated/api';
 import type { Id } from '@backend/_generated/dataModel';
-import { Button, FilterChip, Label, useColors } from '@/components/ui';
+import { ActionMenu } from '@/components/action-menu';
+import { Button, IconButton, Label, RoundTrigger, SearchField, useColors } from '@/components/ui';
 import { PronunciationButton } from '@/domains/vocabulary/pronunciation-button';
-import { useInteractionSound } from '@/platform/audio/interaction-sound';
 import { useL2 } from '@/shell/l2-provider';
 import {
   MAX_SCENE_STRUCTURE_EXAMPLES, MAX_SCENE_WORDS,
-  type SceneExample, type SceneExplanation, type SceneSayHelp, type SceneStructure, type SceneWord, type SceneWordKind,
+  type SceneExample, type SceneExplanation, type SceneSayHelp, type SceneStructure, type SceneWord,
 } from '@shared/scene-description/model';
 import type { SceneSupport } from '@shared/scene-description/teaching';
-import { AssistButton, MeaningInput } from './assist-parts';
-import { useStructuredOperation } from './structured-session-state';
+import { captureProductionAssistanceEvent } from './production-assistance-observability';
+import { beginsWithWords, replacingLosesDraft, withoutWordsAlreadyBefore } from './reply-draft';
+import { sceneDraftGap } from './scene-draft-gap';
+import { ScenePhraseSheet } from './scene-phrase-sheet';
+import { structuredError } from './structured-model';
 import { StructuredError, type SessionComposerTools } from './structured-ui';
 import { useTermSaver } from './use-term-saver';
 
 type SceneSession = NonNullable<FunctionReturnType<typeof api.domains.scene_description.interface.get>>;
-type Tool = 'words' | 'structure' | 'say' | 'why';
+type Tool = 'words' | 'structure' | 'hint' | 'why' | 'ask';
 type HelpRequest = Parameters<ReturnType<typeof useAction<typeof api.domains.scene_description.actions_interface.help>>>[0]['request'];
+type HintDepth = 'clue' | 'start' | 'example';
+type HintStage = HintDepth | 'word' | 'chunk';
+type Frame = SceneStructure['frame'];
+type Gap = ReturnType<typeof sceneDraftGap>;
 
-const WORD_GROUPS: { kind: SceneWordKind; label: string }[] = [
-  { kind: 'action', label: 'Actions' },
-  { kind: 'thing', label: 'Things and people' },
-  { kind: 'detail', label: 'Where and how' },
-  { kind: 'connector', label: 'Joining ideas' },
-];
-
-/**
- * Private help above the scene's composer. Opening it never sends a message or uses a turn, and Words and Structure
- * come with the scene, so they open at once.
- */
-export function useSceneHelp({ scene, replyId, draft, disabled, tools, onSupport }: {
+export function useSceneHelp({ scene, replyId, draft, disabled, tools, onSupport, hintDepth = 'clue', alwaysTranslate = false, onTranslate }: {
   scene: SceneSession | null | undefined;
-  /** L2's latest reply, which "Why?" explains. */
   replyId?: Id<'chatMessages'>;
   draft: string;
   disabled: boolean;
   tools: RefObject<SessionComposerTools | null>;
   onSupport: (support: SceneSupport) => void;
+  hintDepth?: HintDepth;
+  alwaysTranslate?: boolean;
+  onTranslate?: () => void;
 }) {
   const ask = useAction(api.domains.scene_description.actions_interface.help);
-  const operation = useStructuredOperation();
-  const play = useInteractionSound();
   const [tool, setTool] = useState<Tool | null>(null);
   const [structureIndex, setStructureIndex] = useState(0);
-  const [say, setSay] = useState<{ replyId?: string; help: SceneSayHelp }>();
+  const [hint, setHint] = useState<{ draft: string; help: SceneSayHelp }>();
+  const [stage, setStage] = useState<HintStage>(hintDepth);
+  const [gap, setGap] = useState<Gap>();
+  const refocus = useRef(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const pending = useRef<{ key: string; tool: Tool } | null>(null);
   const sceneId = scene?._id;
   const lesson = scene?.lesson;
   const explanation = scene?.explanations?.find(item => item.messageId === replyId)?.explanation;
   const canExplain = Boolean(scene?.teaching?.justTaught && replyId);
 
-  // A new reply changes what help is about, so panels about the old one close.
-  const shownReply = useRef(replyId);
   useEffect(() => {
-    if (shownReply.current === replyId) return;
-    shownReply.current = replyId;
+    pending.current = null;
+    setBusy(false);
+    setError(null);
     setTool(null);
-    setSay(undefined);
-  }, [replyId]);
+    setHint(undefined);
+    setGap(undefined);
+  }, [replyId, sceneId]);
 
-  function request(body: HelpRequest, fallback = 'Couldn’t get help. Try again.') {
-    if (!sceneId) return;
-    void operation.run(async () => {
+  function track(action: 'open' | 'select', name: string) {
+    captureProductionAssistanceEvent({ action, intent: tool === 'ask' || name === 'ask' ? 'express_meaning' : 'next_step',
+      surface: 'scene_description', draftCharacterCount: draft.length, properties: { 'scene.help': name } });
+  }
+
+  async function request(body: HelpRequest, owner: Tool) {
+    if (!sceneId || disabled) return;
+    const key = JSON.stringify([sceneId, replyId, body]);
+    if (pending.current?.key === key) return;
+    const requestState = { key, tool: owner };
+    pending.current = requestState;
+    setBusy(true);
+    setError(null);
+    try {
       const help = await ask({ sceneDescriptionSessionId: sceneId, request: body });
-      if (help && shownReply.current === replyId) setSay({ replyId, help });
-    }, fallback);
+      if (pending.current === requestState && help) setHint({ draft, help });
+    } catch (reason) {
+      if (pending.current === requestState) setError(structuredError(reason, 'Couldn’t get help. Try again.'));
+    } finally {
+      if (pending.current === requestState) {
+        pending.current = null;
+        setBusy(false);
+      }
+    }
   }
 
-  function prepare(next: Tool) {
-    if ((next === 'words' || next === 'structure') && !lesson) request({ kind: 'lesson' });
-    if (next === 'why' && !explanation && replyId) request({ kind: 'why', messageId: replyId });
-  }
-
-  function toggle(next: Tool) {
-    const opening = tool !== next;
-    play(opening ? tool ? 'navigation.tab' : 'overlay.expand' : 'overlay.collapse');
-    operation.clearError();
-    setTool(opening ? next : null);
-    if (opening) prepare(next);
-  }
-
-  function insert(text: string, support: SceneSupport, close: boolean) {
-    if (!tools.current?.insert(text)) return;
-    onSupport(support);
-    play('interaction.confirm');
-    if (close) setTool(null);
-  }
-
-  function startFrame(frame: SceneStructure['frame']) {
-    if (!tools.current?.useFrame(frame)) return;
-    onSupport('structure');
-    play('interaction.confirm');
+  function close() {
     setTool(null);
+    setError(null);
   }
 
-  const button = (id: Tool, label: string, icon: typeof Blocks, options: { shortLabel?: string; recommended?: boolean } = {}) =>
-    <AssistButton key={id} textOnly label={label} icon={icon} active={tool === id} disabled={disabled}
-      busy={operation.busy && tool === id} onPress={() => toggle(id)} {...options} />;
+  function returnToDraft() {
+    close();
+    if (Platform.OS === 'web') tools.current?.focus();
+  }
 
-  let panel: ReactNode = null;
-  if (tool === 'words') panel = lesson
-    ? <WordsPanel words={lesson.words} scene={scene} busy={operation.busy} onUse={word => insert(word, 'words', false)}
-        onMore={lesson.words.length < MAX_SCENE_WORDS ? () => request({ kind: 'words' }) : undefined} />
-    : <Preparing busy={operation.busy} label="Finding words for this scene…" onRetry={() => prepare('words')} />;
-  else if (tool === 'structure') panel = lesson
-    ? <StructurePanel structures={lesson.structures} selected={Math.min(structureIndex, lesson.structures.length - 1)} onSelect={setStructureIndex}
-        busy={operation.busy} onUse={startFrame} onExample={name => request({ kind: 'example', structureName: name })} />
-    : <Preparing busy={operation.busy} label="Finding structures for this scene…" onRetry={() => prepare('structure')} />;
-  else if (tool === 'why') panel = explanation
-    ? <WhyPanel explanation={explanation} onUse={startFrame} />
-    : <Preparing busy={operation.busy} label="Looking at that more closely…" onRetry={() => prepare('why')} />;
-  else if (tool === 'say') panel = <SayPanel help={say?.replyId === replyId ? say?.help : undefined} busy={operation.busy} hasDraft={Boolean(draft.trim())}
-    onAsk={meaning => request({ kind: 'say', meaning, draft: draft.trim() || undefined })} onReset={() => setSay(undefined)}
-    onSentenceShown={() => onSupport('sentence')}
-    onWord={text => insert(text, 'words', false)} onChunk={text => insert(text, 'structure', true)} onFrame={startFrame}
-    onSentence={text => insert(text, 'sentence', true)} />;
+  const dismiss = useEffectEvent(returnToDraft);
+  useEffect(() => {
+    if (!tool || tool === 'ask') return;
+    if (Platform.OS === 'web') {
+      function escape(event: KeyboardEvent) {
+        if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing || document.querySelector('[aria-modal="true"], [role="menu"]')) return;
+        event.preventDefault();
+        dismiss();
+      }
+      document.addEventListener('keydown', escape);
+      return () => document.removeEventListener('keydown', escape);
+    }
+    const subscription = BackHandler.addEventListener('hardwareBackPress', () => { dismiss(); return true; });
+    return () => subscription.remove();
+  }, [tool]);
+
+  function show(next: Tool, refresh = false) {
+    if (disabled) return;
+    if (pending.current && pending.current.tool !== next) {
+      pending.current = null;
+      setBusy(false);
+    }
+    track('open', next);
+    setTool(next);
+    setError(null);
+    if ((next === 'words' || next === 'structure') && !lesson) void request({ kind: 'lesson' }, next);
+    if (next === 'why' && !explanation && replyId) void request({ kind: 'why', messageId: replyId }, next);
+    if (next === 'hint' && (refresh || !hint || hint.draft !== draft && !beginsWithWords(draft, hint.help.frame.text))) {
+      setHint(undefined);
+      void request({ kind: 'say', draft: draft.trim() || undefined }, next);
+    }
+  }
+
+  function openAsk() {
+    if (!tools.current || disabled) return;
+    refocus.current = Platform.OS === 'web' || tools.current.isFocused();
+    setGap(sceneDraftGap(draft, tools.current.selection()));
+    Keyboard.dismiss();
+    show('ask');
+  }
+
+  function openHint() {
+    const selection = tools.current?.selection();
+    if (selection && draft.slice(selection.start, selection.end).trim()) {
+      openAsk();
+      return;
+    }
+    const start = hint?.help.frame.text ?? '';
+    const onlyStarted = beginsWithWords(draft, start) && beginsWithWords(start, draft);
+    setStage(onlyStarted ? 'start' : hintDepth);
+    show('hint', hint?.draft !== draft && !onlyStarted);
+  }
+
+  function openStructure(index = 0) {
+    setStructureIndex(index);
+    show('structure');
+  }
+
+  function used(support: SceneSupport) {
+    onSupport(support);
+    track('select', support);
+  }
+
+  function insert(text: string, support: SceneSupport, selection?: Gap['selection']) {
+    if (disabled || !text.trim() || !tools.current?.insert(text, selection)) return;
+    used(support);
+    close();
+  }
+
+  function startSentence(text: string) {
+    if (disabled || !tools.current?.replaceWithStart(text)) return;
+    used('structure');
+  }
+
+  function takeSentence(text: string) {
+    if (disabled || !tools.current?.replaceWithSentence(text)) return;
+    used('sentence');
+    close();
+  }
+
+  function onExample() {
+    onSupport('sentence');
+    track('open', 'sentence');
+  }
+
+  let body: ReactNode = null;
+  let title = 'Reply help';
+  const starting = { draft, disabled, onStart: startSentence, onPhrase: (text: string) => insert(text, 'structure') };
+  if (tool === 'words' && lesson) {
+    title = 'Words for your reply';
+    body = <WordsPanel words={lesson.words} scene={scene} busy={busy} disabled={disabled} onUse={word => insert(word, 'words')}
+      onMore={lesson.words.length < MAX_SCENE_WORDS ? () => void request({ kind: 'words' }, 'words') : undefined} />;
+  } else if (tool === 'structure' && lesson) {
+    const structure = lesson.structures[structureIndex];
+    title = structure?.name ?? 'A way to say it';
+    body = structure && <StructurePanel key={structure.name} structure={structure} starting={starting}
+      alwaysTranslate={alwaysTranslate} busy={busy}
+      onExample={() => void request({ kind: 'example', structureName: structure.name }, 'structure')} />;
+  } else if (tool === 'why' && explanation) {
+    title = explanation.title;
+    body = <WhyPanel explanation={explanation} alwaysTranslate={alwaysTranslate} starting={starting} />;
+  } else if (tool === 'hint' && hint) {
+    const stale = draft !== hint.draft && !beginsWithWords(draft, hint.help.frame.text);
+    body = <HintPanel help={hint.help} stage={stage} onStage={setStage} starting={starting}
+      onRefresh={stale ? () => show('hint', true) : undefined} alwaysTranslate={alwaysTranslate}
+      onExample={onExample} onUse={insert} onSentence={takeSentence} onAsk={openAsk} />;
+  }
+
+  const panel = tool && tool !== 'ask' && <HelpSurface step={tool + stage} heading={<>
+      {tool !== 'hint' && <IconButton label="Back to hint" icon={ArrowLeft} onPress={() => show('hint')} />}
+      <Label style={[styles.strong, styles.fill]} variant="muted">{title}</Label>
+      {onTranslate && <IconButton label="Translate L2’s question" icon={Languages} onPress={onTranslate} />}
+      <ActionMenu label="More help for this reply" opensUp items={[
+        { id: 'ask', title: 'How do I say…?' },
+        ...(canExplain ? [{ id: 'why', title: 'Why did L2 say that?' }] : []),
+        { id: 'words', title: 'Find a word for my reply' },
+        ...(lesson?.structures.map((item, index) => ({ id: 'pattern-' + index, title: item.name }))
+          ?? [{ id: 'pattern-0', title: 'Try a sentence pattern' }]),
+      ]} onSelect={id => {
+        if (id === 'ask') openAsk();
+        if (id.startsWith('pattern-')) openStructure(Number(id.slice('pattern-'.length)));
+        if (id === 'words' || id === 'why') show(id);
+      }}>
+        <RoundTrigger icon={Ellipsis} />
+      </ActionMenu>
+      <IconButton icon={X} label="Close help" onPress={returnToDraft} />
+    </>}>
+    {body || (busy ? <Label variant="muted" accessibilityLiveRegion="polite">{tool === 'hint' ? 'Finding a hint…' : 'Getting this ready…'}</Label>
+      : <Button label="Try again" variant="secondary" style={styles.more} onPress={() => show(tool)} />)}
+    {!body && tool === 'hint' && <Button label="How do I say…?" variant="ghost" style={styles.more} onPress={openAsk} />}
+    <StructuredError message={error} />
+  </HelpSurface>;
 
   return {
-    actions: <>
-      {canExplain && !draft.trim() && button('why', 'Why?', CircleHelp, { recommended: true })}
-      {button('words', 'Words', Languages)}
-      {button('structure', 'Structure', Blocks)}
-      {button('say', 'Help me say it', Lightbulb, { shortLabel: 'Say it' })}
-    </>,
-    panel: panel && <>{panel}<StructuredError message={operation.error} /></>,
-    open: tool !== null,
-    close: () => setTool(null),
-    openStructure: (index: number) => {
-      setStructureIndex(index);
-      if (tool !== 'structure') toggle('structure');
-    },
+    activeTool: tool, canExplain, panel, open: tool !== null, close, openHint, openAsk, openStructure,
+    openWords: () => show('words'),
+    openWhy: () => show('why'),
+    privateSheet: gap && sceneId && <ScenePhraseSheet sceneId={sceneId} gap={gap} open={tool === 'ask'} onExample={onExample}
+      disabled={disabled || gap.draft !== draft} onClose={close} onClosed={() => {
+        setGap(undefined);
+        if (refocus.current) tools.current?.focus();
+      }} onUse={(phrase, support) => {
+        if (draft !== gap.draft) return;
+        refocus.current = true;
+        insert(phrase, support, gap.selection);
+      }} />,
   };
 }
 
-function Preparing({ busy, label, onRetry }: { busy: boolean; label: string; onRetry: () => void }) {
-  return busy ? <Label variant="muted" accessibilityLiveRegion="polite">{label}</Label>
-    : <Button label="Try again" variant="secondary" onPress={onRetry} />;
-}
-
-function WordsPanel({ words, scene, busy, onUse, onMore }: {
-  words: SceneWord[]; scene: SceneSession; busy: boolean; onUse: (text: string) => void; onMore?: () => void;
-}) {
-  const [selected, setSelected] = useState<string>();
-  return <View style={styles.groups}>
-    {WORD_GROUPS.map(group => {
-      const items = words.filter(word => word.kind === group.kind);
-      return items.length ? <View key={group.kind}>
-        <Label variant="caption">{group.label}</Label>
-        {items.map(word => <WordRow key={word.text} word={word} scene={scene} open={selected === word.text}
-          onToggle={() => setSelected(selected === word.text ? undefined : word.text)} onUse={() => onUse(word.text)} />)}
-      </View> : null;
-    })}
-    {onMore && <Button label={busy ? 'Finding more…' : 'More words'} icon={Plus} variant="ghost" disabled={busy} style={styles.more} onPress={onMore} />}
+function HelpSurface({ step, heading, children }: { step: string; heading: ReactNode; children: ReactNode }) {
+  const { height } = useWindowDimensions();
+  const surface = useRef<ComponentRef<typeof View>>(null);
+  useEffect(() => {
+    if (Platform.OS !== 'web' || document.activeElement !== document.body) return;
+    if (surface.current instanceof HTMLElement) surface.current.focus({ preventScroll: true });
+  }, [step]);
+  return <View ref={surface} accessibilityRole="group" accessibilityLabel="Reply help" tabIndex={Platform.OS === 'web' ? -1 : undefined}
+    style={webOutline}>
+    <View style={styles.heading}>{heading}</View>
+    <ScrollView style={{ maxHeight: Platform.OS === 'web' ? Math.min(height * 0.36, 300) : Math.min(height * 0.25, 200) }}
+      contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled" nestedScrollEnabled>{children}</ScrollView>
   </View>;
 }
 
-function WordRow({ word, scene, open, onToggle, onUse }: {
-  word: SceneWord; scene: SceneSession; open: boolean; onToggle: () => void; onUse: () => void;
+type Starting = { draft: string; disabled: boolean; onStart: (text: string) => void; onPhrase: (text: string) => void };
+
+function SentenceStart({ frame, draft, disabled, onStart, onPhrase, onRefresh, children }: Starting & {
+  frame: Frame; onRefresh?: () => void; children?: ReactNode;
+}) {
+  const started = beginsWithWords(draft, frame.text);
+  const phrases = [...new Set(frame.hints.map(hint => withoutWordsAlreadyBefore(frame.text, hint)))].filter(Boolean);
+  return <View style={styles.groups}>
+    <View style={styles.copy} accessibilityLiveRegion="polite">
+      <Label style={styles.strong}>{frame.text}…</Label>
+      <Label variant="muted">{frame.instruction}</Label>
+    </View>
+    {started && phrases.length > 0 && <View style={styles.copy}>
+      <Label variant="caption">Finish it yourself, or tap a phrase to add it.</Label>
+      <View style={styles.actions}>
+        {phrases.map(phrase => <Button key={phrase} label={phrase} disabled={disabled} variant="secondary" style={styles.small} onPress={() => onPhrase(phrase)} />)}
+      </View>
+    </View>}
+    <View style={styles.actions}>
+      {onRefresh ? <Button variant="secondary" style={styles.small} label="Update hint" disabled={disabled} onPress={onRefresh} />
+        : !started && <Button disabled={disabled} variant="secondary" style={styles.small} icon={CornerDownLeft}
+          label={replacingLosesDraft(draft, frame.text) ? 'Replace my draft' : 'Use this start'} onPress={() => onStart(frame.text)} />}
+      {children}
+    </View>
+  </View>;
+}
+
+function HintPanel({ help, stage, starting, alwaysTranslate, onStage, onUse, onSentence, onExample, onAsk, onRefresh }: {
+  help: SceneSayHelp; stage: HintStage; starting: Starting; alwaysTranslate: boolean;
+  onStage: (stage: HintStage) => void; onUse: (text: string, support: SceneSupport) => void; onSentence: (text: string) => void;
+  onExample: () => void; onAsk: () => void; onRefresh?: () => void;
+}) {
+  const [translated, setTranslated] = useState(alwaysTranslate);
+  const { draft, disabled } = starting;
+  const stale = Boolean(onRefresh);
+  const reveal = useEffectEvent(onExample);
+  useEffect(() => {
+    if (stage === 'example' && !stale) reveal();
+  }, [stage, stale]);
+  if (stage === 'clue') return <View style={styles.copy}>
+    <Label accessibilityLiveRegion="polite">{help.idea}</Label>
+    <View style={styles.actions}>
+      <Button label="One word" variant="ghost" style={styles.small} onPress={() => onStage('word')} />
+      <Button label="Give me a start" variant="ghost" style={styles.small} onPress={() => onStage('start')} />
+      <Button label="How do I say…?" variant="ghost" style={styles.small} onPress={onAsk} />
+    </View>
+  </View>;
+  if (stage === 'start') return <SentenceStart {...starting} frame={help.frame} onRefresh={onRefresh}>
+    <Button label="Full example" variant="ghost" style={styles.small} onPress={() => onStage('example')} />
+  </SentenceStart>;
+  const word = stage === 'word';
+  const full = stage === 'example';
+  const example = word ? help.word : full ? help.sentence : help.chunk;
+  const alreadyWritten = !word && beginsWithWords(draft, example.text);
+  return <View style={styles.groups}>
+    <View style={styles.copy} accessibilityLiveRegion="polite">
+      <Label style={styles.strong}>{example.text}</Label>
+      {(word || translated) && <Label variant="muted">{example.translation}</Label>}
+    </View>
+    <View style={styles.actions}>
+      {onRefresh ? <Button variant="secondary" style={styles.small} label="Update hint" disabled={disabled} onPress={onRefresh} />
+        : !alreadyWritten && <Button disabled={disabled} variant="secondary" style={styles.small} icon={CornerDownLeft}
+          label={!full ? 'Add to draft' : replacingLosesDraft(draft, example.text) ? 'Replace my draft' : 'Use this sentence'}
+          onPress={() => full ? onSentence(example.text) : onUse(example.text, word ? 'words' : 'structure')} />}
+      {!full && <Button label={word ? 'A phrase' : 'Give me a start'} variant="ghost" style={styles.small}
+        onPress={() => onStage(word ? 'chunk' : 'start')} />}
+      {!word && !translated && <Button label="Translate" variant="ghost" style={styles.small} onPress={() => setTranslated(true)} />}
+    </View>
+  </View>;
+}
+
+function searchKey(value: string) {
+  return value.trim().normalize('NFD').replace(/\p{M}+/gu, '').toLocaleLowerCase();
+}
+
+function WordsPanel({ words, scene, busy, disabled, onUse, onMore }: {
+  words: SceneWord[]; scene: SceneSession; busy: boolean; disabled: boolean; onUse: (text: string) => void; onMore?: () => void;
 }) {
   const colors = useColors();
-  return <View style={[styles.word, { borderBottomColor: colors.border + '80' }]}>
-    <Pressable accessibilityRole="button" accessibilityLabel={`${word.text}, ${word.meaning}`} accessibilityState={{ expanded: open }} onPress={onToggle}
-      style={({ pressed }) => [styles.wordCopy, pressed && styles.pressed]}>
-      <Label style={[styles.strong, styles.term]}>{word.text}</Label>
-      <Label variant="muted" style={styles.meaning}>{word.meaning}</Label>
-    </Pressable>
-    {open && <WordActions word={word} scene={scene} onUse={onUse} />}
+  const [selected, setSelected] = useState<SceneWord>();
+  const [query, setQuery] = useState('');
+  const [count, setCount] = useState(4);
+  const search = searchKey(query);
+  const matches = words.filter(word => [word.text, word.meaning].some(part => searchKey(part).includes(search)));
+  if (selected) return <View style={styles.groups}>
+    <View style={styles.copy}>
+      <Label style={styles.strong}>{selected.text}</Label>
+      <Label variant="muted">{selected.meaning}</Label>
+    </View>
+    <WordActions word={selected} scene={scene} disabled={disabled} onUse={() => onUse(selected.text)} />
+    <Button label="All words" icon={ArrowLeft} variant="ghost" style={styles.more} onPress={() => setSelected(undefined)} />
+  </View>;
+  return <View>
+    <SearchField value={query} onChangeText={setQuery} placeholder="Find a word or meaning" />
+    {matches.slice(0, count).map(word => <Pressable key={word.text} accessibilityRole="button"
+      accessibilityLabel={word.text + ', ' + word.meaning} onPress={() => setSelected(word)}
+      style={({ pressed }) => [styles.word, { borderBottomColor: colors.border }, pressed && styles.pressed]}>
+      <Label style={[styles.strong, styles.fill]}>{word.text}</Label>
+      <Label style={styles.fill} variant="muted">{word.meaning}</Label>
+      <ChevronRight color={colors.muted} size={16} />
+    </Pressable>)}
+    {!matches.length && <Label variant="muted" style={styles.empty}>No matching words in this picture’s list.</Label>}
+    {count < matches.length ? <Button label="Show more" variant="ghost" style={styles.more} onPress={() => setCount(count + 4)} />
+      : onMore && <Button label={busy ? 'Finding more…' : 'Find more words'} icon={Plus} variant="ghost" disabled={busy} style={styles.more}
+        onPress={() => { setCount(MAX_SCENE_WORDS); onMore(); }} />}
   </View>;
 }
 
-function WordActions({ word, scene, onUse }: { word: SceneWord; scene: SceneSession; onUse: () => void }) {
+function WordActions({ word, scene, disabled, onUse }: { word: SceneWord; scene: SceneSession; disabled: boolean; onUse: () => void }) {
   const { profile } = useL2();
   const saver = useTermSaver(scene.learningProfileId, { term: word.text, contextPhrase: scene.plan?.sceneSummary });
-  return <View style={styles.wordActions}>
-    <Button label="Add to reply" icon={CornerDownLeft} variant="secondary" style={styles.small} onPress={onUse} />
+  return <View style={styles.actions}>
+    <Button label="Add to draft" disabled={disabled} icon={CornerDownLeft} variant="secondary" style={styles.small} onPress={onUse} />
     {profile && <PronunciationButton compact showLabel text={word.text} language={profile.learningLanguage} label="Listen" />}
     <Button label={saver.saved ? 'Saved' : saver.busy ? 'Saving…' : 'Save'} variant="ghost" disabled={saver.busy} style={styles.small} onPress={saver.toggle} />
     <StructuredError message={saver.error} />
   </View>;
 }
 
-function StructurePanel({ structures, selected, onSelect, busy, onUse, onExample }: {
-  structures: SceneStructure[]; selected: number; onSelect: (index: number) => void; busy: boolean;
-  onUse: (frame: SceneStructure['frame']) => void; onExample: (name: string) => void;
+function StructurePanel({ structure, starting, alwaysTranslate, busy, onExample }: {
+  structure: SceneStructure; starting: Starting; alwaysTranslate: boolean;
+  busy: boolean; onExample: () => void;
 }) {
-  const structure = structures[selected];
-  if (!structure) return null;
+  const [why, setWhy] = useState(false);
   return <View style={styles.groups}>
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.tabs}>
-      {structures.map((item, index) => <FilterChip key={item.name} label={item.name} selected={index === selected} onPress={() => onSelect(index)} />)}
-    </ScrollView>
-    <View style={styles.copy}>
-      <Label variant="heading">{structure.pattern}</Label>
+    <SentenceStart {...starting} frame={structure.frame}>
+      <Button label={why ? 'Hide explanation' : 'Why?'} variant="ghost" style={styles.small} onPress={() => setWhy(!why)} />
+    </SentenceStart>
+    {why && <View style={styles.copy}>
+      <Label style={styles.strong}>{structure.pattern}</Label>
       <Label variant="muted">{structure.explanation}</Label>
-    </View>
-    {structure.forms.length > 0 && <Forms forms={structure.forms} />}
-    <Examples examples={structure.examples} />
+      {!!structure.forms.length && <Label variant="muted">{structure.forms.join(' · ')}</Label>}
+    </View>}
+    <Examples examples={structure.examples} alwaysTranslate={alwaysTranslate} busy={busy}
+      onMore={structure.examples.length < MAX_SCENE_STRUCTURE_EXAMPLES ? onExample : undefined} />
+  </View>;
+}
+
+function Examples({ examples, alwaysTranslate, busy, onMore }: {
+  examples: SceneExample[]; alwaysTranslate: boolean; busy?: boolean; onMore?: () => void;
+}) {
+  const [index, setIndex] = useState(-1);
+  const [translated, setTranslated] = useState(alwaysTranslate);
+  const example = examples[index];
+  if (!example && examples.length === 0 && !onMore) return null;
+  return <View style={styles.copy}>
+    {example && <View accessibilityLiveRegion="polite">
+      <Label>{example.text}</Label>
+      {translated && <Label variant="muted">{example.translation}</Label>}
+    </View>}
     <View style={styles.actions}>
-      <Button label={`${structure.frame.text} …`} icon={CornerDownLeft} variant="secondary" style={styles.small} onPress={() => onUse(structure.frame)} />
-      {structure.examples.length < MAX_SCENE_STRUCTURE_EXAMPLES &&
-        <Button label={busy ? 'Writing one…' : 'Another example'} variant="ghost" disabled={busy} style={styles.small} onPress={() => onExample(structure.name)} />}
+      {(!example || examples.length > 1 || onMore) && <Button label={busy ? 'Finding an example…' : example ? 'Another example' : 'See an example'} variant="ghost" style={styles.small}
+        disabled={busy} onPress={() => {
+          if (index + 1 < examples.length) setIndex(index + 1);
+          else if (onMore) { onMore(); setIndex(examples.length); }
+          else setIndex(0);
+        }} />}
+      {example && !translated && <Button label="Translate" variant="ghost" style={styles.small} onPress={() => setTranslated(true)} />}
     </View>
   </View>;
 }
 
-function Forms({ forms }: { forms: string[] }) {
-  const colors = useColors();
-  return <View style={styles.forms}>{forms.map(form => <View key={form} style={[styles.form, { backgroundColor: colors.accentSoft }]}>
-    <Label variant="muted" color={colors.text}>{form}</Label>
-  </View>)}</View>;
-}
-
-function Examples({ examples }: { examples: SceneExample[] }) {
-  return <View style={styles.examples}>{examples.map(example => <View key={example.text}>
-    <Label>{example.text}</Label>
-    <Label variant="caption">{example.translation}</Label>
-  </View>)}</View>;
-}
-
-function WhyPanel({ explanation, onUse }: { explanation: SceneExplanation; onUse: (frame: SceneStructure['frame']) => void }) {
+function WhyPanel({ explanation, alwaysTranslate, starting }: { explanation: SceneExplanation; alwaysTranslate: boolean; starting: Starting }) {
   const colors = useColors();
   const { contrast, frame } = explanation;
+  const [practising, setPractising] = useState(false);
   return <View style={styles.groups}>
-    <View style={styles.copy}>
-      <Label variant="heading">{explanation.title}</Label>
-      <Label variant="muted">{explanation.explanation}</Label>
-    </View>
+    <Label>{explanation.explanation}</Label>
     {contrast && <View style={[styles.contrast, { backgroundColor: colors.mutedSurface }]}>
-      <View><Label variant="caption">Instead of</Label><Label color={colors.muted} style={styles.struck}>{contrast.instead}</Label></View>
-      <View><Label variant="caption">Say</Label><Label style={styles.strong}>{contrast.use}</Label></View>
+      <Label variant="muted" style={styles.struck}>{contrast.instead}</Label>
+      <Label style={styles.strong}>{contrast.use}</Label>
     </View>}
-    <Examples examples={explanation.examples} />
-    {frame && <View style={styles.actions}>
-      <Button label={`Try it: ${frame.text} …`} icon={CornerDownLeft} variant="secondary" style={styles.small} onPress={() => onUse(frame)} />
-    </View>}
+    {frame && (practising ? <SentenceStart {...starting} frame={frame} />
+      : <Button label="Try it in a sentence" variant="ghost" style={styles.more} onPress={() => setPractising(true)} />)}
+    <Examples examples={explanation.examples} alwaysTranslate={alwaysTranslate} />
   </View>;
 }
 
-/** One thought, from the smallest clue to the whole sentence. The learner decides how far to go. */
-function SayPanel({ help, busy, hasDraft, onAsk, onReset, onSentenceShown, onWord, onChunk, onFrame, onSentence }: {
-  help?: SceneSayHelp; busy: boolean; hasDraft: boolean;
-  onAsk: (meaning?: string) => void; onReset: () => void;
-  /** Reading the whole sentence is help, even when the learner then types it themselves. */
-  onSentenceShown: () => void;
-  onWord: (text: string) => void; onChunk: (text: string) => void;
-  onFrame: (frame: SceneStructure['frame']) => void; onSentence: (text: string) => void;
-}) {
-  const [meaning, setMeaning] = useState('');
-  const [shown, setShown] = useState(1);
-  useEffect(() => setShown(1), [help]);
-  if (!help) return <View style={styles.groups}>
-    <MeaningInput prompt={hasDraft ? 'What do you want to say next?' : 'What do you want to say?'} value={meaning} onChange={setMeaning}
-      disabled={busy} canSubmit={!busy && Boolean(meaning.trim())} onSubmit={() => onAsk(meaning.trim())} />
-    {busy ? <Label variant="muted" accessibilityLiveRegion="polite">Finding a way to say it…</Label>
-      : <Button label="Give me an idea" icon={Lightbulb} variant="ghost" style={styles.more} onPress={() => onAsk()} />}
-  </View>;
-  const steps = [
-    { label: 'A word', text: help.word.text, translation: help.word.translation, use: () => onWord(help.word.text) },
-    { label: 'The key part', text: help.chunk.text, translation: help.chunk.translation, use: () => onChunk(help.chunk.text) },
-    { label: 'A start to finish', text: `${help.frame.text} …`, translation: help.frame.instruction, use: () => onFrame(help.frame) },
-    { label: 'The whole sentence', text: help.sentence.text, translation: help.sentence.translation, use: () => onSentence(help.sentence.text) },
-  ];
-  function show(count: number) {
-    setShown(count);
-    if (count === steps.length) onSentenceShown();
-  }
-  return <View style={styles.groups}>
-    <Label variant="muted">“{help.idea}”</Label>
-    <View>{steps.slice(0, shown).map(step => <SayStep key={step.label} {...step} />)}</View>
-    <View style={styles.actions}>
-      {shown < steps.length && <Button label="A bit more" variant="secondary" style={styles.small} onPress={() => show(shown + 1)} />}
-      {shown < steps.length - 1 && <Button label="Show the sentence" variant="ghost" style={styles.small} onPress={() => show(steps.length)} />}
-      <Button label="Something else" variant="ghost" style={styles.small} onPress={() => { setMeaning(''); onReset(); }} />
-    </View>
-  </View>;
-}
-
-function SayStep({ label, text, translation, use }: { label: string; text: string; translation: string; use: () => void }) {
-  const colors = useColors();
-  return <Pressable accessibilityRole="button" accessibilityLabel={`Use ${text}`} onPress={use}
-    style={({ pressed }) => [styles.step, { borderBottomColor: colors.border + '80' }, pressed && styles.pressed]}>
-    <View style={styles.fill}>
-      <Label variant="caption">{label}</Label>
-      <Label style={styles.strong}>{text}</Label>
-      <Label variant="caption">{translation}</Label>
-    </View>
-    <CornerDownLeft size={16} color={colors.accent} />
-  </Pressable>;
-}
+const webOutline = Platform.OS === 'web' ? { outlineWidth: 0 } as ViewStyle : undefined;
 
 const styles = StyleSheet.create({
   fill: { flex: 1, minWidth: 0 },
-  groups: { gap: 12 },
+  groups: { gap: 8 },
+  heading: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingLeft: 12, paddingRight: 4, paddingTop: 4 },
+  body: { gap: 8, paddingHorizontal: 12, paddingBottom: 10 },
   copy: { gap: 4 },
   strong: { fontFamily: 'Inter-SemiBold' },
   pressed: { opacity: .6 },
-  word: { borderBottomWidth: StyleSheet.hairlineWidth },
-  wordCopy: { minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingVertical: 8 },
-  term: { flexShrink: 0, maxWidth: '60%' },
-  meaning: { flexShrink: 1, textAlign: 'right' },
-  wordActions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 4, paddingBottom: 10 },
-  small: { minHeight: 36, paddingVertical: 6, paddingHorizontal: 12, borderRadius: 18 },
-  more: { alignSelf: 'flex-start', minHeight: 40, paddingVertical: 8, paddingHorizontal: 12 },
-  tabs: { gap: 8 },
-  forms: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  form: { borderRadius: 8, paddingHorizontal: 10, paddingVertical: 4 },
-  examples: { gap: 8 },
-  actions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
-  contrast: { borderRadius: 12, padding: 12, gap: 8 },
+  word: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 8, borderBottomWidth: StyleSheet.hairlineWidth },
+  empty: { paddingVertical: 12 },
+  small: { maxWidth: '100%', minHeight: 44, paddingVertical: 6, paddingHorizontal: 10, borderRadius: 22 },
+  more: { alignSelf: 'flex-start', minHeight: 44, paddingVertical: 6, paddingHorizontal: 10 },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 4 },
+  contrast: { borderRadius: 12, padding: 12, gap: 6 },
   struck: { textDecorationLine: 'line-through' },
-  step: { minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8, borderBottomWidth: StyleSheet.hairlineWidth },
 });

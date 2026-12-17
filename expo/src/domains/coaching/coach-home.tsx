@@ -28,6 +28,7 @@ import { desktopHomeLayout } from './home-layout';
 import { L2_EXPRESSION_SEQUENCES } from '@/platform/sensory/expression-events';
 import type { L2Expression } from '@shared/sensory/model';
 import { MOTION_DURATION, MOTION_EASE_OUT } from '@/platform/sensory/motion';
+import { SceneReturn } from './scene-return';
 import { HomeFace } from './home-art';
 import { LanguageGlyphs } from '@/components/language-glyphs';
 import { goToTab } from '@/shell/navigation';
@@ -193,7 +194,10 @@ export function CoachHome({ profile, data, name, now, availability, composer, co
       {starterCards}
     </ScrollView>
     : <View accessibilityRole="group" accessibilityLabel={startersLabel} style={[styles.starters, styles.desktopStarters]}>{starterCards}</View>);
-  const upNext = <UpNext learningProfileId={profileId} data={data} availability={availability} />;
+  const upNext = <>
+    <SceneReturn learningProfileId={profileId} onOpen={onOpenCheckIn} />
+    <UpNext learningProfileId={profileId} data={data} availability={availability} />
+  </>;
   const links = <View style={[styles.links, !compact && styles.desktopLinks]}>
     <HomeLink label="Capture" icon={Plus} compact={compact} onPress={() => setCapture(true)} />
     <HomeLink label="Add time" icon={Headphones} compact={compact} disabled={!data} onPress={() => setAddTime(true)} />

@@ -16,6 +16,7 @@ export type SceneStructure = {
 
 export type SceneWordKind = "thing" | "action" | "detail" | "connector";
 export type SceneWord = { text: string; meaning: string; kind: SceneWordKind };
+export type ScenePhotoDetail = { x: number; y: number; text: string; meaning: string; phrase: string; translation: string };
 
 /** Prepared once with the scene, so Words and Structure open instantly. */
 export type SceneLesson = { structures: SceneStructure[]; words: SceneWord[] };

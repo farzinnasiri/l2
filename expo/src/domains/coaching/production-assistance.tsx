@@ -1,13 +1,14 @@
 import { useAction } from 'convex/react';
 import { AlertCircle, ArrowLeft, Check, ChevronRight, CornerDownRight, Lightbulb, ScanText, type LucideIcon } from 'lucide-react-native';
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import Animated, { FadeIn, FadeOut, useAnimatedStyle, useReducedMotion, useSharedValue, withSequence, withTiming } from 'react-native-reanimated';
 import { api } from '@backend/_generated/api';
 import type { Id } from '@backend/_generated/dataModel';
 import { Button, Field, IconButton, Label, useColors } from '@/components/ui';
 import { useInteractionSound } from '@/platform/audio/interaction-sound';
 import { motionTiming } from '@/theme/motion';
+import { radius } from '@/theme/tokens';
 import { captureProductionAssistanceEvent, type ProductionAssistanceClientAction } from '@/domains/coaching/production-assistance-observability';
 import {
   appendProductionContinuation, composeProductionTemplateDraft, extractProductionContinuation,
@@ -31,7 +32,7 @@ type Status = { intent: Intent; key: string; scope: string; draft: string; };
 
 export function ProductionAssistance({
   profileId, surface, context, contextKey, value, change, disabled, waiting, insert, replace, template, onTemplateChange, targetLabel, onAssistanceUsed,
-  faceOverride, leadingActions, externalPanel, externalPanelOpen, onOpenTool, hideDisplayFace, composerDictating,
+  generatedDraft, onReturnToDraft, faceOverride, leadingActions, externalPanel, externalPanelOpen, onOpenTool, hideDisplayFace, composerDictating,
 }: {
   profileId: Id<'learningProfiles'>; surface: ProductionAssistanceSurface; context?: string; contextKey?: string;
   value: string; change: (value: string) => void; disabled: boolean; waiting?: boolean; hideDisplayFace?: boolean;
@@ -46,6 +47,8 @@ export function ProductionAssistance({
   externalPanelOpen?: boolean;
   onOpenTool?: () => void;
   composerDictating?: boolean;
+  generatedDraft?: boolean;
+  onReturnToDraft?: () => void;
 }) {
   const colors = useColors();
   const web = Platform.OS === 'web';
@@ -53,6 +56,10 @@ export function ProductionAssistance({
   const play = useInteractionSound();
   const { height, width } = useWindowDimensions();
   const wide = width >= 640;
+  const panelHeight = scene && !web ? Math.min(height * 0.3, 244) : Math.min(height * 0.42, 352);
+  const canCheck = !scene || value.length <= 2000;
+  const showingExternalPanel = !!externalPanelOpen && !!externalPanel && !waiting;
+  const sceneHelpOpen = scene && showingExternalPanel;
   const ask = useAction(api.domains.coaching.production_assistance_actions_interface.request);
   const [open, setOpen] = useState<Intent | null>(null);
   const [meaning, setMeaning] = useState('');
@@ -78,9 +85,8 @@ export function ProductionAssistance({
   const key = (intent: Intent) => JSON.stringify([scopeFor(intent),
     intent === 'check' ? productionAssistanceCheckKey(value) : productionAssistanceTextKey(value)]);
   const checkKey = key('check');
-  const check = saved.check?.key === checkKey && saved.check.result.kind === 'check' ? saved.check.result : null;
-  // Describing a picture means stopping to think, so a scene checks only when the learner asks.
-  const autoCheck = scene ? '' : productionAssistanceAutoCheckCandidate(value);
+  const check = saved.check?.key === checkKey && (!scene || saved.check.draft === value) && saved.check.result.kind === 'check' ? saved.check.result : null;
+  const autoCheck = canCheck && !generatedDraft && productionAssistanceAutoCheckCandidate(value);
   const activeLoading = open && loading[open]?.key === key(open) && loading[open]?.draft === value ? loading[open] : null;
   const busy = !!activeLoading;
   const meaningKey = productionAssistanceTextKey(meaning);
@@ -113,6 +119,21 @@ export function ProductionAssistance({
     if (!reduced && autoIssue === checkKey) pulse.set(withSequence(withTiming(1.05, { duration: 170 }), withTiming(1, { duration: 270 })));
   }, [autoIssue, checkKey, pulse, reduced]);
   useEffect(() => { if (externalPanelOpen) setOpen(null); }, [externalPanelOpen]);
+  useEffect(() => { if (scene) setOpen(null); }, [scene, value]);
+
+  const returnToDraft = useEffectEvent(() => onReturnToDraft?.());
+  useEffect(() => {
+    if (!scene || !web || !open) return;
+    function close(event: KeyboardEvent) {
+      if (event.key === 'Escape' && !event.defaultPrevented && !event.isComposing) {
+        event.preventDefault();
+        setOpen(null);
+        returnToDraft();
+      }
+    }
+    window.addEventListener('keydown', close);
+    return () => window.removeEventListener('keydown', close);
+  }, [open, scene, web]);
 
   function track(action: ProductionAssistanceClientAction, intent: Intent, source = 'manual') {
     captureProductionAssistanceEvent({ action, intent, surface, draftCharacterCount: value.length, properties: { 'assistance.source': source } });
@@ -121,7 +142,7 @@ export function ProductionAssistance({
   async function request(intent: Intent, source: 'manual' | 'automatic' = 'manual') {
     if (disabled || waiting || (intent === 'check' && !value.trim()) || (intent === 'express_meaning' && !meaningKey)) return;
     const status = { intent, key: key(intent), scope: scopeFor(intent), draft: value };
-    if (saved[intent]?.key === status.key) {
+    if (saved[intent]?.key === status.key && !(scene && intent === 'check' && saved[intent]?.draft !== value)) {
       if (source === 'manual') track('cache_hit', intent);
       return;
     }
@@ -142,7 +163,7 @@ export function ProductionAssistance({
       });
       if (flights.current[intent] !== status) return;
       track('response', intent, source);
-      if (source === 'manual') {
+      if (source === 'manual' && !scene) {
         play(result.kind === 'check' ? result.verdict === 'clear' ? 'notification.success' : 'notification.warning' : 'notification.info');
       }
       setSaved(current => ({ ...current, [intent]: { ...status, result } }));
@@ -166,11 +187,11 @@ export function ProductionAssistance({
   });
 
   useEffect(() => {
-    if (!autoCheck || disabled || waiting || template || localSlot || check || loading.check
+    if (!autoCheck || sceneHelpOpen || disabled || waiting || template || localSlot || check || loading.check
       || trustedDraft.current === productionAssistanceCheckKey(value)) return;
     const timer = setTimeout(runAutomatic, 2400);
     return () => clearTimeout(timer);
-  }, [autoCheck, checkKey, check, disabled, loading.check, localSlot, template, value, waiting]);
+  }, [autoCheck, checkKey, check, disabled, loading.check, localSlot, sceneHelpOpen, template, value, waiting]);
 
   useEffect(() => {
     setCueVisible(false);
@@ -203,7 +224,7 @@ export function ProductionAssistance({
   const activeHelp = open ? saved[open] : undefined;
   const help = open && activeHelp?.scope === scopeFor(open) ? activeHelp : undefined;
   const result = help?.result;
-  const isStale = Boolean(open && help && help.key !== key(open));
+  const isStale = Boolean(open && help && (help.key !== key(open) || scene && help.draft !== value));
   const failed = Boolean(error?.intent === open && open && error.key === key(open) && error.draft === value);
   const expressing = open === 'express_meaning' && !localSlot;
   const showingWording = expressing && (activeLoading || result || failed);
@@ -272,16 +293,38 @@ export function ProductionAssistance({
   const checkButton = showHelpActions && (!checkOnly || !!value.trim())
     && button('check', 'Check my words', issue ? AlertCircle : check ? Check : ScanText, issue);
 
+  const sceneCheck = scene && canCheck && showHelpActions && !!value.trim() && (() => {
+    const active = open === 'check' && !waiting && !externalPanelOpen;
+    const clear = check?.verdict === 'clear';
+    const Icon = issue ? AlertCircle : clear ? Check : ScanText;
+    const color = active ? colors.onAccent : issue ? colors.onWarningSoft : clear ? colors.success : colors.accent;
+    const label = checking ? 'Checking your reply' : issue ? 'Check my words, suggestion available' : clear ? 'Checked, looks good' : 'Check my words';
+    return <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ expanded: active, busy: checking }}
+      disabled={disabled || !!waiting} onPress={() => toggle('check')}
+      style={({ pressed }) => [styles.checkTarget, { opacity: pressed || disabled ? 0.6 : 1 }]}>
+      <Animated.View style={[styles.sceneCheck, checkMotion, {
+        backgroundColor: active ? colors.accent : issue ? colors.warningSoft : 'transparent',
+      }]}>
+        {checking ? <ActivityIndicator size="small" color={color} /> : <Icon size={17} color={color} />}
+        {width >= 350 && <Label variant="caption" numberOfLines={1} color={color} style={styles.checkLabel}>
+          {wide && issue ? '1 suggestion' : wide && clear ? 'Looks good' : 'Check'}
+        </Label>}
+      </Animated.View>
+    </Pressable>;
+  })();
+
   const face = <View style={[styles.faceFrame, {
     backgroundColor: colors.accentSoft + 'b3', borderColor: issue ? colors.warning + 'b3' : colors.accent + '33',
   }]}>
     <CoachFaceFlight><CoachFace size={36} expression={waiting || dictating || composerDictating ? 'thinking' : cueEngaged ? 'excited' : 'happy'} /></CoachFaceFlight>
   </View>;
 
+  const sceneSurface = scene && [styles.sceneSurface, web && styles.sceneSurfaceInset, { backgroundColor: colors.card, borderColor: colors.border }];
+
   return <View>
-    {open && !waiting && <Animated.View entering={panelEnter} exiting={web ? undefined : panelExit}
-      layout={web ? undefined : coachLayout} style={styles.panel}>
-      <ScrollView style={{ maxHeight: Math.min(height * 0.42, 352) }} contentContainerStyle={[styles.result, wide && styles.resultWide]} keyboardShouldPersistTaps="handled"
+    {open && !externalPanelOpen && !waiting && <Animated.View entering={panelEnter} exiting={web ? undefined : panelExit}
+      layout={web ? undefined : coachLayout} style={[styles.panel, sceneSurface]}>
+      <ScrollView style={{ maxHeight: panelHeight }} contentContainerStyle={[styles.result, wide && styles.resultWide]} keyboardShouldPersistTaps="handled"
         nestedScrollEnabled>
         {expressing && (showingWording ? <View style={styles.meaningSummary}>
           <IconButton icon={ArrowLeft} label="Change what I mean" size={14} disabled={busy} onPress={() => {
@@ -311,7 +354,8 @@ export function ProductionAssistance({
             onAssistanceUsed?.('correction');
             track('select_replacement', 'check');
           }} onFixMyself={() => {
-            onAssistanceUsed?.('self_corrected');
+            if (result.verdict === 'fix') onAssistanceUsed?.('self_corrected');
+            onReturnToDraft?.();
             setOpen(null);
             play('overlay.collapse');
           }} />
@@ -341,18 +385,20 @@ export function ProductionAssistance({
             disabled={disabled || open === 'check' && !value.trim()} onPress={() => void request(open)} />}
       </ScrollView>
     </Animated.View>}
-    {externalPanelOpen && externalPanel && !waiting && <Animated.View entering={panelEnter} exiting={web ? undefined : panelExit} layout={web ? undefined : coachLayout}
-      style={styles.panel}>
-      <ScrollView style={{ maxHeight: Math.min(height * 0.42, 352) }} contentContainerStyle={[styles.result, wide && styles.resultWide]}
-        keyboardShouldPersistTaps="handled" nestedScrollEnabled>{externalPanel}</ScrollView>
+    {showingExternalPanel && <Animated.View entering={panelEnter} exiting={web ? undefined : panelExit} layout={web ? undefined : coachLayout}
+      style={[styles.panel, sceneSurface]}>
+      {externalPanel}
     </Animated.View>}
-    {!web ? <ChipRail>
+    {sceneHelpOpen ? null : scene ? <View style={[styles.sceneRail, web && { paddingHorizontal: wide ? 14 : 6,
+      borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border }]}>
+      {leadingActions}
+      {sceneCheck}
+    </View> : !web ? <ChipRail>
       {faceOverride}
       {(!checkOnly || readingWording) && button('express_meaning', template?.instruction ?? 'Help me say it', Lightbulb, false)}
-      {scene && checkButton}
       {leadingActions}
       {!checkOnly && showHelpActions && button('next_step', nextLabel, NextIcon, !value.trim())}
-      {!scene && checkButton}
+      {checkButton}
     </ChipRail> : <View style={[styles.rail, wide && styles.railWide, template && styles.railTemplate, { borderColor: colors.border + '8c' }]}>
       {faceOverride ?? (checkOnly ? (hideDisplayFace ? null : <View style={styles.face}>{face}</View>)
         : <Pressable accessibilityRole="button" accessibilityLabel={template ? `Help me say it. ${template.instruction}` : 'Help me say it'}
@@ -372,11 +418,10 @@ export function ProductionAssistance({
           </Animated.View>}
         </Pressable>)}
       {!!(leadingActions || !template && showHelpActions && (!checkOnly || readingWording || !!value.trim())) && <View style={[styles.actions, wide && styles.actionsWide]}>
-        {scene && checkButton}
-        {leadingActions}
+          {leadingActions}
         {showHelpActions && readingWording && !!value.trim() && button('express_meaning', 'Help me say it', Lightbulb, !value.trim())}
         {showHelpActions && !checkOnly && button('next_step', nextLabel, NextIcon, !value.trim())}
-        {!scene && checkButton}
+        {checkButton}
       </View>}
     </View>}
   </View>;
@@ -386,6 +431,10 @@ const timing = motionTiming('ui');
 const panelEnter = FadeIn.duration(timing.duration).easing(timing.easing);
 const panelExit = FadeOut.duration(motionTiming('fast').duration);
 const styles = StyleSheet.create({
+  sceneRail: { flexDirection: 'row', alignItems: 'center', minHeight: 46, paddingVertical: 2 },
+  checkTarget: { minWidth: 44, minHeight: 44, justifyContent: 'center', alignItems: 'center' },
+  sceneCheck: { flexDirection: 'row', gap: 5, paddingHorizontal: 9, alignItems: 'center', height: 34, borderRadius: 18 },
+  checkLabel: { fontFamily: 'Inter-SemiBold', fontSize: 13 },
   rail: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between',
     columnGap: 6, rowGap: 8, minHeight: 64, paddingHorizontal: 8, paddingVertical: 10, borderBottomWidth: 1 },
   railWide: { columnGap: 12, paddingHorizontal: 16 },
@@ -400,6 +449,8 @@ const styles = StyleSheet.create({
   actions: { marginLeft: 'auto', flexDirection: 'row', flexWrap: 'wrap', gap: 4 },
   actionsWide: { gap: 6 },
   panel: { flexShrink: 1 },
+  sceneSurface: { borderWidth: 1, borderRadius: radius.xl, overflow: 'hidden', marginBottom: 8 },
+  sceneSurfaceInset: { marginTop: 8, marginHorizontal: 8 },
   expandedChevron: { transform: [{ rotate: '90deg' }] },
   result: { paddingHorizontal: 12, paddingTop: 12, paddingBottom: 10, gap: 8 },
   resultWide: { paddingHorizontal: 16 },

@@ -1,7 +1,7 @@
 import { defineTable } from "convex/server";
 import { v } from "convex/values";
 
-export const notificationKindValidator = v.union(v.literal("check_in"), v.literal("l2_reply"));
+export const notificationKindValidator = v.union(v.literal("check_in"), v.literal("l2_reply"), v.literal("scene_ready"));
 
 export const notificationTables = {
   pushDevices: defineTable({

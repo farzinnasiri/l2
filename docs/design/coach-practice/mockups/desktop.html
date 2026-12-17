@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>L2 · Scene Description · Desktop reference</title>
+<style>
+@font-face{font-family:Inter;src:url(assets/inter-400.woff);font-weight:400}
+@font-face{font-family:Inter;src:url(assets/inter-500.woff);font-weight:500}
+@font-face{font-family:Inter;src:url(assets/inter-600.woff);font-weight:600}
+@font-face{font-family:Inter;src:url(assets/inter-700.woff);font-weight:700}
+*{box-sizing:border-box}
+body{margin:0;--paper:#fbfcfd;--card:white;--ink:#101417;--sub:#616b75;--line:#dde4ea;--wash:#edf1f4;--blue:#006acb;--on:#fff;--soft:#dfedfc;--amber:#914606;--cream:#fff0d9;background:var(--paper);color:var(--ink);font:15px/1.48 Inter,system-ui,sans-serif;letter-spacing:-.02em}
+body.dark{--paper:#0c1014;--card:#161d24;--ink:#f4f8fc;--sub:#a9b5c3;--line:#303e4d;--wash:#202935;--blue:#82beff;--on:#081929;--soft:#133556;--amber:#ffc482;--cream:#41301f;color-scheme:dark}
+button,textarea{font:inherit;letter-spacing:inherit;background:transparent;color:inherit;border:0}
+button,.row,header,footer,.avatar{display:flex;align-items:center;gap:8px}
+button{color:var(--blue);font-weight:600;cursor:pointer;border-radius:12px;padding:7px 10px;justify-content:center;text-align:left;font-size:14px}
+button:hover{background:var(--soft)}
+button:focus-visible,textarea:focus-visible{outline:2px solid var(--blue);outline-offset:3px}
+svg{width:18px;height:18px;flex-shrink:0}
+footer{padding:10px 24px;color:var(--sub);font-size:13px;border-top:1px solid var(--line);flex-wrap:wrap}
+footer button{font-size:13px;padding:3px 6px}
+main{width:min(100%,1240px);margin:0 auto;display:grid;grid-template-columns:40% minmax(0,1fr);gap:clamp(24px,4vw,60px);padding:26px 28px 20px;min-height:660px;height:calc(100dvh - 52px)}
+aside,article,.messages{min-height:0;overflow:auto;scrollbar-width:thin}
+aside{padding:3px 5px}
+article{display:flex;flex-direction:column;padding:0 6px 6px}
+.row.wrap{flex-wrap:wrap}
+.spread,header{justify-content:space-between}
+h1,h2,p{margin:0}
+h1{font-size:20px;letter-spacing:-.045em}
+h2{font-size:16px;letter-spacing:-.03em}
+small,.sub{color:var(--sub);font-size:14px}
+b,strong{font-weight:600}
+header{padding-bottom:15px;border-bottom:1px solid var(--line)}
+.art{background:url(assets/scene.png) 48.6% 32.13% /117.5% auto no-repeat;position:relative;aspect-ratio:4/3;border-radius:20px;overflow:hidden}
+.spot{position:absolute;transform:translate(-50%,-50%);width:38px;height:38px;border-radius:50%;padding:0;background:#18253155}
+.spot:after{content:"";width:11px;height:11px;border:2px solid white;border-radius:50%;background:#ffffffa8;box-shadow:0 2px 6px #0004}
+.spot[aria-pressed=true],.spot:hover{background:#157de650;box-shadow:inset 0 0 0 2px white,0 1px 5px #0005}
+.spot[aria-pressed=true]:after{background:#0072dc}
+section{padding:18px 0;border-bottom:1px solid var(--line)}
+section:last-child{border:0}
+section .row+.row,section h2+.row{margin-top:11px}
+.primary,.primary:hover{color:var(--on);background:var(--blue);border-radius:24px;padding:10px 16px}
+.primary:hover{filter:brightness(.93)}
+.link{margin-left:-9px}
+.messages{flex:1;padding:20px 0 12px;min-height:120px}
+.bubble{padding:12px 16px;background:var(--wash);width:fit-content;max-width:90%;font-size:17px;border-radius:19px 19px 19px 5px;margin:6px 0 0}
+.mine{margin:20px 0 22px auto;background:var(--blue);color:var(--on);border-radius:19px 19px 5px 19px}
+.avatar{font-size:14px;font-weight:600}
+img{width:25px;height:25px}
+.dock{background:var(--card);border:1px solid var(--line);border-radius:22px;box-shadow:0 3px 16px #0e294309;overflow:auto;flex-shrink:0;max-height:58%}
+.dock:focus-within{border-color:var(--blue)}
+.panel{padding:14px 18px;border-bottom:1px solid var(--line)}
+.panel:empty,[hidden]{display:none}
+.panel p{margin:6px 0}
+mark,.issue{color:var(--amber);background:var(--cream);padding:1px 4px;border-radius:5px}
+button.issue{border-radius:20px;padding:6px 12px}
+.tools{padding:7px 12px;gap:4px;flex-wrap:wrap}
+.tools button:first-child{color:var(--ink)}
+.editor{padding:12px 16px 16px;border-top:1px solid var(--line);align-items:flex-end}
+textarea{width:100%;padding:6px 3px;font-size:17px;resize:none;line-height:1.55}
+textarea:focus-visible{outline:none}
+#send{width:40px;height:40px;flex-shrink:0}
+#send:disabled{opacity:.5;cursor:default}
+.fill{flex:1}
+#translation{margin:8px 0 0}
+#word{font-size:20px}
+@media(max-width:1119px){main{display:block;height:auto;max-width:740px;padding:14px}aside,article,.messages{overflow:visible}aside{max-width:490px;margin:0 auto 20px}article{min-height:540px}.dock{max-height:none}.messages{min-height:250px}header{flex-wrap:wrap}.tools{gap:0}.tools button{padding:6px}}
+
+#zoom{position:absolute;right:0;top:0;width:12%;aspect-ratio:1;border-radius:50%;background:white;color:#101417;padding:0}
+#zoom:hover{background:#edf1f4}
+dialog{background:var(--card);color:var(--ink);border:0;border-radius:24px;padding:12px;width:min(92vw,105vh)}
+dialog::backdrop{background:#07101bd1}
+dialog .art button{width:12%;aspect-ratio:1;border-radius:50%;background:white;color:#101417;font-size:25px;margin-left:auto}
+</style>
+<body>
+<main>
+<aside aria-label="Picture details">
+<div class="art" id="photo"></div>
+<section>
+<div class="row spread"><div aria-live="polite"><b id="word"></b><div class="sub" id="gloss"></div></div><button id="detail"></button></div>
+<div class="row spread wrap"><button id="cycle" class="link"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-chevron-right" aria-hidden="true"><path d="m9 18 6-6-6-6"></path></svg> Next detail</button><button id="add" class="primary"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-plus" aria-hidden="true"><path d="M5 12h14"></path><path d="M12 5v14"></path></svg> Add to draft</button></div>
+</section>
+<section>
+<h2>What you’re working on</h2>
+<div class="row spread"><span>Saying where things are</span><small>With help</small></div>
+<div class="row spread"><span>Describing people</span><small>Working on it</small></div>
+</section>
+<section><h2>Useful for this picture</h2><button class="link" id="pattern">How to say “there are” <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-chevron-right" aria-hidden="true"><path d="m9 18 6-6-6-6"></path></svg></button></section>
+</aside>
+<article>
+<header><div><h1>The corner table</h1><small>Scene Description</small></div><button id="finish"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-flag" aria-hidden="true"><path d="M4 22V4a1 1 0 0 1 .4-.8A6 6 0 0 1 8 2c3 0 5 2 7.333 2q2 0 3.067-.8A1 1 0 0 1 20 4v10a1 1 0 0 1-.4.8A6 6 0 0 1 16 16c-3 0-5-2-8-2a6 6 0 0 0-4 1.528"></path></svg> Finish</button></header>
+<div class="messages" id="messages">
+<div class="avatar"><img src="assets/l2.svg" alt="">L2</div>
+<p class="bubble">Che cosa vedi al bar?</p>
+<p class="bubble mine">Vedo un libro sul tavolo.</p>
+<div class="avatar"><img src="assets/l2.svg" alt="">L2</div>
+<p class="bubble">E chi c’è al tavolo?</p>
+<p id="translation" class="sub" hidden>And who’s at the table?</p>
+<button class="link" id="translate"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-languages" aria-hidden="true"><path d="m5 8 6 6"></path><path d="m4 14 6-6 2-3"></path><path d="M2 5h12"></path><path d="M7 2h1"></path><path d="m22 22-5-10-5 10"></path><path d="M14 18h6"></path></svg> Translate</button>
+</div>
+<div class="dock" id="dock">
+<div class="panel" id="panel" aria-live="polite"></div>
+<div class="row tools"><button id="hint"><img src="assets/l2.svg" alt="L2">Get a hint</button><span class="fill"></span><button id="check"></button></div>
+<div class="row editor"><textarea rows="2" id="draft" aria-label="Reply to L2" placeholder="Reply in Italian">Vedo due persona al tavolo.</textarea><button class="primary" id="send" aria-label="Send to L2"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-arrow-up" aria-hidden="true"><path d="m5 12 7-7 7 7"></path><path d="M12 19V5"></path></svg></button></div>
+</div>
+</article>
+</main><dialog id="viewer" aria-label="The corner table"><form method="dialog"><div class="art"><button aria-label="Exit zoom">×</button></div><div class="row spread"><b>The corner table</b><button>Close picture</button></div></form></dialog>
+<footer><span>Desktop reference · Scene workspace only · Scripted example</span><span class="fill"></span><button id="theme"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-sun" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2"></path><path d="M12 20v2"></path><path d="m4.93 4.93 1.41 1.41"></path><path d="m17.66 17.66 1.41 1.41"></path><path d="M2 12h2"></path><path d="M20 12h2"></path><path d="m6.34 17.66-1.41 1.41"></path><path d="m19.07 4.93-1.41 1.41"></path></svg> Appearance</button><button id="reset"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-rotate-ccw" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path><path d="M3 3v5h5"></path></svg> Reset</button></footer>
+<script>
+const $=id=>document.getElementById(id)
+const objects=[[15,23,'il barista','the barista','il barista al lavoro','the barista at work'],[46,60,'il libro','the book','il libro aperto','the open book'],[63,51,'la tazzina','the espresso cup','una tazzina di caffè','an espresso cup'],[61,68,'il cornetto','the croissant','il cornetto sul piatto','the croissant on the plate'],[83,86,'la borsa','the bag','una borsa di pelle','a leather bag']]
+const draft=$('draft'),panel=$('panel'),sample=draft.value,fix=sample.replace('persona','persone')
+let selected=1,detail=false,before=null,timer
+function choose(i,more=false){
+ selected=i; detail=more
+ const obj=objects[i]
+ $('word').textContent=obj[detail?4:2];$('gloss').textContent=obj[detail?5:3]
+ $('detail').textContent=detail?'Just the word':'Add detail'
+ Array.from($('photo').querySelectorAll('.spot')).forEach((el,k)=>el.setAttribute('aria-pressed',i===k))
+}
+objects.forEach(([x,y,,en],i)=>{
+ const btn=document.createElement('button')
+ btn.className='spot';btn.style.left=x+'%';btn.style.top=y+'%'
+ btn.setAttribute('aria-label',en);btn.title=en;btn.onclick=()=>choose(i)
+ $('photo').append(btn)
+})
+choose(1)
+const zoom=document.createElement('button')
+zoom.id='zoom';zoom.innerHTML='<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-maximize2 lucide-maximize-2" aria-hidden="true"><path d="M15 3h6v6"></path><path d="m21 3-7 7"></path><path d="m3 21 7-7"></path><path d="M9 21H3v-6"></path></svg>';zoom.setAttribute('aria-label','Open picture')
+zoom.onclick=()=>$('viewer').showModal()
+$('photo').append(zoom)
+$('detail').onclick=()=>choose(selected,!detail)
+$('cycle').onclick=()=>choose((selected+1)%objects.length)
+$('translate').onclick=()=>{$('translation').hidden=!$('translation').hidden;$('translate').textContent=$('translation').hidden?'Translate':'Hide translation'}
+function show(title,body,actions=[]){
+ panel.innerHTML='<div class="row spread"><b>'+title+'</b><button aria-label="Close" id="close"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-x" aria-hidden="true"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg></button></div>'+body+'<div class="row wrap"></div>'
+ $('close').onclick=closePanel
+ actions.forEach(([label,action])=>{
+ const b=document.createElement('button');b.textContent=label;b.onclick=action;panel.lastChild.append(b)
+ })
+}
+function closePanel(){panel.replaceChildren();draft.focus()}
+function status(){
+ const flagged=draft.value===sample
+ $('check').className=flagged?'issue':''
+ $('check').innerHTML=flagged?'<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-circle-alert" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><line x1="12" x2="12" y1="8" y2="12"></line><line x1="12" x2="12.01" y1="16" y2="16"></line></svg> Check · 1 suggestion':draft.value===fix?'<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-check" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg> Looks good':'<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-scan-text" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h2"></path><path d="M17 3h2a2 2 0 0 1 2 2v2"></path><path d="M21 17v2a2 2 0 0 1-2 2h-2"></path><path d="M7 21H5a2 2 0 0 1-2-2v-2"></path><path d="M7 8h8"></path><path d="M7 12h10"></path><path d="M7 16h6"></path></svg> Check'
+}
+function change(){
+ clearTimeout(timer);panel.replaceChildren()
+ $('send').disabled=!draft.value.trim();$('check').className='';$('check').textContent='Check'
+ timer=setTimeout(status,2400)
+}
+function edit(text,replace=false){
+ before=[draft.value,draft.selectionStart,draft.selectionEnd]
+ const [value,a,b]=before
+ const word=(a&&!/\s$/.test(value.slice(0,a))?' ':'')+text+(/^[\p{L}\p{N}]/u.test(value.slice(b))?' ':'')
+ if(replace)draft.value=text
+ else draft.setRangeText(word,a,b,'end')
+ change();draft.focus()
+ show('Draft updated','',[['Undo',()=>{draft.value=value;draft.setSelectionRange(a,b);change();status();closePanel()}]])
+}
+$('add').onclick=()=>edit($('word').textContent)
+$('hint').onclick=()=>show('For your reply','<p>Start with how many people you see.</p>',[['Give me a start',starter]])
+function starter(){show('For your reply','<p><b>Vedo due…</b> <span class="sub">I see two…</span></p>',[['Full example',()=>show('One way to say it','<p>'+fix+'</p><p class="sub">I see two people at the table.</p>',[['I’ll try',closePanel]])]])}
+$('pattern').onclick=()=>show('When there’s more than one','<p>Use <b>ci sono</b> with a plural noun.</p><p class="sub">Ci sono due persone. · There are two people.</p>',[['Back to my reply',closePanel]])
+function check(){
+ if(draft.value!==sample)return show(draft.value===fix?'That works.':'Scripted example','<p>'+(draft.value===fix?'Persone agrees with due.':'Reset to try the sample correction.')+'</p>')
+ show('Needs fixing','<p>Vedo due <mark>persona</mark> al tavolo.</p><p class="sub">After due, use the plural.</p>',[['I’ll fix it myself',closePanel],['Show the correction',()=>show('Needs fixing','<p>Vedo due <mark>persona</mark> al tavolo.</p><p>Vedo due <strong>persone</strong> al tavolo.</p>',[['Keep mine',closePanel],['Use the correction',()=>edit(fix,true)]])]])
+}
+$('check').onclick=check
+draft.addEventListener('input',change)
+draft.setSelectionRange(sample.length,sample.length);status()
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('viewer').open)closePanel()})
+$('reset').onclick=()=>location.reload()
+$('theme').onclick=()=>document.body.classList.toggle('dark')
+$('finish').onclick=()=>show('Finish now?','<p>This short scene won’t count toward today’s plan.</p>',[['Keep practising',closePanel],['Finish',end]])
+function end(){
+ $('dock').hidden=true
+ for(const el of document.querySelectorAll('main button'))el.disabled=true
+ const p=document.createElement('p');p.className='sub';p.textContent='End of sample · Reset to try again.';$('messages').append(p);p.scrollIntoView({block:'nearest'})
+}
+$('send').onclick=()=>{
+ if(!draft.value.trim())return
+ const reply=document.createElement('p');reply.className='bubble mine';reply.textContent=draft.value;$('messages').append(reply);end()
+}
+</script>
+</body></html>

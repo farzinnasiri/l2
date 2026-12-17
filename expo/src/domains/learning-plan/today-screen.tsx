@@ -11,6 +11,7 @@ import type { Id } from '@backend/_generated/dataModel';
 import { Sheet } from '@/components/sheet';
 import { Label, Waiting, useColors } from '@/components/ui';
 import { CoachFace } from '@/domains/coaching/coach-face';
+import { SceneReturn } from '@/domains/coaching/scene-return';
 import { CoachHistory } from '@/domains/coaching/coach-history';
 import { selectHomeCompanionExpression, selectHomeGreeting } from '@/domains/coaching/chat-home-model';
 import { fillGreetingPlaceholders, resolveChatHomeGreeting } from '@/domains/coaching/chat-home-greeting-copy';
@@ -153,6 +154,7 @@ function Today({ learningProfileId }: { learningProfileId: Id<'learningProfiles'
         ]} dotColor={ink} />
       </View>
       <View style={[styles.panel, { backgroundColor: p.background }]}>
+        <SceneReturn learningProfileId={learningProfileId} onOpen={coachSessionId => router.push({ pathname: '/chat', params: { coachSessionId, fromHome: '1' } })} />
         {data ? <TodayActivities learningProfileId={learningProfileId} overview={data.learningPlan}
           onAddTime={() => setLogging(true)} />
           : <Label variant="muted">Loading today…</Label>}

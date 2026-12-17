@@ -74,7 +74,9 @@ export function CoachHistory({ open, learningProfileId, onClose, onOpen, onRemov
       } else if (item.guidedLearningSession) {
         detail = [item.guidedLearningSession.targetLabel, item.guidedLearningSession.difficulty].filter(Boolean).join(' · ');
       } else if (item.sceneDescriptionSession) {
-        detail = [item.sceneDescriptionSession.title, item.sceneDescriptionSession.difficulty, item.sceneDescriptionSession.complexity].filter(Boolean).join(' · ');
+        const { status, title: sceneTitle, difficulty, complexity } = item.sceneDescriptionSession;
+        const state = status === 'failed' ? 'Try again' : status === 'ready' || status === 'completed' ? null : 'Creating picture…';
+        detail = [state, sceneTitle, !state && difficulty, !state && complexity].filter(Boolean).join(' · ');
       } else if (item.speakingSession) {
         const { finalUsageSeconds: seconds, source, mode: speakingMode } = item.speakingSession;
         const duration = source === 'external' ? 'Imported' : seconds === undefined ? 'Usage pending'

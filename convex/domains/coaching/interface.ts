@@ -377,7 +377,8 @@ const listHistory = query({
           } : null,
           sceneDescriptionSession: sceneDescription ? {
             _id: sceneDescription._id,
-            title: sceneDescription.plan?.title,
+            title: sceneDescription.plan?.title ?? sceneDescription.request.title ?? sceneDescription.request.topic,
+            status: sceneDescription.status,
             style: sceneDescription.style,
             difficulty: sceneDescription.request.difficulty,
             complexity: sceneDescription.request.complexity,

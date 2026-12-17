@@ -6,42 +6,42 @@ export type SceneSubject = {
 };
 
 export const SCENE_SUBJECT_ARCHETYPES: readonly SceneSubject[] = [
-  { id: "train-platform", label: "Train platform", topic: "A busy train platform as a departure is announced", source: "archetype" },
-  { id: "family-kitchen", label: "Family kitchen", topic: "A family cooking together in a small kitchen", source: "archetype" },
-  { id: "cafe-terrace", label: "Cafe terrace", topic: "A cafe terrace in late afternoon with a few tables occupied", source: "archetype" },
-  { id: "market-stall", label: "Market stall", topic: "A neighborhood market stall with a vendor serving customers", source: "archetype" },
-  { id: "living-room", label: "Living room", topic: "A living room after a small gathering, with dishes still on the table", source: "archetype" },
-  { id: "office-meeting", label: "Office meeting", topic: "An office meeting in progress around a shared table", source: "archetype" },
-  { id: "rainy-crossing", label: "Rainy street", topic: "People waiting at a rainy street crossing with umbrellas", source: "archetype" },
-  { id: "harbor", label: "Harbor", topic: "A quiet harbor at low tide with a few people on the quay", source: "archetype" },
-  { id: "park-picnic", label: "Park picnic", topic: "A picnic in a city park with a game happening nearby", source: "archetype" },
-  { id: "classroom", label: "Classroom", topic: "A classroom between lessons, with students packing up", source: "archetype" },
+  { id: "train-platform", label: "Train platform", topic: "A couple rushes down the platform as their train arrives", source: "archetype" },
+  { id: "family-kitchen", label: "Family kitchen", topic: "A family makes fresh pasta together in a small kitchen", source: "archetype" },
+  { id: "cafe-terrace", label: "The corner table", topic: "Two friends are deep in conversation at a café", source: "archetype" },
+  { id: "market-stall", label: "Market stall", topic: "A vendor hands a customer a basket of peaches at the market", source: "archetype" },
+  { id: "living-room", label: "Living room", topic: "Two roommates clear the table after a dinner party", source: "archetype" },
+  { id: "office-meeting", label: "Office meeting", topic: "A colleague presents an idea around a shared table", source: "archetype" },
+  { id: "rainy-crossing", label: "Rainy street", topic: "Two neighbors share an umbrella at a busy crossing", source: "archetype" },
+  { id: "harbor", label: "Harbor", topic: "Two friends unload their boat at a quiet harbor", source: "archetype" },
+  { id: "park-picnic", label: "Park picnic", topic: "A family shares a picnic while a football game starts nearby", source: "archetype" },
+  { id: "classroom", label: "Classroom", topic: "Students pack up their bags at the end of class", source: "archetype" },
 ];
 
 const INTEREST_SCENE_TOPICS: Record<string, ReadonlyArray<{ label: string; topic: string }>> = {
   food_dining: [
-    { label: "Family kitchen", topic: "A family cooking together in a small kitchen" },
-    { label: "Market stall", topic: "A neighborhood market stall with a vendor serving customers" },
+    { label: "Family kitchen", topic: "A family makes fresh pasta together in a small kitchen" },
+    { label: "Market stall", topic: "A vendor hands a customer a basket of peaches at the market" },
     { label: "Lunch counter", topic: "Friends sharing a table at a busy lunch counter" },
   ],
   work_office: [
-    { label: "Office meeting", topic: "An office meeting in progress around a shared table" },
+    { label: "Office meeting", topic: "A colleague presents an idea around a shared table" },
     { label: "After a meeting", topic: "Two colleagues talking beside a printer after a meeting" },
     { label: "Shared desk", topic: "A shared desk at the end of the workday" },
   ],
   tech_software: [
-    { label: "Studio laptop", topic: "A small team gathered around a laptop in a bright studio" },
+    { label: "Studio laptop", topic: "A small team gathers around a laptop in a bright studio" },
     { label: "Cafe screen", topic: "Someone explaining a screen to a colleague in a cafe" },
   ],
   social_life: [
-    { label: "Cafe terrace", topic: "A cafe terrace in late afternoon with a few tables occupied" },
-    { label: "Living room", topic: "A living room after a small gathering, with dishes still on the table" },
+    { label: "The corner table", topic: "Two friends are deep in conversation at a café" },
+    { label: "Living room", topic: "Two roommates clear the table after a dinner party" },
     { label: "Park bench", topic: "Friends meeting on a park bench" },
   ],
   travel_nav: [
-    { label: "Train platform", topic: "A busy train platform as a departure is announced" },
-    { label: "Rainy street", topic: "People waiting at a rainy street crossing with umbrellas" },
-    { label: "Harbor", topic: "A quiet harbor at low tide with a few people on the quay" },
+    { label: "Train platform", topic: "A couple rushes down the platform as their train arrives" },
+    { label: "Rainy street", topic: "Two neighbors share an umbrella at a busy crossing" },
+    { label: "Harbor", topic: "Two friends unload their boat at a quiet harbor" },
   ],
   news_events: [
     { label: "Newsstand", topic: "People gathered around a newsstand on a city corner" },
@@ -49,7 +49,7 @@ const INTEREST_SCENE_TOPICS: Record<string, ReadonlyArray<{ label: string; topic
   ],
   psychology: [
     { label: "Park bench", topic: "Two people talking quietly on a park bench" },
-    { label: "Living room", topic: "A living room after a small gathering, with dishes still on the table" },
+    { label: "Living room", topic: "Two roommates clear the table after a dinner party" },
   ],
   history: [
     { label: "Museum room", topic: "Visitors looking at objects in a quiet museum room" },
@@ -116,4 +116,15 @@ export function sceneSubjectsForLearner(input: {
   }
 
   return subjects;
+}
+
+export function proposedSubjects(profile: { domains?: string[]; interests?: string[] }, seed: string) {
+  const subjects = sceneSubjectsForLearner({ interestAreas: profile.domains, interests: profile.interests, limit: 15 });
+  const curated = subjects.filter(subject => !subject.id.startsWith("interest-"));
+  const personal = curated.filter(subject => subject.source === "interest");
+  const pool = personal.length ? personal : curated;
+  const index = Array.from(seed.slice(-16)).reduce((total, c) => total + c.charCodeAt(0), 0);
+  const first = pool[index % pool.length];
+  const start = curated.indexOf(first);
+  return [...curated.slice(start), ...curated.slice(0, start), ...subjects.filter(subject => subject.id.startsWith("interest-"))];
 }

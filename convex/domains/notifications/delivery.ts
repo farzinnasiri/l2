@@ -9,6 +9,7 @@ export type NotificationKind = Infer<typeof notificationKindValidator>;
 export const NOTIFICATION_KINDS: Record<NotificationKind, { replyable: boolean }> = {
   check_in: { replyable: true },
   l2_reply: { replyable: true },
+  scene_ready: { replyable: false },
 };
 
 export const REPLY_WINDOW_MS = 48 * 60 * 60 * 1000;

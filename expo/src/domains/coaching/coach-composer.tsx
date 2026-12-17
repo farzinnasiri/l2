@@ -15,11 +15,16 @@ import { CoachDictation } from './coach-dictation';
 import { ExpandedDraft, LINES_BEFORE_EXPANDING } from './expanded-draft';
 import { MAX_COACH_ATTACHMENTS } from './coach-attachments';
 import { composeProductionTemplateDraft } from '@shared/coaching/production_assistance';
+import { insertIntoDraft } from './reply-draft';
 import { MAX_MESSAGE_LENGTH } from './use-coach-conversation';
 import { PHONE_COMPOSER_HEIGHT, PhoneComposerRow, PhoneSend, phoneComposerText } from './phone-composer';
 
+export type DraftSelection = { start: number; end: number };
+
 export type ComposerHandle = {
-  insertAfterCursor: (text: string, options?: { reserve?: number; focus?: boolean }) => string | false;
+  selection: () => DraftSelection;
+  restore: (value: string, selection: DraftSelection) => void;
+  insertAfterCursor: (text: string, options?: { reserve?: number; focus?: boolean; selection?: DraftSelection }) => string | false;
   replace: (text: string) => void;
   focus: () => void;
   isFocused: () => boolean;
@@ -40,6 +45,7 @@ type Props = {
   maxLength?: number;
   autoFocus?: boolean;
   onDictatingChange?: (active: boolean) => void;
+  onComposingChange?: (active: boolean) => void;
   template?: ComposerTemplate | null;
   onHintRevealed?: () => void;
   onTemplateChange?: (template: ComposerTemplate | null) => void;
@@ -62,7 +68,7 @@ type Props = {
 };
 
 export function CoachComposer({ value, onChange, onSend, disabled, readOnly, attach, attachMenu, attachments,
-  ref, embedded, compactSurface, hideDictation, autoFocus, maxLength = MAX_MESSAGE_LENGTH, onDictatingChange, template, onTemplateChange, onHintRevealed, onDropImages, hasAttachments = false,
+  ref, embedded, compactSurface, hideDictation, autoFocus, maxLength = MAX_MESSAGE_LENGTH, onDictatingChange, onComposingChange, template, onTemplateChange, onHintRevealed, onDropImages, hasAttachments = false,
   placeholder = 'Chat with L2…', accessibilityLabel = 'Message to L2', stacked = false, language, homeLanguage, speak }: Props) {
   const colors = useColors();
   const { width } = useWindowDimensions();
@@ -191,6 +197,28 @@ export function CoachComposer({ value, onChange, onSend, disabled, readOnly, att
     if (focus) textInput.current?.focus();
   }
 
+  useEffect(() => {
+    const node = textInput.current;
+    if (Platform.OS !== 'web' || !onComposingChange || !(node instanceof HTMLTextAreaElement)) return;
+    const start = () => onComposingChange(true);
+    const end = () => onComposingChange(false);
+    node.addEventListener('compositionstart', start);
+    node.addEventListener('compositionend', end);
+    return () => {
+      node.removeEventListener('compositionstart', start);
+      node.removeEventListener('compositionend', end);
+      end();
+    };
+  }, [onComposingChange, template, dictating]);
+
+  function draftSelection(): DraftSelection {
+    const node = textInput.current;
+    if (Platform.OS === 'web' && !template && node instanceof HTMLTextAreaElement) {
+      return { start: node.selectionStart, end: node.selectionEnd };
+    }
+    return selection.current ?? { start: value.length, end: value.length };
+  }
+
   function insertCharacter(character: string) {
     if (slotDisabled) return;
     if (template) {
@@ -206,8 +234,9 @@ export function CoachComposer({ value, onChange, onSend, disabled, readOnly, att
       input?.focus();
       return;
     }
-    const start = Math.min(selection.current?.start ?? value.length, value.length);
-    const end = Math.min(selection.current?.end ?? start, value.length);
+    const range = draftSelection();
+    const start = Math.min(range.start, value.length);
+    const end = Math.min(range.end, value.length);
     if (value.length - (end - start) + character.length > maxLength) { setLengthNotice(true); return; }
     placeDraft(value.slice(0, start) + character + value.slice(end), start + character.length);
   }
@@ -215,22 +244,22 @@ export function CoachComposer({ value, onChange, onSend, disabled, readOnly, att
   useImperativeHandle(ref, () => ({
     replace: placeDraft,
     focus: () => (template ? slotInput : textInput).current?.focus(),
-    isFocused: () => textInput.current?.isFocused() ?? false,
-    insertAfterCursor(text, { reserve = 0, focus = true } = {}) {
-      const start = Math.min(selection.current?.start ?? value.length, value.length);
-      const end = Math.min(selection.current?.end ?? start, value.length);
-      const before = value.slice(0, start);
-      const after = value.slice(end);
-      const left = before && !/\s$/u.test(before) && !/^[,.;:!?…)}\]]/u.test(text) ? ' ' : '';
-      const right = after && !/^[\s,.;:!?…)}\]]/u.test(after) ? ' ' : '';
-      const insertion = left + text.trim() + right;
-      const next = before + insertion + after;
-      if (next.length + reserve > maxLength) {
+    isFocused: () => (template ? slotInput : textInput).current?.isFocused() ?? false,
+    selection: draftSelection,
+    restore(text, range) {
+      selection.current = range;
+      setCursor(range);
+      onChange(text);
+      textInput.current?.focus();
+    },
+    insertAfterCursor(text, { reserve = 0, focus = true, selection: range = draftSelection() } = {}) {
+      const next = insertIntoDraft(value, range, text);
+      if (next.draft.length + reserve > maxLength) {
         setLengthNotice(true);
         return false;
       }
-      placeDraft(next, start + left.length + text.trim().length, focus);
-      return next;
+      placeDraft(next.draft, next.cursor, focus);
+      return next.draft;
     },
   }));
 

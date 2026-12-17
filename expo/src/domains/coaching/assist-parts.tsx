@@ -53,7 +53,7 @@ export function AssistButton({ label, shortLabel = label, icon: Icon, active = f
 const MAX_MEANING_LENGTH = 2000;
 
 /** Where a learner says, in any language, what they want to express. */
-export function MeaningInput({ prompt, value, onChange, onSubmit, canSubmit, disabled, onDictating }: {
+export function MeaningInput({ prompt, value, onChange, onSubmit, canSubmit, disabled, onDictating, submitLabel, maxLength = MAX_MEANING_LENGTH }: {
   prompt: string;
   value: string;
   onChange: (next: string | ((current: string) => string)) => void;
@@ -61,6 +61,8 @@ export function MeaningInput({ prompt, value, onChange, onSubmit, canSubmit, dis
   canSubmit: boolean;
   disabled: boolean;
   onDictating?: (active: boolean) => void;
+  submitLabel?: string;
+  maxLength?: number;
 }) {
   const colors = useColors();
   const [dictating, setDictating] = useState(false);
@@ -70,7 +72,7 @@ export function MeaningInput({ prompt, value, onChange, onSubmit, canSubmit, dis
     <View style={[styles.meaningRow, { backgroundColor: colors.background, borderColor: colors.border + 'bf' }]}>
       <TextInput accessibilityLabel={prompt} placeholder={dictating ? 'Listening…' : prompt}
         placeholderTextColor={colors.muted + '99'} multiline numberOfLines={1} value={value} editable={!disabled && !dictating} onChangeText={onChange}
-        maxLength={MAX_MEANING_LENGTH} submitBehavior={web ? 'newline' : 'submit'}
+        maxLength={maxLength} submitBehavior={web ? 'newline' : 'submit'}
         onSubmitEditing={() => { if (ready) onSubmit(); }}
         onKeyPress={event => {
           const key = event.nativeEvent as typeof event.nativeEvent & { shiftKey?: boolean; isComposing?: boolean; keyCode?: number };
@@ -81,10 +83,10 @@ export function MeaningInput({ prompt, value, onChange, onSubmit, canSubmit, dis
         style={[styles.meaningInput, { color: colors.text }, web && webMeaningInput]} />
       <CoachDictation compact label="Explain by voice" disabled={disabled} onError={setMicError}
         onBusy={active => { setDictating(active); onDictating?.(active); }}
-        onText={text => onChange(current => [current.trimEnd(), text].filter(Boolean).join(' ').slice(0, MAX_MEANING_LENGTH))} />
-      <Pressable accessibilityRole="button" accessibilityLabel="Help me say this" disabled={!ready} onPress={onSubmit}
-        style={({ pressed }) => [styles.submit, { backgroundColor: colors.accent, opacity: !ready ? .35 : pressed ? .78 : 1 }]}>
-        <ArrowRight size={16} color={colors.onAccent} />
+        onText={text => onChange(current => [current.trimEnd(), text].filter(Boolean).join(' ').slice(0, maxLength))} />
+      <Pressable accessibilityRole="button" accessibilityLabel={submitLabel ?? 'Help me say this'} disabled={!ready} onPress={onSubmit}
+        style={({ pressed }) => [styles.submit, submitLabel ? styles.namedSubmit : null, { backgroundColor: colors.accent, opacity: !ready ? .35 : pressed ? .78 : 1 }]}>
+        {submitLabel ? <Label color={colors.onAccent}>{submitLabel}</Label> : <ArrowRight size={16} color={colors.onAccent} />}
       </Pressable>
     </View>
     {micError ? <Label variant="caption" color={colors.danger}>{micError}</Label> : null}
@@ -102,4 +104,5 @@ const styles = StyleSheet.create({
   meaningInput: { flex: 1, minWidth: 0, minHeight: 40, maxHeight: 96, paddingHorizontal: 10, paddingVertical: 8,
     fontFamily: 'Inter-Regular', fontSize: 14, lineHeight: 20, textAlignVertical: 'top' },
   submit: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
+  namedSubmit: { width: 'auto', minHeight: 44, height: 'auto', paddingHorizontal: 14, paddingVertical: 6, borderRadius: 22 },
 });

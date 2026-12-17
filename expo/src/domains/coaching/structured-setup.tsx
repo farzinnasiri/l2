@@ -1,12 +1,11 @@
 import { useAction, useMutation, useQuery } from 'convex/react';
-import { BookOpen, CalendarClock, CircleHelp, Dices, Handshake, History, ListTree, MessageCircleMore, MessagesSquare, RefreshCcw, Scale, ScanEye, SlidersHorizontal, Sparkles, Store, Target, type LucideIcon } from 'lucide-react-native';
+import { BookOpen, CalendarClock, CircleHelp, Dices, Handshake, History, ListTree, MessageCircleMore, MessagesSquare, RefreshCcw, Scale, ScanEye, Store, Target, type LucideIcon } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
 import { Platform, View, useWindowDimensions } from 'react-native';
 import { api } from '@backend/_generated/api';
 import type { Id } from '@backend/_generated/dataModel';
 import { readGuidedLearningSetupCache, writeGuidedLearningSetupCache, type GuidedLearningSetupContextCache } from '@/domains/guided-learning/setup-context-cache';
 import { Button, Label, Waiting } from '@/components/ui';
-import { useInteractionSound } from '@/platform/audio/interaction-sound';
 import { runWithOneTransientRetry } from '@/domains/coaching/transient-action-retry';
 import { COMMUNICATION_FAMILIES } from '@shared/guided-learning/communication_catalog';
 import { LANGUAGE_ESSENTIAL_INDEX } from '@shared/guided-learning/essentials_index';
@@ -19,10 +18,7 @@ import { PROFICIENCY_LEVELS, learningContentLevel } from '@shared/learning-profi
 import type { RoleplayCastMode, RoleplayDifficulty } from '@shared/roleplay/model';
 import { roleplaySituations, type RoleplayChannel, type RoleplayExerciseRef } from './structured-roleplay-situations';
 import { pickSituationVariation } from '@shared/roleplay/surprise_situations';
-import type { SceneDescriptionComplexity, SceneDescriptionDifficulty } from '@shared/scene-description/model';
-import type { SceneDescriptionLength } from '@shared/scene-description/policy';
-import { localValue } from '@/platform/storage/local-value';
-import { sceneSubjectsForLearner } from '@/domains/scene-description/subjects';
+import { SceneProposal } from './scene-creation';
 import { newClientTurnId } from './use-coach-conversation';
 import { startAllowed, structuredError, type ActivityEntry, type Availability, type CoachProfile, type SessionPreset, type TextMode } from './structured-model';
 import { Choice, Options, SetupActions, SetupHeading, SetupStage, StructuredError, StructuredInput, StructuredPage, styles, supportOptions } from './structured-ui';
@@ -252,111 +248,17 @@ function RoleplaySetup(props: SetupProps) {
   </SetupStage>;
 }
 
-const complexityOptions = [
-  { id: 'focused', label: 'Focused' },
-  { id: 'layered', label: 'Layered' },
-  { id: 'bustling', label: 'Bustling' },
-] as const;
-const lengthOptions = [
-  { id: 'quick', label: 'Quick', detail: 'About 5 replies' },
-  { id: 'standard', label: 'Standard', detail: 'About 10 replies' },
-  { id: 'extended', label: 'Extended', detail: '15 replies or more' },
-] as const;
-
-type SceneSettings = { difficulty: SceneDescriptionDifficulty; complexity: SceneDescriptionComplexity; length: SceneDescriptionLength };
-const defaultSceneSettings: SceneSettings = { difficulty: 'adaptive', complexity: 'layered', length: 'standard' };
-
-/** The last choices on this device, so "Surprise me" starts the kind of scene this learner prefers. */
-function readSceneSettings(key: string): SceneSettings {
-  try {
-    const stored = JSON.parse(localValue.get(key) ?? '{}') as Partial<SceneSettings>;
-    const known = <T extends string>(options: readonly { id: T }[], value: unknown, fallback: T) =>
-      options.find(option => option.id === value)?.id ?? fallback;
-    return {
-      difficulty: known(supportOptions, stored.difficulty, defaultSceneSettings.difficulty),
-      complexity: known(complexityOptions, stored.complexity, defaultSceneSettings.complexity),
-      length: known(lengthOptions, stored.length, defaultSceneSettings.length),
-    };
-  } catch { return defaultSceneSettings; }
-}
-
 function SceneSetup(props: SetupProps) {
   const launch = props.preset ?? props.activity?.launch;
-  const preset: Extract<SessionPreset, { kind: 'scene_description' }> | undefined = launch?.kind === 'scene_description' ? launch : undefined;
   const setup = useLaunch(props);
   const generate = useAction(api.domains.scene_description.actions_interface.generate);
-  const play = useInteractionSound();
-  const settingsKey = `l2:scene-settings:${props.profile.learningProfileId}`;
-  const [remembered] = useState(() => readSceneSettings(settingsKey));
-  const [stage, setStage] = useState(preset ? 'review' : 'choice');
-  const [topic, setTopic] = useState(preset?.topic ?? '');
-  const [focus, setFocus] = useState(preset?.focus);
-  const [difficulty, setDifficulty] = useState(preset?.difficulty ?? remembered.difficulty);
-  const [complexity, setComplexity] = useState(preset?.complexity ?? remembered.complexity);
-  const [length, setLength] = useState(preset?.length ?? remembered.length);
-  const subjects = sceneSubjectsForLearner({ interestAreas: props.profile.interestAreas, interests: props.profile.interests });
-  const steps = ['Subject', 'Practice', 'Review'];
-  const stages = ['choice', 'topic', 'practice', 'review'];
-  const index = stages.indexOf(stage);
-  const supportLabel = supportOptions.find(item => item.id === difficulty)?.label;
-  const lengthLabel = lengthOptions.find(item => item.id === length)?.label;
-
-  function createScene() {
-    // A scene from today's plan has its own settings, which say nothing about what the learner prefers.
-    if (!props.activity) try { localValue.set(settingsKey, JSON.stringify({ difficulty, complexity, length })); } catch {}
-    const request = { topic: topic.trim() || undefined, difficulty, complexity, length, focus, learningActivityId: props.activity?.id };
-    void setup.launch(JSON.stringify(request), async (coachSessionId, clientRequestId) => {
-      const created = await generate({ ...request, coachSessionId, clientRequestId });
-      if (!created?.coachSessionId || created.status !== 'ready') throw new Error('Scene is unavailable.');
+  return <SceneProposal profile={props.profile} preset={launch?.kind === 'scene_description' ? launch : undefined}
+    activityId={props.activity?.id} busy={setup.busy} error={setup.error} allowed={setup.allowed} clearError={setup.clearError}
+    onCreate={request => void setup.launch(JSON.stringify(request), async (coachSessionId, clientRequestId) => {
+      const created = await generate({ ...request, coachSessionId, clientRequestId, background: true });
+      if (!created) throw new Error('Scene is unavailable.');
       return created.coachSessionId;
-    });
-  }
-
-  if (setup.busy) return <Waiting label="Creating your scene…" />;
-  if (setup.error) return <SetupStage stage="failed"
-    actions={<SetupActions label="Try again" onBack={setup.clearError} disabled={!setup.allowed}
-      onContinue={() => { play('interaction.confirm'); createScene(); }} />}>
-      <SetupHeading>Couldn’t create your scene</SetupHeading>
-      <Label variant="muted">{topic.trim() || 'A surprise scene'} · {supportLabel} · {lengthLabel}</Label>
-      <StructuredError message={setup.error} />
-  </SetupStage>;
-  return <SetupStage stage={stage} progress={index > 0 ? { steps, activeStep: index - 1 } : null}
-    actions={index > 0 && <SetupActions onBack={() => setStage(stages[index - 1])} onContinue={stage === 'review' ? createScene : () => setStage(stages[index + 1])}
-      label={stage === 'review' ? 'Create scene' : stage === 'practice' ? 'Review' : 'Continue'} disabled={stage === 'review' && !setup.allowed} />}>
-    {stage === 'choice' && <>
-      <SetupHeading>New scene</SetupHeading>
-      <Label variant="muted" style={styles.setupIntro}>L2 will make an image, then help you describe what you notice.</Label>
-      <Choice icon={Sparkles} primary label="Surprise me" detail={`L2 chooses the picture · ${supportLabel} · ${lengthLabel}`} disabled={!setup.allowed} onPress={createScene} />
-      <Choice icon={SlidersHorizontal} label="I'll choose" detail="Choose the subject, support and length" onPress={() => setStage('topic')} />
-    </>}
-    {stage === 'topic' && <>
-      <SetupHeading>What should we look at?</SetupHeading>
-      <Label variant="muted">Pick a subject, write your own, or leave it open.</Label>
-      <View style={styles.actions}>
-        {subjects.map(subject => <Choice key={subject.id} label={subject.label} selected={topic === subject.topic}
-          onPress={() => setTopic(topic === subject.topic ? '' : subject.topic)} />)}
-      </View>
-      <StructuredInput accessibilityLabel="Your idea" placeholder="A train station, a family cooking, or leave this open…" value={topic}
-        multiline maxLength={500} onChangeText={setTopic} />
-    </>}
-    {stage === 'practice' && <>
-      <SetupHeading>How do you want to practise?</SetupHeading>
-      <Label variant="muted">Support changes how much L2 shows you before you try.</Label>
-      <Options options={supportOptions} value={difficulty} onChange={setDifficulty} />
-      <Label variant="muted">You can finish earlier whenever you like.</Label>
-      <Options options={lengthOptions} value={length} onChange={setLength} />
-    </>}
-    {stage === 'review' && <>
-      <SetupHeading>{topic.trim() || 'A surprise scene'}</SetupHeading>
-      <Label variant="muted">{supportLabel} · {lengthLabel}</Label>
-      {!!focus && <View style={styles.actions}>
-        <Label>To practise · {focus}</Label>
-        <Button label="Remove" variant="ghost" onPress={() => setFocus(undefined)} />
-      </View>}
-      <Label variant="muted">How much is in the picture</Label>
-      <Options options={complexityOptions} value={complexity} onChange={setComplexity} />
-    </>}
-  </SetupStage>;
+    })} />;
 }
 
 function GuidedSetup(props: SetupProps) {

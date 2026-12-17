@@ -12,6 +12,7 @@ import {
 import { generateSpeechAudio } from "./speech";
 import { Speed } from "../audio/model";
 import { boundedText, requireAiAccess } from "./access";
+import { withoutEchoedQuotes } from "./plain_text";
 import { createConvexWideEvent, scheduleWideEvent } from "../observability/wide_events";
 import { withL2AiTrace } from "../observability/ai_telemetry";
 import { LANGUAGES } from "../../../shared/learning-profile/languages";
@@ -80,7 +81,8 @@ const translateCoachText = action({
     const language = LANGUAGES[profile.learningLanguage].label;
     const prompt = `
 If the following text is in English, translate it into natural ${language}. Otherwise translate it into English.
-Provide only the translation, nothing else.
+Keep its Markdown formatting, such as bold, italics, lists and line breaks, on the matching words.
+Provide only the translation, without surrounding quotation marks, nothing else.
 
 Text: "${text}"
 `.trim();
@@ -95,7 +97,7 @@ Text: "${text}"
       accessPlanKey: profile.accessPlanKey,
     }));
     if (!result) throw new Error("No translation response from AI");
-    return result.trim();
+    return withoutEchoedQuotes(result, text);
   },
 });
 

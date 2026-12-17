@@ -20,4 +20,6 @@ export type ActionMenuProps = {
   children: ReactNode;
   disabled?: boolean;
   opensUp?: boolean;
+  /** The trigger takes the full width it is given, like a settings row. Native menus otherwise size it to its content. */
+  fill?: boolean;
 };

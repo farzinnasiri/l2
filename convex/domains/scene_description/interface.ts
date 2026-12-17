@@ -1,5 +1,6 @@
 import { ConvexError, v } from "convex/values";
-import type { Doc } from "../../_generated/dataModel";
+import { internal } from "../../_generated/api";
+import type { Doc, Id } from "../../_generated/dataModel";
 import type { MutationCtx } from "../../_generated/server";
 import { internalMutation, internalQuery, mutation, query } from "../../_generated/server";
 import {
@@ -8,8 +9,8 @@ import {
   sceneDescriptionPlanValidator,
   sceneDescriptionRequestValidator,
   sceneDescriptionReviewValidator,
-  sceneDescriptionStatusValidator,
   sceneDescriptionStyleValidator,
+  scenePlannerProfileValidator,
   sceneExplanationValidator,
   sceneLearnerMoveValidator,
   sceneLessonValidator,
@@ -23,7 +24,8 @@ import {
   requireOwnedCoachSession,
 } from "../coaching/sessions";
 import { appendCoachTurn, getCoachTurnByClientId } from "../coaching/turns";
-import { markCoachResultPersisted } from "../coach_access/claims";
+import { notify } from "../notifications/delivery";
+import { markCoachResultPersisted, settleSceneGeneration } from "../coach_access/claims";
 import { completeLearningActivity } from "../learning_plan/evidence";
 import { emitSuccess } from "../../platform/observability/wide_events";
 import {
@@ -41,6 +43,8 @@ import {
   type SceneDescriptionDifficulty,
 } from "../../../shared/scene-description/model";
 import { requireOwnedSceneDescriptionSession } from "./sessions";
+import { requireOwnedLearningProfile } from "../learning_profile/interface";
+import { proposedSubjects } from "./subjects";
 
 type SceneCompletionReason = "learner" | "coach" | "maximum_turns";
 
@@ -132,6 +136,14 @@ const getForConversation = query({
   },
 });
 
+const proposals = query({
+  args: { learningProfileId: v.id("learningProfiles"), seed: v.string() },
+  handler: async (ctx, args) => {
+    const { learningProfile } = await requireOwnedLearningProfile(ctx, args.learningProfileId);
+    return proposedSubjects(learningProfile, args.seed);
+  },
+});
+
 const createPending = internalMutation({
   args: {
     coachSessionId: v.id("coachSessions"),
@@ -141,92 +153,144 @@ const createPending = internalMutation({
     style: sceneDescriptionStyleValidator,
     accessLeaseExpiresAt: v.optional(v.number()),
     retryIncomplete: v.optional(v.boolean()),
+    background: v.optional(v.object({
+      claimId: v.id("coachAccessClaims"),
+      profile: scenePlannerProfileValidator,
+    })),
   },
   handler: async (ctx, args) => {
-    const { coachSession, generalConversation } = await requireOwnedCoachSession(ctx, args.coachSessionId);
+    const { userId, coachSession, generalConversation } = await requireOwnedCoachSession(ctx, args.coachSessionId);
     if (!generalConversation) throw new ConvexError("General Conversation not found");
     const existing = await ctx.db.query("sceneDescriptionSessions")
       .withIndex("by_chatSessionId_and_clientRequestId", (q) => q
         .eq("chatSessionId", generalConversation._id)
         .eq("clientRequestId", args.clientRequestId))
       .unique();
-    const now = Date.now();
-    if (existing) {
-      if (args.retryIncomplete && existing.status !== "ready") {
-        await ctx.db.patch(existing._id, {
-          status: "queued",
-          request: args.request,
-          style: args.style,
-          plan: undefined,
-          lesson: undefined,
-          teaching: undefined,
-          explanations: undefined,
-          attemptCount: 0,
-          credited: undefined,
-          imageStorageId: undefined,
-          imageMediaType: undefined,
-          imageModel: undefined,
-          turnCount: 0,
-          authoredTurnCount: 0,
-          closingState: "active",
-          closingStartedAtTurn: undefined,
-          completionReason: undefined,
-          openingMessageSequence: undefined,
-          review: undefined,
-          reviewStatus: undefined,
-          reviewGenerationStartedAt: undefined,
-          reviewError: undefined,
-          error: undefined,
-          readyAt: undefined,
-          completedAt: undefined,
-          updatedAt: now,
-        });
-        await ctx.db.patch(coachSession._id, {
-          mode: "scene_description",
-          sceneDescriptionSessionId: existing._id,
-          accessLeaseExpiresAt: args.accessLeaseExpiresAt,
-          updatedAt: now,
-        });
-        return { session: await ctx.db.get(existing._id), created: true };
-      }
+    if (existing && (!args.retryIncomplete || existing.status !== "failed")) {
       return { session: existing, created: false };
     }
-
-    const id = await ctx.db.insert("sceneDescriptionSessions", {
+    if (args.background && (args.background.profile._id !== userId || coachSession.status !== "active"
+      || (coachSession.mode !== "general" && (!existing || coachSession.sceneDescriptionSessionId !== existing._id)))) {
+      throw new ConvexError("Scene is no longer available");
+    }
+    const now = Date.now();
+    const generation = (existing?.generation ?? 0) + 1;
+    const queued = {
+      status: "queued" as const,
+      request: existing?.request ?? args.request,
+      style: existing?.style ?? args.style,
+      generation: args.background ? generation : undefined,
+      generationClaimId: args.background?.claimId,
+      readyNotification: args.background ? existing?.readyNotification ?? false : undefined,
+      openedAt: undefined,
+      updatedAt: now,
+    };
+    const id = existing?._id ?? await ctx.db.insert("sceneDescriptionSessions", {
+      ...queued,
       learningProfileId: generalConversation.learningProfileId,
       chatSessionId: generalConversation._id,
       coachSessionId: coachSession._id,
       clientRequestId: args.clientRequestId,
       masteryMissionId: args.learningActivityId,
-      status: "queued",
-      request: args.request,
-      style: args.style,
       turnCount: 0,
       authoredTurnCount: 0,
       attemptCount: 0,
       closingState: "active",
       createdAt: now,
-      updatedAt: now,
     });
+    if (existing) {
+      await ctx.db.patch(id, { ...queued, error: undefined, photoDetails: undefined, imageStorageId: undefined });
+    }
     await ctx.db.patch(coachSession._id, {
       mode: "scene_description",
       sceneDescriptionSessionId: id,
       accessLeaseExpiresAt: args.accessLeaseExpiresAt,
+      historyVisible: args.background ? true : coachSession.historyVisible,
       updatedAt: now,
     });
+    if (args.background) {
+      await ctx.scheduler.runAfter(0, internal.domains.scene_description.actions_interface.draw, {
+        id, generation, profile: args.background.profile,
+      });
+      await ctx.scheduler.runAfter(9 * 60_000, internal.domains.scene_description.interface.fail, {
+        id, generation, error: "Scene creation timed out.",
+      });
+    }
     return { session: await ctx.db.get(id), created: true };
   },
 });
 
+async function pendingScene(ctx: MutationCtx, id: Id<"sceneDescriptionSessions">, generation?: number) {
+  const session = generation === undefined
+    ? (await requireOwnedSceneDescriptionSession(ctx, id)).session
+    : await ctx.db.get(id);
+  if (!session || session.generation !== generation || (generation !== undefined && !session.generationClaimId)
+    || session.status === "ready" || session.status === "completed" || session.status === "failed") return null;
+  return session;
+}
+
 const updateStatus = internalMutation({
   args: {
     id: v.id("sceneDescriptionSessions"),
-    status: sceneDescriptionStatusValidator,
+    generation: v.optional(v.number()),
+    status: v.union(v.literal("planning"), v.literal("generating")),
   },
   handler: async (ctx, args) => {
-    const { session } = await requireOwnedSceneDescriptionSession(ctx, args.id);
-    if (session.status === "ready") throw new ConvexError("Generated Scene is already ready");
+    const session = await pendingScene(ctx, args.id, args.generation);
+    const previous = args.status === "planning" ? "queued" : "planning";
+    if (session?.status !== previous) return null;
     await ctx.db.patch(session._id, { status: args.status, updatedAt: Date.now() });
+    return session;
+  },
+});
+
+const setReadyNotification = mutation({
+  args: { id: v.id("sceneDescriptionSessions"), enabled: v.boolean() },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const { session } = await requireOwnedSceneDescriptionSession(ctx, args.id);
+    if (session.generation && ["queued", "planning", "generating"].includes(session.status)) {
+      await ctx.db.patch(session._id, { readyNotification: args.enabled });
+    }
+    return null;
+  },
+});
+
+const markOpened = mutation({
+  args: { id: v.id("sceneDescriptionSessions") },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const { session, userId } = await requireOwnedSceneDescriptionSession(ctx, args.id);
+    if (session.openedAt !== undefined) return null;
+    if (session.status === "failed") await ctx.db.patch(session._id, { openedAt: Date.now() });
+    if (session.status === "ready") {
+      const now = Date.now();
+      await ctx.db.patch(session._id, { openedAt: now });
+      await emitSuccess(ctx, "scene_description_opened", String(userId), {
+        "scene.id": String(session._id),
+        "scene.ready_to_open_ms": now - (session.readyAt ?? session.createdAt),
+      });
+    }
+    return null;
+  },
+});
+
+const notifyReady = internalMutation({
+  args: { id: v.id("sceneDescriptionSessions") },
+  returns: v.null(),
+  handler: async (ctx, { id }) => {
+    const session = await ctx.db.get(id);
+    if (!session?.readyNotification || session.status !== "ready" || session.openedAt !== undefined
+      || session.readyNotificationSentAt !== undefined || session.turnCount) return null;
+    const now = Date.now();
+    await notify(ctx, {
+      kind: "scene_ready",
+      learningProfileId: session.learningProfileId,
+      coachSessionId: session.coachSessionId,
+      body: "Your picture is ready. What do you notice first?",
+      now,
+    });
+    await ctx.db.patch(id, { readyNotificationSentAt: now });
     return null;
   },
 });
@@ -234,6 +298,7 @@ const updateStatus = internalMutation({
 const complete = internalMutation({
   args: {
     id: v.id("sceneDescriptionSessions"),
+    generation: v.optional(v.number()),
     plan: sceneDescriptionPlanValidator,
     lesson: v.optional(sceneLessonValidator),
     imageStorageId: v.id("_storage"),
@@ -242,9 +307,10 @@ const complete = internalMutation({
     coachAccessClaimId: v.optional(v.id("coachAccessClaims")),
   },
   handler: async (ctx, args) => {
-    const { session } = await requireOwnedSceneDescriptionSession(ctx, args.id);
-    if (session.status === "ready") return session;
-    if (session.status === "failed") throw new ConvexError("Generated Scene cannot be completed after failure");
+    const session = await pendingScene(ctx, args.id, args.generation);
+    if (!session || session.generationClaimId && session.generationClaimId !== args.coachAccessClaimId) {
+      throw new ConvexError("This picture is no longer expected");
+    }
     const now = Date.now();
     const latestMessage = await ctx.db.query("chatMessages")
       .withIndex("by_sessionId_and_sequence", (q) => q.eq("sessionId", session.chatSessionId))
@@ -260,6 +326,7 @@ const complete = internalMutation({
     });
     await ctx.db.patch(session._id, {
       status: "ready",
+      generationClaimId: undefined,
       plan: args.plan,
       lesson: args.lesson,
       imageStorageId: args.imageStorageId,
@@ -281,6 +348,15 @@ const complete = internalMutation({
       learningProfileId: session.learningProfileId,
       capabilities: ["scene_description_start"],
       accessKey: `scene-description:${session.chatSessionId}:${session.clientRequestId}`,
+    });
+    if (session.generationClaimId) {
+      await settleSceneGeneration(ctx, session.generationClaimId, session, "ready");
+      if (session.readyNotification) {
+        await ctx.scheduler.runAfter(5_000, internal.domains.scene_description.interface.notifyReady, { id: session._id });
+      }
+    }
+    await ctx.scheduler.runAfter(0, internal.domains.scene_description.photo_actions_interface.identify, {
+      id: session._id, imageStorageId: args.imageStorageId,
     });
     return await ctx.db.get(session._id);
   },
@@ -501,6 +577,7 @@ const retry = mutation({
       lesson: session.lesson,
       teaching: carriedSceneTeaching(session.teaching),
       imageStorageId: session.imageStorageId,
+      photoDetails: session.photoDetails,
       imageMediaType: session.imageMediaType,
       imageModel: session.imageModel,
       turnCount: 0,
@@ -558,9 +635,12 @@ const getHelpContext = internalQuery({
 });
 
 const saveLesson = internalMutation({
-  args: { id: v.id("sceneDescriptionSessions"), lesson: sceneLessonValidator },
+  args: { id: v.id("sceneDescriptionSessions"), lesson: sceneLessonValidator, generation: v.optional(v.number()) },
   handler: async (ctx, args) => {
-    const { session } = await requireOwnedSceneDescriptionSession(ctx, args.id);
+    const session = args.generation === undefined
+      ? (await requireOwnedSceneDescriptionSession(ctx, args.id)).session
+      : await ctx.db.get(args.id);
+    if (!session || session.status !== "ready" || args.generation !== undefined && session.generation !== args.generation) return null;
     if (!session.lesson) await ctx.db.patch(session._id, { lesson: args.lesson, updatedAt: Date.now() });
     return null;
   },
@@ -627,13 +707,16 @@ const saveExplanation = internalMutation({
 });
 
 const fail = internalMutation({
-  args: { id: v.id("sceneDescriptionSessions"), error: v.string() },
+  args: { id: v.id("sceneDescriptionSessions"), generation: v.optional(v.number()), error: v.string() },
+  returns: v.null(),
   handler: async (ctx, args) => {
-    const { session } = await requireOwnedSceneDescriptionSession(ctx, args.id);
-    if (session.status === "ready") return null;
+    const session = await pendingScene(ctx, args.id, args.generation);
+    if (!session) return null;
+    if (session.generationClaimId) await settleSceneGeneration(ctx, session.generationClaimId, session, "failed");
     await ctx.db.patch(session._id, {
       status: "failed",
-      error: args.error,
+      generationClaimId: undefined,
+      error: session.status === "generating" ? "drawing" : "planning",
       updatedAt: Date.now(),
     });
     return null;
@@ -643,7 +726,11 @@ const fail = internalMutation({
 export {
   get,
   getForConversation,
+  notifyReady,
+  markOpened,
+  setReadyNotification,
   createPending,
+  proposals,
   updateStatus,
   complete,
   appendTurn,

@@ -1,5 +1,10 @@
 import { convexTest } from "convex-test";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import * as picture from "../../platform/ai/image_generation";
+import * as expo from "../../platform/push/expo";
+import * as planning from "./prompts/scene.prompt";
+import * as lesson from "./prompts/lesson.prompt";
+import * as photo from "./prompts/photo.prompt";
 import { api, internal } from "../../_generated/api";
 import schema from "../../schema";
 import { collectLearningPlanState } from "../learning_plan/evidence";
@@ -54,6 +59,29 @@ async function fixture() {
 }
 
 describe("Scene Description session interface", () => {
+  it("only accepts details for the current picture and never replaces an existing lookup with a late result", async () => {
+    const { t, learner, learningProfileId } = await fixture();
+    const coach = await learner.mutation(api.domains.coaching.interface.createGeneral, { learningProfileId });
+    const { session } = await learner.mutation(internal.domains.scene_description.interface.createPending, {
+      coachSessionId: coach.id, clientRequestId: "café", style: "gouache",
+      request: { language: "Italian", difficulty: "adaptive", complexity: "focused" },
+    });
+    const id = session!._id;
+    const [imageStorageId, stale] = await t.run(async ctx => {
+      const current = await ctx.storage.store(new Blob(["new"]));
+      await ctx.db.patch(id, { status: "ready", imageStorageId: current });
+      return [current, await ctx.storage.store(new Blob(["old"]))];
+    });
+    const details = [{ x: 0.6, y: 0.45, text: "il libro", meaning: "the book", phrase: "il libro aperto", translation: "the open book" }];
+    const photo = internal.domains.scene_description.photo_interface;
+    await t.mutation(photo.saveDetails, { id, imageStorageId: stale, details: [] });
+    await t.mutation(photo.saveDetails, { id, imageStorageId, details });
+    await t.mutation(photo.saveDetails, { id, imageStorageId, details: [] });
+    expect(await t.query(photo.photoContext, { id, imageStorageId })).toBeNull();
+    const scene = await learner.query(api.domains.scene_description.interface.get, { sceneDescriptionSessionId: id });
+    expect(scene.photoDetails).toEqual(details);
+  });
+
   it("creates idempotently, stays owned, and only resolves while its mode is active", async () => {
     const { t, learner, other, learningProfileId } = await fixture();
     const coachSession = await learner.mutation(api.domains.coaching.interface.createGeneral, {
@@ -307,5 +335,80 @@ describe("Scene Description session interface", () => {
     expect(session.turnCount).toBe(0);
     const messages = await t.run((ctx) => ctx.db.query("chatMessages").collect());
     expect(messages).toHaveLength(1);
+  });
+
+  it("resumes a single confirmed creation, rejects the timed-out worker and sends one non-replyable ready alert", async () => {
+    vi.useFakeTimers();
+    try {
+      const { t, learner, other, learningProfileId } = await fixture();
+      const session = await learner.mutation(api.domains.coaching.interface.createGeneral, { learningProfileId });
+      const generate = (topic: string) => learner.action(api.domains.scene_description.actions_interface.generate, {
+        coachSessionId: session.id, clientRequestId: "approved", background: true, title: "Two friends",
+        topic, difficulty: "adaptive", complexity: "focused",
+      });
+      const push = vi.spyOn(expo, "sendExpoPush").mockResolvedValue([{ status: "ok", id: "ticket" }]);
+      await learner.mutation(api.domains.notifications.interface.registerDevice, { token: "ExpoPushToken[learner]", platform: "ios" });
+      const approved = "Two people consult a map";
+      const pending = await generate(approved);
+      const id = pending!._id;
+      expect(await generate(approved)).toMatchObject({ _id: id, status: "queued" });
+      expect(await learner.query(api.domains.scene_description.practice_interface.returnToScene, { learningProfileId }))
+        .toMatchObject({ coachSessionId: session.id, status: "queued" });
+      await expect(other.mutation(api.domains.scene_description.interface.setReadyNotification, { id, enabled: true }))
+        .rejects.toThrow("not found");
+      await learner.mutation(api.domains.scene_description.interface.setReadyNotification, { id, enabled: true });
+      const timedOut = () => t.mutation(internal.domains.scene_description.interface.fail, {
+        id, generation: pending!.generation, error: "timeout",
+      });
+      await timedOut();
+      const retry = await generate("Different topic after reconnection");
+      expect(retry).toMatchObject({ _id: id, request: { topic: approved }, readyNotification: true });
+      await timedOut();
+      const planner = vi.spyOn(planning, "planSceneDescription").mockResolvedValue(plan);
+      vi.spyOn(picture, "generateSceneImage").mockResolvedValue({ base64: "aW1hZ2U=", model: "test", mediaType: "image/png" });
+      vi.spyOn(lesson, "generateSceneLesson").mockRejectedValue(new Error("Lesson unavailable"));
+      vi.spyOn(photo, "locateSceneDetails").mockResolvedValue([]);
+      vi.advanceTimersByTime(0);
+      await t.finishInProgressScheduledFunctions();
+      const ready = await learner.query(api.domains.scene_description.interface.get, { sceneDescriptionSessionId: id });
+      expect(ready).toMatchObject({ status: "ready", plan: { title: "Two friends" } });
+      expect(planner).toHaveBeenCalledOnce();
+      expect(planner.mock.calls[0][1].topic).toBe(approved);
+      expect(await t.run(ctx => ctx.db.query("coachAccessClaims").collect())).toMatchObject([{ status: "consumed" }]);
+      expect(await t.run(ctx => ctx.db.query("aiUsage").collect())).toMatchObject([{ count: 1 }]);
+      await t.finishAllScheduledFunctions(vi.runAllTimers);
+      await t.mutation(internal.domains.scene_description.interface.notifyReady, { id });
+      const alerts = await t.run(ctx => ctx.db.query("notifications").collect());
+      expect(alerts).toMatchObject([{ kind: "scene_ready", coachSessionId: session.id, status: "sent" }]);
+      expect(push).toHaveBeenCalledOnce();
+      expect(push.mock.calls[0][0][0].data).toMatchObject({ kind: "scene_ready", coachSessionId: session.id });
+      expect(alerts[0].replyKeyHash).toBeUndefined();
+      await learner.mutation(api.domains.scene_description.interface.markOpened, { id });
+      expect(await learner.query(api.domains.scene_description.practice_interface.returnToScene, { learningProfileId })).toBeNull();
+    } finally {
+      vi.restoreAllMocks();
+      vi.useRealTimers();
+    }
+  });
+
+  it("keeps help choices private to the active scene without taking a turn", async () => {
+    const { learner, other, id, say } = await activeScene({ difficulty: "adaptive" });
+    const preferences = { hint: "start", feedback: "review", alwaysTranslate: true } as const;
+    const update = api.domains.scene_description.practice_interface.updatePreferences;
+    await expect(other.mutation(update, { id, preferences })).rejects.toThrow();
+    await learner.mutation(update, { id, preferences });
+    const scene = await learner.query(api.domains.scene_description.interface.get, { sceneDescriptionSessionId: id });
+    expect(scene).toMatchObject({ practicePreferences: preferences, turnCount: 0, authoredTurnCount: 0 });
+    await say("Vedo due persone.", "Dove sono?");
+    await learner.mutation(api.domains.scene_description.interface.finish, { sceneDescriptionSessionId: id });
+    await expect(learner.mutation(update, { id, preferences })).rejects.toThrow("ended");
+  });
+
+  it("suppresses a requested alert when the picture was already opened", async () => {
+    const { t, learner, id } = await activeScene({ difficulty: "adaptive" });
+    await t.run(ctx => ctx.db.patch(id, { readyNotification: true }));
+    await learner.mutation(api.domains.scene_description.interface.markOpened, { id });
+    await t.mutation(internal.domains.scene_description.interface.notifyReady, { id });
+    expect(await t.run(ctx => ctx.db.query("notifications").collect())).toHaveLength(0);
   });
 });
