@@ -32,9 +32,11 @@ type Status = { intent: Intent; key: string; scope: string; draft: string; };
 
 export function ProductionAssistance({
   profileId, surface, context, contextKey, value, change, disabled, waiting, insert, replace, template, onTemplateChange, targetLabel, onAssistanceUsed,
-  generatedDraft, onReturnToDraft, faceOverride, leadingActions, externalPanel, externalPanelOpen, onOpenTool, hideDisplayFace, composerDictating,
+  generatedDraft, onReturnToDraft, faceOverride, leadingActions, externalPanel, externalPanelOpen, onOpenTool, hideDisplayFace, composerDictating, practice,
 }: {
   profileId: Id<'learningProfiles'>; surface: ProductionAssistanceSurface; context?: string; contextKey?: string;
+  /** The practice layout: the session's own help row and a quiet Check. Scene always uses it. */
+  practice?: boolean;
   value: string; change: (value: string) => void; disabled: boolean; waiting?: boolean; hideDisplayFace?: boolean;
   insert?: ComposerHandle['insertAfterCursor']; replace?: (text: string) => void;
   template?: ComposerTemplate | null; onTemplateChange?: (template: ComposerTemplate | null) => void;
@@ -52,7 +54,7 @@ export function ProductionAssistance({
 }) {
   const colors = useColors();
   const web = Platform.OS === 'web';
-  const scene = surface === 'scene_description';
+  const scene = practice ?? surface === 'scene_description';
   const play = useInteractionSound();
   const { height, width } = useWindowDimensions();
   const wide = width >= 640;

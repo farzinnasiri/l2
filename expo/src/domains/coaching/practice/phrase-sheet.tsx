@@ -1,19 +1,17 @@
-import { useAction } from 'convex/react';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { Keyboard, StyleSheet, View } from 'react-native';
-import { api } from '@backend/_generated/api';
-import type { Id } from '@backend/_generated/dataModel';
-import type { SceneSayHelp } from '@shared/scene-description/model';
+import type { PracticeSayHelp } from '@shared/coaching/practice';
 import { Sheet } from '@/components/sheet';
 import { Button, Label, useColors } from '@/components/ui';
-import { MeaningInput } from './assist-parts';
-import { phraseForGap, type sceneDraftGap } from './scene-draft-gap';
-import { useStructuredOperation } from './structured-session-state';
-import { StructuredError } from './structured-ui';
+import { MeaningInput } from '../assist-parts';
+import { phraseForGap, type sceneDraftGap } from '../scene-draft-gap';
+import { useStructuredOperation } from '../structured-session-state';
+import { StructuredError } from '../structured-ui';
 
-export function ScenePhraseSheet({ open, sceneId, gap, disabled, onUse, onExample, onClose, onClosed }: {
+/** "How do I say…?": the learner asks in their own words and gets just the phrase their draft is missing. */
+export function PracticePhraseSheet({ open, say, gap, disabled, onUse, onExample, onClose, onClosed }: {
   open: boolean;
-  sceneId: Id<'sceneDescriptionSessions'>;
+  say: (request: { meaning: string; draft?: string }) => Promise<PracticeSayHelp | null | undefined>;
   gap: ReturnType<typeof sceneDraftGap>;
   disabled: boolean;
   onUse: (phrase: string, support: 'words' | 'structure') => void;
@@ -22,10 +20,9 @@ export function ScenePhraseSheet({ open, sceneId, gap, disabled, onUse, onExampl
   onClosed: () => void;
 }) {
   const colors = useColors();
-  const ask = useAction(api.domains.scene_description.actions_interface.help);
   const operation = useStructuredOperation();
   const [meaning, setMeaning] = useState(gap.selected.slice(0, 500));
-  const [answer, setAnswer] = useState<SceneSayHelp>();
+  const [answer, setAnswer] = useState<PracticeSayHelp>();
   const [example, setExample] = useState(false);
   const phrase = answer && phraseForGap(gap, answer.chunk.text);
   const selected = Boolean(gap.selected);
@@ -36,8 +33,7 @@ export function ScenePhraseSheet({ open, sceneId, gap, disabled, onUse, onExampl
     if (!meaning.trim() || disabled || tooLong) return;
     Keyboard.dismiss();
     void operation.run(async () => {
-      const result = await ask({ sceneDescriptionSessionId: sceneId,
-        request: { kind: 'say', meaning: meaning.trim(), draft: gap.draft.trim() ? gap.context : undefined } });
+      const result = await say({ meaning: meaning.trim(), draft: gap.draft.trim() ? gap.context : undefined });
       if (!result || !phraseForGap(gap, result.chunk.text)) throw new Error('Empty phrase');
       setAnswer(result);
     }, 'I couldn’t find the phrase. Try a shorter description.');

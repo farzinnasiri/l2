@@ -54,6 +54,10 @@ Production Assistance prompt operations are in
 - draft checking - identifies one consequential issue and an optional replacement
 - meaning expression - turns an intended meaning into level-appropriate language support
 
+## Practice help
+
+`convex/domains/coaching/prompts/practice-help.prompt.ts` owns the private help shared by the practice modes: the hint ladder (`practiceSayHelp`) and **Why?** (`explainPracticeReply`). Each mode supplies a `PracticeHelpContext` (activity, facts, counterpart, transcript, extra rules). Scene builds it in `scene_description/prompts/help.prompt.ts`, Learn with L2 in `guided_learning/practice.ts`, and Roleplay in `roleplay/practice.ts`. `coaching/practice_actions_interface.ts` dispatches by Coach Session mode. It runs on the `practiceHelp` workload and never posts a message.
+
 ## Scene Description
 
 Scene Description prompt operations are owned by `convex/domains/scene_description/prompts/`:
@@ -75,7 +79,7 @@ Roleplay prompt operations are in `convex/domains/roleplay/prompts/`:
 - `character.prompt.ts` - reusable character identity compilation
 - `turn.prompt.ts` - live in-scene turns
 - `coach.prompt.ts` - out-of-scene coaching
-- `review.prompt.ts` - completed-session review
+- `review.prompt.ts` - completed-session review, including up to four `practised` language points marked independent, helped or open
 - `suggestion.prompt.ts` - situation suggestions
 
 ## Learn with L2

@@ -171,6 +171,8 @@ Complete each step on both platforms before widening scope.
 
 ## 9. Other modes — preserve for later
 
+> **Status (2026-12-17).** Learn with L2 and Roleplay (in person and Practice Text) now use the shared practice kit; see the practice anatomy paragraph in [DESIGN.md](../../../DESIGN.md). Practice Call and Reading Lab are deliberately unchanged.
+
 Keep the same distinction everywhere. Help on the incoming message explains it. Help by the writer helps me express something. The main action always names or clearly implies the person who will receive it.
 
 | Mode | Who receives my words | Phone and desktop behavior |

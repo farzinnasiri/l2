@@ -1128,6 +1128,13 @@ export const guidedLearningMemoryValidator = v.object({
   updatedAt: v.number(),
 });
 
+/** "How L2 helps" for one practice, the same shape in every mode (see shared/coaching/practice.ts). */
+export const practicePreferencesValidator = v.object({
+  hint: v.union(v.literal("clue"), v.literal("start"), v.literal("example")),
+  feedback: v.union(v.literal("ask"), v.literal("each"), v.literal("review")),
+  alwaysTranslate: v.boolean(),
+});
+
 export const guidedLearningSessionValidator = v.object({
   _id: v.id("guidedLearningSessions"),
   _creationTime: v.number(),
@@ -1152,6 +1159,7 @@ export const guidedLearningSessionValidator = v.object({
   independentContextFamilies: v.optional(v.array(learningContextFamilyValidator)),
   independentContextKeys: v.optional(v.array(v.string())),
   nextGoal: v.string(),
+  practicePreferences: v.optional(practicePreferencesValidator),
   review: v.optional(guidedLearningReviewValidator),
   reviewStatus: v.optional(guidedLearningReviewStatusValidator),
   reviewGenerationStartedAt: v.optional(v.number()),
@@ -1441,6 +1449,13 @@ export const roleplayReviewPaceValidator = v.object({
   })),
 });
 
+/** One language point and how far the learner got with it on their own (see shared/coaching/practice.ts). */
+export const practicePointValidator = v.object({
+  label: v.string(),
+  status: v.union(v.literal("open"), v.literal("helped"), v.literal("independent")),
+  example: v.optional(v.string()),
+});
+
 export const roleplayReviewValidator = v.object({
   summary: v.string(),
   survived: v.boolean(),
@@ -1459,6 +1474,7 @@ export const roleplayReviewValidator = v.object({
   pace: v.optional(roleplayReviewPaceValidator),
   termCandidates: v.optional(v.array(roleplayReviewTermCandidateValidator)),
   nextActions: v.optional(v.array(roleplayReviewNextActionValidator)),
+  practised: v.optional(v.array(practicePointValidator)),
 });
 
 export const readingLabFormatValidator = v.union(

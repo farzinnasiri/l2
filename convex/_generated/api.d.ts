@@ -74,6 +74,9 @@ import type * as domains_coaching_portrait_interface from "../domains/coaching/p
 import type * as domains_coaching_portrait_knowledge from "../domains/coaching/portrait/knowledge.js";
 import type * as domains_coaching_portrait_knowledge_interface from "../domains/coaching/portrait/knowledge_interface.js";
 import type * as domains_coaching_portrait_validators from "../domains/coaching/portrait/validators.js";
+import type * as domains_coaching_practice_actions_interface from "../domains/coaching/practice_actions_interface.js";
+import type * as domains_coaching_practice_interface from "../domains/coaching/practice_interface.js";
+import type * as domains_coaching_practice_preferences from "../domains/coaching/practice_preferences.js";
 import type * as domains_coaching_presence_context from "../domains/coaching/presence/context.js";
 import type * as domains_coaching_presence_model from "../domains/coaching/presence/model.js";
 import type * as domains_coaching_presence_proactive_invitations from "../domains/coaching/presence/proactive_invitations.js";
@@ -98,6 +101,7 @@ import type * as domains_guided_learning_interface from "../domains/guided_learn
 import type * as domains_guided_learning_lesson_notes from "../domains/guided_learning/lesson_notes.js";
 import type * as domains_guided_learning_memory from "../domains/guided_learning/memory.js";
 import type * as domains_guided_learning_policy from "../domains/guided_learning/policy.js";
+import type * as domains_guided_learning_practice from "../domains/guided_learning/practice.js";
 import type * as domains_guided_learning_recommendation from "../domains/guided_learning/recommendation.js";
 import type * as domains_guided_learning_scoped_review from "../domains/guided_learning/scoped_review.js";
 import type * as domains_guided_learning_sessions from "../domains/guided_learning/sessions.js";
@@ -203,6 +207,7 @@ import type * as domains_roleplay_actions_interface from "../domains/roleplay/ac
 import type * as domains_roleplay_interface from "../domains/roleplay/interface.js";
 import type * as domains_roleplay_planning from "../domains/roleplay/planning.js";
 import type * as domains_roleplay_policy from "../domains/roleplay/policy.js";
+import type * as domains_roleplay_practice from "../domains/roleplay/practice.js";
 import type * as domains_roleplay_sessions from "../domains/roleplay/sessions.js";
 import type * as domains_scene_description_actions_interface from "../domains/scene_description/actions_interface.js";
 import type * as domains_scene_description_interface from "../domains/scene_description/interface.js";
@@ -342,6 +347,9 @@ declare const fullApi: ApiFromModules<{
   "domains/coaching/portrait/knowledge": typeof domains_coaching_portrait_knowledge;
   "domains/coaching/portrait/knowledge_interface": typeof domains_coaching_portrait_knowledge_interface;
   "domains/coaching/portrait/validators": typeof domains_coaching_portrait_validators;
+  "domains/coaching/practice_actions_interface": typeof domains_coaching_practice_actions_interface;
+  "domains/coaching/practice_interface": typeof domains_coaching_practice_interface;
+  "domains/coaching/practice_preferences": typeof domains_coaching_practice_preferences;
   "domains/coaching/presence/context": typeof domains_coaching_presence_context;
   "domains/coaching/presence/model": typeof domains_coaching_presence_model;
   "domains/coaching/presence/proactive_invitations": typeof domains_coaching_presence_proactive_invitations;
@@ -366,6 +374,7 @@ declare const fullApi: ApiFromModules<{
   "domains/guided_learning/lesson_notes": typeof domains_guided_learning_lesson_notes;
   "domains/guided_learning/memory": typeof domains_guided_learning_memory;
   "domains/guided_learning/policy": typeof domains_guided_learning_policy;
+  "domains/guided_learning/practice": typeof domains_guided_learning_practice;
   "domains/guided_learning/recommendation": typeof domains_guided_learning_recommendation;
   "domains/guided_learning/scoped_review": typeof domains_guided_learning_scoped_review;
   "domains/guided_learning/sessions": typeof domains_guided_learning_sessions;
@@ -471,6 +480,7 @@ declare const fullApi: ApiFromModules<{
   "domains/roleplay/interface": typeof domains_roleplay_interface;
   "domains/roleplay/planning": typeof domains_roleplay_planning;
   "domains/roleplay/policy": typeof domains_roleplay_policy;
+  "domains/roleplay/practice": typeof domains_roleplay_practice;
   "domains/roleplay/sessions": typeof domains_roleplay_sessions;
   "domains/scene_description/actions_interface": typeof domains_scene_description_actions_interface;
   "domains/scene_description/interface": typeof domains_scene_description_interface;

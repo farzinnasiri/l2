@@ -168,8 +168,6 @@ function ProfileWorkspace({ profile, name }: { profile: Profile; name?: string }
   const focus = useQuery(api.domains.coaching.interface.getConversationFocus,
     session?.mode === 'general' && session.origin === 'chat' && !session.readingLabSessionId
       ? { coachSessionId: session.id } : 'skip');
-  const roleplay = useQuery(api.domains.roleplay.interface.get, session?.roleplaySessionId && session.mode === 'roleplay'
-    ? { roleplaySessionId: session.roleplaySessionId } : 'skip');
   const guided = useQuery(api.domains.guided_learning.interface.get,
     session?.mode === 'guided_learning' && session.guidedLearningSessionId ? { sessionId: session.guidedLearningSessionId } : 'skip');
   const pauseGuided = useMutation(api.domains.guided_learning.interface.pause);
@@ -463,9 +461,6 @@ function ProfileWorkspace({ profile, name }: { profile: Profile; name?: string }
   }, [canSend, focused, params.compose]);
 
   const newConversation = !isHome && !mode && !isReadingLab && !cardSessionSetup && fullCoachAccess;
-  const turnStatus = roleplay && roleplay.maxTurns > 0
-    ? { used: roleplay.turnCount, limit: roleplay.maxTurns, finished: roleplay.status === 'completed' }
-    : undefined;
 
   const exitToHome = cardSessionSetup ? closeCardSetup
     : savedMode === 'guided_learning' ? () => void handleExitGuidedLearning(() => selectSession('')) : () => selectSession('');
@@ -554,7 +549,7 @@ function ProfileWorkspace({ profile, name }: { profile: Profile; name?: string }
       {isHome ? <CoachHomeBackdrop language={profile.learningLanguage} /> : !sessionFillsWidth && <LanguageGlyphs />}
       {!readingFocused && !(savedMode === 'scene_description' && Platform.OS !== 'web') && <View style={overlayHeader && styles.overlayHeader}><CoachHomeHeader onBack={path === '/chat' ? () => goBack('/home') : undefined} data={data} historyTrigger={historyTrigger}
         faceRef={faceFlight.header} faceHidden={chatStartShown || faceFlight.flying}
-        turnStatus={turnStatus} newConversation={newConversation}
+        newConversation={newConversation}
         onUtilityOpen={() => setHistoryOpen(false)}
         historyDisabled={Boolean(coachSessionId && (session === undefined || isSupported && turns === undefined))}
         onHistory={() => { if (!busy && !attachments.busy) setHistoryOpen(true); }}

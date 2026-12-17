@@ -202,19 +202,21 @@ export function SessionHeader({ title, detail, onOpen, openLabel, children, fini
   </View>;
 }
 
-export function StructuredMessage({ mine, scene, speaker, content, translation, onTranslate, onExplain }: {
+export function StructuredMessage({ mine, scene, speaker, content, translation, translationRequest, onTranslate, onExplain }: {
   mine: boolean;
   scene?: boolean;
   speaker?: string;
   content: string;
   translation?: string;
+  /** Translation shown always, or once per request (see How L2 helps). */
+  translationRequest?: { always: boolean; request: number };
   onTranslate?: () => void;
   onExplain?: () => void;
 }) {
   const colors = useColors();
   if (mine) return <TurnBubble mine content={content} />;
   const actions = !!content.trim() && (scene || !!translation || !!onTranslate || !!onExplain) && <CoachReplyActions key={content}
-    text={content} translation={translation} allowTranslate={!!onTranslate}
+    text={content} translation={translation} allowTranslate={!!onTranslate} translationRequest={translationRequest}
     onTranslate={onTranslate} onExplain={onExplain} speedControls={!!onTranslate && !scene} />;
   if (scene) return <Card variant="quiet" style={styles.sceneMessage}>
     <Label variant="caption">Scene</Label>
@@ -263,6 +265,8 @@ type SessionComposerProps = {
   composerOverlay?: ReactNode;
   assistance: {
     surface: ProductionAssistanceSurface;
+    /** The practice layout: the mode's help row and a quiet Check, instead of the general writing chips. Scene always uses it. */
+    practice?: boolean;
     context?: string;
     contextKey?: string;
     targetLabel?: string;
@@ -279,7 +283,7 @@ export function SessionComposer({ draft, setDraft, onSend, disabled, waiting, as
   const colors = useColors();
   const { learningProfileId, profile } = useL2();
   const compact = useWindowDimensions().width < 640;
-  const scene = assistance.surface === 'scene_description';
+  const scene = assistance.practice ?? assistance.surface === 'scene_description';
   const [composing, setComposing] = useState(false);
   const [dictating, setDictating] = useState(false);
   const dictatingRef = useRef(false);
@@ -500,7 +504,7 @@ export function StructuredThread({ children, header, controls, panel, reference,
         {children}
       </ScrollView>
       </ThreadRows.Provider>
-      {away && <LatestCoachTurn unread={0} onPress={latest} />}
+      {away && !reviewRow && <LatestCoachTurn unread={0} onPress={latest} />}
     </View>
     {!!(reviewDock || controls || onSend) && <View style={styles.reviewDock}>
       {controls}

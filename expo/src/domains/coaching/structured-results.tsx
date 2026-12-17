@@ -12,9 +12,10 @@ import { Button, Card, IconButton, Label, useColors } from '@/components/ui';
 import type { GuidedLearningReview } from '@shared/guided-learning/model';
 import type { RoleplayReview } from '@shared/roleplay/model';
 import type { SceneDescriptionReview } from '@shared/scene-description/model';
+import type { PracticePoint } from '@shared/coaching/practice';
 import { useStructuredOperation } from './structured-session-state';
 import { StructuredError, styles } from './structured-ui';
-import { ScenePoint } from './structured-scene-notes';
+import { PracticePointRow } from './practice/points';
 import { useTermSaver } from './use-term-saver';
 
 export function RoleplayResult({ review, profileId, actions, messages }: {
@@ -24,55 +25,22 @@ export function RoleplayResult({ review, profileId, actions, messages }: {
   messages: Doc<'roleplayMessages'>[];
 }) {
   const colors = useColors();
-  const { profile } = useL2();
-  const { width } = useWindowDimensions();
-  const [details, setDetails] = useState(false);
-  const score = normalizeReviewScore(review.score ?? (review.survived ? 7 : 5));
-  const band = getReviewScoreBand(score);
   const criteria = (['comprehension', 'response', 'expression'] as const).flatMap(id =>
     review.criteria.filter(criterion => criterion.id === id));
-  const terms = review.termCandidates?.slice(0, 4);
   const nextActions = review.nextActions?.slice(0, 2);
 
   if (!messages.some(message => message.role === 'user' && message.content.trim())) {
     return <RoleplayIncompleteResult actions={actions} />;
   }
 
-  return <Card variant="raised" style={reviewStyles.card}>
-    <ReviewBlock style={reviewStyles.roleplayHeader}>
-      <View style={width >= 640 ? reviewStyles.wideHeader : reviewStyles.narrowRoleplay}>
-        <ReviewGauge score={score} large />
-        <View style={[reviewStyles.headerCopy, width >= 640 && reviewStyles.grow]}>
-          <Label variant="heading" style={reviewStyles.verdict}>{band.title}</Label>
-          <Label variant="muted" style={reviewStyles.description}>{review.summary || band.description}</Label>
-          <View style={reviewStyles.row}>{actions}</View>
-        </View>
-      </View>
-      <Pressable accessibilityRole="button" accessibilityLabel="Toggle scoring details" aria-expanded={details}
-        onPress={() => setDetails(!details)} style={[reviewStyles.details, { borderColor: colors.border, backgroundColor: colors.background }]}>
-        <ChevronRight size={18} color={details ? colors.accent : colors.muted} style={details && reviewStyles.openChevron} />
-      </Pressable>
-    </ReviewBlock>
-    {details && <ReviewBlock style={reviewStyles.criteria}>
-      {criteria.map(criterion => <View key={criterion.id} style={reviewStyles.criterionGauge}>
-        <ReviewHeading>{criterion.id}</ReviewHeading>
-        <ReviewGauge score={criterion.score} fluid />
-        <Label accessibilityLabel={`${criterion.id} score ${normalizeReviewScore(criterion.score)} out of 10`}>
-          {normalizeReviewScore(criterion.score)}/10
-        </Label>
-      </View>)}
-    </ReviewBlock>}
+  return <PracticeResult title="Roleplay review" summary={{ text: review.summary || getReviewScoreBand(normalizeReviewScore(review.score)).description }}
+    practised={review.practised ?? []} next={review.retryDrill || review.priority ? { text: review.retryDrill || review.priority || '' } : undefined}
+    terms={review.termCandidates?.slice(0, 4) ?? []} profileId={profileId} actions={actions}
+    score={{ value: review.score ?? (review.survived ? 7 : 5), criteria }}>
     <RoleplayMoments messages={messages} />
-    {criteria.map(criterion => <ReviewBlock key={criterion.id}>
-      <ReviewHeading>{criterion.label}</ReviewHeading>
-      {profile && profile.proficiencyLevel <= 1
-        ? <Label variant="muted" style={reviewStyles.rationale}>{criterion.rationaleTranslation || criterion.rationale}</Label>
-        : <ReviewText text={criterion.rationale} translation={criterion.rationaleTranslation ?? 'English translation is not available for this older review.'} labeled />}
-    </ReviewBlock>)}
     {review.pace && <RoleplayPaceBreakdown pace={review.pace} />}
-    {terms?.length ? <ReviewTerms candidates={terms} profileId={profileId} last={!nextActions?.length} /> : null}
     {nextActions?.length ? <ReviewBlock>
-      <View style={reviewStyles.headingRow}><Clock3 size={20} color={colors.accent} /><ReviewHeading>Next actions</ReviewHeading></View>
+      <View style={reviewStyles.headingRow}><Clock3 size={20} color={colors.accent} /><ReviewHeading>Keep practising</ReviewHeading></View>
       {nextActions.map((action, index) => <View key={index} style={reviewStyles.nextAction}>
         <Label variant="caption" color={colors.accent}>{String(index + 1).padStart(2, '0')}</Label>
         <View style={reviewStyles.grow}>
@@ -82,7 +50,7 @@ export function RoleplayResult({ review, profileId, actions, messages }: {
         <Label variant="caption" color={colors.accent}>{action.count}x</Label>
       </View>)}
     </ReviewBlock> : null}
-  </Card>;
+  </PracticeResult>;
 }
 
 export function RoleplayIncompleteResult({ actions }: { actions: ReactNode }) {
@@ -119,48 +87,75 @@ function RoleplayMoments({ messages }: { messages: Doc<'roleplayMessages'>[] }) 
   </ReviewBlock>;
 }
 
-export function SceneResult({ review, counted, profileId, actions }: {
-  review: SceneDescriptionReview;
-  counted: boolean;
+type ReviewCriterion = { id: string; label: string; score: number; rationale: string; rationaleTranslation?: string };
+
+/**
+ * The review of every practice, in one order: what happened, what you practised, what to try next,
+ * words worth keeping, what to do now, and the score behind a tap. Modes add their own sections before the score.
+ */
+export function PracticeResult({ title, headline, summary, notice, practised, next, terms, profileId, actions, score, children }: {
+  title: string;
+  headline?: string;
+  summary: { text: string; translation?: string };
+  notice?: string;
+  practised: PracticePoint[];
+  next?: { text: string; translation?: string };
+  terms: Array<{ term: string; meaning: string; contextPhrase?: string }>;
   profileId: Id<'learningProfiles'>;
   actions: ReactNode;
+  score?: { value: number; criteria: ReviewCriterion[] };
+  children?: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
   const colors = useColors();
   const { width } = useWindowDimensions();
   const wide = width >= 640;
-  const practised = review.practised ?? [];
   return <Card variant="raised" style={reviewStyles.card}>
     <ReviewBlock>
-      <ReviewHeading>Scene review</ReviewHeading>
-      <ReviewText text={review.summary} translation={review.summaryTranslation} lead />
-      {!counted && <Label variant="caption">This one was too short to count toward your plan.</Label>}
+      <ReviewHeading>{title}</ReviewHeading>
+      {!!headline && <Label variant="heading">{headline}</Label>}
+      <ReviewText key={summary.text} text={summary.text} translation={summary.translation} lead />
+      {!!notice && <Label variant="caption">{notice}</Label>}
     </ReviewBlock>
     {practised.length > 0 && <ReviewBlock>
       <ReviewHeading>What you practised</ReviewHeading>
-      <View style={reviewStyles.points}>{practised.map(point => <ScenePoint key={point.label} point={point} />)}</View>
+      <View style={reviewStyles.points}>{practised.map((point, index) => <PracticePointRow key={`${index}-${point.label}`} point={point} />)}</View>
     </ReviewBlock>}
-    <ReviewBlock>
+    {next && <ReviewBlock>
       <ReviewHeading>Try next</ReviewHeading>
-      <ReviewText text={review.nextStep} translation={review.nextStepTranslation} />
-    </ReviewBlock>
-    <ReviewTerms candidates={review.termCandidates} profileId={profileId} scene />
-    <ReviewBlock style={wide && reviewStyles.footerWide}>{actions}</ReviewBlock>
-    <ReviewBlock last>
+      <ReviewText key={next.text} text={next.text} translation={next.translation} />
+    </ReviewBlock>}
+    {terms.length > 0 && <ReviewTerms candidates={terms} profileId={profileId} scene />}
+    <ReviewBlock style={wide && reviewStyles.footerWide} last={!children && !score}>{actions}</ReviewBlock>
+    {children}
+    {score && <ReviewBlock last>
       <Pressable accessibilityRole="button" aria-expanded={open} onPress={() => setOpen(!open)} style={reviewStyles.scoreRow}>
         <Label variant="muted" style={reviewStyles.grow}>Score</Label>
-        {open && <Label style={reviewStyles.actionLabel}>{normalizeReviewScore(review.score)}/10</Label>}
+        {open && <Label style={reviewStyles.actionLabel}>{normalizeReviewScore(score.value)}/10</Label>}
         <ChevronRight size={16} color={open ? colors.accent : colors.muted} style={open && reviewStyles.openChevron} />
       </Pressable>
-      {open && review.criteria.map(criterion => <View key={criterion.id} style={[reviewStyles.scoreDetail, wide && reviewStyles.wideHeader]}>
+      {open && score.criteria.map(criterion => <View key={criterion.id} style={[reviewStyles.scoreDetail, wide && reviewStyles.wideHeader]}>
         <ReviewGauge score={criterion.score} />
         <View style={[reviewStyles.headerCopy, wide && reviewStyles.grow]}>
           <Label style={reviewStyles.term}>{criterion.label}</Label>
           <ReviewText text={criterion.rationale} translation={criterion.rationaleTranslation} labeled />
         </View>
       </View>)}
-    </ReviewBlock>
+    </ReviewBlock>}
   </Card>;
+}
+
+export function SceneResult({ review, counted, profileId, actions }: {
+  review: SceneDescriptionReview;
+  counted: boolean;
+  profileId: Id<'learningProfiles'>;
+  actions: ReactNode;
+}) {
+  return <PracticeResult title="Scene review" summary={{ text: review.summary, translation: review.summaryTranslation }}
+    notice={counted ? undefined : 'This one was too short to count toward your plan.'}
+    practised={review.practised ?? []} next={{ text: review.nextStep, translation: review.nextStepTranslation }}
+    terms={review.termCandidates} profileId={profileId} actions={actions}
+    score={{ value: review.score, criteria: review.criteria }} />;
 }
 
 function ReviewHeading({ children }: { children: string }) {
@@ -177,46 +172,40 @@ function ReviewBlock({ children, last, style }: {
     !last && { borderBottomWidth: 1, borderBottomColor: colors.border + '73' }, style]}>{children}</View>;
 }
 
-export function GuidedResult({ review, sessionId }: { review: GuidedLearningReview; sessionId: Id<'guidedLearningSessions'> }) {
+export function GuidedResult({ review, sessionId, practised, profileId, actions }: {
+  review: GuidedLearningReview;
+  sessionId: Id<'guidedLearningSessions'>;
+  practised: PracticePoint[];
+  profileId: Id<'learningProfiles'>;
+  actions: ReactNode;
+}) {
   const notes = useQuery(api.domains.guided_learning.interface.getLessonNotes, review.kind === 'lesson' ? { sessionId } : 'skip');
   const retry = useAction(api.domains.guided_learning.actions_interface.retryLessonNotes);
   const operation = useStructuredOperation();
+  const headline = review.assessable === false ? 'Session ended' : review.kind === 'lesson'
+    ? review.passed ? 'Lesson complete' : 'Continue this lesson'
+    : review.passed ? 'Practice passed' : 'Practice again';
 
-  const colors = useColors();
-  const { width } = useWindowDimensions();
-  const wide = width >= 640;
-
-  return <Card>
-    <View style={wide ? reviewStyles.wideHeader : reviewStyles.sceneHeader}>
-      {review.kind !== 'lesson' && review.assessable !== false && review.score != null && <ReviewGauge score={review.score} large />}
-      <View style={[wide ? reviewStyles.grow : { width: '100%' }, styles.section]}>
-        <Label variant="caption" color={colors.accent}>Learning review</Label>
-        <Label variant="heading">{review.assessable === false ? 'Session ended' : review.kind === 'lesson'
-          ? review.passed ? 'Lesson complete' : 'Continue this lesson'
-          : review.passed ? 'Practice passed' : 'Practice again'}</Label>
-        <ReviewText key={review.verdict} text={review.verdict} translation={review.verdictEnglish} centered={!wide} labeled />
-        <View style={[reviewStyles.translation, styles.section, { backgroundColor: colors.accentSoft }]}>
-          <Label variant="caption" color={colors.accent}>Next step</Label>
-          <ReviewText key={review.nextStep} text={review.nextStep} translation={review.nextStepEnglish} labeled />
-        </View>
-      </View>
-    </View>
-    {notes?.status === 'generating' && <Label variant="muted">Writing your lesson notes…</Label>}
-    {notes?.status === 'failed' && <>
+  return <PracticeResult title="Lesson review" headline={headline} summary={{ text: review.verdict, translation: review.verdictEnglish }}
+    practised={practised} next={{ text: review.nextStep, translation: review.nextStepEnglish }} terms={[]} profileId={profileId}
+    actions={actions} score={review.kind !== 'lesson' && review.assessable !== false && review.score != null
+      ? { value: review.score, criteria: [] } : undefined}>
+    {notes?.status === 'generating' && <ReviewBlock><Label variant="muted">Writing your lesson notes…</Label></ReviewBlock>}
+    {notes?.status === 'failed' && <ReviewBlock>
       <Label variant="muted">Your lesson is saved. The notes need another try.</Label>
       <Button variant="secondary" label="Retry notes" disabled={operation.busy} onPress={() => void operation.run(() => retry({ sessionId }), 'Couldn’t update the lesson notes.')} />
-    </>}
-    <StructuredError message={operation.error} />
-    {notes?.status === 'ready' && <>
-      <Label variant="heading">Lesson notes</Label>
+      <StructuredError message={operation.error} />
+    </ReviewBlock>}
+    {notes?.status === 'ready' && <ReviewBlock>
+      <ReviewHeading>Lesson notes</ReviewHeading>
       <Label>{notes.summary}</Label>
       {notes.takeaways?.map(item => <View key={item.requirementId} style={styles.section}>
-        <Label>{item.heading}</Label><Label variant="muted">{item.explanation}</Label>
+        <Label style={reviewStyles.term}>{item.heading}</Label><Label variant="muted">{item.explanation}</Label>
         {item.examples.map((example, index) => <Label key={index}>{example.target} · {example.english}</Label>)}
       </View>)}
       <ReviewSection title="Next time" items={notes.remainingDifficulties} />
-    </>}
-  </Card>;
+    </ReviewBlock>}
+  </PracticeResult>;
 }
 
 function ReviewGauge({ score, large, fluid }: { score: number; large?: boolean; fluid?: boolean }) {
@@ -292,7 +281,7 @@ function ReviewText({ text: original, translation, centered, labeled, lead }: { 
 
 function ReviewSection({ title, items }: { title: string; items?: string[] }) {
   return items?.length ? <View style={styles.section}>
-    <Label variant="heading">{title}</Label>
+    <Label style={reviewStyles.term}>{title}</Label>
     {items.map((value, index) => <Label key={index}>{value}</Label>)}
   </View> : null;
 }

@@ -1,17 +1,19 @@
 import { z } from "zod";
-import { proficiencyDefinition } from "../../../../shared/learning-profile/proficiency";
-import type { SceneDescriptionDifficulty, SceneLesson, SceneStructure } from "../../../../shared/scene-description/model";
+import type { SceneDescriptionDifficulty, SceneLesson } from "../../../../shared/scene-description/model";
 import { withoutMarkup } from "../../../platform/ai/plain_text";
 import { structuredOutput } from "../../../platform/ai/service";
 import type { CoachProfile } from "../../coaching/model_runtime";
 
-export const sceneExampleSchema = z.object({ text: z.string(), translation: z.string() });
-export const sceneFrameSchema = z.object({
-  text: z.string().describe("A correct sentence beginning that stops right before one missing detail. No blanks, underscores or dots."),
-  prompt: z.string().describe("Two or three English words shown where the detail goes, such as 'add an action'."),
-  instruction: z.string().describe("One short English instruction for the detail."),
-  hints: z.array(z.string()).describe("Two or three target-language endings that fit straight after text."),
-});
+import {
+  GRAMMAR_CARE,
+  learnerLevelPrompt,
+  practiceExampleSchema as sceneExampleSchema,
+  practiceFrameSchema as sceneFrameSchema,
+  tidyExample,
+  tidyFrame,
+} from "../../coaching/prompts/practice-help.prompt";
+
+export { GRAMMAR_CARE, learnerLevelPrompt, sceneExampleSchema, sceneFrameSchema, tidyExample, tidyFrame };
 export const sceneWordSchema = z.object({
   text: z.string(),
   meaning: z.string(),
@@ -38,13 +40,6 @@ ${scene.title}. ${scene.sceneSummary}
 Visible: ${scene.visibleElements.join("; ")}
 The picture was drawn from this plan and may differ in small ways, such as a man where it says a woman. Prefer wording that works either way, and follow the learner's version when they gave one.`;
 }
-
-export function learnerLevelPrompt(proficiencyLevel: number, language: string) {
-  const level = proficiencyDefinition(proficiencyLevel);
-  return `The learner is an adult learning ${language} at ${level.band}: ${level.desc}. Sentence guidance: ${level.sentenceLength}`;
-}
-
-export const GRAMMAR_CARE = `Every claim has to be true. Say "usually" when there are exceptions, and never call a correct form wrong. Examples must be natural and correct, with the right gender, number, articles and contractions. A position someone is already in, such as sitting or leaning, is a state and not an action in progress (Italian "è appoggiato al muro", not "si sta appoggiando"). Explanations are in plain English, without textbook terms when a simple word will do.`;
 
 export function buildSceneLessonPrompt(input: {
   language: string;
@@ -77,17 +72,6 @@ ${GRAMMAR_CARE}`;
 
 const clean = (value: string, limit: number) => withoutMarkup(value).trim().slice(0, limit);
 
-/** A frame is only usable when it stops before the missing detail. */
-export function tidyFrame(frame: SceneStructure["frame"]): SceneStructure["frame"] {
-  const text = clean(frame.text, 160).replace(/[\s_.…]+$/u, "");
-  return {
-    text,
-    prompt: clean(frame.prompt, 40) || "finish it",
-    instruction: clean(frame.instruction, 140),
-    hints: [...new Set(frame.hints.map((hint) => clean(hint, 80)).filter(Boolean))].slice(0, 3),
-  };
-}
-
 export function tidyWords(words: SceneLesson["words"], limit: number): SceneLesson["words"] {
   const seen = new Set<string>();
   return words.flatMap((word) => {
@@ -98,10 +82,6 @@ export function tidyWords(words: SceneLesson["words"], limit: number): SceneLess
     seen.add(key);
     return [{ text, meaning, kind: word.kind }];
   }).slice(0, limit);
-}
-
-export function tidyExample(example: { text: string; translation: string }) {
-  return { text: clean(example.text, 200), translation: clean(example.translation, 240) };
 }
 
 export async function generateSceneLesson(profile: Pick<CoachProfile, "proficiencyLevel" | "accessPlanKey">, input: {

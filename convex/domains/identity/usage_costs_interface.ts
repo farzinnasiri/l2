@@ -26,6 +26,7 @@ const FEATURE_LABELS: Record<string, string> = {
   scene_description_chat: "Scene description chat",
   scene_description_review: "Scene description review",
   scene_description_help: "Scene description help",
+  practice_help: "Practice help",
   guided_learning: "Guided learning",
   guided_learning_review: "Guided learning review",
   reading: "Reading",

@@ -139,6 +139,8 @@ function RoleplaySetup(props: SetupProps) {
     activeStep: index - 1,
   } : null;
   const [suggesting, setSuggesting] = useState(false);
+  // Surprise me proposes a whole roleplay to review, like Describe a scene's proposal; Change it opens the steps.
+  const [surprised, setSurprised] = useState(false);
 
   function suggestSituation(mode: 'surprise' | 'remix' | 'shape') {
     if (!canSuggest || setup.busy) return;
@@ -153,7 +155,8 @@ function RoleplaySetup(props: SetupProps) {
       setBucket(source);
       setScene(seed);
       setPath('situation');
-      setStage('moment');
+      setSurprised(mode === 'surprise');
+      setStage(mode === 'surprise' ? 'review' : 'moment');
     }, 'Couldn’t suggest a situation.').finally(() => setSuggesting(false));
   }
 
@@ -184,7 +187,10 @@ function RoleplaySetup(props: SetupProps) {
     <Label variant="muted">{supportOptions.find(item => item.id === difficulty)?.label} · {castOptions.find(item => item.id === cast)?.label}</Label>
   </StructuredPage>;
   return <SetupStage stage={stage} progress={progress}
-    actions={index > 0 && <SetupActions onBack={prescribed ? undefined : () => setStage(stages[index - 1])}
+    actions={index > 0 && <SetupActions onBack={prescribed ? undefined : () => {
+      if (surprised && stage === 'review') { setSurprised(false); setStage('path'); return; }
+      setStage(stages[index - 1]);
+    }}
       onContinue={stage === 'review' ? launchRoleplay : () => setStage(stages[index + 1])}
       label={stage === 'review' ? channel === 'call' ? 'Prepare call' : channel === 'text_messages' ? 'Open conversation' : 'Start roleplay' : stage === 'cast' ? 'Review' : 'Continue'}
       disabled={setup.busy || stage === 'review' && !setup.allowed} />}>
@@ -236,9 +242,20 @@ function RoleplaySetup(props: SetupProps) {
       <Label variant="muted">Let L2 decide, or choose the social shape yourself.</Label>
       <Options options={castOptions} value={cast} onChange={setCast} />
     </>}
-    {stage === 'review' && <>
+    {stage === 'review' && surprised && <>
+      <SetupHeading>Here’s a moment</SetupHeading>
+      <Label>{situationLabel}</Label>
+      <View style={styles.actions}>
+        <Button label={suggesting ? 'Finding a moment…' : 'Surprise again'} variant="secondary" disabled={setup.busy || !canSuggest}
+          onPress={() => suggestSituation('surprise')} />
+        <Button label="Change it" variant="ghost" disabled={setup.busy} onPress={() => { setSurprised(false); setStage('moment'); }} />
+      </View>
+    </>}
+    {stage === 'review' && !surprised && <>
       <SetupHeading>{prescribed ? 'Your prescribed roleplay' : situationLabel}</SetupHeading>
       <Label variant="muted">{prescribed ? situationLabel : 'L2 will build a real exchange around this moment.'}</Label>
+    </>}
+    {stage === 'review' && <>
       <Label>Support · {supportOptions.find(item => item.id === difficulty)?.label}</Label>
       {prescribed && preset && <Label>Pressure · {preset.pressure[0].toUpperCase() + preset.pressure.slice(1)}</Label>}
       <Options options={channelOptions} value={channel} onChange={setChannel} />
@@ -304,6 +321,20 @@ function GuidedSetup(props: SetupProps) {
   const selectedSlot = !lesson ? slot ?? nextSlot ?? null : null;
   const topicId = `${language}.communication.${family.id}.${communication.id}.l${level}`;
   const [editingPreset, setEditingPreset] = useState(false);
+  // Surprise me proposes one communication skill to review before starting; Change it opens the steps.
+  const [surprised, setSurprised] = useState(false);
+
+  function surprise() {
+    const families = COMMUNICATION_FAMILIES.filter(item => item.targets.length);
+    const nextFamily = families[Math.floor(Math.random() * families.length)];
+    const options = nextFamily.targets.filter(item => item.id !== targetId || nextFamily.id !== family.id);
+    const next = options[Math.floor(Math.random() * options.length)] ?? nextFamily.targets[0];
+    setFamily(nextFamily);
+    setTargetId(next.id);
+    setPath('skills');
+    setSurprised(true);
+    setStage('review');
+  }
   const request: { target: LearningTarget; selection?: GuidedLearningSelectionInput; difficulty: GuidedLearningDifficulty } | undefined =
     focused ? editableTarget ? { target: editableTarget, difficulty } : undefined
       : preset && !editingPreset ? { target: preset.target, selection: preset.selection, difficulty: preset.difficulty } : path === 'skills' ? {
@@ -345,6 +376,7 @@ function GuidedSetup(props: SetupProps) {
     progress={focused || index > 0 ? { steps, activeStep: focused ? index : index - 1 } : null}
     actions={(index > 0 || focused) && <SetupActions onBack={index > 0 ? () => {
       setEditingPreset(true);
+      if (surprised && stage === 'review') { setSurprised(false); setStage('path'); return; }
       if (stage === 'review' && path === 'essentials' && !focused && !parent) {
         void setup.run(async () => { setParent(await setup.ensureParent()); }, 'Couldn’t get your chapters. Try again.');
       }
@@ -357,6 +389,7 @@ function GuidedSetup(props: SetupProps) {
     {stage === 'path' && <>
       <SetupHeading>Learn with L2</SetupHeading>
       <View style={styles.introChoices}>
+        <Choice icon={Dices} primary label="Surprise me" detail="L2 picks a skill you can use this week" onPress={surprise} />
         <Choice icon={BookOpen} label="Language essentials" detail={`${LANGUAGES[language].label}, chapter by chapter`} onPress={openChapters} />
         <Choice icon={Target} label="Communication skills" detail="Practice something you need to do"
           onPress={() => { setPath('skills'); setStage('family'); }} />
@@ -439,6 +472,10 @@ function GuidedSetup(props: SetupProps) {
     {stage === 'review' && request && <>
       <SetupHeading>{request.target.label}</SetupHeading>
       <Label variant="muted">{request.target.outcome}</Label>
+      {surprised && <View style={styles.actions}>
+        <Button label="Surprise again" variant="secondary" disabled={setup.busy} onPress={surprise} />
+        <Button label="Change it" variant="ghost" disabled={setup.busy} onPress={() => { setSurprised(false); setStage('target'); }} />
+      </View>}
       {focused ? <Label>Area · {category.label}</Label> : <>
         <Label>Language · {LANGUAGES[language].label}</Label>
         <Label>Session · {mode === 'lesson' ? 'Lesson' : 'Practice'}</Label>

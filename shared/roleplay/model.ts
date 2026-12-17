@@ -1,3 +1,4 @@
+import type { PracticePoint } from "../coaching/practice";
 import type { LearningTarget } from "../guided-learning/learning_target";
 import type { RoleplayPaceBand, RoleplayResponseTiming } from "./pace";
 
@@ -130,6 +131,7 @@ export type RoleplayReview = {
   pace?: RoleplayReviewPace;
   termCandidates?: RoleplayReviewTermCandidate[];
   nextActions?: RoleplayReviewNextAction[];
+  practised?: PracticePoint[];
 };
 
 export type RoleplayMessageRole = "user" | "npc" | "scene";

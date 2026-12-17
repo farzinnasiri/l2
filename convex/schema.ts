@@ -128,6 +128,7 @@ import {
   roleplayMessageSupportFlagsValidator,
   roleplayMessageAnnotationValidator,
   readingLabNewsSourceValidator,
+  practicePreferencesValidator,
 } from "./schemaValidators";
 
 import { lifeTables } from "./domains/life_episode/tables";
@@ -1121,6 +1122,7 @@ export default defineSchema({
     ),
     independentContextKeys: v.optional(v.array(v.string())),
     nextGoal: v.string(),
+    practicePreferences: v.optional(practicePreferencesValidator),
     review: v.optional(guidedLearningReviewValidator),
     reviewStatus: v.optional(guidedLearningReviewStatusValidator),
     reviewGenerationStartedAt: v.optional(v.number()),
@@ -1445,6 +1447,7 @@ export default defineSchema({
     currentSceneIndex: v.number(),
     turnCount: v.number(),
     maxTurns: v.number(),
+    practicePreferences: v.optional(practicePreferencesValidator),
     review: v.optional(roleplayReviewValidator),
     reviewStatus: v.optional(roleplayReviewStatusValidator),
     reviewGenerationStartedAt: v.optional(v.number()),

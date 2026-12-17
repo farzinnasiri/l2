@@ -30,7 +30,7 @@ function todayTone(colors: Palette, ready: boolean, progress: number, celebratin
   return { fill: colors.card, ink: colors.text, ring: colors.muted };
 }
 
-export function CoachHomeHeader({ onBack, onExit, data, onHistory, historyDisabled, onHome, onUtilityOpen, historyTrigger, conversationLabel, completion, turnStatus, newConversation, onSettings, faceRef, faceHidden }: {
+export function CoachHomeHeader({ onBack, onExit, data, onHistory, historyDisabled, onHome, onUtilityOpen, historyTrigger, conversationLabel, completion, newConversation, onSettings, faceRef, faceHidden }: {
   faceRef?: Ref<ComponentRef<typeof View>>;
   faceHidden?: boolean;
   onBack?: () => void;
@@ -41,7 +41,6 @@ export function CoachHomeHeader({ onBack, onExit, data, onHistory, historyDisabl
   onHome?: () => void;
   conversationLabel?: string;
   completion?: string;
-  turnStatus?: { used: number; limit: number; finished?: boolean };
   newConversation?: boolean;
   onSettings?: () => void;
   onUtilityOpen: () => void;
@@ -101,7 +100,6 @@ export function CoachHomeHeader({ onBack, onExit, data, onHistory, historyDisabl
     close();
   };
   const openSettings = onSettings ?? (() => router.push('/settings'));
-  const turnLimitReached = turnStatus && (turnStatus.finished ?? turnStatus.used >= turnStatus.limit);
   const HomeIcon = newConversation ? Plus : House;
   const homeLabel = newConversation ? 'New conversation' : 'Home';
 
@@ -196,12 +194,8 @@ export function CoachHomeHeader({ onBack, onExit, data, onHistory, historyDisabl
     {header}
     {learningProfileId && <TodayIsland open={todayOpen} learningProfileId={learningProfileId} trigger={todayTrigger}
       onClose={() => setTodayOpen(false)} />}
-    {(turnStatus && turnStatus.limit > 0) || conversationLabel ? <View style={[styles.meta, !compact && styles.metaWide]} pointerEvents="none">
-      {!!conversationLabel && <Label variant="caption" color={colors.accent} style={[styles.chip, { backgroundColor: colors.accentSoft }]}>{conversationLabel}</Label>}
-      {turnStatus && turnStatus.limit > 0 && <Label variant="caption" color={turnLimitReached ? colors.danger : colors.accent}
-        style={[styles.chip, { backgroundColor: turnLimitReached ? colors.danger + '1a' : colors.accentSoft }]}>
-        {turnStatus.used}/{turnStatus.limit} turns
-      </Label>}
+    {conversationLabel ? <View style={[styles.meta, !compact && styles.metaWide]} pointerEvents="none">
+      <Label variant="caption" color={colors.accent} style={[styles.chip, { backgroundColor: colors.accentSoft }]}>{conversationLabel}</Label>
     </View> : null}
     <HomeHeaderOverlay kind="profile" trigger={profileTrigger}
       open={profileOpen} title={profileTitle} onClose={close} onClosed={didClose}

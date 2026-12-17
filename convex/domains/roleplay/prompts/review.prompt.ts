@@ -37,6 +37,12 @@ const turnAnnotationSchema = z.object({
   excerpt: z.string().nullable(),
 });
 
+const practisedPointSchema = z.object({
+  label: z.string(),
+  status: z.enum(["open", "helped", "independent"]),
+  example: z.string().nullable(),
+});
+
 const reviewSchema = z.object({
   summary: z.string(),
   survived: z.boolean(),
@@ -52,6 +58,7 @@ const reviewSchema = z.object({
   priority: z.string(),
   retryDrill: z.string(),
   termCandidates: z.array(reviewTermCandidateSchema).min(2).max(5),
+  practised: z.array(practisedPointSchema).max(4),
   learningFocusObservation: learningFocusObservationSchema.nullable(),
   turnAnnotations: z.array(turnAnnotationSchema).max(24).nullable(),
 });
@@ -141,6 +148,12 @@ Also include:
 - What is the single grammar/vocabulary priority?
 - What is one short retry drill?
 - turnAnnotations: null when there are no useful turns to annotate, otherwise cite the most useful moments using the exact messageId values in the transcript. Cite learner messages only, with at most two distinct criteria per message. Use comprehension, response, expression, or the exact exercise criterionKey. For each annotation include a judgment and a one-line explanation grounded in the exchange. Give a natural repairExample when useful, otherwise null. An excerpt must be an exact substring of the cited learner message, otherwise use null.
+- practised: 1-4 language points the learner actually worked on, such as a form, a type of phrase, or a move like asking someone to repeat. ${input.learningTarget ? "Put the selected learning focus first when the learner attempted it. " : ""}Each has a short English label of 2-5 words, a status and an example:
+  - "independent": used correctly in a reply with no supportFlags help.
+  - "helped": used correctly, but in a reply that used a suggestion, a translation or other recorded support.
+  - "open": attempted and still not right.
+  - example: one short phrase in ${learningLanguageName} from their own reply, or the corrected version for "open". Otherwise null.
+  Return an empty array when no replies show a language point.
 - 2-5 termCandidates worth saving. Prefer useful target-language phrases from the in-scene character lines; include learner-produced or corrected learner phrases only when they are genuinely high value. Each candidate must include a short English meaning for display and, when possible, the source sentence as contextPhrase. Do not provide grammatical analysis or a context translation.
 - learningFocusObservation: either null or one evidence-backed observation that may become a durable Learning Focus after it recurs in another session. Return null when this session does not provide strong evidence of a consequential, transferable issue.
   - canonicalIssue names the broad underlying language capability or conversational behavior, not this scenario's task, script, venue, person, number, or isolated phrase. Use stable lowercase kebab-case.

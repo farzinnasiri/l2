@@ -35,6 +35,7 @@ export type AiTextWorkload =
   | "sceneDescriptionPhoto"
   | "sceneDescriptionCoach"
   | "sceneDescriptionHelp"
+  | "practiceHelp"
   | "sceneDescriptionReviewer"
   | "speakingDelegation"
   | "phrasePack"
@@ -138,6 +139,7 @@ export const STANDARD_AI_MODEL_POLICY = {
     sceneDescriptionPhoto: GEMINI_4_NEON_LOW,
     sceneDescriptionCoach: DEEPSEEK_FLASH_FAST,
     sceneDescriptionHelp: DEEPSEEK_FLASH_FAST,
+    practiceHelp: DEEPSEEK_FLASH_FAST,
     sceneDescriptionReviewer: DEEPSEEK_FLASH_LOW,
     speakingDelegation: DEEPSEEK_FLASH_LOW,
     phrasePack: DEEPSEEK_FLASH_LOW,

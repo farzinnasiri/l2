@@ -727,6 +727,8 @@ HOW TO REVIEW IT
         meaning: candidate.meaning,
         ...(candidate.contextPhrase ? { contextPhrase: candidate.contextPhrase } : {}),
       })),
+      practised: (generatedReview.practised ?? []).slice(0, 4).flatMap(({ label, status, example }) => label.trim()
+        ? [{ label: label.trim().slice(0, 60), status, ...(example?.trim() ? { example: example.trim().slice(0, 160) } : {}) }] : []),
     };
 
     const criteria = review.criteria.map((criterion) => ({

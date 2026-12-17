@@ -1,5 +1,5 @@
 import { useAction, useQuery } from 'convex/react';
-import { CheckCheck, ChevronRight, Compass, RotateCcw } from 'lucide-react-native';
+import { CheckCheck, ChevronRight, RotateCcw } from 'lucide-react-native';
 import { useEffect, useEffectEvent, useState } from 'react';
 import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { api } from '@backend/_generated/api';
@@ -10,7 +10,6 @@ import { runWithOneTransientRetry } from '@/domains/coaching/transient-action-re
 import { useL2 } from '@/shell/l2-provider';
 import { MessageMarkdown } from './message-markdown';
 import { CoachFace } from './coach-face';
-import { GlassChip } from './chip-rail';
 import { Sheet } from '@/components/sheet';
 import { CoachComposer } from './coach-composer';
 import { newClientTurnId } from './use-coach-conversation';
@@ -126,6 +125,8 @@ export function useRoleplayHelp({ id, draft, prompt, turnCount, disabled, canRea
     busy: read.busy || ask.busy,
     panelOpen: panel !== null,
     closePanel: () => setPanel(null),
+    openCoach: () => toggle('coach'),
+    openSituation: canRead ? () => toggle('situation') : undefined,
     explainReply,
     controls: reviewing ? <View accessibilityRole="group" accessibilityLabel="Roleplay review support"
       style={[helpStyles.reviewRail, wide && helpStyles.reviewRailWide, { borderBottomColor: colors.border + '8c' }]}>
@@ -147,12 +148,7 @@ export function useRoleplayHelp({ id, draft, prompt, turnCount, disabled, canRea
           <Icon size={14} color={ink} /><Label color={ink} style={[helpStyles.reviewLabel, !wide && helpStyles.reviewLabelCompact]}>{label}</Label>
         </Pressable>;
       })}</View>
-    </View> : <GlassChip icon={Compass} label="Read the situation" active={panel === 'situation'}
-      onPress={() => toggle('situation')} disabled={!canRead && panel !== 'situation'} />,
-    face: <Pressable accessibilityRole="button" accessibilityLabel="Ask L2 outside the scene"
-      aria-expanded={panel === 'coach'} onPress={() => toggle('coach')}>
-      <CoachFace size={44} expression={panel === 'coach' ? 'happy' : 'neutral'} />
-    </Pressable>,
+    </View> : undefined,
     panel: <Sheet open={panel !== null} onClose={() => toggle(null)} sound={false}
       title={panel === 'coach' ? 'Ask L2 privately' : panel === 'situation' ? 'Read the situation'
         : panel === 'retry_plan' ? 'Plan a retry' : reviewing ? 'Explain my review' : 'Explain this reply'}
