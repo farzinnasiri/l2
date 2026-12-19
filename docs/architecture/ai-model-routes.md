@@ -29,7 +29,9 @@ used in this repository, so this page holds the reasons.
   median was 0.6 s (0.8 s at the 90th percentile), Gemini 4 Hydrogen 2.6 s and
   Gemini 4 Neon 6.8 s; the 1214 checkpoint answers in the same half second.
   Each exchange is written after the learner answers, so L2 can follow up on
-  what they actually said; the time it takes shows as L2 typing.
+  what they actually said; the time it takes shows as L2 typing. Its photos
+  are drawn once per premise with Gemini 3.1 Flash Lite Image, ahead of time,
+  and Gemini 4 Neon checks each one before any learner sees it.
 - **Reading import** uses Gemini 3.1 Flash Lite because PDF import depends on
   OpenRouter's file-parser plugin.
 - Every Access Plan uses the `standard` policy today. Giving a plan its own

@@ -1,7 +1,9 @@
+import { Image } from 'expo-image';
 import { ArrowUp, Languages } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, { useReducedMotion } from 'react-native-reanimated';
+import { ImageViewer } from '@/components/image-viewer';
 import { ProgressRing } from '@/components/progress-ring';
 import { Label, useColors } from '@/components/ui';
 import { PronunciationButton } from '@/domains/vocabulary/pronunciation-button';
@@ -46,12 +48,20 @@ export function ZoneThread({ rows, language }: { rows: ZoneRow[]; language: Lang
 function L2Line({ row, language }: { row: ZoneRow; language: LanguageCode }) {
   const colors = useColors();
   const [open, setOpen] = useState(false);
+  const [viewing, setViewing] = useState(false);
   return <View style={styles.l2}>
-    <View style={[styles.bubble, styles.theirs, { backgroundColor: theirFill(colors) }]}>
-      <Text accessibilityLanguage={language} style={[styles.line, { color: colors.text }]}>{row.text}</Text>
-      {open && !!row.translation && <Animated.View entering={enter.fade}>
-        <Text style={[styles.translation, { color: colors.muted }]}>{row.translation}</Text>
-      </Animated.View>}
+    <View style={[styles.bubble, styles.theirs, { backgroundColor: theirFill(colors) }, row.photo && styles.withPhoto]}>
+      {row.photo && <Pressable accessibilityRole="imagebutton" accessibilityLabel="Photo from L2. Open it larger."
+        onPress={() => { haptic('light'); setViewing(true); }}>
+        <Image source={row.photo} contentFit="cover" transition={180} style={styles.photo} />
+      </Pressable>}
+      {viewing && row.photo && <ImageViewer uri={row.photo} alt="Photo from L2" onClose={() => setViewing(false)} />}
+      <View style={row.photo && styles.underPhoto}>
+        <Text accessibilityLanguage={language} style={[styles.line, { color: colors.text }]}>{row.text}</Text>
+        {open && !!row.translation && <Animated.View entering={enter.fade}>
+          <Text style={[styles.translation, { color: colors.muted }]}>{row.translation}</Text>
+        </Animated.View>}
+      </View>
     </View>
     <ZoneTools text={row.text} translation={row.translation} language={language} open={open} onToggle={() => setOpen(value => !value)} />
   </View>;
@@ -128,6 +138,9 @@ const styles = StyleSheet.create({
   l2: { alignItems: 'flex-start', gap: 2 },
   bubble: { maxWidth: '84%', borderRadius: 20, paddingHorizontal: 14, paddingVertical: 9 },
   theirs: { alignSelf: 'flex-start', borderBottomLeftRadius: 6 },
+  withPhoto: { width: '84%', paddingTop: 6, paddingHorizontal: 6 },
+  photo: { width: '100%', aspectRatio: 4 / 3, borderRadius: 15, marginBottom: 7 },
+  underPhoto: { paddingHorizontal: 8, paddingBottom: 3 },
   mine: { alignSelf: 'flex-end', borderBottomRightRadius: 6 },
   line: { fontFamily: 'Inter-Medium', fontSize: 19, lineHeight: 26, letterSpacing: -0.2 },
   translation: { fontFamily: 'Inter-Regular', fontSize: 15, lineHeight: 21, marginTop: 3 },

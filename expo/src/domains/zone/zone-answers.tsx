@@ -17,6 +17,7 @@ const TILE = 58;
 function instruction(turn: ZoneTurnView, reply: ZoneReplyView | null, language: LanguageCode) {
   if (turn.say === 'tap' || turn.closing) return 'Tap your reply';
   if (!reply) return 'What do you want to say?';
+  if (turn.cue) return turn.cue;
   if (turn.say === 'fill') return 'Pick the missing word';
   if (turn.say === 'type') return 'Type the missing word';
   return `Say it in ${LANGUAGES[language].label}`;

@@ -4,20 +4,24 @@ import type { Doc, Id } from "../../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../../_generated/server";
 import { emitSuccess } from "../../platform/observability/wide_events";
 import { localMinuteAt } from "../../platform/time/local_calendar";
-import { matchPracticeAnswer, normalizeAnswer } from "../../../shared/practice/answer_matching";
+import { matchPracticeAnswer } from "../../../shared/practice/answer_matching";
 import { interestById } from "../../../shared/learning-profile/interest_catalog";
 import { gradeZoneReply, zoneStep } from "../../../shared/zone/grading";
-import type { ZoneLine, ZoneOutcome } from "../../../shared/zone/model";
+import type { ZoneLine, ZoneOutcome, ZoneSay } from "../../../shared/zone/model";
+import { assignedAccessPlanKey } from "../access/plans";
 import { learnerDay, learnerTimeZone } from "../learning_profile/clock";
 import { recordActivityEvidence } from "../learning_plan/activity_evidence";
 import { collectActivityHistory } from "../learning_plan/activity_history";
 import { takeZoneAi, zoneAiAvailable } from "./ai_allowance";
-import { advance, closingDue, creditsFor, keepGoing, startingSay, turnView } from "./conversation";
+import { itemRange, taughtItems, zoneItem } from "./catalog";
+import { advance, closingDue, creditsFor, keepGoing, turnView } from "./conversation";
 import { zoneHabits } from "./habits";
+import { pickSlots, recentTraces, termKey, trace } from "./journey";
 import { settleWord } from "./level_up";
 import { termForWord } from "./library_words";
 import { closing, greeting, MORE_REPLY, STOP_REPLY } from "./openers";
-import type { ZoneExchange, ZoneReply, ZoneStoredMessage } from "./tables";
+import { photoPremise, readyPhoto } from "./photos";
+import type { ZoneEvent, ZoneExchange, ZoneFlow, ZoneReply, ZoneStoredMessage, ZoneVoice } from "./tables";
 import { hourOf, topicDeck } from "./topics";
 
 type Session = Doc<"zoneSessions">;
@@ -33,7 +37,9 @@ export const ZONE_SESSION = {
   keptMessages: 60,
   keptFacts: 8,
   keptTopics: 16,
-  keptMissed: 6,
+  keptCallbacks: 6,
+  startingStretch: 0.5,
+  stretchForHarderItems: 0.7,
 } as const;
 
 export type ZoneJudgement = {
@@ -42,6 +48,7 @@ export type ZoneJudgement = {
   correction?: string;
   note?: string;
   reaction?: ZoneLine;
+  learned?: string[];
 };
 
 export async function readMemory(ctx: Pick<QueryCtx, "db">, learningProfileId: Id<"learningProfiles">) {
@@ -53,7 +60,9 @@ export async function readMemory(ctx: Pick<QueryCtx, "db">, learningProfileId: I
 async function ensureMemory(ctx: MutationCtx, learningProfileId: Id<"learningProfiles">, now: number) {
   const memory = await readMemory(ctx, learningProfileId);
   if (memory) return memory;
-  const id = await ctx.db.insert("zoneMemories", { learningProfileId, sessions: 0, facts: [], topics: [], missedWords: [], updatedAt: now });
+  const id = await ctx.db.insert("zoneMemories", {
+    learningProfileId, sessions: 0, facts: [], topics: [], style: [], callbacks: [], seenPhotos: [], updatedAt: now,
+  });
   return (await ctx.db.get(id))!;
 }
 
@@ -126,6 +135,11 @@ async function requestWriting(ctx: MutationCtx, session: Session, profile: Profi
   await ctx.scheduler.runAfter(0, internal.domains.zone.actions_interface.writeExchange, { sessionId: session._id, writingId: id });
 }
 
+function itemLevel(proficiency: number, stretch: number) {
+  const base = proficiency <= 2 ? 1 : proficiency === 3 ? 2 : 3;
+  return Math.min(3, base + (stretch >= ZONE_SESSION.stretchForHarderItems ? 1 : 0));
+}
+
 function interestTopics(profile: Profile) {
   return (profile.interests ?? []).flatMap((id) => {
     const interest = interestById(id);
@@ -148,24 +162,32 @@ export async function prepareSession(ctx: MutationCtx, profile: Profile, now: nu
   if (existing) return existing;
 
   const timeZone = learnerTimeZone(profile);
-  const [memory, past, writing] = await Promise.all([
+  const [memory, past, judge, traces, accessPlanKey] = await Promise.all([
     readMemory(ctx, profile._id),
     recentSessions(ctx, profile._id),
     zoneAiAvailable(ctx, profile.userId, "zone_reply", now),
+    recentTraces(ctx, profile._id),
+    assignedAccessPlanKey(ctx, profile.userId),
   ]);
-  const habits = zoneHabits(past, memory?.energy, now, timeZone);
-  const typing = true;
+  const habits = zoneHabits(past, now, timeZone);
+  const stretch = memory?.stretch ?? ZONE_SESSION.startingStretch;
+  const photo = await readyPhoto(ctx, { seen: memory?.seenPhotos ?? [], accessPlanKey, now });
+  const callback = memory?.callbacks.findLast((candidate) => !candidate.usedAt)?.gist;
   const id = await ctx.db.insert("zoneSessions", {
     learningProfileId: profile._id,
     status: "prepared",
     flow: {
-      turn: 0, energy: habits.energy, say: startingSay(habits.energy, { typing, writing }), rightInRow: 0,
-      answered: 0, restAt: habits.restAt, written: 0, writing, typing, turnStartedAt: now,
+      turn: 0, effort: "tap", calm: false, stretch, answered: 0, restAt: habits.restAt, written: 0, judge,
+      topic: 0, onTopic: 0, lastTeach: -9, offered: [], turnStartedAt: now,
+    },
+    agenda: {
+      slots: pickSlots({ items: taughtItems(profile.language), traces, maxLevel: itemLevel(profile.proficiency ?? 1, stretch), now, random: Math.random }),
+      ...(photo ? { photo: { ...photo, shown: false } } : {}),
+      ...(callback ? { callback } : {}),
     },
     ahead: [],
     messages: [],
     settledTerms: [],
-    missedWords: memory?.missedWords ?? [],
     topics: topicDeck({
       hour: habits.hour,
       interests: habits.hour === "late" ? [] : interestTopics(profile),
@@ -183,18 +205,14 @@ export async function prepareSession(ctx: MutationCtx, profile: Profile, now: nu
 export async function openSession(ctx: MutationCtx, session: Session, profile: Profile, now: number): Promise<Session> {
   if (session.status !== "prepared") return session;
   const timeZone = learnerTimeZone(profile);
-  const [memory, past, battery] = await Promise.all([
-    readMemory(ctx, profile._id),
-    recentSessions(ctx, profile._id),
-    batterySnapshot(ctx, profile, now),
-  ]);
-  const habits = zoneHabits(past, memory?.energy, now, timeZone);
+  const [past, battery] = await Promise.all([recentSessions(ctx, profile._id), batterySnapshot(ctx, profile, now)]);
+  const habits = zoneHabits(past, now, timeZone);
   const ahead = session.ahead.length ? session.ahead : [greeting(profile.language)];
   await ctx.db.patch(session._id, {
     status: "active",
     battery,
     ahead,
-    flow: { ...session.flow, energy: habits.energy, say: startingSay(habits.energy, session.flow), restAt: habits.restAt, turnStartedAt: now },
+    flow: { ...session.flow, restAt: habits.restAt, turnStartedAt: now },
     openedAt: now,
     updatedAt: now,
   });
@@ -203,7 +221,9 @@ export async function openSession(ctx: MutationCtx, session: Session, profile: P
     "learning_profile.id": String(profile._id),
     "zone.session_id": String(session._id),
     "zone.written_ahead": session.ahead.length,
-    "zone.energy": habits.energy,
+    "zone.stretch": session.flow.stretch,
+    "zone.slots": session.agenda.slots.length,
+    "zone.photo": Boolean(session.agenda.photo),
     "zone.hour": habits.hour,
     "zone.rest_at": habits.restAt,
     "zone.prepared_ms_ago": now - session.createdAt,
@@ -224,12 +244,6 @@ async function creditAnswers(ctx: MutationCtx, session: Session, profile: Profil
   if (evidence && evidence.credits < credits) await ctx.db.patch(evidence._id, { credits, occurredAt: now });
 }
 
-function withMissed(missed: string[], word: string | undefined, shaky: boolean) {
-  if (!word || !shaky) return missed;
-  const key = normalizeAnswer(word);
-  return [word, ...missed.filter((other) => normalizeAnswer(other) !== key)].slice(0, ZONE_SESSION.keptMissed);
-}
-
 function l2Message(key: string, line: ZoneLine): ZoneStoredMessage {
   return { key, from: "l2", text: line.text, translation: line.translation, face: line.face };
 }
@@ -243,15 +257,67 @@ type Settled = {
   now: number;
 };
 
+const PATTERN_STRUGGLE = 3;
+
+async function struggled(ctx: MutationCtx, session: Session, key: string) {
+  const last = await ctx.db.query("zoneTraces")
+    .withIndex("by_learningProfileId_and_key_and_at", (q) => q.eq("learningProfileId", session.learningProfileId).eq("key", key))
+    .order("desc")
+    .take(PATTERN_STRUGGLE - 1);
+  return last.some((earlier) => earlier.event === "missed");
+}
+
+function afterIntent(flow: ZoneFlow, reply: ZoneReply | null): ZoneFlow {
+  if (reply?.intent === "easier") return { ...flow, effort: "tap", calm: true };
+  if (reply?.intent === "lead") return { ...flow, effort: "keys", pending: "lead" };
+  if (reply?.intent === "change_topic") return { ...flow, pending: "change_topic" };
+  return flow;
+}
+
+async function traceTurn(ctx: MutationCtx, session: Session, profile: Profile, input: Settled & { say: ZoneSay; step: ZoneOutcome }) {
+  const { exchange, reply, step, say, now } = input;
+  const events: [string, ZoneEvent][] = [];
+  if (exchange.beat === "introduce" && exchange.item) {
+    events.push([exchange.item, reply?.intent === "explain" ? "noticed" : "met"]);
+  }
+  const item = zoneItem(profile.language, reply?.item);
+  if (reply && item) {
+    const unaided = step === "right" && !input.helped;
+    if (say === "tap") events.push([item.key, "chose"]);
+    else if (say === "write") events.push([item.key, unaided && itemRange(input.said, item) ? "produced" : "chose"]);
+    else events.push([item.key, unaided ? "recalled" : step === "right" ? "noticed" : "missed"]);
+  } else if (exchange.beat === "recall" && exchange.item && step === "skip") {
+    events.push([exchange.item, "missed"]);
+  } else if (reply?.word && say !== "tap") {
+    if (step === "miss" || step === "close") events.push([termKey(reply.word.text), "missed"]);
+    else if (step === "right" && !input.helped) events.push([termKey(reply.word.text), "recalled"]);
+  }
+  const reveal = item?.kind === "pattern" && events.some(([, event]) => event === "missed") && await struggled(ctx, session, item.key);
+  for (const [key, event] of events) await trace(ctx, session, key, event, now);
+  return reveal ? item.note : null;
+}
+
+async function remember(ctx: MutationCtx, session: Session, input: { learned?: string[]; voice?: ZoneVoice; now: number }) {
+  if (!input.learned?.length && !input.voice) return;
+  const memory = await ensureMemory(ctx, session.learningProfileId, input.now);
+  const style = input.voice
+    ? [...memory.style.filter((entry) => entry.voice !== input.voice), { voice: input.voice, count: (memory.style.find((entry) => entry.voice === input.voice)?.count ?? 0) + 1 }]
+    : memory.style;
+  await ctx.db.patch(memory._id, { facts: newFacts(memory.facts, input.learned ?? []), style, updatedAt: input.now });
+}
+
 async function settleTurn(ctx: MutationCtx, session: Session, profile: Profile, input: Settled) {
   const { exchange, reply, judgement, helped, now } = input;
   const view = turnView(exchange, session.flow);
   const step = zoneStep(judgement.outcome, helped);
   const word = reply?.word;
-  const settled = word
+  const settled = word && !reply.intent
     ? await settleWord(ctx, { session, profile, word, say: view.say, outcome: judgement.outcome, helped, usedWord: judgement.usedWord, now })
     : { termId: null, level: null, levelUp: null };
   const saved = Boolean(word && (word.termId || await termForWord(ctx, profile._id, word.text)));
+  const reveal = await traceTurn(ctx, session, profile, { ...input, say: view.say, step });
+  const note = ("note" in judgement && judgement.note) || reveal;
+  const taught = reply?.item && !reply.intent ? reply.item : undefined;
   const mine: ZoneStoredMessage[] = reply ? [{
     key: `${view.key}:you`,
     from: "you",
@@ -259,19 +325,27 @@ async function settleTurn(ctx: MutationCtx, session: Session, profile: Profile, 
     translation: reply.meaning,
     outcome: step,
     ...("correction" in judgement && judgement.correction ? { correction: judgement.correction } : {}),
-    ...("note" in judgement && judgement.note ? { note: judgement.note } : {}),
+    ...(note ? { note } : {}),
     ...(settled.levelUp ? { levelUp: settled.levelUp } : {}),
+    ...(taught ? { item: taught } : {}),
     ...(word ? { word: { text: word.text, translation: word.translation, saved, ...(settled.level !== null ? { level: settled.level } : {}) } } : {}),
-  }, l2Message(`${view.key}:re`, ("reaction" in judgement && judgement.reaction) || reply.reaction)] : [];
-  const flow = advance(session.flow, step, now);
+  }, {
+    ...l2Message(`${view.key}:re`, ("reaction" in judgement && judgement.reaction) || reply.reaction),
+    ...(exchange.photoId ? { photoId: exchange.photoId } : {}),
+  }] : [];
+  const flow = afterIntent(advance(session.flow, view.say, step, now), reply);
   await ctx.db.patch(session._id, {
     flow,
     ahead: session.ahead.filter((other) => other.key !== exchange.key),
     messages: [...session.messages, l2Message(`${view.key}:l2`, exchange.line), ...mine].slice(-ZONE_SESSION.keptMessages),
     waiting: undefined,
     settledTerms: settled.termId ? [...new Set([...session.settledTerms, settled.termId])] : session.settledTerms,
-    missedWords: withMissed(session.missedWords, word?.text, step === "miss" || step === "close"),
     updatedAt: now,
+  });
+  await remember(ctx, session, {
+    learned: "learned" in judgement ? judgement.learned : undefined,
+    voice: view.say === "tap" && !reply?.intent ? reply?.voice : undefined,
+    now,
   });
   if (step !== "skip") await creditAnswers(ctx, session, profile, flow.answered, now);
   await requestWriting(ctx, (await ctx.db.get(session._id))!, profile, now);
@@ -343,7 +417,7 @@ export async function answerTurn(ctx: MutationCtx, session: Session, profile: Pr
     await ctx.scheduler.runAfter(0, internal.domains.zone.actions_interface.reply, { sessionId: session._id, turn: session.flow.turn });
     return;
   }
-  await ctx.db.patch(session._id, { flow: { ...session.flow, writing: false } });
+  await ctx.db.patch(session._id, { flow: { ...session.flow, judge: false } });
   await settleTurn(ctx, (await ctx.db.get(session._id))!, profile, { ...base, said: input.said, judgement: unaidedJudgement(reply, input.said) });
 }
 
@@ -359,6 +433,7 @@ export async function settleWaiting(ctx: MutationCtx, session: Session, profile:
 }
 
 export async function attachLateReply(ctx: MutationCtx, session: Session, key: string, judgement: ZoneJudgement) {
+  await remember(ctx, session, { learned: judgement.learned, now: Date.now() });
   await ctx.db.patch(session._id, {
     messages: session.messages.map((message) => {
       if (message.key === `${key}:you`) {
@@ -400,22 +475,53 @@ async function withTerms(ctx: MutationCtx, learningProfileId: Id<"learningProfil
   })));
 }
 
-export async function acceptExchange(ctx: MutationCtx, session: Session, written: { exchange: ZoneExchange; learned: string[] } | null, now: number) {
+function afterWriting(session: Session, exchange: ZoneExchange) {
+  const { flow, agenda } = session;
+  const taught = exchange.item && exchange.beat !== "chat" && exchange.beat !== "photo";
+  const offered = exchange.replies.flatMap((reply) => reply.intent ?? []);
+  return {
+    flow: {
+      ...flow,
+      written: flow.written + 1,
+      topic: exchange.topicMove === "open" ? flow.topic + 1 : flow.topic,
+      onTopic: exchange.topicMove === "continue" ? flow.onTopic + 1 : 1,
+      lastTeach: taught ? flow.written : flow.lastTeach,
+      offered: [...new Set([...flow.offered, ...offered])],
+      pending: undefined,
+    },
+    agenda: {
+      ...agenda,
+      slots: agenda.slots.map((slot) => taught && slot.key === exchange.item ? { ...slot, done: slot.done + 1, at: flow.written } : slot),
+      ...(agenda.photo && exchange.photoId ? { photo: { ...agenda.photo, shown: true } } : {}),
+      ...(exchange.callback ? { callback: undefined } : {}),
+    },
+  };
+}
+
+async function rememberShared(ctx: MutationCtx, session: Session, exchange: ZoneExchange, now: number) {
+  const premise = exchange.photoId && session.agenda.photo ? photoPremise(session.agenda.photo.premise) : null;
+  if (!premise && !exchange.callback) return;
+  const memory = await ensureMemory(ctx, session.learningProfileId, now);
+  const callbacks = memory.callbacks.map((entry) => entry.gist === exchange.callback ? { ...entry, usedAt: now } : entry);
+  await ctx.db.patch(memory._id, {
+    callbacks: premise ? [{ gist: `the photo you showed them: ${premise.payoff}`, at: now }, ...callbacks].slice(0, ZONE_SESSION.keptCallbacks) : callbacks,
+    seenPhotos: premise ? [...new Set([...memory.seenPhotos, premise.key])] : memory.seenPhotos,
+    updatedAt: now,
+  });
+}
+
+export async function acceptExchange(ctx: MutationCtx, session: Session, exchange: ZoneExchange | null, now: number) {
   const first = session.writing?.first ?? false;
-  if (!written) {
+  if (!exchange) {
     await ctx.db.patch(session._id, { writing: undefined });
     await runDry(ctx, (await ctx.db.get(session._id))!);
     return;
   }
-  if (written.learned.length) {
-    const memory = await ensureMemory(ctx, session.learningProfileId, now);
-    await ctx.db.patch(memory._id, { facts: newFacts(memory.facts, written.learned), updatedAt: now });
-  }
   const greeted = first && session.ahead[0]?.kind === "greeting";
-  const fresh = greeted ? [] : await withTerms(ctx, session.learningProfileId, [written.exchange]);
+  const [fresh] = greeted ? [] : await withTerms(ctx, session.learningProfileId, [exchange]);
+  if (fresh) await rememberShared(ctx, session, fresh, now);
   await ctx.db.patch(session._id, {
-    ahead: [...session.ahead, ...fresh],
-    flow: { ...session.flow, written: session.flow.written + fresh.length },
+    ...(fresh ? { ...afterWriting(session, fresh), ahead: [...session.ahead, fresh] } : {}),
     writing: undefined,
   });
   const updated = (await ctx.db.get(session._id))!;
@@ -429,9 +535,8 @@ export async function endSession(ctx: MutationCtx, session: Session, profile: Pr
   const played = session.flow.answered > 0;
   await ctx.db.patch(memory._id, {
     sessions: memory.sessions + (played && !session.counted ? 1 : 0),
-    topics: [...new Set([...session.topics, ...memory.topics])].slice(0, ZONE_SESSION.keptTopics),
-    missedWords: session.missedWords,
-    ...(played ? { energy: session.flow.energy, playedAt: session.updatedAt } : {}),
+    topics: [...new Set([...session.topics.slice(0, session.flow.topic + 1), ...memory.topics])].slice(0, ZONE_SESSION.keptTopics),
+    ...(played ? { stretch: session.flow.stretch, playedAt: session.updatedAt } : {}),
     updatedAt: now,
   });
   await ctx.db.patch(session._id, {
@@ -444,8 +549,8 @@ export async function endSession(ctx: MutationCtx, session: Session, profile: Pr
     "zone.session_id": String(session._id),
     "zone.reason": reason,
     "zone.answered": session.flow.answered,
-    "zone.say": session.flow.say,
-    "zone.energy": session.flow.energy,
+    "zone.effort": session.flow.effort,
+    "zone.stretch": session.flow.stretch,
     "zone.level_ups": session.messages.filter((message) => message.levelUp).length,
     "zone.credits": creditsFor(session.flow.answered),
     "zone.duration_ms": now - (session.openedAt ?? now),

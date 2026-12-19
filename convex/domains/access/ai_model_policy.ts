@@ -17,6 +17,7 @@ export type AiTextWorkload =
   | "lifeMemory"
   | "zoneWriter"
   | "zoneReply"
+  | "zonePhoto"
   | "roleplayCoach"
   | "translation"
   | "meaningGeneration"
@@ -45,7 +46,7 @@ export type AiTextWorkload =
   | "partnerReply"
   | "assessmentReviewer";
 
-export type AiImageWorkload = "sceneDescriptionImage";
+export type AiImageWorkload = "sceneDescriptionImage" | "zoneImage";
 
 export type AiModelRoute = {
   provider: AiProvider;
@@ -104,7 +105,7 @@ const DEEPSEEK_FLASH_FASTEST = {
 
 export const STANDARD_AI_MODEL_POLICY = {
   key: "standard",
-  version: 25,
+  version: 26,
   textFallback: GEMINI_HELIUM_LOW,
   workloadFallbacks: {
     generalConversation: GEMINI_4_NEON_LOW,
@@ -125,6 +126,7 @@ export const STANDARD_AI_MODEL_POLICY = {
     lifeMemory: DEEPSEEK_FLASH_LOW,
     zoneWriter: DEEPSEEK_FLASH_FASTEST,
     zoneReply: DEEPSEEK_FLASH_FASTEST,
+    zonePhoto: GEMINI_4_NEON_LOW,
     roleplayCoach: GEMINI_4_NEON_LOW,
     translation: DEEPSEEK_FLASH_FAST,
     meaningGeneration: DEEPSEEK_FLASH_LOW,
@@ -158,6 +160,10 @@ export const STANDARD_AI_MODEL_POLICY = {
   },
   imageWorkloads: {
     sceneDescriptionImage: {
+      provider: "openrouter",
+      model: "google/gemini-3.1-flash-lite-image",
+    },
+    zoneImage: {
       provider: "openrouter",
       model: "google/gemini-3.1-flash-lite-image",
     },

@@ -53,10 +53,9 @@ export const TOPIC_MOVES = [
   "agree or disagree with them a little, with a reason, and ask what they think",
 ];
 
-const TOPICS_PER_SESSION = 3;
-export const EXCHANGES_PER_TOPIC = 4;
+const TOPICS_PER_SESSION = 5;
 
-function shuffled<T>(items: readonly T[], random: () => number) {
+export function shuffled<T>(items: readonly T[], random: () => number) {
   const out = [...items];
   for (let index = out.length - 1; index > 0; index -= 1) {
     const swap = Math.floor(random() * (index + 1));
@@ -80,17 +79,6 @@ export function topicDeck(input: { hour: ZoneHour; interests: string[]; recent: 
   return [opener, ...rest].slice(0, TOPICS_PER_SESSION);
 }
 
-function topicAt(topics: string[], index: number) {
+export function topicAt(topics: string[], index: number) {
   return topics.length ? topics[index % topics.length]! : "whatever comes up";
-}
-
-/** Which topic the next exchange is on, and whether it opens that topic or carries it on. */
-export function topicStage(topics: string[], written: number, first: boolean) {
-  const index = Math.floor(written / EXCHANGES_PER_TOPIC);
-  const opens = written % EXCHANGES_PER_TOPIC === 0;
-  return {
-    topic: topicAt(topics, index),
-    stage: first ? "first" as const : opens ? "open" as const : "continue" as const,
-    previousTopic: opens && index > 0 ? topicAt(topics, index - 1) : null,
-  };
 }

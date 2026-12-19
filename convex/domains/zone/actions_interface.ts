@@ -13,14 +13,18 @@ import { zoneJudgement, zoneReplyPrompt, zoneReplySchema } from "./prompts/reply
 const REPLY_TIMEOUT_MS = 6_000;
 const WRITER_TIMEOUT_MS = 10_000;
 
-async function written(context: ZoneWriterContext, writingId: string) {
+async function written(context: ZoneWriterContext) {
   const output = await structuredOutput(zoneExchangeSchema, zoneExchangePrompt(context), {
     model: "zoneWriter", name: "zone_writer", accessPlanKey: context.accessPlanKey,
     temperature: 0.9, maxTokens: 1_400, maxRetries: 0, timeoutMs: WRITER_TIMEOUT_MS,
   });
-  const { exchange, learned } = writtenExchange(output, { writingId: writingId.slice(0, 8), topic: context.topic, language: context.language, said: context.said });
-  if (!exchange) throw new Error("Zone writer had no usable exchange");
-  return { exchange, learned };
+  const exchange = writtenExchange(output, context);
+  if (!exchange) throw new Error(`Zone writer missed the ${context.brief.beat} brief`);
+  return exchange;
+}
+
+function asChat(context: ZoneWriterContext): ZoneWriterContext {
+  return { ...context, brief: { beat: "chat", topicMove: context.brief.topicMove }, item: null, offer: null, photo: null };
 }
 
 export const writeExchange = internalAction({
@@ -31,21 +35,23 @@ export const writeExchange = internalAction({
     if (!context) return null;
     const event = createConvexWideEvent("zone_writer").setUser(String(context.userId));
     event.set("zone.session_id", String(args.sessionId)).set("zone.language", context.language)
-      .set("zone.energy", context.energy).set("zone.first", context.first).set("zone.stage", context.stage);
+      .set("zone.beat", context.brief.beat).set("zone.first", context.first).set("zone.topic_move", context.brief.topicMove)
+      .set("zone.offer", context.brief.offer ?? "").set("zone.item", context.brief.item ?? "");
     const startedAt = Date.now();
     try {
-      const result = await withL2AiTrace(ctx, {
+      const exchange = await withL2AiTrace(ctx, {
         actorId: String(context.userId), feature: "zone_writer", sessionId: String(args.sessionId),
         properties: { "learning_profile.id": String(context.learningProfileId) },
-      }, async () => await written(context, args.writingId).catch(() => {
+      }, async () => await written(context).catch(() => {
         event.set("zone.second_attempt", true);
-        return written(context, args.writingId);
+        return written(context.brief.beat === "chat" && !context.brief.offer ? context : asChat(context));
       }));
-      await ctx.runMutation(internal.domains.zone.interface.exchangeWritten, { ...args, written: result });
+      event.set("zone.written_beat", exchange.beat);
+      await ctx.runMutation(internal.domains.zone.interface.exchangeWritten, { ...args, exchange });
       event.set("zone.latency_ms", Date.now() - startedAt);
       await scheduleWideEvent(ctx, event.success());
     } catch (error) {
-      await ctx.runMutation(internal.domains.zone.interface.exchangeWritten, { ...args, written: null });
+      await ctx.runMutation(internal.domains.zone.interface.exchangeWritten, { ...args, exchange: null });
       event.set("zone.latency_ms", Date.now() - startedAt);
       await scheduleWideEvent(ctx, event.failure(error instanceof Error ? error.name : "UnknownError", "zone-writer-failed"));
       console.error("Zone writer failed", error instanceof Error ? error.message : "unknown");

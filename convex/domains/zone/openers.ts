@@ -88,7 +88,8 @@ const CLOSINGS: Record<LanguageCode, { lines: Said[]; late: Said[]; stop: Said; 
   },
 };
 
-function seeded(seed: string) {
+/** A repeatable random source, so a choice made from a session and turn comes out the same on every read. */
+export function seeded(seed: string) {
   let state = 2166136261;
   for (let index = 0; index < seed.length; index += 1) state = Math.imul(state ^ seed.charCodeAt(index), 16777619);
   return () => {
@@ -97,6 +98,7 @@ function seeded(seed: string) {
   };
 }
 
+const TIRED = 2;
 export const STOP_REPLY = "stop";
 export const MORE_REPLY = "more";
 
@@ -107,6 +109,8 @@ export function greeting(language: LanguageCode, random: () => number = Math.ran
   return {
     key: "greeting",
     kind: "greeting",
+    beat: "chat",
+    topicMove: "first",
     line: { text: line[0], translation: line[1], face: "happy" },
     replies: replies.map((reply, index) => {
       const reaction = pick(reply.reactions, random);
@@ -117,6 +121,7 @@ export function greeting(language: LanguageCode, random: () => number = Math.ran
         ...(reply.word ? { word: { text: reply.word[0], translation: reply.word[1] } } : {}),
         wrongWords: reply.word ? reply.word[2] : [],
         reaction: { text: reaction[0], translation: reaction[1], face: reply.face },
+        ...(index === TIRED ? { intent: "easier" as const, item: "intent-easier" } : {}),
       };
     }),
   };
@@ -132,6 +137,8 @@ export function closing(language: LanguageCode, turn: number, late: boolean, see
   return {
     key: `closing-${turn}`,
     kind: "closing",
+    beat: "chat",
+    topicMove: "continue",
     line: { text: line[0], translation: line[1], face: "happy" },
     replies: [
       { key: STOP_REPLY, meaning: "Yes, that’s enough", text: words.stop[0], wrongWords: [], reaction: { text: stopped[0], translation: stopped[1], face: "happy" } },

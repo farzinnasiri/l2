@@ -36,11 +36,11 @@ export const session = query({
   handler: async (ctx, args) => {
     if (args.sessionId) {
       const owned = await ownedSession(ctx, args.learningProfileId, args.sessionId);
-      return sessionView(owned.session, owned.profile);
+      return await sessionView(ctx, owned.session, owned.profile);
     }
     const { learningProfile } = await requireCompletedLearningProfile(ctx, args.learningProfileId);
     const current = await currentSession(ctx, learningProfile._id);
-    return current ? sessionView(current, learningProfile) : null;
+    return current ? await sessionView(ctx, current, learningProfile) : null;
   },
 });
 
@@ -161,20 +161,20 @@ export const writerSource = internalQuery({
   handler: async (ctx, args) => {
     const session = await ctx.db.get(args.sessionId);
     if (!session || session.writing?.id !== args.writingId) return null;
-    return await writerContext(ctx, session);
+    return await writerContext(ctx, session, args.writingId);
   },
 });
 
 export const exchangeWritten = internalMutation({
   args: {
     sessionId: v.id("zoneSessions"), writingId: v.string(),
-    written: v.union(v.object({ exchange: zoneExchangeValidator, learned: v.array(v.string()) }), v.null()),
+    exchange: v.union(zoneExchangeValidator, v.null()),
   },
   returns: v.null(),
   handler: async (ctx, args) => {
     const session = await ctx.db.get(args.sessionId);
     if (!session || session.writing?.id !== args.writingId) return null;
-    await acceptExchange(ctx, session, args.written, Date.now());
+    await acceptExchange(ctx, session, args.exchange, Date.now());
     return null;
   },
 });
@@ -193,6 +193,7 @@ const judgementValidator = v.object({
   correction: v.optional(v.string()),
   note: v.optional(v.string()),
   reaction: v.optional(v.object({ text: v.string(), translation: v.string(), face: v.union(...ZONE_FACES.map((face) => v.literal(face))) })),
+  learned: v.optional(v.array(v.string())),
 });
 
 export const replied = internalMutation({

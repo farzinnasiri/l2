@@ -1,6 +1,6 @@
 import { findExactTermRange } from "../../../shared/practice/recall";
 import { shuffleDeterministically } from "../../../shared/practice/deterministic_shuffle";
-import { ZONE_SAYS, type ZoneOutcome, type ZoneReplyView, type ZoneSay, type ZoneTurnView } from "../../../shared/zone/model";
+import type { ZoneOutcome, ZoneReplyView, ZoneSay, ZoneTurnView } from "../../../shared/zone/model";
 import type { ZoneExchange, ZoneFlow, ZoneReply } from "./tables";
 
 export const ZONE_FLOW = {
@@ -9,17 +9,11 @@ export const ZONE_FLOW = {
   creditPerAnswer: 0.25,
   creditCeiling: 2,
   moreAnswers: 4,
-  rightsBeforeHarder: 2,
 } as const;
 
-const SAY_FROM_ENERGY = [0.3, 0.55, 0.8] as const;
-const QUICK_MS: Record<ZoneSay, number> = { tap: 6_000, fill: 9_000, type: 20_000, write: 45_000 };
-const ENERGY_AFTER: Record<ZoneOutcome, { quick: number; slow: number }> = {
-  right: { quick: 0.12, slow: 0.03 },
-  close: { quick: 0, slow: -0.03 },
-  miss: { quick: -0.12, slow: -0.12 },
-  skip: { quick: -0.15, slow: -0.15 },
-};
+const QUICK_MS = 6_000;
+const SLOW_MS = 15_000;
+const STRETCH_FAR = 0.7;
 
 export function creditsFor(answered: number) {
   if (answered < ZONE_FLOW.answersBeforeCredit) return 0;
@@ -28,43 +22,32 @@ export function creditsFor(answered: number) {
 
 const clamp = (value: number) => Math.round(Math.max(0, Math.min(1, value)) * 100) / 100;
 
-export function nextEnergy(energy: number, outcome: ZoneOutcome, say: ZoneSay, tookMs: number) {
-  const change = ENERGY_AFTER[outcome];
-  return clamp(energy + (tookMs <= QUICK_MS[say] ? change.quick : change.slow));
+/** How much the learner is asked to do: a tap unless they chose the keyboard. Speed never moves it. */
+export function sayFor(exchange: Pick<ZoneExchange, "kind" | "beat">, flow: Pick<ZoneFlow, "effort" | "judge">): ZoneSay {
+  if (exchange.kind !== "written") return "tap";
+  const recall = exchange.beat === "recall";
+  if (flow.effort === "tap") return recall ? "fill" : "tap";
+  return recall || !flow.judge ? "type" : "write";
 }
 
-function sayAllowed(say: ZoneSay, flow: Pick<ZoneFlow, "typing" | "writing">) {
-  if (say === "write") return flow.typing && flow.writing;
-  if (say === "type") return flow.typing;
-  return true;
+/** How far the language can stretch them. Quick, unaided answers raise it; misses, help and skips lower it. */
+export function nextStretch(stretch: number, say: ZoneSay, outcome: ZoneOutcome, tookMs: number) {
+  if (outcome === "skip") return clamp(stretch - 0.05);
+  if (outcome === "miss") return clamp(stretch - 0.1);
+  if (outcome === "close") return clamp(stretch - 0.03);
+  const recalled = say !== "tap";
+  if (tookMs <= QUICK_MS) return clamp(stretch + (recalled ? 0.08 : 0.03));
+  return clamp(stretch + (tookMs > SLOW_MS ? -0.02 : recalled ? 0.04 : 0));
 }
 
-function sayAtEnergy(energy: number) {
-  return ZONE_SAYS[SAY_FROM_ENERGY.filter((threshold) => energy >= threshold).length]!;
-}
+export const stretchedFar = (stretch: number) => stretch >= STRETCH_FAR;
 
-export function startingSay(energy: number, flow: Pick<ZoneFlow, "typing" | "writing">): ZoneSay {
-  const wanted = ZONE_SAYS.indexOf(sayAtEnergy(energy));
-  return ZONE_SAYS.slice(0, Math.min(wanted, 1) + 1).findLast((say) => sayAllowed(say, flow)) ?? "tap";
-}
-
-export function nextSay(flow: Pick<ZoneFlow, "say" | "energy" | "rightInRow" | "typing" | "writing">): ZoneSay {
-  const now = ZONE_SAYS.indexOf(flow.say);
-  const wanted = ZONE_SAYS.indexOf(sayAtEnergy(flow.energy));
-  const step = wanted > now && flow.rightInRow >= ZONE_FLOW.rightsBeforeHarder ? 1 : wanted < now ? -1 : 0;
-  const say = ZONE_SAYS[now + step]!;
-  return sayAllowed(say, flow) ? say : ZONE_SAYS.slice(0, now + step).findLast((easier) => sayAllowed(easier, flow)) ?? "tap";
-}
-
-export function advance(flow: ZoneFlow, outcome: ZoneOutcome, now: number): ZoneFlow {
-  const energy = nextEnergy(flow.energy, outcome, flow.say, now - flow.turnStartedAt);
-  const rightInRow = outcome === "right" ? flow.rightInRow + 1 : 0;
-  const moved = { ...flow, energy, rightInRow };
-  const say = nextSay(moved);
+export function advance(flow: ZoneFlow, say: ZoneSay, outcome: ZoneOutcome, now: number): ZoneFlow {
+  const leftKeyboard = outcome === "skip" && (say === "type" || say === "write");
   return {
-    ...moved,
-    say,
-    rightInRow: say !== flow.say ? 0 : rightInRow,
+    ...flow,
+    stretch: nextStretch(flow.stretch, say, outcome, now - flow.turnStartedAt),
+    effort: leftKeyboard ? "tap" : flow.effort,
     turn: flow.turn + 1,
     answered: flow.answered + (outcome === "skip" ? 0 : 1),
     turnStartedAt: now,
@@ -103,16 +86,20 @@ function replyView(reply: ZoneReply, say: ZoneSay, seed: string): ZoneReplyView 
   };
 }
 
-export function turnView(exchange: ZoneExchange, flow: ZoneFlow): ZoneTurnView {
+export function turnView(exchange: ZoneExchange, flow: ZoneFlow, photo: string | null = null): ZoneTurnView {
   const key = `${flow.turn}:${exchange.key}`;
-  const say = exchange.kind === "closing" ? "tap" : flow.say;
+  const say = sayFor(exchange, flow);
   const replies = exchange.replies.map((reply) => replyView(reply, say, `${key}:${reply.key}`));
+  const focus = exchange.beat === "recall" && replies.length === 1 && replies[0]!.gap !== null;
   return {
     key,
     turn: flow.turn,
     line: exchange.line,
     say,
     closing: exchange.kind === "closing",
+    focus,
+    cue: focus && !stretchedFar(flow.stretch) ? exchange.replies[0]!.meaning : null,
+    photo,
     replies: exchange.kind === "closing" ? replies : shuffleDeterministically(replies, key),
   };
 }

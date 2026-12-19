@@ -1,4 +1,4 @@
-import { aiImageModelRoute } from "./models";
+import { aiImageModelRoute, type AiImageWorkload } from "./models";
 import { observeGeneration, type AiUsage } from "../observability/ai_telemetry_core";
 import { openRouterCostUsd } from "./openrouter_cost";
 
@@ -71,13 +71,19 @@ export function parseOpenRouterImageResponse(
   };
 }
 
-export async function generateSceneImage(
+const OPERATION: Record<AiImageWorkload, string> = {
+  sceneDescriptionImage: "scene_description_image_generate",
+  zoneImage: "zone_image_generate",
+};
+
+export async function generateImage(
+  workload: AiImageWorkload,
   prompt: string,
   accessPlanKey?: string,
 ): Promise<GeneratedImage> {
-  const route = aiImageModelRoute("sceneDescriptionImage", accessPlanKey);
+  const route = aiImageModelRoute(workload, accessPlanKey);
   if (route.provider !== "openrouter") {
-    throw new Error("Scene image generation must use an OpenRouter model route.");
+    throw new Error("Image generation must use an OpenRouter model route.");
   }
 
   const parameters = {
@@ -87,7 +93,7 @@ export async function generateSceneImage(
   } as const;
 
   return await observeGeneration({
-    operation: "scene_description_image_generate",
+    operation: OPERATION[workload],
     provider: route.provider,
     model: route.model,
     input: { prompt },

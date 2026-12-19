@@ -6,6 +6,7 @@ import { createTestAccount } from "../../platform/testing/account.fixture";
 import type { ZoneTurnView } from "../../../shared/zone/model";
 
 vi.mock("../../platform/ai/service", () => ({ structuredOutput: vi.fn() }));
+vi.mock("../../platform/ai/image_generation", () => ({ generateImage: vi.fn().mockRejectedValue(new Error("offline")) }));
 const generate = vi.mocked(structuredOutput);
 const zone = api.domains.zone.interface;
 const EVENING = new Date("2026-07-16T19:30:00Z").getTime();
@@ -17,13 +18,12 @@ const writerOutput = () => ({
   replies: [
     { meaning: "Yes, starving", reply: "Sì, ho una fame da lupi.", word: "fame", wordInEnglish: "hunger", wrongWords: ["sonno", "freddo"], reaction: "Anch’io!", reactionInEnglish: "Me too!", reactionFace: "excited" },
     { meaning: "Maybe tomorrow", reply: "Magari domani.", word: "magari", wordInEnglish: "maybe", wrongWords: ["sempre", "mai"], reaction: "Va bene.", reactionInEnglish: "Okay.", reactionFace: "happy" },
-    { meaning: "A little", reply: "Un po’.", word: "", wordInEnglish: "", wrongWords: [], reaction: "Capito.", reactionInEnglish: "Got it.", reactionFace: "happy" },
-  ],
-  learned: ["They like pasta late at night."],
+    { meaning: "I stayed up late", reply: "Ieri ho fatto le ore piccole.", word: "", wordInEnglish: "", wrongWords: [], reaction: "Si vede!", reactionInEnglish: "It shows!", reactionFace: "playful", voice: "plain" },
+  ].map((reply) => ({ voice: "plain", ...reply })),
 });
 const judged = {
   understood: true, language: "target", mistakes: ["fame is feminine"], better: "Ho una fame da lupi", why: "Fame is feminine: una fame.",
-  usedWord: true, reply: "Allora mangia qualcosa!", replyInEnglish: "Then eat something!", face: "excited",
+  usedWord: true, reply: "Allora mangia qualcosa!", replyInEnglish: "Then eat something!", face: "excited", learned: ["They cook late at night."],
 };
 
 beforeEach(() => { vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] }); vi.setSystemTime(EVENING); written = 0; generate.mockReset().mockImplementation(async (_s, _m, o) => (o.name === "zone_writer" ? writerOutput() : judged) as never); });
@@ -37,6 +37,7 @@ async function account() {
   const session = (id: Id<"zoneSessions">) => t.run((ctx) => ctx.db.get(id)).then((d) => d!);
   const setFlow = (id: Id<"zoneSessions">, changes: Partial<Doc<"zoneSessions">["flow"]>) =>
     t.run(async (ctx) => { await ctx.db.patch(id, { flow: { ...(await ctx.db.get(id))!.flow, ...changes } }); });
+  const setAgenda = (id: Id<"zoneSessions">, agenda: Doc<"zoneSessions">["agenda"]) => t.run(async (ctx) => { await ctx.db.patch(id, { agenda }); });
   async function answer(how: "right" | "wrong" = "right", pick?: (now: ZoneTurnView) => number) {
     const current = await view();
     const now = current.now!;
@@ -51,28 +52,58 @@ async function account() {
   async function opened() {
     await learner.mutation(zone.prepare, profile); await background();
     await learner.mutation(zone.open, profile); await background();
-    return await view();
+    const opened = await view();
+    await setAgenda(opened.sessionId, { slots: [] });
+    return opened;
   }
-  return { t, learner, profile, learningProfileId, view, background, session, setFlow, answer, opened };
+  return { t, learner, profile, learningProfileId, view, background, session, setFlow, setAgenda, answer, opened };
 }
 
-it("prepares an exchange, grades answers idempotently on the server, tracks misses, and closes on writer failure", async () => {
-  const { learner, profile, view, background, session, answer, opened } = await account();
+it("opens on taps, grades answers idempotently on the server, and closes on writer failure", async () => {
+  const { learner, profile, view, background, answer, opened } = await account();
   const first = await opened();
-  expect(first).toMatchObject({ status: "active", now: { say: "fill", line: { text: "Messaggio 1: hai fame?" } } });
+  expect(first).toMatchObject({ status: "active", now: { say: "tap", focus: false, line: { text: "Messaggio 1: hai fame?" } } });
   const reply = first.now!.replies.find((c) => c.text === "Magari domani.")!;
-  const submit = { ...profile, sessionId: first.sessionId, turn: first.turn, reply: reply.key, said: reply.gap!.word, helped: false };
+  const submit = { ...profile, sessionId: first.sessionId, turn: first.turn, reply: reply.key, said: reply.text, helped: false };
   await Promise.all([learner.mutation(zone.answer, submit), learner.mutation(zone.answer, submit)]);
   await background();
   expect(await view()).toMatchObject({ answered: 1, turn: first.turn + 1, messages: [
     { from: "l2", text: "Messaggio 1: hai fame?" }, { from: "you", text: "Magari domani.", outcome: "right" }, { from: "l2", text: "Va bene." },
   ] });
-  await answer("wrong", (now) => now.replies.findIndex((c) => c.text === "Sì, ho una fame da lupi."));
-  expect((await view()).messages.find((m) => m.outcome === "miss")).toMatchObject({ correction: "Sì, ho una fame da lupi.", word: { text: "fame", saved: false } });
-  expect((await session(first.sessionId)).missedWords).toContain("fame");
   generate.mockRejectedValue(new Error("offline"));
   await answer();
   expect((await view()).now).toMatchObject({ closing: true });
+});
+
+it("teaches an item over a session: used in a reply, then recalled with one tap, then offered to save", async () => {
+  const { t, learner, profile, learningProfileId, view, background, setAgenda, answer, opened } = await account();
+  const first = await opened();
+  await setAgenda(first.sessionId, { slots: [{ key: "ore-piccole", fresh: true, steps: ["use", "recall"], done: 0, at: -9 }] });
+  const late = (now: ZoneTurnView) => Math.max(0, now.replies.findIndex((r) => r.text.includes("ore piccole")));
+  let recall = await view();
+  for (let count = 0; count < 8 && !recall.now?.focus; count += 1) {
+    await answer("right", late);
+    recall = await view();
+  }
+  expect(recall.now).toMatchObject({ focus: true, say: "fill", cue: "I stayed up late", replies: [{ gap: { word: "piccole" } }] });
+  expect(recall.now!.replies[0]!.choices.toSorted()).toEqual(["basse", "corte", "piccole"]);
+  await learner.mutation(zone.answer, { ...profile, sessionId: recall.sessionId, turn: recall.turn, reply: recall.now!.replies[0]!.key, said: "piccole", helped: false });
+  await background();
+  const traces = await t.run((ctx) => ctx.db.query("zoneTraces").withIndex("by_learningProfileId_and_at", (q) => q.eq("learningProfileId", learningProfileId)).collect());
+  expect(traces.filter((trace) => trace.key === "ore-piccole").map((trace) => trace.event)).toEqual(["chose", "recalled"]);
+  expect((await view()).newPhrase).toMatchObject({ text: "fare le ore piccole", translation: "to stay up very late" });
+});
+
+it("keeps the keyboard away after Sono a pezzi, however fast the taps", async () => {
+  const { learner, profile, view, background, session, answer } = await account();
+  await learner.mutation(zone.open, profile);
+  const greeting = await view();
+  const tired = greeting.now!.replies.find((reply) => reply.text === "Sono a pezzi.")!;
+  await learner.mutation(zone.answer, { ...profile, sessionId: greeting.sessionId, turn: greeting.turn, reply: tired.key, said: tired.text, helped: false });
+  await background();
+  for (let count = 0; count < 5; count += 1) await answer();
+  expect((await session(greeting.sessionId)).flow).toMatchObject({ effort: "tap", calm: true });
+  expect((await view()).now?.say ?? "tap").toBe("tap");
 });
 
 it("promotes due terms only when typed from memory, and supports free-write judging and move-on", async () => {
@@ -82,23 +113,22 @@ it("promotes due terms only when typed from memory, and supports free-write judg
     favorite: false, status: 1, reviewCount: 3, lastReviewedAt: EVENING - 10 * DAY, createdAt: EVENING - 30 * DAY, updatedAt: EVENING - 10 * DAY,
   }));
   const first = await opened();
-  await setFlow(first.sessionId, { say: "tap" });
   await answer("right", (now) => now.replies.findIndex((r) => r.text === "Magari domani."));
   expect(await t.run((ctx) => ctx.db.get(termId))).toMatchObject({ status: 1 });
-  await setFlow(first.sessionId, { say: "type" });
+  await setFlow(first.sessionId, { effort: "keys", judge: false });
   await answer("right", (now) => now.replies.findIndex((r) => r.text === "Magari domani."));
   expect(await t.run((ctx) => ctx.db.get(termId))).toMatchObject({ status: 2, lastZoneSessionId: first.sessionId });
   expect(await view()).toMatchObject({ levelUps: [{ term: "magari", from: 1, to: 2 }] });
 
-  await setFlow(first.sessionId, { say: "write" });
+  await setFlow(first.sessionId, { judge: true });
   const writeTurn = await view();
   await learner.mutation(zone.answer, { ...profile, sessionId: writeTurn.sessionId, turn: writeTurn.turn, reply: writeTurn.now!.replies[0]!.key, said: "Ho un fame da lupi", helped: false });
   expect(await view()).toMatchObject({ now: null, waiting: { text: "Ho un fame da lupi" } });
   await background();
   await background();
   expect((await view()).messages.slice(-2)).toMatchObject([{ from: "you", outcome: "close", correction: "Ho una fame da lupi" }, { from: "l2", text: "Allora mangia qualcosa!" }]);
+  expect(await t.run((ctx) => ctx.db.query("zoneMemories").first())).toMatchObject({ facts: ["They cook late at night."] });
 
-  await setFlow(first.sessionId, { say: "write" });
   const moveTurn = await view();
   const at = { ...profile, sessionId: moveTurn.sessionId, turn: moveTurn.turn };
   await learner.mutation(zone.answer, { ...at, reply: moveTurn.now!.replies[0]!.key, said: "Ho un fame da lupi", helped: false });
@@ -126,7 +156,7 @@ it("credits one Battery evidence record per session and handles more/stop rest o
   const offer = await view();
   await learner.mutation(zone.answer, { ...profile, sessionId: offer.sessionId, turn: offer.turn, reply: "stop", said: offer.now!.replies[0]!.text, helped: false });
   expect(await learner.query(zone.session, { ...profile, sessionId: offer.sessionId })).toMatchObject({ status: "ended" });
-  expect(await t.run((ctx) => ctx.db.query("zoneMemories").first())).toMatchObject({ sessions: 1, facts: ["They like pasta late at night."] });
+  expect(await t.run((ctx) => ctx.db.query("zoneMemories").first())).toMatchObject({ sessions: 1, facts: [] });
 });
 
 it("closes idle sessions, wakes on a late answer, and resumes only within the expiry window", async () => {
@@ -136,8 +166,8 @@ it("closes idle sessions, wakes on a late answer, and resumes only within the ex
   const { sessionId, turn, now } = await view();
   await t.finishAllScheduledFunctions(vi.runAllTimers);
   expect(await session(sessionId)).toMatchObject({ status: "ended", endReason: "idle" });
-  const reply = now!.replies.find((c) => c.gap)!;
-  await learner.mutation(zone.answer, { ...profile, sessionId, turn, reply: reply.key, said: reply.gap!.word, helped: false });
+  const reply = now!.replies[0]!;
+  await learner.mutation(zone.answer, { ...profile, sessionId, turn, reply: reply.key, said: reply.text, helped: false });
   expect(await session(sessionId)).toMatchObject({ status: "active", flow: { answered: 2 } });
   await learner.mutation(zone.finish, { ...profile, sessionId });
   vi.setSystemTime(EVENING + 3_600_000);

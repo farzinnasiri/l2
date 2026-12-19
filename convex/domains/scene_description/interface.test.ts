@@ -191,7 +191,7 @@ describe("Scene Description session interface", () => {
       await timedOut();
 
       const planner = vi.spyOn(planning, "planSceneDescription").mockResolvedValue(plan);
-      vi.spyOn(picture, "generateSceneImage").mockResolvedValue({ base64: "aW1hZ2U=", model: "test", mediaType: "image/png" });
+      vi.spyOn(picture, "generateImage").mockResolvedValue({ base64: "aW1hZ2U=", model: "test", mediaType: "image/png" });
       vi.spyOn(lesson, "generateSceneLesson").mockRejectedValue(new Error("Lesson unavailable"));
       vi.spyOn(photo, "locateSceneDetails").mockResolvedValue([]);
       vi.advanceTimersByTime(0);

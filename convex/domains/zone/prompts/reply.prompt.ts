@@ -20,6 +20,7 @@ export const zoneReplySchema = z.object({
   reply: z.string().describe("What L2 texts back."),
   replyInEnglish: z.string(),
   face: z.enum(ZONE_FACES).describe("L2's face while sending it."),
+  learned: z.array(z.string()).describe("Lasting facts the learner states about themselves in this message, such as their work, studies, tastes or routines, in short English sentences. Not how they feel today, and nothing that only answers a joke. Empty when there are none."),
 });
 
 type ReplyOutput = z.infer<typeof zoneReplySchema>;
@@ -66,9 +67,11 @@ export function zoneJudgement(output: ReplyOutput, context: ZoneReplyContext): Z
   const outcome = !output.understood ? "miss" : wrong || foreign || (output.language === "mixed" && changed) ? "close" : "right";
   const written = tidyTarget(output.reply, context.language).slice(0, 240);
   const reply = givesGender(written, context.language) ? "" : written;
+  const learned = output.learned.map(tidyEnglish).filter((fact) => fact && fact.length <= 120);
   return {
     outcome,
     usedWord: output.usedWord,
+    ...(learned.length ? { learned } : {}),
     ...(outcome === "right" ? {} : !output.understood ? { correction: context.suggestion } : { correction: better, ...(output.why.trim() ? { note: tidyEnglish(output.why).slice(0, 200) } : {}) }),
     ...(reply ? { reaction: { text: reply, translation: tidyEnglish(output.replyInEnglish), face: output.face } } : {}),
   };

@@ -28,8 +28,8 @@ const PAUSE_AFTER_REACTION_MS = 1_100;
 const TYPING_MS = 750;
 const TYPING_JITTER_MS = 450;
 
-function l2Row(key: string, line: ZoneLine): ZoneRow {
-  return { key, from: 'l2', text: line.text, translation: line.translation, face: line.face };
+function l2Row(key: string, line: ZoneLine, photo?: string | null): ZoneRow {
+  return { key, from: 'l2', text: line.text, translation: line.translation, face: line.face, ...(photo ? { photo } : {}) };
 }
 
 function composed(reply: ZoneReplyView, said: string, say: ZoneTurnView['say']) {
@@ -113,7 +113,8 @@ export function useZoneSession(learningProfileId: Id<'learningProfiles'>) {
 
   const busy = Boolean(sent || skipping || view?.waiting);
   const choosing = now && !busy ? now : null;
-  const reply = choosing && picked?.turn === choosing.key ? choosing.replies.find(candidate => candidate.key === picked.reply) ?? null : null;
+  const reply = !choosing ? null : choosing.focus ? choosing.replies[0] ?? null
+    : picked?.turn === choosing.key ? choosing.replies.find(candidate => candidate.key === picked.reply) ?? null : null;
 
   function send(turn: ZoneTurnView, chosen: ZoneReplyView, said: string, withHelp: boolean) {
     if (!at || !view) return null;
@@ -137,7 +138,7 @@ export function useZoneSession(learningProfileId: Id<'learningProfiles'>) {
       add({ key: `${sent.turn.key}:you`, from: 'you', text: sent.text, translation: sent.reply.meaning, ...(sent.outcome ? { outcome: sent.outcome } : {}),
         ...(sent.outcome && sent.outcome !== 'right' ? { correction: sent.reply.text } : {}) });
       if (phase === 'you') shown.push({ key: `${sent.turn.key}:re`, from: 'l2', text: '', typing: true });
-      else if (!writing) add(l2Row(`${sent.turn.key}:re`, sent.reply.reaction));
+      else if (!writing) add(l2Row(`${sent.turn.key}:re`, sent.reply.reaction, sent.turn.photo));
       if (phase === 'typing' && view.status !== 'ended') shown.push({ key: sent.upcoming ? `${sent.upcoming.key}:l2` : 'writing', from: 'l2', text: '', typing: true });
       if (phase === 'next' && sent.upcoming && view.status !== 'ended') add(l2Row(`${sent.upcoming.key}:l2`, sent.upcoming.line));
       const arrived = now && now.key !== sent.turn.key;

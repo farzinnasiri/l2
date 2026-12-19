@@ -25,6 +25,9 @@ export type ZoneTurnView = {
   line: ZoneLine;
   say: ZoneSay;
   closing: boolean;
+  focus: boolean;
+  cue: string | null;
+  photo: string | null;
   replies: ZoneReplyView[];
 };
 
@@ -36,6 +39,7 @@ export type ZoneMessage = {
   text: string;
   translation?: string;
   face?: ZoneFace;
+  photo?: string;
   outcome?: ZoneOutcome;
   correction?: string;
   note?: string;

@@ -12,7 +12,7 @@ import {
   sceneSayHelpValidator,
 } from "../../schemaValidators";
 import { boundedText, requireAiAccess } from "../../platform/ai/access";
-import { generateSceneImage } from "../../platform/ai/image_generation";
+import { generateImage } from "../../platform/ai/image_generation";
 import { withL2AiTrace } from "../../platform/observability/ai_telemetry";
 import { createConvexWideEvent, scheduleWideEvent } from "../../platform/observability/wide_events";
 import { LANGUAGES } from "../../../shared/learning-profile/languages";
@@ -163,7 +163,7 @@ async function renderScene(
       });
       if (!drawing) throw new Error("Scene is no longer waiting for a picture.");
       const preparing = generateSceneLesson(profile, { language, difficulty, scene: plan, focus }).catch(() => null);
-      const image = await generateSceneImage(plan.imagePrompt, profile.accessPlanKey);
+      const image = await generateImage("sceneDescriptionImage", plan.imagePrompt, profile.accessPlanKey);
       const bytes = Uint8Array.from(Buffer.from(image.base64, "base64"));
       if (bytes.byteLength === 0 || bytes.byteLength > MAX_IMAGE_BYTES) {
         throw new ConvexError("Generated image size is invalid.");

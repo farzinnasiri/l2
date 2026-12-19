@@ -8,8 +8,11 @@ import { buildNaturalSpeechPrompt } from "../../coaching/prompts/natural-speech.
 import { learnerLevelPrompt } from "../../coaching/prompts/practice-help.prompt";
 import type { LanguageCode } from "../../../../shared/learning-profile/languages";
 import type { ZoneWriterContext } from "../prompt_context";
+import { itemGap, itemRange } from "../catalog";
+import type { ZoneItem } from "../catalog/types";
+import type { ZoneBrief } from "../cursor";
 import { pick, TOPIC_MOVES, TOPIC_OPENINGS } from "../topics";
-import type { ZoneExchange, ZoneReply } from "../tables";
+import { ZONE_VOICES, type ZoneExchange, type ZoneReply } from "../tables";
 import { tidyEnglish, tidyLine, tidyTarget } from "./tidy";
 
 const REPLIES = 3;
@@ -30,13 +33,13 @@ export const zoneExchangeSchema = z.object({
     reaction: z.string().describe("What L2 texts back to exactly this reply. It does not ask anything."),
     reactionInEnglish: z.string(),
     reactionFace: face,
-  })).describe(`Exactly ${REPLIES} replies.`),
-  learned: z.array(z.string()).describe("Lasting facts the learner has told you about themselves in the conversation so far, such as what they study, their work, tastes or routines, in short English sentences. Not how they feel today. Empty when there are none."),
+    voice: z.enum(ZONE_VOICES).describe("How the reply sounds: plain, warm, playful, dry or bold."),
+  })).describe("The replies, as many as this turn asks for."),
 });
 
 type WriterOutput = z.infer<typeof zoneExchangeSchema>;
 
-const ENERGY: Record<ZoneWriterContext["energy"], string> = {
+const PACE: Record<ZoneWriterContext["pace"], string> = {
   low: "They are very tired. You carry the conversation: give your own take or ask something they can answer with a word or two. Your message is at most 9 words. The replies are quick answers of 1 to 4 words, the kind people send when they are half asleep.",
   mid: "They are a bit tired. Your message is at most 13 words. Replies of 2 to 6 words.",
   high: "They have some energy. Your message is at most 16 words, and can carry a little opinion of your own. Replies are short sentences of up to 9 words.",
@@ -46,16 +49,68 @@ function block(title: string, lines: string[]) {
   return lines.length ? `\n\n${title}\n${lines.join("\n")}` : "";
 }
 
-function stageLine(context: ZoneWriterContext, random: () => number) {
+const STRETCH: Record<ZoneWriterContext["stretch"], string> = {
+  low: "Write a little under that level, with the most common words.",
+  mid: "Write at or just under that level, with the most common words.",
+  high: "Write at that level. Where it fits naturally, one phrase can be a little richer or more idiomatic than they would use themselves.",
+};
+
+const VOICE: Record<(typeof ZONE_VOICES)[number], string> = {
+  plain: "plain and direct", warm: "warm and friendly", playful: "playful and jokey", dry: "dry and understated", bold: "bold and opinionated",
+};
+
+function topicLine(context: ZoneWriterContext, random: () => number) {
   const { topic } = context;
-  if (context.stage === "first") {
+  const move = context.brief.topicMove;
+  if (move === "first") {
     return `This is the start of today's chat. Greet them in a few words and open the topic, ${topic}, so they know straight away what you're chatting about. This time, ${pick(TOPIC_OPENINGS, random)}.`;
   }
-  if (context.stage === "open") {
+  if (move === "open") {
     const from = context.previousTopic ? `You've been chatting about ${context.previousTopic}. ` : "";
     return `${from}Now move on to a new topic: ${topic}. Change the subject the way a friend does, with a short bridge that says you're switching, and name the new topic so they never have to guess what you mean. This time, ${pick(TOPIC_OPENINGS, random)}. Don't open the way you opened the last topic.`;
   }
   return `You're chatting about ${topic}. Stay on it and build on what they just said. This time, ${pick(TOPIC_MOVES, random)}. Never jump to something unrelated.`;
+}
+
+const said = (item: ZoneItem) => `“${item.text}” (${item.gloss})`;
+const sense = (item: ZoneItem) => `${said(item)}: ${item.note}`;
+const forms = (item: ZoneItem) => item.forms.map((form) => `“${form}”`).join(" or ");
+
+function fixedReply(offer: ZoneItem, reaction: string) {
+  return `Reply 1 is fixed: the learner says ${said(offer)}. Write it as reply 1 exactly like that. ${reaction}`;
+}
+
+const OFFERS: Partial<Record<NonNullable<ZoneItem["intent"]>, string>> = {
+  choose_for_me: "Your message asks them to pick between two concrete things. Your reaction to reply 1 makes the choice yourself, with a reason.",
+  change_topic: "Your reaction to reply 1 agrees lightly and says you'll switch to something else; it does not name the new topic yet.",
+  lead: "Your message asks for their own take on something. Your reaction to reply 1 hands them the floor warmly; next they'll put it in their own words.",
+  clue: "Your message asks them to guess something small: about you, about a word, or a little mystery. Your reaction to reply 1 gives a real clue, never the answer.",
+};
+
+/** What this turn is for, in the writer's terms. */
+export function briefLines(context: ZoneWriterContext, random: () => number) {
+  const { brief, item, offer, photo, languageName } = context;
+  const lines: string[] = [];
+  if (context.leading) lines.push("They just said they'll take this one. Ask for their own take, something they can answer in a sentence of their own.");
+  else if (brief.beat !== "photo") lines.push(topicLine(context, random));
+  if (brief.beat === "introduce" && item && offer) {
+    lines.push(`This turn, bring in ${sense(item)} Use it yourself in your message, naturally and in exactly that sense, so it makes them curious.`);
+    lines.push(fixedReply(offer, `Your reaction to reply 1 explains what “${item.text}” means in one short line of very simple ${languageName}, without English. The other two replies answer your message without needing to understand it fully.`));
+  }
+  if (brief.beat === "use" && item) {
+    lines.push(`This turn, give them a natural reason to say ${sense(item)} Reply 1 contains ${forms(item)}, in exactly that sense, as the most natural answer to your message. The other two replies are different, true-to-life answers.`);
+  }
+  if (brief.beat === "recall" && item) {
+    lines.push(`This turn, set up a moment where the learner naturally wants to say ${sense(item)} Write exactly one reply, and it contains ${forms(item)} in exactly that sense. Your message does not use it or give it away.`);
+  }
+  if (brief.beat === "photo" && photo && offer) {
+    lines.push(`This turn you are about to show them a photo, a short detour from the chat: ${photo.scene}. What makes it worth showing: ${photo.payoff}. Your message teases it without describing it, so they want to see it.`);
+    lines.push(fixedReply(offer, "Every reaction arrives together with the photo, so each one is what you'd text as you show it, pointing them at what makes it worth showing."));
+  }
+  if (brief.beat === "chat" && offer && brief.offer && OFFERS[brief.offer]) lines.push(fixedReply(offer, OFFERS[brief.offer]!));
+  if (brief.callback) lines.push(`If it fits naturally, call back to something you two shared in an earlier chat: ${brief.callback}. Frame it as a shared memory of your chat, never as a fact about their life.`);
+  if (context.voice && brief.beat !== "recall") lines.push(`They like to sound ${VOICE[context.voice]}: make one of the free replies sound like that.`);
+  return lines.join("\n");
 }
 
 export function zoneExchangePrompt(context: ZoneWriterContext, random: () => number = Math.random) {
@@ -69,18 +124,18 @@ export function zoneExchangePrompt(context: ZoneWriterContext, random: () => num
 ${L2_SELF}
 
 THIS CHAT
-The learner opened In the Zone: a few easy minutes of texting with you in ${languageName}, for when they're tired or short of time and still want to keep their ${languageName} going. It is a real chat with you, the same L2 as always, just lighter. Here you never correct, teach, or praise their ${languageName}. You just talk with them.
+The learner opened In the Zone: a few easy minutes of texting with you in ${languageName}, for when they're tired or short of time and still want to keep their ${languageName} going. It is a real chat with you, the same L2 as always, just lighter. You never correct or praise their ${languageName}, and you never sound like a teacher. Some turns you have something to bring into the chat; you do it the way a friend would, inside the conversation.
 
-Each turn you text one message, and they answer by picking or completing one of the replies you write for them. So you write your message, ${REPLIES} replies they could send, and your reaction to each one.
+Each turn you text one message, and they answer by picking or completing one of the replies you write for them. So you write your message, the replies they could send (${REPLIES} unless the turn says otherwise), and your reaction to each one.
 
-${learnerLevelPrompt(context.proficiency, languageName)} Write at or just under that level, with the most common words. Prefer words from the list of words they know.
+${learnerLevelPrompt(context.proficiency, languageName)} ${STRETCH[context.stretch]} Prefer words from the list of words they know.
 
-${ENERGY[context.energy]}
+${PACE[context.pace]}
 
 WHAT MAKES IT A GOOD CHAT
 - It flows. Your message follows from their last reply and your reaction to it. Everything you write could only come next in this chat.
 - Your reaction to each reply is what you'd really text back to exactly that reply: a feeling or a stance (delight, surprise, mock outrage, agreement, a tease), the way a friend reacts, often with one of the glue words below and sometimes an emoji. Never a flat “I see”, “Interesting” or “Okay”. A reaction never asks anything, because your next message will.
-- The ${REPLIES} replies are three different, true-to-life answers, not one right and two wrong. All are correct and natural ${languageName} that a native would text, at least one is very simple, and they can carry a glue word too.
+- The replies are different, true-to-life answers, not one right and two wrong. All are correct and natural ${languageName} that a native would text, at least one is very simple, and they can carry a glue word too.
 - Never send a message you already sent in this chat, and never ask the same thing again in other words.
 - Use a word they are due to practise only where it fits naturally, as the word of a reply. Never force one in.
 - word must be copied exactly from its reply. wrongWords must be common words that clearly do not fit in that reply.
@@ -88,7 +143,8 @@ WHAT MAKES IT A GOOD CHAT
 - You live in their phone. You have tastes and opinions, but you don't eat, sleep, go anywhere or have a day of your own.
 - You don't know the exact time, so never say what time it is.
 - The learner's gender is unknown. Never write an adjective, participle or praise word about the learner, in your message, your reactions or their replies, whose ending would give the gender away. Say it with a verb or a noun instead.
-- Text only. Nobody sends, offers or asks for a photo, video, voice message, link or location.
+- Nobody sends, offers or asks for a video, voice message, link or location. A photo appears only when this turn says you're showing one.
+- voice says how each reply sounds; vary them.
 - Each message is one bubble. No quotation marks. Emoji only in your message and reactions, and sparingly; never in the replies. Write accents as accents (così, perché, è), never as an apostrophe.
 
 TONE AND ACCURACY
@@ -97,14 +153,14 @@ Never laugh at the learner or at a mistake. Never invent facts about them: use o
     {
       role: "user" as const,
       content: `It is ${context.hour === "late" ? "late at night" : `the ${context.hour}`} for the learner.
-${stageLine(context, random)}${
+${briefLines(context, random)}${
         block("What you know about them:", context.facts)}${
         block("The chat so far:", context.lines)}${
         block("Words they are due to practise:", context.due.map(({ text, translation }) => `${text} = ${translation}`))}${
         block("Words they missed recently. Bring one back if it fits:", context.missed)}${
         block("Words they know:", context.known.map(({ text }) => text))}
 
-Write your next message, its ${REPLIES} replies, and your reaction to each.`,
+Write your next message, its replies, and your reaction to each.`,
     },
   ];
 }
@@ -120,7 +176,7 @@ function distinct(candidates: string[], taken: string) {
 }
 
 const GENDERED: Record<LanguageCode, RegExp> = {
-  it: /(?<!\p{L})(?:(?:sono|sei|ero|eri|resti|resto|stai|sto|ancora|tiene|tengono) (?:molto |troppo |un po’ |un po' |così |ancora |proprio |già )?(?:stanc|svegli|stuf|notturn|pront|content|distrutt|cott|mort|sol|fortunat)[oa]|brav[oa]|beat[oa]|da sol[oa]|sei un[oa] che)(?!\p{L})/iu,
+  it: /(?<!\p{L})(?:(?:sono|sei|ero|eri|resti|resto|stai|sto|ancora|tiene|tengono) (?:molto |troppo |un po’ |un po' |così |ancora |proprio |già )?(?:stanc|svegli|stuf|notturn|pront|content|distrutt|cott|mort|sol|fortunat|curios|sicur|convint|occupat|indecis|impegnat)[oa]|brav[oa]|beat[oa]|da sol[oa]|sei un[oa] che)(?!\p{L})/iu,
   fr: /(?<!\p{L})(je suis|tu es|t’es|t'es) (?:très |trop |un peu |encore |si )?(?:fatigu|crev|réveill|prêt|content)/iu,
   es: /(?<!\p{L})(estoy|estás|sigo|sigues) (?:muy |un poco |tan |todavía )?(?:cansad|despiert|list|content)[oa](?!\p{L})/iu,
   de: /$^/u,
@@ -149,7 +205,16 @@ function replyFrom(reply: WriterOutput["replies"][number], key: string, language
     ...(range ? { word: { text: text.slice(range.start, range.end), translation: tidyEnglish(reply.wordInEnglish) } } : {}),
     wrongWords: range ? distinct(reply.wrongWords.map((wrong) => tidyTarget(wrong, language)), word) : [],
     reaction: { text: reaction, translation: tidyEnglish(reply.reactionInEnglish), face: reply.reactionFace },
+    voice: reply.voice,
   };
+}
+
+function carrying(reply: ZoneReply, item: ZoneItem): ZoneReply | null {
+  const range = itemRange(reply.text, item);
+  if (!range) return null;
+  const gap = itemGap(reply.text, item);
+  const word = gap ? reply.text.slice(gap.start, gap.end) : reply.text.slice(range.start, range.end);
+  return { ...reply, item: item.key, word: { text: word, translation: item.gloss }, wrongWords: gap ? [...gap.wrong] : [] };
 }
 
 const SAME_WORDS = 0.75;
@@ -169,16 +234,35 @@ export function alreadySaid(message: string, said: string[]) {
   });
 }
 
-export function writtenExchange(output: WriterOutput, input: { writingId: string; topic: string; language: LanguageCode; said: string[] }) {
-  const key = input.writingId;
-  const text = tidyTarget(output.message, input.language);
-  const replies = output.replies.flatMap((reply, at) => replyFrom(reply, `${key}-${at + 1}`, input.language) ?? []);
+/** The writer's exchange, checked against the turn's brief. Null when it can't be used as written. */
+export function writtenExchange(output: WriterOutput, context: ZoneWriterContext, brief: ZoneBrief = context.brief): ZoneExchange | null {
+  const { language, item, offer } = context;
+  const key = context.writingId.slice(0, 8);
+  const text = tidyTarget(output.message, language);
+  const fixed = brief.offer && offer && output.replies[0] ? { ...output.replies[0], reply: offer.text, meaning: offer.gloss, word: "", wrongWords: [] } : null;
+  const raw = fixed ? [fixed, ...output.replies.slice(1)] : output.replies;
+  let replies = raw.flatMap((reply, at) => replyFrom(reply, `${key}-${at + 1}`, language) ?? []);
+  if (fixed && offer) replies = replies.map((reply, at) => at === 0 && reply.text === offer.text ? { ...reply, intent: offer.intent, item: offer.key } : reply);
+  if (fixed && replies[0]?.intent !== brief.offer) return null;
+  if ((brief.beat === "use" || brief.beat === "recall") && item) {
+    const carried = replies.flatMap((reply) => carrying(reply, item) ?? []);
+    if (!carried[0] || (brief.beat === "recall" && !carried[0].wrongWords.length)) return null;
+    replies = brief.beat === "recall" ? [carried[0]] : [carried[0], ...replies.filter((reply) => reply.key !== carried[0]!.key)];
+  }
+  if (brief.beat === "introduce" && item && !itemRange(text, item)) return null;
   const unique = [...new Map(replies.map((reply) => [normalizeAnswer(reply.text), reply])).values()].slice(0, REPLIES);
-  const learned = output.learned.map(tidyEnglish).filter((fact) => fact && fact.length <= 120);
-  const usable = text && text.length <= LONGEST_MESSAGE && !GENDERED[input.language].test(text) && !alreadySaid(text, input.said)
-    && unique.length >= FEWEST_REPLIES;
-  const exchange: ZoneExchange | null = usable
-    ? { key, kind: "written", topic: input.topic, line: { text, translation: tidyEnglish(output.messageInEnglish), face: output.face }, replies: unique }
-    : null;
-  return { exchange, learned };
+  const usable = text && text.length <= LONGEST_MESSAGE && !GENDERED[language].test(text) && !alreadySaid(text, context.said)
+    && unique.length >= (brief.beat === "recall" ? 1 : FEWEST_REPLIES);
+  if (!usable) return null;
+  return {
+    key,
+    kind: "written",
+    beat: brief.beat,
+    topicMove: brief.topicMove,
+    ...(brief.item ? { item: brief.item } : {}),
+    ...(brief.callback ? { callback: brief.callback } : {}),
+    ...(brief.beat === "photo" && context.photo ? { photoId: context.photo.storageId } : {}),
+    line: { text, translation: tidyEnglish(output.messageInEnglish), face: output.face },
+    replies: unique,
+  };
 }

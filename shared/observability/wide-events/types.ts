@@ -101,6 +101,7 @@ export type WideEventType =
   | "zone_session_open"
   | "zone_session_end"
   | "zone_writer"
+  | "zone_photo_draw"
   | "zone_reply"
   | "scene_description_session_complete"
   | "scene_description_interaction"

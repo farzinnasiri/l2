@@ -9,9 +9,8 @@ to practise, how long for, or how hard it should be.
 
 A short text conversation with L2, and nobody else. L2 writes one short line.
 The learner picks one of three real replies, all of them right, and L2 reacts to
-the one they picked before it writes the next line. Tired learners tap a reply.
-With more energy, they pick the missing word in their reply, then type it, then
-write the whole reply. The screen keeps one shape the whole time: L2's face in
+the one they picked before it writes the next line. Behind the chat sits a
+teacher the learner never meets: the conversation is how Zone teaches. The screen keeps one shape the whole time: L2's face in
 the sky at the top, the conversation in the middle, and the replies at the
 bottom with one line that says what to do.
 
@@ -22,11 +21,37 @@ bottom with one line that says what to do.
   opens with a handwritten greeting while the rest is written.
 - **L2 is the only voice.** No characters and no story. Roleplay is where other
   people live.
-- **The energy dial decides how much to say.** It starts from the hour (low late
-  at night) and the last session, and moves with every answer: a quick right
-  answer raises it, a slow one or a miss lowers it. It steps up only after two
-  right answers in a row, one level at a time, and steps down straight away.
-  The learner never sees a level, a score or a dial.
+- **Effort and Stretch are separate.** Effort is whether the learner taps or
+  types. Every session starts on taps and stays there, however fast they tap.
+  It moves to the keyboard only when they choose to ("Ci penso io"). It goes
+  back to taps when they skip a typed turn, and for good after "Sono a pezzi".
+  Stretch is how far the Italian can reach. Quick, unaided answers raise it;
+  misses, help and skips lower it. It sets how rich L2's Italian is, which new
+  phrases a session draws from, and whether a recall shows its English. The
+  learner never sees either.
+- **Replies do things.** Some replies change what L2 does next:
+  - "Dammi un indizio" gets a real clue.
+  - "In che senso?" gets the phrase explained in simple Italian.
+  - "Fai tu" makes L2 choose.
+  - "Fammi vedere" shows the photo.
+  - "Cambiamo argomento" changes the topic.
+  - "Sono a pezzi" keeps the keyboard away.
+  - "Ci penso io" lets the learner write.
+
+  The answer is already in L2's reaction, so it never waits. Using these
+  replies is also how the learner learns them.
+- **One new thing, one returning thing.** Before a session, code picks one
+  phrase the learner has never met and one they met before that is due to come
+  back. During the chat it brings them in:
+  - A new phrase appears in L2's line, with "In che senso?" on offer, or in one
+    of the replies.
+  - A few lines later it comes back as the learner's own reply with one word
+    missing, ready to fill with one tap.
+  - Days later it returns in another conversation.
+  - Between these steps there is always plain chat.
+- **Photos with a payoff.** Now and then L2 teases something and shows a photo
+  inside its bubble. Photos are drawn ahead, checked by a second model, and
+  only offered when ready.
 - **English is one tap away, never in the way.** Every bubble and every reply
   has Listen and Translate beside it. Nothing is translated until the learner
   asks.
@@ -37,6 +62,9 @@ bottom with one line that says what to do.
 - **Leaving is instant.** Finish is always there and never waits for a model.
   Closing the app means the same thing. Coming back within a few hours carries
   on the same conversation.
+- **Patterns show themselves.** When the learner misses the same grammar
+  pattern twice, the rule appears in one line under the right answer, then the
+  chat carries on.
 - **A miss never lowers a word.** The right reply sits under what the learner
   wrote, and the word comes back in a later line. Help, a tap, or a miss means
   the word can't level up this time.
@@ -51,9 +79,19 @@ bottom with one line that says what to do.
 
 ## Code and models
 
-Code decides everything that has to be instant or certain: the energy dial, what
-the learner is asked to do, when to offer to stop, the
-topics for the hour, the greeting, grading, the Battery and level-ups.
+Code decides everything that has to be instant or certain:
+- Effort and Stretch;
+- what each exchange is for;
+- what each reply does;
+- what the learner is asked to do;
+- when to offer to stop;
+- the topics for the hour and the greeting;
+- grading, the Battery and level-ups.
+
+The phrases Zone teaches are written by hand, per language, with their meaning,
+the sense they are used in, and exact wrong choices for their gaps. Italian has
+about fifty; every language has the replies that do things. The prompts carry
+the phrase being taught, never a sample line.
 
 DeepSeek writes one exchange at a time, after the learner answers, so L2's next
 line can follow up on what they actually said: L2's line, three replies with
@@ -82,8 +120,15 @@ answers it, in about a second and a half.
 
 ## What it remembers
 
-Facts the learner shared, recent topics, words they missed, the energy they
-ended on, and when they last played. It does not read the main chat history and
+- A log of what happened to each phrase and Library word: met, noticed, chosen,
+  recalled, used unprompted, missed. How far along a phrase is gets worked out
+  from that log. A phrase counts as owned once it has been recalled or used in
+  two sessions at least two days apart, with no miss in between.
+- Facts the learner wrote about themselves. Only from text they typed: a reply
+  they only tapped is never a fact about them.
+- How they like to sound, from the tone of the replies they pick.
+- Shared moments L2 can call back to, such as a photo it showed them.
+- Recent topics, the Stretch they ended on, and when they last played. It does not read the main chat history and
 does not write to it.
 
 ## The Language Battery
