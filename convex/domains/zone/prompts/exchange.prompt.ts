@@ -84,7 +84,7 @@ const OFFERS: Partial<Record<NonNullable<ZoneItem["intent"]>, string>> = {
   choose_for_me: "Your message asks them to pick between two concrete things. Your reaction to reply 1 makes the choice yourself, with a reason.",
   change_topic: "Your reaction to reply 1 agrees lightly and says you'll switch to something else; it does not name the new topic yet.",
   lead: "Your message asks for their own take on something. Your reaction to reply 1 hands them the floor warmly; next they'll put it in their own words.",
-  clue: "Your message asks them to guess something small: about you, about a word, or a little mystery. Your reaction to reply 1 gives a real clue, never the answer.",
+  clue: "Your message asks them to guess something small they can't know but could work out with a hint: something about you or a little mystery, never something about their own life. The other two replies are guesses. Your reaction to reply 1 gives one real clue that points at the answer, never the answer itself.",
 };
 
 /** What this turn is for, in the writer's terms. */
@@ -92,6 +92,7 @@ export function briefLines(context: ZoneWriterContext, random: () => number) {
   const { brief, item, offer, photo, languageName } = context;
   const lines: string[] = [];
   if (context.leading) lines.push("They just said they'll take this one. Ask for their own take, something they can answer in a sentence of their own.");
+  else if (context.guessing) lines.push("You just gave them a clue. Now let them guess: your message invites the guess, the three replies are different guesses, and your reaction to each says whether it was right and tells the answer.");
   else if (brief.beat !== "photo") lines.push(topicLine(context, random));
   if (brief.beat === "introduce" && item && offer) {
     lines.push(`This turn, bring in ${sense(item)} Use it yourself in your message, naturally and in exactly that sense, so it makes them curious.`);

@@ -42,7 +42,7 @@ function chatOffer(flow: State, move: ZoneBrief["topicMove"], hour: ZoneHour, ra
 export function nextBrief(input: { flow: State; agenda: ZoneAgenda; first: boolean; hour: ZoneHour; random: () => number }): ZoneBrief {
   const { flow, agenda, random } = input;
   const move = topicMove(flow, input.first);
-  if (input.first || flow.pending === "lead") return { beat: "chat", topicMove: move };
+  if (input.first || flow.pending === "lead" || flow.pending === "clue") return { beat: "chat", topicMove: move };
   if (move !== "open") {
     const taught = lesson(flow, agenda);
     if (taught) return { ...taught, topicMove: move, ...(taught.beat === "introduce" ? { offer: "explain" as const } : {}) };

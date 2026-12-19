@@ -270,7 +270,7 @@ async function struggled(ctx: MutationCtx, session: Session, key: string) {
 function afterIntent(flow: ZoneFlow, reply: ZoneReply | null): ZoneFlow {
   if (reply?.intent === "easier") return { ...flow, effort: "tap", calm: true };
   if (reply?.intent === "lead") return { ...flow, effort: "keys", pending: "lead" };
-  if (reply?.intent === "change_topic") return { ...flow, pending: "change_topic" };
+  if (reply?.intent === "change_topic" || reply?.intent === "clue") return { ...flow, pending: reply.intent };
   return flow;
 }
 

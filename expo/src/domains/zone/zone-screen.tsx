@@ -132,6 +132,8 @@ function Conversation({ session, language, under }: { session: ZoneSession; lang
   const scroller = useRef<ComponentRef<typeof ScrollView>>(null);
   const play = useInteractionSound();
   const { rows, tray, view } = session;
+  const [opened] = useState(rows.length);
+  const toEnd = () => scroller.current?.scrollToEnd({ animated: rows.length > opened });
 
   const leveled = rows.findLast(row => row.levelUp)?.key;
   const celebrate = useEffectEvent(() => { haptic('success'); play('hero.milestone'); });
@@ -157,11 +159,13 @@ function Conversation({ session, language, under }: { session: ZoneSession; lang
   return <>
     <ScrollView ref={scroller} style={styles.fill} contentContainerStyle={[styles.thread, { paddingTop: under }]}
       keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}
-      onContentSizeChange={() => scroller.current?.scrollToEnd({ animated: true })}
-      onLayout={() => requestAnimationFrame(() => scroller.current?.scrollToEnd({ animated: true }))}>
+      onContentSizeChange={toEnd}
+      onLayout={() => requestAnimationFrame(toEnd)}>
       <ZoneThread rows={rows} language={language} />
     </ScrollView>
-    <ZoneTray session={session} turn={tray} language={language} onAnswered={answered} />
+    <View onLayout={() => requestAnimationFrame(toEnd)}>
+      <ZoneTray session={session} turn={tray} language={language} onAnswered={answered} />
+    </View>
   </>;
 }
 

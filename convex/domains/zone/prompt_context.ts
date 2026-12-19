@@ -78,6 +78,7 @@ export async function writerContext(ctx: QueryCtx, session: Session, writingId: 
     stretch: stretchBand(flow.stretch),
     pace: flow.calm ? "low" as const : flow.effort === "keys" ? "high" as const : "mid" as const,
     leading: flow.pending === "lead",
+    guessing: flow.pending === "clue",
     anchor: String(session._id),
     turn: flow.turn,
     facts: memory?.facts ?? [],
