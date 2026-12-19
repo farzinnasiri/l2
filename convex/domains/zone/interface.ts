@@ -127,7 +127,8 @@ export const finish = mutation({
   returns: v.null(),
   handler: async (ctx, args) => {
     const { session, profile } = await ownedSession(ctx, args.learningProfileId, args.sessionId);
-    await endSession(ctx, session, profile, "left", Date.now());
+    const rested = session.messages.some((message) => message.key.includes(":closing-"));
+    await endSession(ctx, session, profile, rested ? "rested" : "left", Date.now());
     return null;
   },
 });
