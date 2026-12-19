@@ -1,9 +1,8 @@
 import { ConvexError, v } from "convex/values";
 import type { Doc, Id } from "../../_generated/dataModel";
-import { internalQuery, mutation, type MutationCtx } from "../../_generated/server";
+import { internalQuery, type MutationCtx } from "../../_generated/server";
 import { isLanguageCode, LANGUAGES } from "../../../shared/learning-profile/languages";
 import { orderedChallengeSteps } from "../../../shared/challenges/lock_in";
-import { requireCompletedLearningProfile } from "../learning_profile/interface";
 import { createGeneralCoachSession } from "../coaching/sessions";
 import { emitSuccess } from "../../platform/observability/wide_events";
 import { agreementChallenge, recordStepMet } from "./lock_in";
@@ -14,17 +13,6 @@ import { buildChallengeExamPrompt } from "./prompts/challenge-exam.prompt";
 export const examVerdictValidator = v.object({
   decision: v.union(v.literal("continue"), v.literal("passed"), v.literal("not_yet")),
   feedback: v.string(),
-});
-
-export const startExam = mutation({
-  args: { learningProfileId: v.id("learningProfiles"), activityId: v.id("masteryMissions") },
-  returns: v.id("coachSessions"),
-  handler: async (ctx, args) => {
-    const { userId, learningProfile } = await requireCompletedLearningProfile(ctx, args.learningProfileId);
-    const activity = await ctx.db.get(args.activityId);
-    if (!activity || activity.learningProfileId !== learningProfile._id) throw new ConvexError("Exam not found");
-    return await openChallengeExam(ctx, { userId, activity });
-  },
 });
 
 export async function openChallengeExam(ctx: MutationCtx, input: { userId: Id<"users">; activity: Doc<"masteryMissions"> }) {

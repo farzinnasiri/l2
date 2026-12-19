@@ -13,14 +13,6 @@ export type L2ExpressionStep = {
   holdMs: number;
 };
 
-export type L2ExpressionEventOptions = {
-  target?: string;
-  settleExpression?: L2Expression;
-};
-
-export const L2_EXPRESSION_EVENT_NAME = "l2:expression-event";
-export const L2_MAX_SEQUENCE_LENGTH = 5;
-
 export const L2_EXPRESSION_SEQUENCES: Record<L2ExpressionEvent, readonly L2ExpressionStep[]> = {
   home_arrival: [
     { expression: "happy", holdMs: 900 },
@@ -50,26 +42,3 @@ export const L2_EXPRESSION_SEQUENCES: Record<L2ExpressionEvent, readonly L2Expre
   ],
 };
 
-export function expressionSequenceFor(
-  event: L2ExpressionEvent,
-  settleExpression?: L2Expression,
-): L2ExpressionStep[] {
-  const configured = L2_EXPRESSION_SEQUENCES[event].slice(0, L2_MAX_SEQUENCE_LENGTH);
-  if (!settleExpression || configured.at(-1)?.expression === settleExpression) return [...configured];
-  const sequence = configured.length >= L2_MAX_SEQUENCE_LENGTH ? configured.slice(0, -1) : configured;
-  return [...sequence, { expression: settleExpression, holdMs: 0 }];
-}
-
-export function triggerL2Expression(
-  event: L2ExpressionEvent,
-  options: L2ExpressionEventOptions = {},
-) {
-  if (typeof window === "undefined") return;
-  window.dispatchEvent(new CustomEvent(L2_EXPRESSION_EVENT_NAME, {
-    detail: { event, ...options },
-  }));
-}
-
-export type L2ExpressionEventDetail = L2ExpressionEventOptions & {
-  event: L2ExpressionEvent;
-};

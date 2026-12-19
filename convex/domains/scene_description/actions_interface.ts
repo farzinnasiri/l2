@@ -200,7 +200,7 @@ async function renderScene(
   } catch (error) {
     if (!resultPersisted) {
       await ctx.runMutation(internal.domains.scene_description.interface.fail, {
-        id, generation, error: "Scene generation failed.",
+        id, generation,
       });
       if (storedImageId) await ctx.storage.delete(storedImageId);
     } else if (claimId) {

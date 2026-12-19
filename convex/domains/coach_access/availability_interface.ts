@@ -38,17 +38,7 @@ function decisions(input: { unrestricted: boolean; usage: DayUsage; policy: Coac
 const getStatus = query({
   args: { learningProfileId: v.id("learningProfiles") },
   returns: v.object({
-    state: v.literal("available"),
-    accessMode: v.union(v.literal("available"), v.literal("unrestricted")),
-    scheduleRequired: v.literal(false),
-    schedule: v.null(),
-    timeZone: v.string(),
-    presentationNow: v.number(),
     nextTransitionAt: v.union(v.number(), v.null()),
-    activeAppointment: v.null(),
-    nextAppointment: v.null(),
-    nextAvailabilityWindow: v.null(),
-    limitedChat: v.object({ limit: v.number(), used: v.number(), reserved: v.number(), remaining: v.number(), sessionLimit: v.number(), sessionsUsed: v.number(), sessionsRemaining: v.number(), resetsAt: v.number() }),
     capabilities: capabilitiesValidator,
     policy: coachPolicySettingsValidator,
   }),
@@ -56,15 +46,11 @@ const getStatus = query({
     const { userId, learningProfile } = await requireCompletedLearningProfile(ctx, args.learningProfileId);
     const entitlement = await resolveCoachEntitlement(ctx, userId);
     const now = Date.now();
-    const { localDate, timeZone, endsAt: resetsAt } = learnerDay(learningProfile, now);
+    const { localDate, endsAt: resetsAt } = learnerDay(learningProfile, now);
     const usage = await ctx.db.query("coachUsageDays")
       .withIndex("by_learningProfileId_and_localDate", (q) => q.eq("learningProfileId", args.learningProfileId).eq("localDate", localDate))
       .unique();
     const unrestricted = entitlement.unrestricted;
-    const used = usage?.limitedTurnsUsed ?? 0;
-    const reserved = usage?.limitedTurnsReserved ?? 0;
-    const remaining = unrestricted ? entitlement.settings.limitedGeneralTurnsPerLocalDay : Math.max(0, entitlement.settings.limitedGeneralTurnsPerLocalDay - used - reserved);
-    const sessionsUsed = usage?.limitedSessionsUsed ?? 0;
     const nextTransitionAt = [entitlement.accessGrantExpiresAt, resetsAt]
       .filter((value): value is number => value !== undefined && value > now)
       .sort((a, b) => a - b)[0] ?? null;
@@ -86,26 +72,7 @@ const getStatus = query({
       }
     }
     return {
-      state: "available" as const,
-      accessMode: unrestricted ? "unrestricted" as const : "available" as const,
-      scheduleRequired: false as const,
-      schedule: null,
-      timeZone,
-      presentationNow: now,
       nextTransitionAt,
-      activeAppointment: null,
-      nextAppointment: null,
-      nextAvailabilityWindow: null,
-      limitedChat: {
-        limit: entitlement.settings.limitedGeneralTurnsPerLocalDay,
-        used,
-        reserved,
-        remaining,
-        sessionLimit: entitlement.settings.limitedSessionsPerLocalDay,
-        sessionsUsed,
-        sessionsRemaining: unrestricted ? entitlement.settings.limitedSessionsPerLocalDay : Math.max(0, entitlement.settings.limitedSessionsPerLocalDay - sessionsUsed),
-        resetsAt,
-      },
       capabilities,
       policy: entitlement.settings,
     };

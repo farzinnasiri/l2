@@ -11,7 +11,6 @@ import { bindChallengeExercise, recordLockInStepMet } from "./lock_in";
 import { LEARNING_PLAN_POLICY_VERSION } from "./policy";
 
 const challenges = api.domains.learning_plan.challenges_interface;
-const examApi = api.domains.learning_plan.challenge_exam;
 const planApi = api.domains.learning_plan.interface;
 const now = Date.parse("2026-11-30T12:00:00Z");
 const today = { localDate: "2026-11-30", timeZone: "UTC" };
@@ -253,19 +252,18 @@ it("counts a prep step when its parts finish and lets L2's exam verdict verify t
   const opened = await learner.mutation(planApi.openActivity, { learningProfileId, activityId: examDay[0]!.id });
   const coachSessionId = "examSessionId" in opened ? opened.examSessionId : null;
   expect(coachSessionId).not.toBeNull();
-  expect(await learner.mutation(examApi.startExam, { learningProfileId, activityId: examDay[0]!.id })).toBe(coachSessionId);
   const conv = (await t.run(async (ctx) => (await ctx.db.query("chatSessions").collect()).find((r) => r.challengeExam)))!;
   expect(await t.query(internal.domains.learning_plan.challenge_exam.forPrompt, { generalConversationId: conv._id })).toMatchObject({ open: true });
 
   await t.run(async (ctx) => recordExamVerdict(ctx, (await ctx.db.get(conv._id))!, { decision: "not_yet", feedback: "Plurals missing." }));
   expect(await learner.query(challenges.getLockIn, tomorrow)).toMatchObject({ status: "active", today: { partsDone: 1, canKeepGoing: true } });
-  await expect(learner.mutation(examApi.startExam, { learningProfileId, activityId: examDay[0]!.id })).rejects.toThrow("finished");
+  await expect(learner.mutation(planApi.openActivity, { learningProfileId, activityId: examDay[0]!.id })).rejects.toThrow("no longer available");
   await t.run(async (ctx) => recordExamVerdict(ctx, (await ctx.db.get(conv._id))!, { decision: "passed", feedback: "" }));
   expect(await t.run((ctx) => ctx.db.get(agreement._id))).toMatchObject({ status: "active" });
 
   await learner.mutation(challenges.keepGoingToday, tomorrow);
   const retry = ((await learner.query(planApi.getOverview, tomorrow)).plan?.activities ?? []).filter((i) => i.lockIn && i.status !== "completed");
-  await learner.mutation(examApi.startExam, { learningProfileId, activityId: retry[0]!.id });
+  await learner.mutation(planApi.openActivity, { learningProfileId, activityId: retry[0]!.id });
   const second = (await t.run(async (ctx) => (await ctx.db.query("chatSessions").collect()).find((r) => r.challengeExam?.planActivityId === retry[0]!.id)))!;
   await t.run((ctx) => recordExamVerdict(ctx, second, { decision: "passed", feedback: "All shown." }));
   expect(await t.run((ctx) => ctx.db.get(agreement._id))).toMatchObject({ status: "verified" });

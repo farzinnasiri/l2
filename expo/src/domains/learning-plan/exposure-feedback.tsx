@@ -4,7 +4,7 @@ import { useMutation } from 'convex/react';
 import { Check, X } from 'lucide-react-native';
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
-import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
+import Animated, {} from 'react-native-reanimated';
 import { api } from '@backend/_generated/api';
 import type { Id } from '@backend/_generated/dataModel';
 import { Button, IconButton, Label, useColors } from '@/components/ui';

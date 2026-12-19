@@ -1,9 +1,8 @@
 import { ConvexError, v } from "convex/values";
-import { internalMutation, internalQuery, mutation, query } from "../../_generated/server";
+import { internalMutation, internalQuery, mutation } from "../../_generated/server";
 import { internal } from "../../_generated/api";
 import {
   activeAccessPlan,
-  assignedAccessPlan,
   assignedAccessPlanKey,
   getOrSeedBaseAccessPlan,
 } from "./plans";
@@ -21,32 +20,6 @@ function requirePlanKey(planKey: string) {
   }
   return planKey;
 }
-
-const getCurrent = query({
-  args: {},
-  returns: v.object({
-    role: v.union(v.literal("learner"), v.literal("admin")),
-    planKey: v.string(),
-    planVersion: v.number(),
-    unrestricted: v.boolean(),
-    accessGrantExpiresAt: v.optional(v.number()),
-  }),
-  handler: async (ctx) => {
-    const userId = await requireUserId(ctx);
-    const [user, entitlement, plan] = await Promise.all([
-      ctx.db.get(userId),
-      resolveCoachEntitlement(ctx, userId),
-      assignedAccessPlan(ctx, userId),
-    ]);
-    return {
-      role: user?.role ?? "learner",
-      planKey: plan?.planKey ?? entitlement.planKey,
-      planVersion: plan?.version ?? entitlement.planVersion,
-      unrestricted: entitlement.unrestricted,
-      accessGrantExpiresAt: entitlement.accessGrantExpiresAt,
-    };
-  },
-});
 
 const getCurrentAccount = internalQuery({
   args: {},
@@ -219,7 +192,6 @@ const refreshEntitlements = internalMutation({
 });
 
 export {
-  getCurrent,
   getCurrentAccount,
   getAccessPlanForUser,
   seedBase,

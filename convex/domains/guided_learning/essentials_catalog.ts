@@ -1,7 +1,6 @@
 import {
   proficiencyDefinition,
-  learningContentLevel,
-} from "../../../shared/learning-profile/proficiency";
+  } from "../../../shared/learning-profile/proficiency";
 import { LANGUAGES } from "../../../shared/learning-profile/languages";
 import { LANGUAGE_ESSENTIAL_INDEX } from "../../../shared/guided-learning/essentials_index";
 import authoring from "./essentials-authoring.generated.json";
@@ -1331,13 +1330,3 @@ export function findLanguageEssentialTopic(id: string) {
   return LANGUAGE_ESSENTIAL_TOPICS.find((topic) => topic.id === id);
 }
 
-export function languageEssentialTopics(
-  languageCode: GuidedLearningTopic["languageCode"],
-  maximumLevel: number,
-) {
-  return LANGUAGE_ESSENTIAL_TOPICS.filter(
-    (topic) =>
-      topic.languageCode === languageCode &&
-      topic.levelId <= learningContentLevel(maximumLevel),
-  );
-}

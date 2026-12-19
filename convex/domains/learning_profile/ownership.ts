@@ -40,3 +40,16 @@ export async function profileForLanguage(
     )
     .unique();
 }
+
+/** Loads a record that belongs to a Learning Profile and checks the profile is the caller's. Each table keeps its own not-found message. */
+export async function requireOwnedProfileRecord<D extends { learningProfileId: Id<"learningProfiles"> }>(
+  ctx: ReadCtx,
+  record: D | null,
+  notFound: string,
+) {
+  if (!record) throw new ConvexError(notFound);
+  const userId = await requireUserId(ctx);
+  const learningProfile = await ctx.db.get(record.learningProfileId);
+  if (!learningProfile || learningProfile.userId !== userId) throw new ConvexError(notFound);
+  return { session: record, userId, learningProfile };
+}

@@ -180,4 +180,3 @@ export const ADJACENT_TOPICS: Record<string, string[]> = {
     ],
 };
 
-export type DomainKey = keyof typeof ADJACENT_TOPICS;

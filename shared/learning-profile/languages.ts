@@ -1,8 +1,6 @@
 export const LANGUAGE_CODES = ["it", "de", "es", "fr"] as const;
 
 export type LanguageCode = (typeof LANGUAGE_CODES)[number];
-export const DEFAULT_LANGUAGE_CODE: LanguageCode = "it";
-
 export function isLanguageCode(value: string): value is LanguageCode {
     return LANGUAGE_CODES.includes(value as LanguageCode);
 }

@@ -231,7 +231,7 @@ const start = action({
       }
       event.endTiming("total").failure(error instanceof Error ? error : "Unknown error");
       await scheduleWideEvent(ctx, event);
-      await ctx.runMutation(internal.domains.coach_access.interface.release, { claimId: reservation.claimId });
+      if (reservation.acquired) await ctx.runMutation(internal.domains.coach_access.interface.release, { claimId: reservation.claimId });
       throw error;
     }
   },
@@ -376,7 +376,7 @@ const sendTurn = action({
     } catch (error) {
       event.endTiming("total").failure(error instanceof Error ? error : "Unknown error");
       await scheduleWideEvent(ctx, event);
-      await ctx.runMutation(internal.domains.coach_access.interface.release, { claimId: reservation.claimId });
+      if (reservation.acquired) await ctx.runMutation(internal.domains.coach_access.interface.release, { claimId: reservation.claimId });
       throw error;
     }
   },
@@ -485,14 +485,14 @@ async function generateReviewForSession(
     await ctx.scheduler.runAfter(
       0,
       internal.domains.guided_learning.actions_interface.generateLessonNotesJob,
-      { sessionId },
+      { sessionId, accessPlanKey: profile.accessPlanKey },
     );
   }
   return { session, memoryUpdate: "memoryUpdate" in extracted ? extracted.memoryUpdate : { coverageGain: 0, confidenceAdjustment: 0, evidence: [extracted.verdictEnglish] } };
 }
 
 const generateLessonNotesJob = internalAction({
-  args: { sessionId: v.id("guidedLearningSessions") },
+  args: { sessionId: v.id("guidedLearningSessions"), accessPlanKey: v.optional(v.string()) },
   handler: async (ctx, args): Promise<null> => {
     const event = createConvexWideEvent("guided_learning_lesson_notes")
       .set("session.id", String(args.sessionId))
@@ -511,12 +511,6 @@ const generateLessonNotesJob = internalAction({
       await scheduleWideEvent(ctx, event);
       return null;
     }
-    const profile = await requireAiAccess(
-      ctx,
-      "guided_learning_review",
-      50,
-      runtime.session.learningProfileId,
-    );
     try {
       const notes = await generateGuidedLearningLessonNotes({
         topic: runtime.session.request.topic,
@@ -528,7 +522,7 @@ const generateLessonNotesJob = internalAction({
           content: message.content,
           assistance: message.assistance ?? [],
         })),
-        accessPlanKey: profile.accessPlanKey,
+        accessPlanKey: args.accessPlanKey,
       });
       await ctx.runMutation(
         internal.domains.guided_learning.interface.finalizeLessonNotes,
@@ -579,10 +573,11 @@ const retryLessonNotes = action({
       { sessionId: args.sessionId },
     );
     if (notes?.status === "generating") {
+      const profile = await requireAiAccess(ctx, "guided_learning_review", 50, notes.learningProfileId);
       await ctx.scheduler.runAfter(
         0,
         internal.domains.guided_learning.actions_interface.generateLessonNotesJob,
-        { sessionId: args.sessionId },
+        { sessionId: args.sessionId, accessPlanKey: profile.accessPlanKey },
       );
     }
     return null;

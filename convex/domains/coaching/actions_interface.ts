@@ -675,7 +675,7 @@ const sendTurn = action({
         turnCount: completedTurn.turnCount,
       };
     } catch (error) {
-      await ctx.runMutation(internal.domains.coach_access.interface.release, { claimId: reservation.claimId });
+      if (reservation.acquired) await ctx.runMutation(internal.domains.coach_access.interface.release, { claimId: reservation.claimId });
       await ctx.runMutation(internal.domains.coaching.runs_interface.finish, { runId, status: "failed", feature, traceId });
       event
         .endTiming("total")
@@ -774,7 +774,7 @@ const openFocusedGeneral = action({
       await scheduleWideEvent(ctx, event);
       return null;
     } catch (error) {
-      await ctx.runMutation(internal.domains.coach_access.interface.release, { claimId: reservation.claimId });
+      if (reservation.acquired) await ctx.runMutation(internal.domains.coach_access.interface.release, { claimId: reservation.claimId });
       await ctx.runMutation(internal.domains.coaching.general_conversations_interface.setFocusedOpeningFailed, {
         generalConversationId,
         expectedAttachedAt: focus.attachedAt,

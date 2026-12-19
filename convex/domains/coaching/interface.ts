@@ -17,7 +17,6 @@ import {
   withOpeningStatus,
 } from "./focus";
 import {
-  coachSessionForGeneralConversation,
   coachSessionView,
   createGeneralCoachSession,
   l2GeneralConversation,
@@ -402,17 +401,6 @@ const getLaunchContext = internalQuery({
   },
 });
 
-const getCoachSessionIdForGeneralConversation = internalQuery({
-  args: { generalConversationId: v.id("chatSessions") },
-  returns: v.id("coachSessions"),
-  handler: async (ctx, args) => {
-    await requireOwnedGeneralConversation(ctx, args.generalConversationId);
-    const coachSession = await coachSessionForGeneralConversation(ctx, args.generalConversationId);
-    if (!coachSession) throw new ConvexError("Coach session not found");
-    return coachSession._id;
-  },
-});
-
 const getTurnByClientId = internalQuery({
   args: { coachSessionId: v.id("coachSessions"), clientTurnId: v.string() },
   handler: async (ctx, args) => {
@@ -706,7 +694,6 @@ export {
   complete,
   getGeneralConversationId,
   getLaunchContext,
-  getCoachSessionIdForGeneralConversation,
   getTurnByClientId,
   appendTurn,
   resolvePhrasePackMessage,

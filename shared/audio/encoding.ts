@@ -1,13 +1,3 @@
-export function decodeBase64ToBytes(base64: string): Uint8Array {
-    const binaryString = atob(base64);
-    const len = binaryString.length;
-    const bytes = new Uint8Array(len);
-    for (let i = 0; i < len; i++) {
-        bytes[i] = binaryString.charCodeAt(i);
-    }
-    return bytes;
-}
-
 export const OPENAI_AUDIO_SAMPLE_RATE = 24000;
 
 export async function decodeAudioData(
@@ -30,36 +20,3 @@ export async function decodeAudioData(
     return buffer;
 }
 
-export async function convertBlobToBase64(blob: Blob): Promise<string> {
-    return new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onloadend = () => {
-            const base64String = reader.result as string;
-            const base64Data = base64String.split(',')[1];
-            resolve(base64Data);
-        };
-        reader.onerror = reject;
-        reader.readAsDataURL(blob);
-    });
-}
-
-export function getMimeType(): string {
-    if (typeof window === 'undefined' || typeof MediaRecorder === 'undefined') {
-        return 'audio/webm';
-    }
-
-    const types = [
-        'audio/webm;codecs=opus',
-        'audio/webm',
-        'audio/ogg;codecs=opus',
-        'audio/wav'
-    ];
-
-    for (const type of types) {
-        if (MediaRecorder.isTypeSupported(type)) {
-            return type;
-        }
-    }
-
-    return 'audio/webm';
-}

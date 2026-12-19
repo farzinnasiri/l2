@@ -64,12 +64,6 @@ export function createWideEvent(eventType: WideEventType): WideEventBuilder {
     );
 }
 
-export async function flushWideEvents(): Promise<void> {
-    if (asyncQueue) {
-        await asyncQueue.flush();
-    }
-}
-
 class NoOpBuilder extends WideEventBuilder {
     constructor() {
         super('content_generation', '', '', 'production', []);

@@ -13,10 +13,6 @@ export function tidyEnglish(text: string) {
   return tidyLine(text).replace(/(\p{L})'/gu, "$1’");
 }
 
-export function tidyAsk(text: string) {
-  return tidyEnglish(text).replace(/\.$/u, "");
-}
-
 const GRAVE: Record<string, string> = { a: "à", e: "è", i: "ì", o: "ò", u: "ù", A: "À", E: "È", I: "Ì", O: "Ò", U: "Ù" };
 const KEEPS_APOSTROPHE = /^(po|mo|di|da|fa|sta|va|to)$/iu;
 

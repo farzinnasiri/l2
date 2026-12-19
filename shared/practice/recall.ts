@@ -13,10 +13,6 @@ interface RecallPromptInput {
     translation: string;
 }
 
-export function canMaskTermInContext(sentence: string, term: string) {
-    return findExactTermRange(sentence, term) !== null;
-}
-
 export function createRecallPrompt({ context, term, translation }: RecallPromptInput): RecallPrompt {
     const exactRange = context ? findExactTermRange(context, term) : null;
     if (context && exactRange) {

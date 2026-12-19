@@ -11,7 +11,6 @@ import {
   coachQuickActionValidator,
   conversationFocusValidator,
   challengeExamValidator,
-  planAgreementTermsValidator,
   planAgreementEndedStatusValidator,
   l2RunActivityValidator,
   l2ReactionValidator,

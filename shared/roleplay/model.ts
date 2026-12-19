@@ -1,5 +1,4 @@
 import type { PracticePoint } from "../coaching/practice";
-import type { LearningTarget } from "../guided-learning/learning_target";
 import type { RoleplayPaceBand, RoleplayResponseTiming } from "./pace";
 
 export type { RoleplayPaceBand, RoleplayResponseTiming } from "./pace";
@@ -68,15 +67,6 @@ export type RoleplayScenario = {
   turnTimeLimitSeconds: number;
 };
 
-export type RoleplayRequest = {
-  situation: string;
-  learningFocus?: LearningTarget;
-  pressure: RoleplayPressure;
-  difficulty?: RoleplayDifficulty;
-  castMode: RoleplayCastMode;
-  language: string;
-};
-
 export type RoleplayReviewCriterion = {
   id: "comprehension" | "response" | "expression";
   label: string;
@@ -135,8 +125,6 @@ export type RoleplayReview = {
 };
 
 export type RoleplayMessageRole = "user" | "npc" | "scene";
-export type RoleplayCoachMessageRole = "user" | "coach";
-
 export type RoleplayDisplayMessage = {
   id: string;
   role: RoleplayMessageRole;
@@ -150,11 +138,3 @@ export type RoleplayDisplayMessage = {
   createdAt: Date;
 };
 
-export type RoleplayCoachDisplayMessage = {
-  id: string;
-  role: RoleplayCoachMessageRole;
-  content: string;
-  toolType?: string;
-  helpedBeforeTurnIndex?: number;
-  createdAt: Date;
-};

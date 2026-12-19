@@ -40,9 +40,3 @@ export interface Term {
   updatedAt: number;
 }
 
-export type TermInput = Omit<
-  Term,
-  "id" | "createdAt" | "updatedAt" | "lastReviewedAt" | "reviewCount"
-> & {
-  notes?: string;
-};

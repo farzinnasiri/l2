@@ -92,6 +92,3 @@ export interface PronunciationAssessor {
   assess(request: PronunciationRequest): Promise<PronunciationAssessment>;
 }
 
-export function pronunciationBand(score: number) {
-  return score >= 85 ? "native" : score >= 70 ? "clear" : score >= 50 ? "different" : "off";
-}

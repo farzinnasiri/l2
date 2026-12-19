@@ -47,9 +47,3 @@ export type CoachMessage = {
   suggestions?: string[];
 };
 
-export type CoachTurn = {
-  clientTurnId: string;
-  learnerMessage: CoachMessage;
-  coachMessage: CoachMessage;
-  ordinal: number;
-};

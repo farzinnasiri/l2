@@ -22,7 +22,3 @@ export function normalizeTermLabels(values: string[]) {
   return labels;
 }
 
-export function termHasLabel(labels: string[] | undefined, label: string) {
-  const needle = label.trim().toLowerCase();
-  return (labels ?? []).some((item) => item.toLowerCase() === needle);
-}

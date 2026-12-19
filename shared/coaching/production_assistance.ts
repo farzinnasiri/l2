@@ -7,11 +7,6 @@ export type ProductionAssistanceIntent =
 
 export type ProductionAssistanceDepth = "chunk" | "frame" | "rescue";
 
-export type ProductionAssistanceUsage = {
-  kind: "hint" | "template" | "generated_answer" | "correction";
-  depth: "partial" | "full";
-};
-
 export type ProductionSuggestionSlot = {
   prompt: string;
   instruction: string;
@@ -35,15 +30,6 @@ export type ProductionSuggestion =
       completion: "requires_input";
       slot: ProductionSuggestionSlot;
     });
-
-export type ProductionDraftTemplate = {
-  intent: "next_step" | "express_meaning";
-  fixedDraft: string;
-  prompt: string;
-  instruction: string;
-  hints: string[];
-  assistanceDepth: ProductionAssistanceDepth;
-};
 
 export type NextStepAssistance = {
   kind: "next_step";
@@ -69,16 +55,6 @@ export type ProductionAssistanceResult =
   | DraftCheckAssistance
   | ExpressMeaningAssistance;
 
-export type ProductionAssistanceRequest = {
-  intent: ProductionAssistanceIntent;
-  surface: ProductionAssistanceSurface;
-  draft: string;
-  meaning?: string;
-  conversationContext?: string;
-  learningTarget?: string;
-  requestId: string;
-};
-
 export function productionAssistanceTextKey(value: string) {
   return value
     .normalize("NFKC")
@@ -100,21 +76,6 @@ export function productionAssistanceAutoCheckCandidate(draft: string, minimumWor
   if (!key) return "";
   const wordCount = key.split(" ").length;
   return wordCount >= minimumWordCount ? key : "";
-}
-
-export function productionTemplateSlotValue(
-  template: ProductionDraftTemplate,
-  draft: string,
-) {
-  if (!draft.startsWith(template.fixedDraft)) return "";
-  return draft.slice(template.fixedDraft.length).trimStart();
-}
-
-export function productionTemplateIsResolved(
-  template: ProductionDraftTemplate,
-  draft: string,
-) {
-  return /[\p{L}\p{N}]/u.test(productionTemplateSlotValue(template, draft));
 }
 
 function escapeRegularExpression(value: string) {

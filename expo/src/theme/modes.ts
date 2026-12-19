@@ -13,8 +13,6 @@ export const MODE_IDENTITY = {
 
 export const ZONE_GOLD = { fill: '#f5c451', pressed: '#eab63c', ink: '#2b1d00' } as const;
 
-export type IdentityMode = keyof typeof MODE_IDENTITY;
-
 export function activityIdentity(launchKind: string): ModeIdentity | undefined {
   switch (launchKind) {
     case 'guided_learning': return MODE_IDENTITY.guided_learning;

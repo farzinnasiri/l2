@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { structuredOutput, webSearchTextOutput } from "./service";
+import { structuredOutput, webSearchWithCitations } from "./service";
 import { clampPhrasePackCount, type PhrasePack } from "../../../shared/vocabulary/phrase_pack";
 import { normalizeTermLabel } from "../../../shared/vocabulary/labels";
 import type { LanguageCode } from "../../../shared/learning-profile/languages";
@@ -38,7 +38,7 @@ export async function generatePhrasePack(input: {
   const promptInput = { ...input, count, language: languageName };
   let research = "";
   try {
-    research = await webSearchTextOutput(
+    research = (await webSearchWithCitations(
       phrasePackSearchPrompt(promptInput),
       {
         name: "phrase_pack_search",
@@ -48,7 +48,7 @@ export async function generatePhrasePack(input: {
         country: location.country,
         timezone: location.timezone,
       },
-    );
+    )).text;
   } catch (error) {
     console.error("Phrase pack search failed, continuing without live notes", error);
   }

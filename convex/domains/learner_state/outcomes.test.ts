@@ -9,7 +9,6 @@ import {
   deriveOutcomeStatus,
   recordLearnerOutcome,
   type ActiveOutcomeFocus,
-  type OutcomeSummary,
   type RecordLearnerOutcomeInput,
 } from "./outcomes";
 
@@ -28,15 +27,12 @@ const independentSummary = {
 };
 
 type ProfileArgs = { learningProfileId: Id<"learningProfiles"> };
-const getOutcomeSummary = makeFunctionReference<"query", ProfileArgs, OutcomeSummary[]>(
-  "domains/learner_state/outcomes_interface:getOutcomeSummary",
-);
 const getActiveFocus = makeFunctionReference<"query", ProfileArgs, ActiveOutcomeFocus>(
   "domains/learner_state/outcomes_interface:getActiveFocusForPrompt",
 );
 
 it("corrects a review under the same evidence key and keeps the original attempt date", async () => {
-  const { t, learner, learningProfileId } = await createTestAccount({
+  const { t, learningProfileId } = await createTestAccount({
     subject: "learner-outcomes",
     now: baselineAt,
     seedEntitlement: false,
@@ -81,8 +77,6 @@ it("corrects a review under the same evidence key and keeps the original attempt
     rubricVersion: 2,
   });
   expect(rows[0].blocker).toBeUndefined();
-  await expect(learner.query(getOutcomeSummary, { learningProfileId })).resolves.toEqual([independentSummary]);
-  await expect(t.query(getOutcomeSummary, { learningProfileId })).rejects.toThrow();
   await expect(t.query(getActiveFocus, { learningProfileId })).resolves.toMatchObject({
     dueOutcomeKey: independentSummary.outcomeKey,
   });

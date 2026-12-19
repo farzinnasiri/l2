@@ -1,18 +1,15 @@
-import { useAction, useMutation, useQuery } from 'convex/react';
+import { useMutation, useQuery } from 'convex/react';
 import { useIsFocused, useLocalSearchParams, useNavigation, usePathname, usePreventRemove, useRouter, type ErrorBoundaryProps } from 'expo-router';
-import { Bookmark, BookOpen, Camera, Images, Pencil, X } from 'lucide-react-native';
-import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type ComponentRef, type ReactNode, type RefObject } from 'react';
+import { Bookmark, Camera, Images } from 'lucide-react-native';
+import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import {
-  ActivityIndicator, AppState, BackHandler, Keyboard, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View, type ViewStyle,
+  ActivityIndicator, AppState, BackHandler, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View, type ViewStyle,
 } from 'react-native';
 import { KeyboardAvoidingView } from '@/platform/keyboard/keyboard';
-import { haptic } from '@/platform/haptics';
-import { CoachFace } from './coach-face';
-import Animated, { Easing, FadeIn, FadeOut, FadeOutDown, LinearTransition, useReducedMotion } from 'react-native-reanimated';
+import Animated, { FadeOut } from 'react-native-reanimated';
 import { api } from '@backend/_generated/api';
 import type { Id } from '@backend/_generated/dataModel';
-import type { FunctionArgs, FunctionReturnType } from 'convex/server';
-import { Button, IconButton, Label, Waiting, useColors } from '@/components/ui';
+import { Button, Label, Waiting, useColors } from '@/components/ui';
 import { useL2 } from '@/shell/l2-provider';
 import { LANGUAGES } from '@shared/learning-profile/languages';
 import { FOCUS_QUICK_ACTION_MESSAGES, GENERAL_CONVERSATION_QUICK_ACTIONS, GENERAL_CONVERSATION_QUICK_ACTION_MESSAGES, READING_QUICK_ACTIONS } from '@/domains/coaching/quick-actions';
@@ -34,39 +31,30 @@ import { CoachTurns, LatestCoachTurn, useCoachTranscript } from './coach-transcr
 import { conversationLayout, conversationMask } from './conversation-layout';
 import { ReadingLabSetup, ReadingLabArticle, ReadingLabDiscussion, ReadingLabHeader, useReadingLabFinish, type ReadingLabPassage } from './reading-lab';
 import { StructuredActivityEntry } from './structured-entry';
-import { structuredEnabled, structuredError, structuredMode, type SessionPreset, type StructuredMode } from './structured-model';
+import { structuredEnabled, structuredMode, type SessionPreset, type StructuredMode } from './structured-model';
 import { StructuredSession } from './structured-sessions';
 import { StructuredSetup } from './structured-setup';
 import { SpeakingSetup } from './structured-speaking';
 import { SpeakingSession } from './structured-speaking-transcript';
-import { StructuredError, StructuredPage, useSessionAside } from './structured-ui';
-import { MAX_MESSAGE_LENGTH, newClientTurnId, useCoachConversation, type TurnInput } from './use-coach-conversation';
+import { useSessionAside } from './structured-ui';
+import { MAX_MESSAGE_LENGTH, useCoachConversation, type TurnInput } from './use-coach-conversation';
 import { bringIntoTalkItems, CoachAttachmentPreview, MAX_COACH_ATTACHMENTS, takeImagesHandedToChat, useCoachAttachments, type ImageDraft } from './coach-attachments';
 import { ProductionAssistance } from './production-assistance';
 import { usePersistentComposer } from './persistent-composer';
-import { ReadingText } from '@/domains/reading/reading-text';
-import { readingFromDoc } from '@/domains/reading/projections';
-import { CONVERSATION_FOCUS_LIMITS } from '@shared/coaching/policy';
 import { startHomeCompanionFlight } from '@/shell/home-companion-flight';
 import { appDestination } from '@/shell/return-destination';
 import { goBack, goToTab } from '@/shell/navigation';
 import { authoredOutcomeByKey } from '@shared/challenges/packs';
 import type { AuthoredChallenge, RoleplayChallengeStep } from '@shared/challenges/model';
-import { runWithOneTransientRetry } from '@/domains/coaching/transient-action-retry';
 import { roleplayChannelLabel, type CardLaunchIntent } from './chat-card-renderer';
+import { CardSessionSetup, type CardSessionLaunch, type RoleplaySetupRequest } from './card-session-setup';
+import { ChatStart } from './chat-start';
+import { ConversationFocus, FocusedReading } from './conversation-focus';
 
 type Profile = NonNullable<ReturnType<typeof useL2>['profile']>;
+type WorkspaceView = 'card_setup' | 'chat_start' | 'home' | 'activity' | 'setup' | 'structured' | 'unavailable' | 'opening_reading' | 'reading_setup' | 'conversation';
 const CLEARED_HOME_PARAMS = Object.fromEntries(['coachSessionId', 'sessionId', 'readingLab', 'readingFocus', 'mode', 'activity',
   'chatDraft', 'chatSend', 'compose', 'fromHome'].map(key => [key, undefined]));
-const generateRoleplay = api.domains.roleplay.actions_interface.generateScenario;
-type RoleplaySetupRequest = Omit<FunctionArgs<typeof generateRoleplay>, 'coachSessionId' | 'clientRequestId'>;
-type CardSessionLaunch = {
-  messageId?: Id<'chatMessages'>;
-  clientRequestId?: string;
-} & (
-  | { kind: 'roleplay'; title: string; parentId?: Id<'coachSessions'>; request: RoleplaySetupRequest }
-  | { kind: 'news'; region: string; topic?: string }
-);
 
 function challengeExerciseRef(challenge: AuthoredChallenge, step: RoleplayChallengeStep): RoleplaySetupRequest['exerciseRef'] {
   const { outcomeKey, criterionKey, variantKey, rubricVersion } = step;
@@ -124,7 +112,6 @@ function ProfileWorkspace({ profile, name }: { profile: Profile; name?: string }
   const [cardSetup, setCardSetup] = useState<CardSessionLaunch | null>(null);
   const launchedCards = useRef(new Map<Id<'chatMessages'>, Id<'coachSessions'>>());
   const learningProfileId = profile.learningProfileId;
-  const cardSessionSetup = cardSetup;
   const [localSession, setLocalSession] = useState<Id<'coachSessions'> | null>(null);
   const coachSessionId = setupMode || activityId || readingLab === '1' && !requestedSessionId ? null
     : localSession ?? parseSessionId(requestedSessionId);
@@ -184,7 +171,7 @@ function ProfileWorkspace({ profile, name }: { profile: Profile; name?: string }
   const loadingSavedReading = Boolean((session?.readingLabSessionId || session?.mode === 'reading_lab') && article === undefined);
   const savedMode = session?.origin === 'chat' ? structuredMode(session.mode) : null;
   const mode = setupMode ?? savedMode;
-  const isHome = !coachSessionId && !isReadingLab && !pending && !setupMode && !activityId && !cardSessionSetup;
+  const isHome = !coachSessionId && !isReadingLab && !pending && !setupMode && !activityId && !cardSetup;
   const chatStartShown = isHome && Platform.OS !== 'web' && path === '/chat';
   const faceFlight = useFaceFlight();
   const isSupported = session && session.origin === 'chat' && (session.mode === 'general' || session.mode === 'reading_lab');
@@ -209,7 +196,7 @@ function ProfileWorkspace({ profile, name }: { profile: Profile; name?: string }
     && !isReadingLab && !mode && !activityId;
   const latest = messages.at(-1);
   const productionEnabled = !blocked && !activeFocus
-    && !isHome && !mode && !activityId && !cardSessionSetup && !readingSetup
+    && !isHome && !mode && !activityId && !cardSetup && !readingSetup
     && (isReadingLab ? Boolean(loadedArticle && readingDiscussionOpen) : Boolean(isSupported || pending));
   useEffect(() => { if (!productionEnabled) setTemplate(null); }, [productionEnabled]);
 
@@ -220,7 +207,7 @@ function ProfileWorkspace({ profile, name }: { profile: Profile; name?: string }
     return () => { clearInterval(interval); subscription.remove(); };
   }, []);
   const leaseExpiresAt = savedMode ? session?.accessLeaseExpiresAt : undefined;
-  const nextAccessChange = Math.min(availability?.nextTransitionAt ?? Infinity, availability?.limitedChat.resetsAt ?? Infinity,
+  const nextAccessChange = Math.min(availability?.nextTransitionAt ?? Infinity,
     leaseExpiresAt && leaseExpiresAt > now ? leaseExpiresAt : Infinity);
   useEffect(() => {
     if (!Number.isFinite(nextAccessChange)) return;
@@ -232,15 +219,19 @@ function ProfileWorkspace({ profile, name }: { profile: Profile; name?: string }
     setLocalSession(id);
   }
 
-  function selectSession(id: Id<'coachSessions'> | '') {
-    if (busy || attachments.busy || dictating) return;
+  function leaveCurrent() {
     setLocalSession(null);
     attachments.clear(false);
     conversation.reset();
     setHistoryOpen(false);
-    setDraft('');
     setTemplate(null);
     setDictating(false);
+  }
+
+  function selectSession(id: Id<'coachSessions'> | '') {
+    if (busy || attachments.busy || dictating) return;
+    leaveCurrent();
+    setDraft('');
     setReadingDiscussion(null);
     setFocusReadingOpen(false);
     setFocusPickerOpen(false);
@@ -291,12 +282,7 @@ function ProfileWorkspace({ profile, name }: { profile: Profile; name?: string }
     if (busy || attachments.busy || dictating) return;
     if (next === 'guided_learning') play('navigation.forward');
     if (next === 'speaking' && isHome) startHomeCompanionFlight();
-    setLocalSession(null);
-    attachments.clear(false);
-    conversation.reset();
-    setHistoryOpen(false);
-    setTemplate(null);
-    setDictating(false);
+    leaveCurrent();
     if (path === '/home' && isHome && !preset) {
       router.push({ pathname: '/chat', params: { mode: next, fromHome: '1' } });
       return;
@@ -365,7 +351,7 @@ function ProfileWorkspace({ profile, name }: { profile: Profile; name?: string }
   }
 
   const exitOnAndroidBack = useEffectEvent(() => {
-    if (cardSessionSetup) closeCardSetup();
+    if (cardSetup) closeCardSetup();
     else if (guided) void handleExitGuidedLearning(() => selectSession(''));
     else if (!busy) selectSession('');
     return true;
@@ -449,11 +435,11 @@ function ProfileWorkspace({ profile, name }: { profile: Profile; name?: string }
     send({ content: content.slice(0, MAX_MESSAGE_LENGTH) }, false, canAttach ? takeImagesHandedToChat() : []);
   });
   useEffect(() => {
-    if (!focused || cardSessionSetup) return;
+    if (!focused || cardSetup) return;
     const content = typeof params.chatDraft === 'string' ? params.chatDraft.trim() : '';
     if (params.chatSend === '1') { if (canSend) consumeChatSend(content); }
     else if (content) consumeChatDraft(content);
-  }, [canSend, cardSessionSetup, focused, params.chatDraft, params.chatSend]);
+  }, [canSend, cardSetup, focused, params.chatDraft, params.chatSend]);
   const consumeCompose = useEffectEvent(() => {
     router.setParams({ compose: undefined });
     requestAnimationFrame(() => composerRef.current?.focus());
@@ -462,9 +448,9 @@ function ProfileWorkspace({ profile, name }: { profile: Profile; name?: string }
     if (focused && params.compose === '1' && canSend) consumeCompose();
   }, [canSend, focused, params.compose]);
 
-  const newConversation = !isHome && !mode && !isReadingLab && !cardSessionSetup && fullCoachAccess;
+  const newConversation = !isHome && !mode && !isReadingLab && !cardSetup && fullCoachAccess;
 
-  const exitToHome = cardSessionSetup ? closeCardSetup
+  const exitToHome = cardSetup ? closeCardSetup
     : savedMode === 'guided_learning' ? () => void handleExitGuidedLearning(() => selectSession('')) : () => selectSession('');
   const historyHandoff = useRef({ open: selectSession, removed: (id: Id<'coachSessions'>) => { if (id === coachSessionId) selectSession(''); } });
   useLayoutEffect(() => {
@@ -517,7 +503,7 @@ function ProfileWorkspace({ profile, name }: { profile: Profile; name?: string }
   const focusActions = activeFocus?.kind === 'terms' ? (activeFocus.terms.length === 1
     ? [{ id: 'term_nuance', label: 'Explain the nuance' }, { id: 'term_use', label: 'Use it naturally' }] as const
     : [{ id: 'terms_connect', label: 'Connect these terms' }, { id: 'terms_use', label: 'Use these terms' }] as const) : READING_QUICK_ACTIONS;
-  const conversationReady = !setupMode && !activityId && !cardSessionSetup && !savedMode && session !== null && (!session || Boolean(isSupported))
+  const conversationReady = !setupMode && !activityId && !cardSetup && !savedMode && session !== null && (!session || Boolean(isSupported))
     && !loadingSavedReading && !readingSetup;
   const showConversationDock = !readingFocused && conversationReady && (!isHome || compactHome);
   const showPersistentWriter = Platform.OS === 'web' && !compactConversation
@@ -539,11 +525,22 @@ function ProfileWorkspace({ profile, name }: { profile: Profile; name?: string }
   const roomForAside = useSessionAside();
   const sessionFillsWidth = savedMode === 'scene_description' && roomForAside;
   const webConversation = Platform.OS === 'web' && !isHome && conversationReady && !isReadingLab;
-  const webSetup = Platform.OS === 'web' && Boolean(cardSessionSetup || readingSetup || setupMode && setupMode !== 'speaking');
+  const webSetup = Platform.OS === 'web' && Boolean(cardSetup || readingSetup || setupMode && setupMode !== 'speaking');
   const setupClearance = webSetup && (compactConversation ? styles.setupCompact : styles.setupWide);
   const practiceOwnsHeader = Platform.OS !== 'web' && Boolean(session) && !setupMode && !activityId && (Boolean(loadedArticle) || savedMode === 'scene_description'
     || savedMode === 'guided_learning' || savedMode === 'roleplay' && roleplay != null && roleplay.channel !== 'call');
   const overlayHeader = webConversation || webSetup || Platform.OS === 'web' && (savedMode === 'guided_learning' || savedMode === 'roleplay' || savedMode === 'scene_description');
+
+  const view: WorkspaceView = cardSetup ? 'card_setup'
+    : chatStartShown ? 'chat_start'
+    : isHome ? 'home'
+    : activityId ? 'activity'
+    : setupMode ? 'setup'
+    : savedMode && session ? 'structured'
+    : session === null || (session && !isSupported) ? 'unavailable'
+    : loadingSavedReading ? 'opening_reading'
+    : readingSetup ? 'reading_setup'
+    : 'conversation';
 
   return (
     <KeyboardAvoidingView style={[styles.fill, { backgroundColor: colors.background }]}
@@ -560,21 +557,22 @@ function ProfileWorkspace({ profile, name }: { profile: Profile; name?: string }
         onHome={isHome ? undefined : newConversation ? () => void openNewConversation() : exitToHome} /></View>}
       {guidedExitError && <Label color={colors.danger} accessibilityLiveRegion="polite" style={[styles.column, styles.guidedExitError, { backgroundColor: colors.background }]}>Couldn’t pause this lesson. Try again.</Label>}
       {newConversationError && <Label color={colors.danger} accessibilityLiveRegion="polite" style={styles.column}>Couldn’t start a new conversation. Try again.</Label>}
-      {cardSessionSetup ? (
+      {view === 'card_setup' && cardSetup && (
         <View style={[styles.fill, setupClearance]}>
-          <CardSessionSetup launch={cardSessionSetup} learningProfileId={learningProfileId}
-            allowed={availability?.capabilities[cardSessionSetup.kind === 'news' ? 'reading_lab_start' : 'roleplay_start'].allowed}
+          <CardSessionSetup launch={cardSetup} learningProfileId={learningProfileId}
+            allowed={availability?.capabilities[cardSetup.kind === 'news' ? 'reading_lab_start' : 'roleplay_start'].allowed}
             onClose={closeCardSetup}
             onOpen={id => {
-              if (cardSessionSetup.messageId) launchedCards.current.set(cardSessionSetup.messageId, id);
-              if (navigation.isFocused()) openCardSession(id, cardSessionSetup.kind === 'news');
+              if (cardSetup.messageId) launchedCards.current.set(cardSetup.messageId, id);
+              if (navigation.isFocused()) openCardSession(id, cardSetup.kind === 'news');
             }} />
         </View>
-      ) : chatStartShown ? (
+      )}
+      {view === 'chat_start' && (
         <ChatStart starters={data?.conversationStarters ?? []} disabled={!canSend} heroRef={faceFlight.hero}
           hidden={Boolean(draft.trim()) || attachments.busy || dictating} onPick={draftInChat} />
-      ) : isHome ? (
-        <>
+      )}
+      {view === 'home' && (
         <Animated.View key="welcome" style={styles.fill} exiting={welcomeExit}>
             <ScrollView style={styles.fill} contentContainerStyle={styles.homeContent} keyboardDismissMode="on-drag"
               keyboardShouldPersistTaps="handled" contentInsetAdjustmentBehavior="automatic">
@@ -588,35 +586,41 @@ function ProfileWorkspace({ profile, name }: { profile: Profile; name?: string }
               </View>
             </ScrollView>
         </Animated.View>
-        </>
-      ) : activityId ? (
+      )}
+      {view === 'activity' && activityId && (
         <StructuredActivityEntry key={activityId} id={activityId} profile={profile} availability={availability}
           speakingAvailability={speakingAvailability} onExit={() => selectSession('')} onOpen={selectSession} onOpenReading={id => {
             showInPlace({ coachSessionId: id, readingLab: '1', fromHome });
           }} />
-      ) : setupMode ? (
+      )}
+      {view === 'setup' && setupMode && (
         !structuredEnabled(setupMode, profile) ? <View style={styles.empty}><Label variant="muted">This Coach mode is unavailable.</Label></View>
           : setupMode === 'speaking' ? <SpeakingSetup profile={profile} availability={speakingAvailability} onExit={() => selectSession('')} />
             : <View key={setupMode} style={[styles.fill, setupClearance]}>
               <StructuredSetup mode={setupMode} profile={profile} availability={availability} preset={setupPreset} onOpen={selectSession} />
             </View>
-      ) : savedMode && session ? (
+      )}
+      {view === 'structured' && savedMode && session && (
         savedMode === 'speaking' && session.speakingSessionId ? <SpeakingSession key={session.id} id={session.speakingSessionId} onExit={() => selectSession('')} />
           : <StructuredSession key={session.id} session={session} onHistory={() => setHistoryOpen(true)} availability={availability} underOverlayHeader={overlayHeader} onOpen={selectSession} onRestart={openMode} onHome={() => selectSession('')} />
-      ) : session === null || (session && !isSupported) ? (
+      )}
+      {view === 'unavailable' && (
         <View style={styles.empty}>
           <Label variant="muted">{session ? 'This session type is still moving to the new L2 app.' : 'This session is unavailable for the current Learning Profile.'}</Label>
           <Button label="Back to Home" onPress={() => selectSession('')} />
         </View>
-      ) : loadingSavedReading ? (
+      )}
+      {view === 'opening_reading' && (
         <Waiting label="Opening your reading…" />
-      ) : readingSetup ? (
+      )}
+      {view === 'reading_setup' && (
         <View style={[styles.fill, setupClearance]}>
           <ReadingLabSetup learningProfileId={learningProfileId} session={session} article={article} interestAreas={profile.interestAreas}
               allowed={availability?.capabilities.reading_lab_start.allowed === true}
               onSession={id => router.setParams({ coachSessionId: id, readingLab: '1' })} />
         </View>
-      ) : (
+      )}
+      {view === 'conversation' && (
         <View key="conversation" style={styles.fill}>
           {loadedArticle && !readingFocused && <View style={styles.column}>
             <ReadingLabHeader article={loadedArticle} finishing={readingFinish} onHome={() => selectSession('')} onHistory={() => setHistoryOpen(true)} />
@@ -742,223 +746,8 @@ function ProfileWorkspace({ profile, name }: { profile: Profile; name?: string }
   );
 }
 
-function CardSessionSetup({ launch, learningProfileId, allowed, onOpen, onClose }: {
-  launch: CardSessionLaunch;
-  learningProfileId: Id<'learningProfiles'>;
-  allowed?: boolean;
-  onOpen: (id: Id<'coachSessions'>) => void;
-  onClose: () => void;
-}) {
-  const create = useMutation(api.domains.coaching.interface.createGeneral);
-  const generate = useAction(generateRoleplay);
-  const start = useMutation(api.domains.roleplay.interface.start);
-  const news = useAction(api.domains.reading.lab_actions_interface.generate);
-  const parent = useRef<Awaited<ReturnType<typeof create>>>(null);
-  const requestId = useRef<string | undefined>(launch.clientRequestId);
-  const inFlight = useRef(false);
-  const mounted = useRef(false);
-  const [working, setWorking] = useState(false);
-  const [error, setError] = useState<string>();
-  const [pendingNews, setPendingNews] = useState<Id<'chatSessions'>>();
-  const reading = useQuery(api.domains.reading.lab_interface.getForConversation,
-    pendingNews ? { generalConversationId: pendingNews } : 'skip');
-
-  useEffect(() => {
-    mounted.current = true;
-    return () => { mounted.current = false; };
-  }, []);
-
-  const finishNews = useEffectEvent((readingResult: NonNullable<typeof reading>) => {
-    if (readingResult.status === 'failed') {
-      requestId.current = undefined;
-      setPendingNews(undefined);
-      setError('Couldn’t prepare today’s news. Try again.');
-    } else if (readingResult.status === 'ready' && readingResult.coachSessionId) {
-      onOpen(readingResult.coachSessionId);
-    }
-  });
-  useEffect(() => {
-    if (reading) finishNews(reading);
-  }, [reading]);
-
-  async function open() {
-    if (!allowed || pendingNews || inFlight.current) return;
-    inFlight.current = true;
-    setWorking(true);
-    setError(undefined);
-    const clientRequestId = requestId.current ??= newClientTurnId();
-    try {
-      if (launch.kind === 'roleplay') {
-        const coachSessionId = launch.parentId ?? (parent.current ??= await create({ learningProfileId })).id;
-        if (!mounted.current) return;
-        const result = await runWithOneTransientRetry(() => generate({ ...launch.request, coachSessionId, clientRequestId }));
-        if (!result?.coachSessionId || !['ready', 'active', 'completed'].includes(result.status)) throw new Error('Roleplay is unavailable');
-        if (result.status === 'ready' && launch.request.channel !== 'call') await start({ roleplaySessionId: result._id });
-        if (mounted.current) onOpen(result.coachSessionId);
-      } else {
-        const sessionSeparateFromSourceChat = parent.current ??= await create({ learningProfileId });
-        if (!mounted.current) return;
-        const generalConversationId = sessionSeparateFromSourceChat.generalConversationId;
-        if (!generalConversationId) throw new Error('Reading Lab requires a conversation');
-        const result = await runWithOneTransientRetry(() => news({
-          generalConversationId, clientRequestId, topicSource: 'news', newsRegion: launch.region, topic: launch.topic,
-          format: 'article', length: 'short', difficulty: 'adaptive',
-        }));
-        if (result?.status === 'failed') requestId.current = undefined;
-        if (!result || result.status === 'failed') throw new Error('Reading Lab is unavailable');
-        if (!mounted.current) return;
-        if (result.status === 'ready') onOpen(result.coachSessionId ?? sessionSeparateFromSourceChat.id);
-        else setPendingNews(generalConversationId);
-      }
-    } catch (reason) {
-      if (mounted.current) setError(structuredError(reason,
-        launch.kind === 'news' ? 'Couldn’t prepare today’s news. Try again.' : 'Couldn’t prepare this roleplay. Try again.'));
-    } finally {
-      inFlight.current = false;
-      if (mounted.current) setWorking(false);
-    }
-  }
-
-  const busy = working || !!pendingNews;
-  const channel = launch.kind === 'roleplay' ? launch.request.channel ?? 'in_person' : null;
-  return <StructuredPage setup>
-    <Label variant="title">{launch.kind === 'roleplay' ? launch.title : 'Today’s News'}</Label>
-    {launch.kind === 'roleplay' && channel && <>
-      {launch.title !== roleplayChannelLabel[channel] && <Label variant="caption">{roleplayChannelLabel[channel]}</Label>}
-      <Label variant="muted">{launch.request.situation}</Label>
-    </>}
-    {launch.kind === 'news' && <>
-      <Label variant="caption">{launch.region}</Label>
-      <Label variant="muted">{launch.topic ?? 'Top stories'}</Label>
-    </>}
-    {!!error && <StructuredError message={error} />}
-    {allowed === false && <Label variant="muted">
-      This activity is unavailable right now.
-    </Label>}
-    <View style={styles.actions}>
-      <Button label={busy ? 'Preparing…' : error ? 'Retry' : launch.kind === 'news' ? 'Create reading' : 'Start roleplay'}
-        disabled={busy || !allowed} onPress={() => void open()} />
-      <Button label="Back" variant="ghost" onPress={onClose} />
-    </View>
-  </StructuredPage>;
-}
-
 function parseSessionId(value: string | null | undefined): Id<'coachSessions'> | null {
   return value && /^[a-z0-9]{20,64}$/.test(value) ? value as Id<'coachSessions'> : null;
-}
-
-type Focus = NonNullable<FunctionReturnType<typeof api.domains.coaching.interface.getConversationFocus>>;
-
-function FocusedReading({ profileId, sessionId, focus, onClose, onPassage }: {
-  profileId: Id<'learningProfiles'>;
-  sessionId: Id<'coachSessions'>;
-  focus: Extract<Focus, { kind: 'reading' }>;
-  onClose: () => void;
-  onPassage: (text: string) => void;
-}) {
-  const colors = useColors();
-  const doc = useQuery(api.domains.reading.interface.get, { id: focus.readingId, learningProfileId: profileId });
-  const setFocus = useMutation(api.domains.coaching.interface.setConversationFocus);
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState('');
-  const [accepted, setAccepted] = useState<string>();
-  const lock = useRef(false);
-  async function attachPassage({ text, context }: ReadingLabPassage) {
-    if (lock.current) return;
-    const limit = CONVERSATION_FOCUS_LIMITS;
-    if (text.trim().split(/\s+/).length > limit.maxSelectedPassageWords || text.length > limit.maxSelectedPassageChars) {
-      setError(`Choose a passage of up to ${limit.maxSelectedPassageWords} words.`);
-      return;
-    }
-    lock.current = true;
-    setSaving(true);
-    setError('');
-    try {
-      await setFocus({ coachSessionId: sessionId, focus: {
-        kind: 'reading', source: 'reading_selection', readingId: focus.readingId, selectedText: text, contextSentence: context,
-      } });
-      setAccepted(text);
-    } catch {
-      setError('Couldn’t add this passage. Select it again to retry.');
-    } finally {
-      lock.current = false;
-      setSaving(false);
-    }
-  }
-  return <Sheet open={accepted === undefined} title={focus.title} variant="adaptive" maxWidth={768}
-    dismissible={!saving} onClose={() => { if (!lock.current) onClose(); }}
-    onClosed={() => { if (accepted) { onClose(); onPassage(accepted); } }}>
-    {doc === undefined ? <ActivityIndicator color={colors.accent} />
-      : !doc || doc.isDeleted ? <Label variant="muted">This Reading is unavailable.</Label>
-        : <ReadingText paragraphs={readingFromDoc(doc).paragraphs} variant="article" translated={false}
-          learningProfileId={profileId} startIndex={0} onSelect={() => setError('')} onDiscuss={selection => void attachPassage(selection)} />}
-    {saving && <Label accessibilityLiveRegion="polite">Adding the passage…</Label>}
-    {!!error && <Label color={colors.danger} accessibilityLiveRegion="polite">{error}</Label>}
-  </Sheet>;
-}
-
-function ConversationFocus({ coachSessionId, focus, allowed, busy, onChange, onOpenReading }: {
-  coachSessionId: Id<'coachSessions'>;
-  focus: Focus;
-  allowed: boolean;
-  busy: boolean;
-  onChange?: () => void;
-  onOpenReading?: () => void;
-}) {
-  const colors = useColors();
-  const open = useAction(api.domains.coaching.actions_interface.openFocusedGeneral);
-  const remove = useMutation(api.domains.coaching.interface.removeConversationFocus);
-  const dismiss = useMutation(api.domains.coaching.interface.dismissFocusedOpening);
-  const [working, setWorking] = useState(false);
-  const [error, setError] = useState(false);
-  const requestedOpening = useRef(false);
-
-  useEffect(() => {
-    if (!allowed || !focus.available || focus.openingStatus !== 'pending') return;
-    const request = () => { void open({ coachSessionId }).catch(() => setError(true)); };
-    if (!requestedOpening.current) {
-      requestedOpening.current = true;
-      request();
-    }
-    const retry = setInterval(request, CONVERSATION_FOCUS_LIMITS.openingClaimLeaseMs + 1_000);
-    return () => clearInterval(retry);
-  }, [allowed, coachSessionId, focus.available, focus.openingStatus, open]);
-
-  async function apply(action: 'open' | 'remove' | 'dismiss') {
-    if (working) return;
-    setWorking(true);
-    setError(false);
-    try { await (action === 'open' ? open : action === 'remove' ? remove : dismiss)({ coachSessionId }); }
-    catch { setError(true); }
-    finally { setWorking(false); }
-  }
-  const openingFailed = focus.openingStatus === 'failed';
-  const title = focus.available ? focus.kind === 'reading' ? focus.title
-    : focus.terms.map(term => term.term).join(' · ') || focus.labels.join(' · ') : 'This material is unavailable.';
-  return (
-    <View style={{ gap: 4 }}>
-      {focus.available && focus.openingStatus === 'pending' && !error && <Label variant="caption" accessibilityLiveRegion="polite">L2 is preparing an opening…</Label>}
-      {(openingFailed || error) && <View style={styles.actions}>
-        <Label variant="caption" style={styles.fill} color={colors.danger}>{openingFailed ? 'L2 couldn’t begin this conversation.' : 'Couldn’t update the Conversation Focus.'}</Label>
-        {(openingFailed || focus.openingStatus === 'pending') && <>
-          <Button label="Retry" variant="ghost" disabled={working || busy || !allowed} onPress={() => void apply('open')} />
-          <Button label="I’ll start" variant="ghost" disabled={working || busy || !allowed} onPress={() => void apply('dismiss')} />
-        </>}
-      </View>}
-      <View style={styles.focusRow}>
-        {onOpenReading ? <Pressable accessibilityRole="button" accessibilityLabel={`Open ${title}`}
-          disabled={working || busy || !allowed} onPress={onOpenReading} style={[styles.focusRow, styles.fill]}>
-          <BookOpen size={16} color={colors.accent} />
-          <Label variant="caption" color={colors.accent} style={styles.fill} numberOfLines={1}>{title}</Label>
-        </Pressable> : <>
-          <Bookmark size={16} color={colors.muted} />
-          <Label variant="caption" style={styles.fill} numberOfLines={1}>{title}</Label>
-        </>}
-        {onChange && <IconButton icon={Pencil} label="Change Conversation Focus" size={16} disabled={working || busy} onPress={onChange} />}
-        <IconButton icon={X} label="Remove Conversation Focus" size={16} disabled={working || busy} onPress={() => void apply('remove')} />
-      </View>
-    </View>
-  );
 }
 
 const welcomeExit = FadeOut.duration(motionTiming('fast').duration);
@@ -1016,47 +805,3 @@ const styles = StyleSheet.create({
   focusRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
 });
 
-const heroGlide = LinearTransition.duration(260).easing(Easing.bezier(0.77, 0, 0.175, 1));
-const starterIn = FadeIn.duration(200);
-const starterAway = FadeOut.duration(140);
-const starterIntoComposer = FadeOutDown.duration(240).easing(Easing.bezier(0.77, 0, 0.175, 1));
-
-function ChatStart({ starters, disabled, hidden, heroRef, onPick }: {
-  starters: { message: string }[]; disabled: boolean; hidden: boolean;
-  heroRef: RefObject<ComponentRef<typeof View> | null>; onPick: (content: string) => void;
-}) {
-  const colors = useColors();
-  const reduced = useReducedMotion();
-  const [picked, setPicked] = useState<string | null>(null);
-  return <Pressable accessible={false} onPress={Keyboard.dismiss} style={chatStart.wrap}>
-    <Animated.View layout={reduced ? undefined : heroGlide} style={chatStart.hello}>
-      <View ref={heroRef}><CoachFace size={72} expression="happy" /></View>
-      <Label variant="heading" style={chatStart.title}>What’s on your mind?</Label>
-      <Label variant="muted" style={chatStart.center}>Write or talk. L2 answers in the language you’re learning.</Label>
-    </Animated.View>
-    <View style={chatStart.starters}>
-      {!hidden && starters.slice(0, 3).map(starter => <Animated.View key={starter.message} entering={reduced ? undefined : starterIn}
-        exiting={reduced ? starterAway : starter.message === picked ? starterIntoComposer : starterAway}>
-        <Pressable accessibilityRole="button" accessibilityHint="Puts it in the message box" disabled={disabled}
-          onPress={() => {
-            haptic('light');
-            setPicked(starter.message);
-            requestAnimationFrame(() => onPick(starter.message));
-          }}
-          style={({ pressed }) => [chatStart.starter, { borderColor: colors.border, backgroundColor: pressed ? colors.mutedSurface : colors.card }]}>
-          <Label numberOfLines={2} style={chatStart.starterLabel}>{starter.message}</Label>
-        </Pressable>
-      </Animated.View>)}
-    </View>
-  </Pressable>;
-}
-
-const chatStart = StyleSheet.create({
-  wrap: { flex: 1, justifyContent: 'flex-end', paddingHorizontal: 20, paddingBottom: 12, gap: 28 },
-  hello: { alignItems: 'center', gap: 10, marginBottom: 'auto', marginTop: 'auto' },
-  title: { fontFamily: 'Inter-Bold', fontSize: 22, lineHeight: 28, letterSpacing: -0.45, textAlign: 'center' },
-  center: { textAlign: 'center', maxWidth: 300 },
-  starters: { gap: 8 },
-  starter: { minHeight: 48, borderWidth: StyleSheet.hairlineWidth, borderRadius: 16, paddingHorizontal: 16, paddingVertical: 12, justifyContent: 'center' },
-  starterLabel: { fontFamily: 'Inter-Medium', fontSize: 15, lineHeight: 20 },
-});

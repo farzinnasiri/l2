@@ -438,51 +438,6 @@ export const ADAPTIVE_COPY = {
 
 export type AdaptiveCopyId = keyof typeof ADAPTIVE_COPY;
 
-export type AdaptivePluralPhrase = {
-  en: { one: string; other: string };
-  minLevel: 1 | 2 | 3 | 4 | 5 | 6;
-  translations: Record<LanguageCode, { one: string; other: string }>;
-};
-
-export const ADAPTIVE_PLURAL_COPY = {
-  "consistency.activeDays": {
-    en: { one: "active day", other: "active days" },
-    minLevel: 4,
-    translations: {
-      it: { one: "giorno attivo", other: "giorni attivi" },
-      de: { one: "aktiver Tag", other: "aktive Tage" },
-      es: { one: "día activo", other: "días activos" },
-      fr: { one: "jour actif", other: "jours actifs" },
-    },
-  },
-} satisfies Record<string, AdaptivePluralPhrase>;
-
-export type AdaptivePluralCopyId = keyof typeof ADAPTIVE_PLURAL_COPY;
-
-export function selectPluralPhrase(
-  phrase: AdaptivePluralPhrase,
-  count: number,
-  language: LanguageCode,
-  proficiencyLevel: number,
-): ResolvedPhrase {
-  const form = count === 1 ? "one" : "other";
-  const english = phrase.en[form];
-  const translation = phrase.translations[language]?.[form];
-  if (!translation || proficiencyLevel < phrase.minLevel) {
-    return { text: english, english, languageTag: null };
-  }
-  return { text: translation, english, languageTag: language };
-}
-
-export function resolveAdaptivePluralPhrase(
-  id: AdaptivePluralCopyId,
-  count: number,
-  language: LanguageCode,
-  proficiencyLevel: number,
-): ResolvedPhrase {
-  return selectPluralPhrase(ADAPTIVE_PLURAL_COPY[id], count, language, proficiencyLevel);
-}
-
 export type ResolvedPhrase = {
   text: string;
   english: string;

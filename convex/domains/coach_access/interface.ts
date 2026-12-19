@@ -1,6 +1,6 @@
 import { ConvexError, v } from "convex/values";
 import type { Doc, Id } from "../../_generated/dataModel";
-import { internalMutation, mutation, type MutationCtx } from "../../_generated/server";
+import { internalMutation, type MutationCtx } from "../../_generated/server";
 import {
   coachAccessModeValidator,
   coachCapabilityValidator,
@@ -19,7 +19,6 @@ import {
 } from "./capabilities";
 import { learnerTimeZone } from "../learning_profile/clock";
 import { emitSuccess } from "../../platform/observability/wide_events";
-import type { CoachCapability } from "./model";
 import { aiRefusal, flowRefusal, generalTurnFor, generalTurnRefusal } from "./admission";
 import { desiredLanguageSelfForCompletedProfile } from "../learning_profile/desired_language_self";
 
@@ -258,30 +257,6 @@ const release = internalMutation({
   },
 });
 
-const renewStructuredLease = mutation({
-  args: { coachSessionId: v.id("coachSessions") },
-  returns: v.number(),
-  handler: async (ctx, args) => {
-    const session = await ctx.db.get(args.coachSessionId);
-    if (!session) throw new ConvexError("Coach session not found");
-    const { user } = await accessIdentity(ctx, session.learningProfileId);
-    const entitlement = await resolveCoachEntitlement(ctx, user._id);
-    const now = Date.now();
-    const unrestricted = entitlement.unrestricted;
-    if (!unrestricted) {
-      const flow = session.mode;
-      const available = (flow !== "roleplay" && flow !== "guided_learning" && flow !== "reading_lab")
-        || entitlement.settings.enabledStructuredFlows.includes(flow);
-      if (!available) throw accessError("COACH_CAPABILITY_UNAVAILABLE");
-    }
-    const expiresAt = unrestricted
-      ? now + 24 * 60 * 60_000
-      : now + entitlement.settings.structuredFlowGraceMinutes * 60_000;
-    await ctx.db.patch(session._id, { accessLeaseExpiresAt: expiresAt, updatedAt: Date.now() });
-    return expiresAt;
-  },
-});
-
 async function settleExpiredClaims(
   ctx: MutationCtx,
   claims: Doc<"coachAccessClaims">[],
@@ -339,6 +314,5 @@ export {
   consume,
   settleByAccessKey,
   release,
-  renewStructuredLease,
   releaseExpired,
 };

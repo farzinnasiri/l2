@@ -4,11 +4,10 @@ import {
   readingStatusValidator,
 } from "../../schemaValidators";
 import { maybeUserId } from "../identity/interface";
-import { requireCompletedLearningProfile, requireOwnedLearningProfile } from "../learning_profile/interface";
+import { requireCompletedLearningProfile } from "../learning_profile/interface";
 import { completeReadingLearningActivity } from "../learning_plan/evidence";
 import { emitSuccess } from "../../platform/observability/wide_events";
 import { readingProgressChange } from "./progress";
-import { learnerDay } from "../learning_profile/clock";
 import {
   READING_LIST_LIMIT,
   requireOwnedReading,
@@ -77,30 +76,6 @@ const get = query({
     const item = await ctx.db.get(args.id);
     if (!item || item.learningProfileId !== args.learningProfileId) return null;
     return item;
-  },
-});
-
-const unreadCount = query({
-  args: { learningProfileId: v.id("learningProfiles") },
-  handler: async (ctx, args) => {
-    const { learningProfile } = await requireCompletedLearningProfile(ctx, args.learningProfileId);
-    return (await unreadReadings(ctx, learningProfile._id)).length;
-  },
-});
-
-const navigationStatus = query({
-  args: { learningProfileId: v.id("learningProfiles") },
-  handler: async (ctx, args) => {
-    const { learningProfile } = await requireOwnedLearningProfile(ctx, args.learningProfileId);
-    if (learningProfile.setupStatus !== "completed") {
-      return { unreadCount: 0, hasStale: false };
-    }
-    const unread = await unreadReadings(ctx, learningProfile._id);
-    const { localDate } = learnerDay(learningProfile);
-    return {
-      unreadCount: unread.length,
-      hasStale: unread.some((item) => item.generatedForDate < localDate),
-    };
   },
 });
 
@@ -227,8 +202,6 @@ const undoDelete = mutation({
 export {
   list,
   get,
-  unreadCount,
-  navigationStatus,
   updateProgress,
   setStatus,
   restoreFromArchive,

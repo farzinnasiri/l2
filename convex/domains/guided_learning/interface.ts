@@ -34,8 +34,9 @@ import {
 import { markCoachResultPersisted } from "../coach_access/claims";
 import { recordLearnerOutcome } from "../learner_state/outcomes";
 import { completeLearningActivity } from "../learning_plan/evidence";
-import { requireOwnedGuidedLearningSession } from "./sessions";
-import { requireOwnedCoachSession } from "../coaching/sessions";
+import { requireOwnedGuidedLearningSession, storedGuidedLearningSession } from "./sessions";
+import { completeCoachSession, requireOwnedCoachSession } from "../coaching/sessions";
+import { claimReview, markReviewFailed } from "../coaching/review_lease";
 import { applyGuidedLearningReview, guidedLearningTargetKey } from "./memory";
 import { emitSuccess } from "../../platform/observability/wide_events";
 
@@ -163,31 +164,21 @@ const get = query({
   },
 });
 
-const getForCoachSession = query({
-  args: { coachSessionId: v.id("coachSessions") },
-  returns: sessionResult,
-  handler: async (ctx, args) => {
-    const userId = await maybeUserId(ctx);
-    if (!userId) return null;
-    const coachSession = await ctx.db.get(args.coachSessionId);
-    if (!coachSession) return null;
-    const profile = await ctx.db.get(coachSession.learningProfileId);
-    if (!profile || profile.userId !== userId) return null;
-    return await ctx.db
-      .query("guidedLearningSessions")
-      .withIndex("by_coachSessionId", (q) => q.eq("coachSessionId", args.coachSessionId))
-      .unique();
-  },
-});
+const LESSON_NOTES_LEASE_MS = 5 * 60_000;
+
+function lessonNotesStalled(notes: { status: string; updatedAt: number }, now: number) {
+  return notes.status === "generating" && now - notes.updatedAt > LESSON_NOTES_LEASE_MS;
+}
 
 const getLessonNotes = query({
   args: { sessionId: v.id("guidedLearningSessions") },
   returns: v.union(v.null(), guidedLearningLessonNotesValidator),
   handler: async (ctx, args) => {
     const { session } = await requireOwnedGuidedLearningSession(ctx, args.sessionId);
-    return await ctx.db.query("guidedLearningLessonNotes")
+    const notes = await ctx.db.query("guidedLearningLessonNotes")
       .withIndex("by_guidedLearningSessionId", (q) => q.eq("guidedLearningSessionId", session._id))
       .unique();
+    return notes && lessonNotesStalled(notes, Date.now()) ? { ...notes, status: "failed" as const } : notes;
   },
 });
 
@@ -221,13 +212,7 @@ const finish = mutation({
       completionReason: "learner_ended",
       updatedAt: now,
     });
-    if (session.coachSessionId) {
-      await ctx.db.patch(session.coachSessionId, {
-        status: "completed",
-        completedAt: now,
-        updatedAt: now,
-      });
-    }
+    await completeCoachSession(ctx, { coachSessionId: session.coachSessionId, now });
     await ctx.db.patch(session.chatSessionId, { updatedAt: now });
     await emitSuccess(ctx, "guided_learning_lifecycle", String(userId), {
       "session.id": String(session._id),
@@ -306,13 +291,7 @@ const startOver = mutation({
       completedAt: now,
       updatedAt: now,
     });
-    if (session.coachSessionId) {
-      await ctx.db.patch(session.coachSessionId, {
-        status: "completed",
-        completedAt: now,
-        updatedAt: now,
-      });
-    }
+    await completeCoachSession(ctx, { coachSessionId: session.coachSessionId, now });
     await emitSuccess(ctx, "guided_learning_lifecycle", String(userId), {
       "session.id": String(session._id),
       "lifecycle.action": "start_over",
@@ -601,7 +580,7 @@ const getRuntime = internalQuery({
 const getReviewContext = internalQuery({
   args: { sessionId: v.id("guidedLearningSessions") },
   handler: async (ctx, args) => {
-    const { session } = await requireOwnedGuidedLearningSession(ctx, args.sessionId);
+    const session = await storedGuidedLearningSession(ctx, args.sessionId);
     const messages = await ctx.db
       .query("guidedLearningMessages")
       .withIndex("by_guidedLearningSessionId_and_sequence", (q) => q.eq("guidedLearningSessionId", args.sessionId))
@@ -891,17 +870,8 @@ const beginReview = internalMutation({
     }
     if (session.review) return { shouldGenerate: false, session };
     const now = Date.now();
-    const leaseIsFresh = session.reviewStatus === "generating"
-      && session.reviewGenerationStartedAt !== undefined
-      && now - session.reviewGenerationStartedAt < 5 * 60_000;
-    if (leaseIsFresh) return { shouldGenerate: false, session };
-    await ctx.db.patch(session._id, {
-      status: "reviewing",
-      reviewStatus: "generating",
-      reviewGenerationStartedAt: now,
-      reviewError: undefined,
-      updatedAt: now,
-    });
+    if (!await claimReview(ctx, session, now)) return { shouldGenerate: false, session };
+    await ctx.db.patch(session._id, { status: "reviewing" });
     return { shouldGenerate: true, session: await ctx.db.get(session._id) };
   },
 });
@@ -1068,7 +1038,7 @@ const beginLessonNotes = internalMutation({
       .withIndex("by_guidedLearningSessionId", (q) => q.eq("guidedLearningSessionId", session._id))
       .unique();
     if (existing) {
-      if (existing.status === "failed") {
+      if (existing.status === "failed" || lessonNotesStalled(existing, Date.now())) {
         await ctx.db.patch(existing._id, {
           status: "generating",
           error: undefined,
@@ -1128,7 +1098,7 @@ const finalizeLessonNotes = internalMutation({
     unsupportedRequirementIds: v.array(v.string()),
   },
   handler: async (ctx, args) => {
-    const { session } = await requireOwnedGuidedLearningSession(ctx, args.sessionId);
+    const session = await storedGuidedLearningSession(ctx, args.sessionId);
     const notes = await ctx.db.query("guidedLearningLessonNotes")
       .withIndex("by_guidedLearningSessionId", (q) => q.eq("guidedLearningSessionId", session._id))
       .unique();
@@ -1154,7 +1124,7 @@ const finalizeLessonNotes = internalMutation({
 const failLessonNotes = internalMutation({
   args: { sessionId: v.id("guidedLearningSessions"), error: v.string() },
   handler: async (ctx, args) => {
-    const { session } = await requireOwnedGuidedLearningSession(ctx, args.sessionId);
+    const session = await storedGuidedLearningSession(ctx, args.sessionId);
     const notes = await ctx.db.query("guidedLearningLessonNotes")
       .withIndex("by_guidedLearningSessionId", (q) => q.eq("guidedLearningSessionId", session._id))
       .unique();
@@ -1168,13 +1138,7 @@ const failReview = internalMutation({
   args: { sessionId: v.id("guidedLearningSessions"), error: v.string() },
   handler: async (ctx, args) => {
     const { session } = await requireOwnedGuidedLearningSession(ctx, args.sessionId);
-    if (session.review) return session;
-    await ctx.db.patch(session._id, {
-      reviewStatus: "failed",
-      reviewGenerationStartedAt: undefined,
-      reviewError: args.error,
-      updatedAt: Date.now(),
-    });
+    await markReviewFailed(ctx, session, args.error);
     return await ctx.db.get(session._id);
   },
 });
@@ -1187,9 +1151,7 @@ const fail = internalMutation({
     if (session.status !== "starting") return session;
     const now = Date.now();
     await ctx.db.patch(session._id, { status: "failed", error: args.error, updatedAt: now });
-    if (session.coachSessionId) {
-      await ctx.db.patch(session.coachSessionId, { status: "completed", completedAt: now, updatedAt: now });
-    }
+    await completeCoachSession(ctx, { coachSessionId: session.coachSessionId, now });
     return await ctx.db.get(session._id);
   },
 });
@@ -1198,7 +1160,6 @@ export {
   getSetupContext,
   getStartState,
   get,
-  getForCoachSession,
   getLessonNotes,
   listMessages,
   finish,

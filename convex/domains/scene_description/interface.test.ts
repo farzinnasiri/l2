@@ -185,7 +185,7 @@ describe("Scene Description session interface", () => {
       await expect(other.mutation(api.domains.scene_description.interface.setReadyNotification, { id, enabled: true })).rejects.toThrow("not found");
       await learner.mutation(api.domains.scene_description.interface.setReadyNotification, { id, enabled: true });
 
-      const timedOut = () => t.mutation(internal.domains.scene_description.interface.fail, { id, generation: pending!.generation, error: "timeout" });
+      const timedOut = () => t.mutation(internal.domains.scene_description.interface.fail, { id, generation: pending!.generation });
       await timedOut();
       expect(await generate("Different topic after reconnection")).toMatchObject({ _id: id, request: { topic: approved }, readyNotification: true });
       await timedOut();

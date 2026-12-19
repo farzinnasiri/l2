@@ -36,10 +36,6 @@ export function authoredChallengeByKey(challengeKey: string, edition?: number) {
     !latest || challenge.edition > latest.edition ? challenge : latest, undefined);
 }
 
-export function authoredChallengeStep(challengeKey: string, stepKey: string) {
-  return authoredChallengeByKey(challengeKey)?.steps.find((step) => step.stepKey === stepKey);
-}
-
 export function authoredOutcomeByKey(outcomeKey: string) {
   for (const challenge of ALL_AUTHORED_CHALLENGES) {
     const step = challenge.steps.filter(isRoleplayStep).find((step) => step.outcomeKey === outcomeKey);

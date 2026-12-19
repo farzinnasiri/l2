@@ -16,12 +16,6 @@ export type SituationVariation = {
   friction: string;
 };
 
-export type SurpriseSituation = {
-  bucket: SituationBucketSeed;
-  scene: SituationSeed;
-  variation: SituationVariation;
-};
-
 export const ROLEPLAY_PLANNING_BUCKETS: SituationBucketSeed[] = [
   {
     id: "money",
@@ -202,15 +196,6 @@ export function pickSituationVariation(seed?: string): SituationVariation {
     timing: pickOne(timingVariations, seed === undefined ? undefined : `${seed}:timing`),
     socialContext: pickOne(socialVariations, seed === undefined ? undefined : `${seed}:social`),
     friction: pickOne(frictionVariations, seed === undefined ? undefined : `${seed}:friction`),
-  };
-}
-
-export function pickSurpriseSituation(visibleBuckets: readonly SituationBucketSeed[]): SurpriseSituation {
-  const bucket = pickOne([...visibleBuckets, ...ROLEPLAY_PLANNING_BUCKETS]);
-  return {
-    bucket,
-    scene: pickOne(bucket.scenes),
-    variation: pickSituationVariation(),
   };
 }
 

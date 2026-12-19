@@ -1,30 +1,12 @@
 import { v } from "convex/values";
-import { internalQuery, mutation, query } from "../../_generated/server";
+import { internalQuery, mutation } from "../../_generated/server";
 import { dailyMoodResponseValidator } from "../../schemaValidators";
 import { requireCompletedLearningProfile } from "../learning_profile/ownership";
 import { localDateAt } from "../../platform/time/local_calendar";
-import { advanceLearnerDay, learnerDay } from "../learning_profile/clock";
+import { advanceLearnerDay } from "../learning_profile/clock";
 import { emitSuccess } from "../../platform/observability/wide_events";
 import { LOCK_IN_LIGHT_DAY_MOODS } from "../../../shared/challenges/lock_in";
 import { lightenLockInDay } from "../learning_plan/lock_in";
-
-const getForToday = query({
-  args: {
-    learningProfileId: v.id("learningProfiles"),
-  },
-  handler: async (ctx, args) => {
-    const { learningProfile } = await requireCompletedLearningProfile(ctx, args.learningProfileId);
-    const { localDate } = learnerDay(learningProfile);
-    const checkIn = await ctx.db.query("dailyMoodCheckIns")
-      .withIndex("by_learningProfileId_and_localDate", (q) => q
-        .eq("learningProfileId", args.learningProfileId)
-        .eq("localDate", localDate))
-      .unique();
-    return checkIn
-      ? { response: checkIn.response, localDate: checkIn.localDate, updatedAt: checkIn.updatedAt }
-      : null;
-  },
-});
 
 const respond = mutation({
   args: {
@@ -83,4 +65,4 @@ const getCurrentForPrompt = internalQuery({
   },
 });
 
-export { getCurrentForPrompt, getForToday, respond };
+export { getCurrentForPrompt, respond };

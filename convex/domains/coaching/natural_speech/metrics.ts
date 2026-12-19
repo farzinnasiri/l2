@@ -78,4 +78,3 @@ export function naturalnessReport(replies: ReplyBubbles[], pack: NaturalSpeechPa
   };
 }
 
-export type NaturalnessReport = ReturnType<typeof naturalnessReport>;

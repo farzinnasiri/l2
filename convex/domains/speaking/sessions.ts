@@ -23,15 +23,13 @@ import {
   resolveSpeakingLearningActivity,
 } from "../learning_plan/speaking_activity";
 import {
-  completeSpeakingCoachSession,
+  completeCoachSession,
   createSpeakingCoachSession,
   markSpeakingCoachSessionStarted,
 } from "../coaching/sessions";
 import { emitFailure, emitSuccess } from "../../platform/observability/wide_events";
 import {
   SPEAKING_ACTIVITY_SECONDS,
-  SPEAKING_CYCLE_SECONDS,
-  SPEAKING_DAILY_SECONDS,
   delegatedSpendRequiresClose,
   SPEAKING_MINIMUM_START_SECONDS,
   SPEAKING_MODEL_VERSION,
@@ -632,7 +630,7 @@ async function finalizeProviderTerminal(
     .query("speakingBackendUsage")
     .withIndex("by_speakingSessionId", (q) => q.eq("speakingSessionId", session._id))
     .take(128);
-  await completeSpeakingCoachSession(ctx, {
+  await completeCoachSession(ctx, {
     coachSessionId: session.coachSessionId,
     historyVisible: Boolean(session.providerStartedAt),
     now,
@@ -794,7 +792,7 @@ export async function failBeforeProvider(
     closedAt: now,
     updatedAt: now,
   });
-  await completeSpeakingCoachSession(ctx, {
+  await completeCoachSession(ctx, {
     coachSessionId: session.coachSessionId,
     historyVisible: false,
     now,
@@ -883,7 +881,7 @@ async function quarantineUnresolved(
     closedAt: now,
     updatedAt: now,
   });
-  await completeSpeakingCoachSession(ctx, {
+  await completeCoachSession(ctx, {
     coachSessionId: session.coachSessionId,
     historyVisible: Boolean(session.providerStartedAt),
     now,
@@ -1029,8 +1027,3 @@ export async function authorizeHelp(
   return { providerSessionId: session.providerSessionId, intent };
 }
 
-export const speakingLimits = {
-  dailySeconds: SPEAKING_DAILY_SECONDS,
-  cycleSeconds: SPEAKING_CYCLE_SECONDS,
-  recommendedSeconds: SPEAKING_ACTIVITY_SECONDS,
-};

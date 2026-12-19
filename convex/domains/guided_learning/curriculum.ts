@@ -337,10 +337,6 @@ export function teachingBriefFor(target: LearningTarget) {
   return briefs[target.id] ?? customBrief(target);
 }
 
-export function hasTeachingBrief(targetId: string) {
-  return Object.hasOwn(briefs, targetId);
-}
-
 export function formatTeachingBrief(target: LearningTarget) {
   const brief = teachingBriefFor(target);
   return `TEACHING BRIEF

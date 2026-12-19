@@ -83,10 +83,6 @@ export const cacheNews = internalMutation({
   },
 });
 
-const READING_LAB_LIMITS = {
-  listLimit: 20,
-};
-
 function comprehensionRecommendation(estimate: "main_idea" | "few_gaps" | "partial" | "mostly_lost") {
   return estimate === "partial" || estimate === "mostly_lost"
     ? "reread_with_support" as const
@@ -147,18 +143,6 @@ const getSession = query({
   },
 });
 
-const listRecent = query({
-  args: { learningProfileId: v.id("learningProfiles") },
-  handler: async (ctx, args) => {
-    const { learningProfile } = await requireCompletedLearningProfile(ctx, args.learningProfileId);
-    return await ctx.db
-      .query("readingLabPieces")
-      .withIndex("by_learningProfileId_and_status_and_createdAt", (q) => q.eq("learningProfileId", learningProfile._id).eq("status", "ready"))
-      .order("desc")
-      .take(READING_LAB_LIMITS.listLimit);
-  },
-});
-
 const listReadySessions = query({
   args: {
     learningProfileId: v.id("learningProfiles"),
@@ -171,23 +155,6 @@ const listReadySessions = query({
       .withIndex("by_learningProfileId_and_status_and_createdAt", (q) => q.eq("learningProfileId", learningProfile._id).eq("status", "ready"))
       .order("desc")
       .paginate(args.paginationOpts);
-  },
-});
-
-const markFailed = mutation({
-  args: {
-    id: v.id("readingLabPieces"),
-    error: v.string(),
-  },
-  handler: async (ctx, args) => {
-    const { session } = await requireOwnedReadingLabSession(ctx, args.id);
-    if (session.status === "ready" || session.status === "failed") throw new ConvexError("Reading generation is already finished");
-    await ctx.db.patch(args.id, {
-      status: "failed",
-      error: args.error,
-      updatedAt: Date.now(),
-    });
-    return await ctx.db.get(args.id);
   },
 });
 
@@ -467,9 +434,7 @@ const fail = internalMutation({
 export {
   getForConversation,
   getSession,
-  listRecent,
   listReadySessions,
-  markFailed,
   createPending,
   markRead,
   startReading,

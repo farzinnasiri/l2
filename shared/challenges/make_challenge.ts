@@ -5,7 +5,6 @@ import { LOCK_IN_PART_MINUTES } from "./lock_in";
 import type { AuthoredChallenge, AuthoredChallengeStep } from "./model";
 import { CHALLENGE_LIMITS, challengeProblems, learnTargetExists } from "./validate";
 
-export const MADE_CHALLENGE_DAYS = [5, 7, 10, 14] as const;
 export type MadeChallengeDepth = "short" | "full";
 
 export function madeChallengeDailyMinutes(depth: MadeChallengeDepth) {

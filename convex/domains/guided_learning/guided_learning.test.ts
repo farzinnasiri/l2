@@ -1,4 +1,12 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+
+vi.mock("./lesson_notes", async (original) => ({
+  ...await original<typeof import("./lesson_notes")>(),
+  generateGuidedLearningLessonNotes: vi.fn(async () => ({
+    title: "Articoli", summary: "You matched articles to nouns.", takeaways: [], corrections: [], reminder: [],
+    remainingRequirementIds: [], remainingDifficulties: [], unsupportedRequirementIds: [],
+  })),
+}));
 import { api, internal } from "../../_generated/api";
 import type { Id } from "../../_generated/dataModel";
 import { createTestAccount, seedTestAccount } from "../../platform/testing/account.fixture";
@@ -121,7 +129,6 @@ describe("guided learning", () => {
     const { t, learner, other, session, coachSessionId } = await activeSession();
     const gl = api.domains.guided_learning.interface;
     const glInternal = internal.domains.guided_learning.interface;
-    await expect(learner.query(gl.getForCoachSession, { coachSessionId })).resolves.toMatchObject({ _id: session._id, status: "active" });
     await expect(other.query(gl.get, { sessionId: session._id })).resolves.toBeNull();
     await expect(other.query(gl.listMessages, { sessionId: session._id })).rejects.toThrow("Learning session not found");
 
@@ -274,5 +281,14 @@ describe("guided learning", () => {
     expect(await t.run((ctx) => ctx.db.query("activityEvidence").collect())).toMatchObject([
       { family: "input", launchKind: "guided_learning", sourceId: String(session._id) },
     ]);
+  });
+
+  it("writes lesson notes from the scheduled job, which has no signed-in learner", async () => {
+    const { t, learner, session } = await activeSession(lessonRequest());
+    await t.run((ctx) => ctx.db.patch(session._id, { status: "completed", completedAt: Date.now() }));
+    await learner.mutation(internal.domains.guided_learning.interface.beginLessonNotes, { sessionId: session._id });
+    await t.action(internal.domains.guided_learning.actions_interface.generateLessonNotesJob, { sessionId: session._id });
+    expect(await learner.query(api.domains.guided_learning.interface.getLessonNotes, { sessionId: session._id }))
+      .toMatchObject({ status: "ready", summary: "You matched articles to nouns." });
   });
 });

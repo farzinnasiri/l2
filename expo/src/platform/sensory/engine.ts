@@ -130,15 +130,3 @@ export async function playSound(
   return playback;
 }
 
-export function clearBufferCache(): void {
-  bufferCache.clear();
-}
-
-export async function closeAudioContext(): Promise<void> {
-  if (audioContext) {
-    await audioContext.close();
-    audioContext = null;
-    bufferCache.clear();
-    activePlayback = null;
-  }
-}

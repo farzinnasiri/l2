@@ -1,9 +1,6 @@
-import type { LearningTarget, LearningTargetStrategy } from "./learning_target";
+import type { LearningTarget } from "./learning_target";
 import type {
   GuidedLearningCompletionProposal,
-  GuidedLearningAssistance,
-  GuidedLearningAudioEvidence,
-  GuidedLearningInputMode,
   GuidedLearningMode,
   GuidedLearningRequirementAssessment,
   GuidedLearningTask,
@@ -13,7 +10,6 @@ import type {
 export type { LearningTarget } from "./learning_target";
 
 export type GuidedLearningDifficulty = "simple" | "adaptive" | "challenge";
-export type GuidedLearningStrategy = LearningTargetStrategy;
 export type GuidedLearningPhase = "check" | "show" | "try" | "use" | "takeaway";
 export type GuidedLearningSupport = "high" | "medium" | "low";
 export type GuidedLearningEvidence = "not_assessed" | "struggling" | "supported" | "independent";
@@ -27,12 +23,6 @@ export type GuidedLearningRequest = {
   topic?: GuidedLearningTopic;
   practiceSlotId?: string | null;
   attemptNumber?: number;
-};
-
-export type GuidedLearningTurnInput = {
-  inputMode: GuidedLearningInputMode;
-  assistance: GuidedLearningAssistance[];
-  audioEvidence: GuidedLearningAudioEvidence[];
 };
 
 export type GuidedLearningTurn = {

@@ -1,7 +1,5 @@
 import type { TrainingRhythm } from "../learning_profile/model";
-import type { LearningPlanState } from "../learning_plan/state";
 import type {
-  LearnerStateSnapshot,
   LearningStateMeasures,
   MomentumDirection,
   MomentumLevel,
@@ -106,35 +104,3 @@ export function deriveLearningMeasures(state: LearningMeasureInput): LearningSta
 }
 
 
-export function deriveLearnerState(input: {
-  learningProfileId: string;
-  computedAt: number;
-  profileCreatedAt: number;
-  state: LearningPlanState;
-}): LearnerStateSnapshot {
-  const baseline = LEARNER_STATE_POLICY.rhythmBaselines[input.state.trainingRhythm];
-  const learning = deriveLearningMeasures(input.state);
-  const reasons = [
-    `${input.state.activeDaysLast14} active days against a ${baseline.expectedActiveDaysPer14}-day baseline`,
-    input.state.daysSinceActivity === null
-      ? "no meaningful activity in the recent window"
-      : `last meaningful activity ${input.state.daysSinceActivity} day${input.state.daysSinceActivity === 1 ? "" : "s"} ago`,
-  ];
-
-  return {
-    learningProfileId: input.learningProfileId,
-    computedAt: input.computedAt,
-    policyVersion: LEARNER_STATE_POLICY.version,
-    baseline: {
-      trainingRhythm: input.state.trainingRhythm,
-      expectedActiveDaysPer14: baseline.expectedActiveDaysPer14,
-      targetBattery: baseline.targetBattery,
-      observationDays: Math.max(0, Math.floor((input.computedAt - input.profileCreatedAt) / 86_400_000)),
-    },
-    battery: learning.battery,
-    consistency: learning.consistency,
-    momentum: learning.momentum,
-    lastMeaningfulActivityAt: learning.lastMeaningfulActivityAt,
-    reasons,
-  };
-}

@@ -274,7 +274,7 @@ Fixed the same night: L2 now says the Challenge end date the server computes, de
 
 ## Done on 2026-12-06
 
-- The comment sweep: no code comments remain in `expo/src`, `shared` or `convex`. Reasons that mattered became names (`geminiRequiresReasoning`, `langChainMayDropReasoningEffort`, `OPENROUTER_MIN_TOKENS_INCLUDING_HIDDEN_REASONING`) or doc lines: [AI model routes](../architecture/ai-model-routes.md) and the Learner Portrait entry in `docs/ai-prompts.md`.
+- The comment sweep: no code comments remain in `expo/src`, `shared` or `convex`. Reasons that mattered became names (`isGemini4Generation`, `langChainMayDropReasoningEffort`, `OPENROUTER_MIN_TOKENS_INCLUDING_HIDDEN_REASONING`) or doc lines: [AI model routes](../architecture/ai-model-routes.md) and the Learner Portrait entry in `docs/ai-prompts.md`.
 - `coachSessions.readingLabSessionId` and its index are gone. A Coach session finds its reading as the conversation's latest Reading Lab piece; no live row still carried the field.
 - Reloading during a reply no longer hides the sent message: the in-flight turn is kept on the device until its reply lands, Send stays blocked, and after 150 s it becomes a Retry with the same `clientTurnId`.
 

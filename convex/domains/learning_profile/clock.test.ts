@@ -57,6 +57,4 @@ it("uses the server learner day without accepting a client clock", async () => {
     learningProfileId, response: "dismissed",
   });
   expect(saved.localDate).toBe("2026-12-06");
-  const today = await asUser.query(api.domains.learner_state.mood_interface.getForToday, { learningProfileId });
-  expect(today?.localDate).toBe("2026-12-06");
 });

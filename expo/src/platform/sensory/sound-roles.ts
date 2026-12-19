@@ -38,27 +38,6 @@ export type SoundRole =
   | NotificationRole
   | HeroRole;
 
-export const ALL_SOUND_ROLES: SoundRole[] = [
-  "interaction.tap",
-  "interaction.subtle",
-  "interaction.toggle",
-  "interaction.confirm",
-  "overlay.open",
-  "overlay.close",
-  "overlay.expand",
-  "overlay.collapse",
-  "navigation.forward",
-  "navigation.backward",
-  "navigation.tab",
-  "notification.info",
-  "notification.companion",
-  "notification.success",
-  "notification.warning",
-  "notification.error",
-  "hero.complete",
-  "hero.milestone",
-];
-
 export function parseRole(role: SoundRole): {
   category: SoundCategory;
   name: string;

@@ -1,4 +1,4 @@
-import { ToolMessage, type BaseMessageLike } from "@langchain/core/messages";
+import { ToolMessage, type AIMessage, type BaseMessageLike } from "@langchain/core/messages";
 import { ChatOpenAI, tools } from "@langchain/openai";
 import { ChatOpenRouter } from "@langchain/openrouter";
 import { openRouterCostUsd } from "./openrouter_cost";
@@ -361,6 +361,24 @@ function isSchemaStateError(error: unknown): boolean {
   return /(?:constraint.*too many states|schema.*too many states)/i.test(error.message + details);
 }
 
+async function withFallback<T>(
+  route: { primary: AiModelRoute; fallback: AiModelRoute },
+  invoke: (modelRoute: AiModelRoute, fallback: boolean) => Promise<T>,
+): Promise<T> {
+  try {
+    return await invoke(route.primary, false);
+  } catch (error) {
+    if (route.primary.provider === route.fallback.provider && route.primary.model === route.fallback.model) throw error;
+    return await invoke(route.fallback, true);
+  }
+}
+
+function messageText(content: AIMessage["content"]) {
+  return (typeof content === "string" ? content : content
+    .map((part) => typeof part === "string" ? part : part.type === "text" ? part.text : "")
+    .join("")).trim();
+}
+
 export async function structuredOutput<T extends z.ZodType>(
   schema: T,
   prompt:
@@ -446,16 +464,7 @@ export async function structuredOutput<T extends z.ZodType>(
       },
     );
   };
-  try {
-    return await invoke(route.primary, false);
-  } catch (error) {
-    if (
-      route.primary.provider === route.fallback.provider &&
-      route.primary.model === route.fallback.model
-    )
-      throw error;
-    return await invoke(route.fallback, true);
-  }
+  return await withFallback(route, invoke);
 }
 
 function parseStructuredResponse<T extends z.ZodType>(schema: T, response: LangChainResponse, name: string) {
@@ -525,10 +534,9 @@ export async function conversationToolOutput<T extends z.ZodType>(
       });
     };
     for (let step = 0; step < 6; step += 1) {
-      const response = await invoke(route.primary, step, false).catch(async (error: unknown) => {
-        turnSignal.throwIfAborted();
-        if (route.primary.provider === route.fallback.provider && route.primary.model === route.fallback.model) throw error;
-        return await invoke(route.fallback, step, true);
+      const response = await withFallback(route, (modelRoute, fallback) => {
+        if (fallback) turnSignal.throwIfAborted();
+        return invoke(modelRoute, step, fallback);
       });
       turnSignal.throwIfAborted();
       const calls = response.tool_calls ?? [];
@@ -599,35 +607,13 @@ export async function textOutput(
       },
       async () => {
         const response = await withAiTimeout(MODEL_TIMEOUT_MS, (signal) => model.invoke(messages, { signal }));
-        const content = response.content;
-        const value =
-          typeof content === "string"
-            ? content.trim()
-            : content
-                .map((part) =>
-                  typeof part === "string"
-                    ? part
-                    : part.type === "text"
-                      ? part.text
-                      : "",
-                )
-                .join("")
-                .trim();
+        const value = messageText(response.content);
         if (!value) throw new Error(`AI returned an empty response for ${options.name}`);
         return { response, value };
       },
     );
   };
-  try {
-    return await invoke(route.primary, false);
-  } catch (error) {
-    if (
-      route.primary.provider === route.fallback.provider &&
-      route.primary.model === route.fallback.model
-    )
-      throw error;
-    return await invoke(route.fallback, true);
-  }
+  return await withFallback(route, invoke);
 }
 
 const verifiedCitationUrlSchema = z.string().max(2048).pipe(z.url({
@@ -751,93 +737,6 @@ async function invokeOpenRouterWebSearch(
   );
 }
 
-export async function webSearchTextOutput(
-  prompt: string,
-  options: {
-    name: string;
-    model: AiTextWorkload;
-    temperature?: number;
-    maxTokens?: number;
-    accessPlanKey?: string;
-    country?: string;
-    timezone?: string;
-    timeoutMs?: number;
-  },
-): Promise<string> {
-  const kind = options.model;
-  const temperature = options.temperature ?? 0.4;
-  const route = aiModelRoute(kind, options.accessPlanKey);
-  const searchTool = tools.webSearch({
-    search_context_size: "medium",
-    userLocation: {
-      type: "approximate",
-      country: options.country ?? "IT",
-      timezone: options.timezone ?? "Europe/Rome",
-    },
-  });
-  const invoke = async (modelRoute: AiModelRoute, fallback: boolean) => {
-    if (modelRoute.provider === "openrouter") {
-      const result = await invokeOpenRouterWebSearch(modelRoute, prompt, {
-        name: options.name,
-        temperature,
-        maxTokens: options.maxTokens,
-        timeoutMs: options.timeoutMs,
-        fallback,
-      });
-      return result.text;
-    }
-    const model = createModel(modelRoute, {
-      temperature,
-      maxTokens: options.maxTokens,
-      reasoningEffort: modelRoute.reasoningEffort,
-      useResponsesApi: true,
-    });
-    return await observeLangChainCall(
-      prompt,
-      {
-        operation: fallback ? `${options.name}_fallback` : options.name,
-        provider: modelRoute.provider,
-        model: modelRoute.model,
-        modelParameters: {
-          ...temperatureTelemetry(modelRoute, temperature),
-          ...tokenLimitTelemetry(modelRoute, options.maxTokens),
-          reasoning_effort: modelRoute.reasoningEffort,
-          fallback,
-        },
-        tools: [searchTool],
-      },
-      async () => {
-        const response = await withAiTimeout(MODEL_TIMEOUT_MS, (signal) => model.invoke(prompt, { tools: [searchTool], signal }));
-        const content = response.content;
-        const value =
-          typeof content === "string"
-            ? content.trim()
-            : content
-                .map((part) =>
-                  typeof part === "string"
-                    ? part
-                    : part.type === "text"
-                      ? part.text
-                      : "",
-                )
-                .join("")
-                .trim();
-        return { response, value };
-      },
-    );
-  };
-  try {
-    return await invoke(route.primary, false);
-  } catch (error) {
-    if (
-      route.primary.provider === route.fallback.provider &&
-      route.primary.model === route.fallback.model
-    )
-      throw error;
-    return await invoke(route.fallback, true);
-  }
-}
-
 export async function webSearchWithCitations(
   prompt: string,
   options: {
@@ -897,7 +796,7 @@ export async function webSearchWithCitations(
         tools: [searchTool],
       },
       async () => {
-        const response = await withAiTimeout(MODEL_TIMEOUT_MS, (signal) => model.invoke(prompt, { tools: [searchTool], signal }));
+        const response = await withAiTimeout(options.timeoutMs ?? MODEL_TIMEOUT_MS, (signal) => model.invoke(prompt, { tools: [searchTool], signal }));
         const output = z.array(z.object({
           type: z.string(),
           content: z.array(z.object({
@@ -922,24 +821,11 @@ export async function webSearchWithCitations(
             }
           }
         }
-        const content = response.content;
-        const text = typeof content === "string" ? content : content
-          .map((part) => typeof part === "string" ? part : part.type === "text" ? part.text : "")
-          .join("");
-        return { response, value: { text: text.trim(), citations: [...citations.values()] } };
+        return { response, value: { text: messageText(response.content), citations: [...citations.values()] } };
       },
     );
   };
-  try {
-    return await invoke(route.primary, false);
-  } catch (error) {
-    if (
-      route.primary.provider === route.fallback.provider &&
-      route.primary.model === route.fallback.model
-    )
-      throw error;
-    return await invoke(route.fallback, true);
-  }
+  return await withFallback(route, invoke);
 }
 
 const translationSchema = z.object({

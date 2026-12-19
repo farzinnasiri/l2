@@ -238,7 +238,7 @@ describe("access plans and grants", () => {
 
     const expiresAt = Date.now() + 3_600_000;
     await admin.mutation(api.domains.access.admin_access_interface.setUnrestrictedAccess, { targetUserId: learnerId, scope: "coach", unrestricted: true, reason: "1h", expiresAt });
-    await expect(learner.query(api.domains.access.access_plans_interface.getCurrent, {})).resolves.toMatchObject({ unrestricted: true });
+    expect(await t.run((ctx) => ctx.db.query("coachEntitlements").withIndex("by_userId", (q) => q.eq("userId", learnerId)).unique())).toMatchObject({ accessMode: "unrestricted" });
     await expect(learner.query(internal.domains.access.access_plans_interface.getCurrentAccount, {})).resolves.toMatchObject({ unrestrictedAccess: false });
     expect((await t.run((ctx) => ctx.db.system.query("_scheduled_functions").collect())).filter((j) => j.name.includes("expireGrants")).map((j) => j.scheduledTime)).toContain(expiresAt);
 
@@ -254,7 +254,6 @@ describe("access plans and grants", () => {
     await admin.mutation(api.domains.access.access_plans_interface.activate, { definitionId: planDefId });
     await admin.mutation(api.domains.access.access_plans_interface.assign, { targetUserId: learnerId, planKey: "plus", reason: "Upgrade" });
 
-    await expect(learner.query(api.domains.access.access_plans_interface.getCurrent, {})).resolves.toMatchObject({ role: "learner", planKey: "plus", planVersion: 1, unrestricted: false });
     expect(await t.run((ctx) => ctx.db.query("coachEntitlements").withIndex("by_userId", (q) => q.eq("userId", learnerId)).unique())).toMatchObject({
       planKey: "plus", planVersion: 1, policyKey: "plus", source: "manual", effectivePolicy: { limitedSessionsPerLocalDay: 3 },
     });

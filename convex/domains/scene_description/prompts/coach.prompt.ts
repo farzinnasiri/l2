@@ -7,8 +7,6 @@ import {
 import { nextSceneMove, type SceneSupport, type SceneTeachingPoint } from "../../../../shared/scene-description/teaching";
 import type { SceneDescriptionDifficulty } from "../../../../shared/scene-description/model";
 
-export const SCENE_DESCRIPTION_COACH_PROMPT_VERSION = 5;
-
 const SUPPORT_POLICY: Record<SceneDescriptionDifficulty, string> = {
   simple: "Guided. Give the word or the frame before the learner needs it, ask for one short sentence at a time, and make every step doable.",
   adaptive: "Balanced. Let the learner try first. Teach when the attempt shows a gap or they ask.",

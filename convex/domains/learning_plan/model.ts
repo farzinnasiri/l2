@@ -7,9 +7,6 @@ import type {
 import type { GuidedLearningSelectionInput } from "../../../shared/guided-learning/topic";
 
 export type ActivityFamily = "retrieval" | "input" | "production" | "repair" | "capture";
-export type LearningActivityStatus = "pending" | "in_progress" | "completed" | "replaced" | "blocked";
-export type LearningActivityAvailability = "anytime" | "coach_window";
-
 export type PracticeActivityLaunch = {
   kind: "practice";
   mode: "smart" | "newest" | "hardest" | "random";

@@ -19,10 +19,12 @@ import {
   sceneWordValidator,
 } from "../../schemaValidators";
 import {
+  completeCoachSession,
   createGeneralCoachSession,
   loadCoachSessionView,
   requireOwnedCoachSession,
 } from "../coaching/sessions";
+import { claimReview, markReviewFailed } from "../coaching/review_lease";
 import { appendCoachTurn, getCoachTurnByClientId } from "../coaching/turns";
 import { notify } from "../notifications/delivery";
 import { markCoachResultPersisted, settleSceneGeneration } from "../coach_access/claims";
@@ -75,12 +77,7 @@ async function completeSceneDescriptionSession(
     updatedAt: now,
   });
   await Promise.all([
-    ctx.db.patch(input.session.coachSessionId, {
-      status: "completed",
-      completedAt: now,
-      historyVisible: true,
-      updatedAt: now,
-    }),
+    completeCoachSession(ctx, { coachSessionId: input.session.coachSessionId, historyVisible: true, now }),
     ctx.db.patch(input.session.chatSessionId, { updatedAt: now }),
   ]);
   if (credited) {
@@ -213,7 +210,7 @@ const createPending = internalMutation({
         id, generation, profile: args.background.profile,
       });
       await ctx.scheduler.runAfter(9 * 60_000, internal.domains.scene_description.interface.fail, {
-        id, generation, error: "Scene creation timed out.",
+        id, generation,
       });
     }
     return { session: await ctx.db.get(id), created: true };
@@ -494,16 +491,7 @@ const beginReview = internalMutation({
       return { shouldGenerate: false, session };
     }
     const now = Date.now();
-    const leaseIsFresh = session.reviewStatus === "generating"
-      && session.reviewGenerationStartedAt !== undefined
-      && now - session.reviewGenerationStartedAt < 5 * 60_000;
-    if (leaseIsFresh) return { shouldGenerate: false, session };
-    await ctx.db.patch(session._id, {
-      reviewStatus: "generating",
-      reviewGenerationStartedAt: now,
-      reviewError: undefined,
-      updatedAt: now,
-    });
+    if (!await claimReview(ctx, session, now)) return { shouldGenerate: false, session };
     return { shouldGenerate: true, session: await ctx.db.get(session._id) };
   },
 });
@@ -535,13 +523,7 @@ const failReview = internalMutation({
   args: { id: v.id("sceneDescriptionSessions"), error: v.string() },
   handler: async (ctx, args) => {
     const { session } = await requireOwnedSceneDescriptionSession(ctx, args.id);
-    if (session.review) return session;
-    await ctx.db.patch(session._id, {
-      reviewStatus: "failed",
-      reviewGenerationStartedAt: undefined,
-      reviewError: args.error,
-      updatedAt: Date.now(),
-    });
+    await markReviewFailed(ctx, session, args.error);
     return await ctx.db.get(session._id);
   },
 });
@@ -707,7 +689,7 @@ const saveExplanation = internalMutation({
 });
 
 const fail = internalMutation({
-  args: { id: v.id("sceneDescriptionSessions"), generation: v.optional(v.number()), error: v.string() },
+  args: { id: v.id("sceneDescriptionSessions"), generation: v.optional(v.number()) },
   returns: v.null(),
   handler: async (ctx, args) => {
     const session = await pendingScene(ctx, args.id, args.generation);

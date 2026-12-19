@@ -20,7 +20,8 @@ import { applyLearningFocusObservation } from "../learning_plan/learning_focus";
 import { emitSuccess } from "../../platform/observability/wide_events";
 import { markCoachResultPersisted } from "../coach_access/claims";
 import { requireOwnedRoleplaySession } from "./sessions";
-import { requireOwnedCoachSession } from "../coaching/sessions";
+import { completeCoachSession, requireOwnedCoachSession } from "../coaching/sessions";
+import { claimReview, markReviewFailed } from "../coaching/review_lease";
 import { bindChallengeExercise, recordLockInStepMet } from "../learning_plan/lock_in";
 
 const ROLEPLAY_LIMITS = {
@@ -127,39 +128,10 @@ const getTurnByClientId = internalQuery({
   },
 });
 
-const getPromptDebug = internalQuery({
-  args: {
-    roleplaySessionId: v.id("roleplaySessions"),
-  },
-  handler: async (ctx, args) => {
-    const { session } = await requireOwnedRoleplaySession(ctx, args.roleplaySessionId);
-    const prompt = await ctx.db
-      .query("roleplaySimulationPrompts")
-      .withIndex("by_roleplaySessionId", (q) => q.eq("roleplaySessionId", args.roleplaySessionId))
-      .unique();
-    return { session, scenario: session.scenario ?? null, prompt };
-  },
-});
-
 const start = mutation({
-  args: {
-    roleplaySessionId: v.id("roleplaySessions"),
-    ...setupOptions,
-  },
+  args: { roleplaySessionId: v.id("roleplaySessions") },
   handler: async (ctx, args) => {
     const { session, userId } = await requireOwnedRoleplaySession(ctx, args.roleplaySessionId);
-    const channel = session.channel ?? "in_person";
-    const briefGoals = args.briefGoals?.slice(0, 3);
-    if (
-      (args.channel !== undefined && args.channel !== channel)
-      || (args.retryOfSessionId !== undefined && args.retryOfSessionId !== session.retryOfSessionId)
-      || (args.exerciseRef && Object.entries(args.exerciseRef).some(([key, value]) => key !== "agreementId"
-        && session.exerciseRef?.[key as keyof NonNullable<typeof session.exerciseRef>] !== value))
-      || (briefGoals && (briefGoals.length !== session.briefGoals?.length
-        || briefGoals.some((goal, index) => goal !== session.briefGoals?.[index])))
-    ) {
-      throw new ConvexError("Roleplay setup does not match the prepared scenario");
-    }
     if (!session.scenario) throw new ConvexError("Roleplay scenario is not ready");
     if (session.status === "active") return session;
     if (session.status !== "ready") throw new ConvexError("Roleplay is not ready");
@@ -234,13 +206,7 @@ const finish = mutation({
       } : {}),
       updatedAt: now,
     });
-    if (session.coachSessionId) {
-      await ctx.db.patch(session.coachSessionId, {
-        status: "completed",
-        completedAt: now,
-        updatedAt: now,
-      });
-    }
+    await completeCoachSession(ctx, { coachSessionId: session.coachSessionId, now });
     if (session.turnCount > 0) await completeLearningActivity(ctx, {
       userId,
       learningProfileId: session.learningProfileId,
@@ -626,16 +592,7 @@ const beginReview = internalMutation({
     }
     if (session.review) return { shouldGenerate: false, session };
     const now = Date.now();
-    const leaseIsFresh = session.reviewStatus === "generating"
-      && session.reviewGenerationStartedAt !== undefined
-      && now - session.reviewGenerationStartedAt < 5 * 60_000;
-    if (leaseIsFresh) return { shouldGenerate: false, session };
-    await ctx.db.patch(args.id, {
-      reviewStatus: "generating",
-      reviewGenerationStartedAt: now,
-      reviewError: undefined,
-      updatedAt: now,
-    });
+    if (!await claimReview(ctx, session, now)) return { shouldGenerate: false, session };
     return { shouldGenerate: true, session: await ctx.db.get(args.id) };
   },
 });
@@ -805,13 +762,7 @@ const failReview = internalMutation({
   args: { id: v.id("roleplaySessions"), error: v.string() },
   handler: async (ctx, args) => {
     const { session } = await requireOwnedRoleplaySession(ctx, args.id);
-    if (session.review) return session;
-    await ctx.db.patch(args.id, {
-      reviewStatus: "failed",
-      reviewGenerationStartedAt: undefined,
-      reviewError: args.error,
-      updatedAt: Date.now(),
-    });
+    await markReviewFailed(ctx, session, args.error);
     return await ctx.db.get(args.id);
   },
 });
@@ -830,9 +781,7 @@ const fail = internalMutation({
       error: args.error,
       updatedAt: now,
     });
-    if (session.coachSessionId) {
-      await ctx.db.patch(session.coachSessionId, { status: "completed", completedAt: now, updatedAt: now });
-    }
+    await completeCoachSession(ctx, { coachSessionId: session.coachSessionId, now });
     return await ctx.db.get(args.id);
   },
 });
@@ -843,7 +792,6 @@ export {
   listCoachMessages,
   getSimulationPrompt,
   getTurnByClientId,
-  getPromptDebug,
   start,
   finish,
   createPending,

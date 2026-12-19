@@ -5,8 +5,6 @@ export type CompanionFlightOrigin = {
   height: number;
 };
 
-export const COMPANION_FLIGHT_START = "l2-companion-flight-start";
-export const COMPANION_FLIGHT_DONE = "l2-companion-flight-done";
 export const COMPANION_FLIGHT_MS = 420;
 
 let origin: CompanionFlightOrigin | null = null;
@@ -26,13 +24,6 @@ export function takeCompanionOrigin() {
   const next = origin;
   origin = null;
   return next;
-}
-
-export function beginCompanionFlightFromHome() {
-  rememberCompanionOrigin(document.querySelector("[data-l2-home-face]"));
-  if (!origin) return false;
-  window.dispatchEvent(new Event(COMPANION_FLIGHT_START));
-  return true;
 }
 
 export function companionStartFromOrigin(origin: CompanionFlightOrigin, size: { width: number; height: number }) {

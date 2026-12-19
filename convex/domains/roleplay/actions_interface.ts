@@ -21,7 +21,6 @@ import {
   generateRoleplaySituationReading,
   type RoleplayCoachToolType,
 } from "./prompts/coach.prompt";
-import { generateRoleplaySuggestion } from "./prompts/suggestion.prompt";
 import { generateRoleplayReview } from "./prompts/review.prompt";
 import {
   calculateRoleplayPaceTargetMs,
@@ -59,12 +58,6 @@ type SentRoleplayTurn = {
 
 const ROLEPLAY_GRACE_TURNS = 2;
 const ROLEPLAY_GREETING_VOICE = "female-1";
-
-const situationSuggestionModeValidator = v.union(
-  v.literal("surprise"),
-  v.literal("remix"),
-  v.literal("shape"),
-);
 
 const activeRoleplayCoachToolTypeValidator = v.union(
   v.literal("review_summary"),
@@ -253,74 +246,7 @@ const generateScenario = action({
         });
       }
       event.endTiming("total").failure(error instanceof Error ? error : "Unknown error");
-      await ctx.runMutation(internal.domains.coach_access.interface.release, { claimId: reservation.claimId });
-      await scheduleWideEvent(ctx, event);
-      throw error;
-    }
-  },
-});
-
-const suggestSituation = action({
-  args: {
-    coachSessionId: v.id("coachSessions"),
-    mode: situationSuggestionModeValidator,
-    bucket: v.optional(v.string()),
-    baseSituation: v.string(),
-    variation: v.optional(v.object({
-      timing: v.string(),
-      socialContext: v.string(),
-      friction: v.string(),
-    })),
-    clientRequestId: v.string(),
-  },
-  handler: async (ctx, args): Promise<string> => {
-    const launchContext = await ctx.runQuery(internal.domains.coaching.interface.getLaunchContext, {
-      coachSessionId: args.coachSessionId,
-    });
-    const generalConversationId = launchContext.generalConversationId;
-    const learningProfile = await ctx.runQuery(internal.domains.coaching.general_conversations_interface.getLearningProfile, {
-      generalConversationId,
-    });
-    const reservation = await ctx.runMutation(internal.domains.coach_access.interface.reserve, {
-      learningProfileId: learningProfile._id,
-      capability: "roleplay_suggestion",
-      accessKey: `roleplay-suggestion:${generalConversationId}:${args.clientRequestId}`,
-    });
-    const profile = reservation.profile;
-    const language = LANGUAGES[learningProfile.language].label;
-    const baseSituation = boundedText(args.baseSituation, "Situation", 1200);
-    const event = createConvexWideEvent("roleplay_situation_suggest")
-      .setUser(String(profile._id), { proficiencyLevel: profile.proficiencyLevel })
-      .set("suggestion.mode", args.mode)
-      .set("suggestion.has_variation", args.variation !== undefined)
-      .startTiming("total");
-
-    try {
-      const suggestion = await withL2AiTrace(ctx, {
-        actorId: String(profile._id),
-        feature: "roleplay_suggestion",
-        properties: {
-          "suggestion.mode": args.mode,
-        },
-      }, async (trace) => {
-        event.set("ai.trace_id", trace.traceId);
-        return await generateRoleplaySuggestion({
-          profile,
-          language,
-          mode: args.mode,
-          bucket: args.bucket,
-          baseSituation,
-          variation: args.variation,
-        });
-      });
-
-      event.endTiming("total").success();
-      await ctx.runMutation(internal.domains.coach_access.interface.consume, { claimId: reservation.claimId });
-      await scheduleWideEvent(ctx, event);
-      return suggestion;
-    } catch (error) {
-      event.endTiming("total").failure(error instanceof Error ? error : "Suggestion failed");
-      await ctx.runMutation(internal.domains.coach_access.interface.release, { claimId: reservation.claimId });
+      if (reservation.acquired) await ctx.runMutation(internal.domains.coach_access.interface.release, { claimId: reservation.claimId });
       await scheduleWideEvent(ctx, event);
       throw error;
     }
@@ -439,7 +365,7 @@ const sendRoleplayTurn = action({
     } catch (error) {
       event.endTiming("ai_call").endTiming("total").failure(error instanceof Error ? error : "Unknown error");
       await scheduleWideEvent(ctx, event);
-      await ctx.runMutation(internal.domains.coach_access.interface.release, { claimId: reservation.claimId });
+      if (reservation.acquired) await ctx.runMutation(internal.domains.coach_access.interface.release, { claimId: reservation.claimId });
       throw error;
     }
     const nextSceneIndex = output.nextSceneIndex;
@@ -480,7 +406,7 @@ const sendRoleplayTurn = action({
       return result;
     } catch (error) {
       event.endTiming("total").failure(error instanceof Error ? error : "Unknown error");
-      await ctx.runMutation(internal.domains.coach_access.interface.release, { claimId: reservation.claimId });
+      if (reservation.acquired) await ctx.runMutation(internal.domains.coach_access.interface.release, { claimId: reservation.claimId });
       await scheduleWideEvent(ctx, event);
       throw error;
     }
@@ -577,7 +503,7 @@ const sendCoachMessage = action({
       return result;
     } catch (error) {
       event.endTiming("total").failure(error instanceof Error ? error : "Coach message failed");
-      await ctx.runMutation(internal.domains.coach_access.interface.release, { claimId: reservation.claimId });
+      if (reservation.acquired) await ctx.runMutation(internal.domains.coach_access.interface.release, { claimId: reservation.claimId });
       await scheduleWideEvent(ctx, event);
       throw error;
     }
@@ -637,7 +563,7 @@ const readSituation = action({
       return content;
     } catch (error) {
       event.endTiming("total").failure(error instanceof Error ? error : "Situation reading failed");
-      await ctx.runMutation(internal.domains.coach_access.interface.release, { claimId: reservation.claimId });
+      if (reservation.acquired) await ctx.runMutation(internal.domains.coach_access.interface.release, { claimId: reservation.claimId });
       await scheduleWideEvent(ctx, event);
       throw error;
     }
@@ -807,7 +733,6 @@ const generateReview = action({
 
 export {
   generateScenario,
-  suggestSituation,
   sendRoleplayTurn,
   sendCoachMessage,
   readSituation,

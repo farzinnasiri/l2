@@ -3,7 +3,7 @@ import type { Id } from "../../_generated/dataModel";
 import { env, type MutationCtx, type QueryCtx } from "../../_generated/server";
 import { requireCompletedLearningProfile } from "../learning_profile/interface";
 import { resolveSpeakingLearningActivity, markSpeakingLearningActivityStarted } from "../learning_plan/speaking_activity";
-import { createSpeakingCoachSession, completeSpeakingCoachSession } from "../coaching/sessions";
+import { createSpeakingCoachSession, completeCoachSession } from "../coaching/sessions";
 import { emitFailure, emitSuccess } from "../../platform/observability/wide_events";
 import { parseExternalSpeakingConversation } from "../../../shared/speaking/external_conversation";
 import { ownedSpeakingSession, sessionContext, speakingEvidence } from "./sessions";
@@ -157,7 +157,7 @@ export async function importExternalSpeakingSession(
   await markSpeakingLearningActivityStarted(ctx, activity, now);
   const assessed = await speakingEvidence(ctx, (await ctx.db.get(session._id))!);
   await ctx.db.patch(session._id, { evidenceStatus: assessed.evidenceStatus });
-  await completeSpeakingCoachSession(ctx, { coachSessionId, historyVisible: true, now });
+  await completeCoachSession(ctx, { coachSessionId, historyVisible: true, now });
   await emitSuccess(ctx, "speaking_external_import", String(session.userId), {
     "speaking.session_id": String(session._id),
     "speaking.profile_id": String(session.learningProfileId),

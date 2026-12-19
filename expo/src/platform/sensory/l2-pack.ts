@@ -1,4 +1,3 @@
-import type { SoundSource } from "./engine";
 import type { SoundRole } from "./sound-roles";
 
 export const L2_SOUND_VOLUME = 0.38;
@@ -31,8 +30,3 @@ export const L2_SOUND_NAMES = {
   "hero.milestone": "celebration",
 } as const satisfies Record<SoundRole, string>;
 
-export const l2Pack = Object.fromEntries(
-  Object.entries(L2_SOUND_NAMES).map(([role, name]) => [role, `/sounds/snd01/${name}.mp3`]),
-) as Record<SoundRole, SoundSource>;
-
-export const L2_SOUND_FILES = Array.from(new Set(Object.values(l2Pack).filter((source): source is string => typeof source === "string")));

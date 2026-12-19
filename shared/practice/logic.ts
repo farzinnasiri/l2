@@ -32,8 +32,6 @@ export type PracticeTask =
         prompt?: SentenceScramblePrompt;
     });
 
-export type TaskType = PracticeTask["type"];
-
 export interface PracticeTaskEvidence {
     success: boolean;
     peeked: boolean;

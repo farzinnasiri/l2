@@ -85,11 +85,6 @@ export function isoWeekday(localDate: string) {
   return day === 0 ? 7 : day;
 }
 
-export function localDateRange(startLocalDate: string, days: number) {
-  return Array.from({ length: days }, (_, index) =>
-    addLocalDays(startLocalDate, index));
-}
-
 export function recentLocalDates(now: number, timeZone: string, count: number) {
   return Array.from({ length: count }, (_, index) =>
     localDateAt(now - (count - 1 - index) * 86_400_000, timeZone));

@@ -1,4 +1,4 @@
-import { Redirect, useIsFocused, useRouter } from 'expo-router';
+import { useIsFocused, useRouter } from 'expo-router';
 import { Footprints, MessageCircle } from 'lucide-react-native';
 import { useMemo, useRef, useState, type ComponentRef, type ComponentType } from 'react';
 import { Platform, StyleSheet, View, useWindowDimensions } from 'react-native';
@@ -18,7 +18,6 @@ import { LifeDialogue } from './life-dialogue';
 import { LifeIntro, LifeNavigation, LifePhaseCards, LifeSheets, LifeTopBar, type LifeSheet } from './life-hud';
 import { charactersAt, missionAt, type LifeDestination } from './life-world-model';
 import { useLifeGame, type LifeGame } from './use-life-game';
-import { TabRedirect } from '@/shell/tab-redirect';
 
 export type LifeWorldProps = {
   game: LifeGame;

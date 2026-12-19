@@ -19,8 +19,7 @@ import {
   orderedChallengeSteps,
   parseLockInActivityId,
   type LockInPart,
-  type LockInStatus,
-} from "../../../shared/challenges/lock_in";
+  } from "../../../shared/challenges/lock_in";
 import { COMMUNICATION_FAMILIES } from "../../../shared/guided-learning/communication_catalog";
 import { findLanguageEssentialTopic } from "../guided_learning/essentials_catalog";
 import { learningContentLevel } from "../../../shared/learning-profile/proficiency";

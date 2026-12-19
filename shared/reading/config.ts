@@ -104,4 +104,3 @@ export const READING_CONFIG = {
     },
 } as const;
 
-export type ReadingConfig = typeof READING_CONFIG;

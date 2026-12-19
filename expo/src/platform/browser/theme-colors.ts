@@ -41,8 +41,3 @@ export function applyThemeColor(color: ThemeColor) {
     delete document.documentElement.dataset.themeColorPending;
 }
 
-export function saveThemeColor(color: ThemeColor) {
-    if (typeof window === "undefined") return;
-    window.localStorage.setItem(THEME_COLOR_STORAGE_KEY, color);
-    applyThemeColor(color);
-}

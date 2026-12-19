@@ -84,6 +84,7 @@ import type * as domains_coaching_recall_interface from "../domains/coaching/rec
 import type * as domains_coaching_recall_policy from "../domains/coaching/recall/policy.js";
 import type * as domains_coaching_recall_retrieval from "../domains/coaching/recall/retrieval.js";
 import type * as domains_coaching_reply from "../domains/coaching/reply.js";
+import type * as domains_coaching_review_lease from "../domains/coaching/review_lease.js";
 import type * as domains_coaching_runs from "../domains/coaching/runs.js";
 import type * as domains_coaching_runs_interface from "../domains/coaching/runs_interface.js";
 import type * as domains_coaching_sessions from "../domains/coaching/sessions.js";
@@ -106,7 +107,6 @@ import type * as domains_identity_interface from "../domains/identity/interface.
 import type * as domains_identity_settings_interface from "../domains/identity/settings_interface.js";
 import type * as domains_identity_usage_costs_interface from "../domains/identity/usage_costs_interface.js";
 import type * as domains_learner_state_battery from "../domains/learner_state/battery.js";
-import type * as domains_learner_state_interface from "../domains/learner_state/interface.js";
 import type * as domains_learner_state_model from "../domains/learner_state/model.js";
 import type * as domains_learner_state_mood_interface from "../domains/learner_state/mood_interface.js";
 import type * as domains_learner_state_outcomes from "../domains/learner_state/outcomes.js";
@@ -237,7 +237,6 @@ import type * as domains_vocabulary_pronunciation_references from "../domains/vo
 import type * as domains_vocabulary_review from "../domains/vocabulary/review.js";
 import type * as domains_zone_actions_interface from "../domains/zone/actions_interface.js";
 import type * as domains_zone_ai_allowance from "../domains/zone/ai_allowance.js";
-import type * as domains_zone_chance from "../domains/zone/chance.js";
 import type * as domains_zone_conversation from "../domains/zone/conversation.js";
 import type * as domains_zone_farewell from "../domains/zone/farewell.js";
 import type * as domains_zone_habits from "../domains/zone/habits.js";
@@ -368,6 +367,7 @@ declare const fullApi: ApiFromModules<{
   "domains/coaching/recall/policy": typeof domains_coaching_recall_policy;
   "domains/coaching/recall/retrieval": typeof domains_coaching_recall_retrieval;
   "domains/coaching/reply": typeof domains_coaching_reply;
+  "domains/coaching/review_lease": typeof domains_coaching_review_lease;
   "domains/coaching/runs": typeof domains_coaching_runs;
   "domains/coaching/runs_interface": typeof domains_coaching_runs_interface;
   "domains/coaching/sessions": typeof domains_coaching_sessions;
@@ -390,7 +390,6 @@ declare const fullApi: ApiFromModules<{
   "domains/identity/settings_interface": typeof domains_identity_settings_interface;
   "domains/identity/usage_costs_interface": typeof domains_identity_usage_costs_interface;
   "domains/learner_state/battery": typeof domains_learner_state_battery;
-  "domains/learner_state/interface": typeof domains_learner_state_interface;
   "domains/learner_state/model": typeof domains_learner_state_model;
   "domains/learner_state/mood_interface": typeof domains_learner_state_mood_interface;
   "domains/learner_state/outcomes": typeof domains_learner_state_outcomes;
@@ -521,7 +520,6 @@ declare const fullApi: ApiFromModules<{
   "domains/vocabulary/review": typeof domains_vocabulary_review;
   "domains/zone/actions_interface": typeof domains_zone_actions_interface;
   "domains/zone/ai_allowance": typeof domains_zone_ai_allowance;
-  "domains/zone/chance": typeof domains_zone_chance;
   "domains/zone/conversation": typeof domains_zone_conversation;
   "domains/zone/farewell": typeof domains_zone_farewell;
   "domains/zone/habits": typeof domains_zone_habits;

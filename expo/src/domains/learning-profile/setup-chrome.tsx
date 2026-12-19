@@ -1,10 +1,10 @@
-import { ArrowRight, ChevronLeft, Pencil, Save, X } from 'lucide-react-native';
+import { ArrowRight, ChevronLeft, Save, X } from 'lucide-react-native';
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Keyboard, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { KeyboardAvoidingView } from '@/platform/keyboard/keyboard';
 import Animated, { cancelAnimation, ReduceMotion, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
-import { IconButton, Label, useColors } from '@/components/ui';
+import { Label, useColors } from '@/components/ui';
 import { uiLayout } from '@/theme/layout';
 import { motionTiming } from '@/theme/motion';
 
@@ -129,17 +129,6 @@ export function SetupChrome({ children, page, title, subtitle, kicker, progress,
       </View>}
     </View>
   </KeyboardAvoidingView>;
-}
-
-export function SummaryRow({ label, value, onEdit }: { label: string; value: string; onEdit?: () => void }) {
-  const p = useColors();
-  return <View style={[styles.summaryRow, { borderBottomColor: p.border }]}>
-    <View style={styles.rowCopy}>
-      <Label variant="caption">{label}</Label>
-      <Label style={styles.value}>{value || '—'}</Label>
-    </View>
-    {onEdit && <IconButton icon={Pencil} label={`Edit ${label.toLowerCase()}`} onPress={onEdit} size={16} />}
-  </View>;
 }
 
 const styles = StyleSheet.create({

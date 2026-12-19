@@ -113,17 +113,17 @@ export async function markSpeakingCoachSessionStarted(
   await ctx.db.patch(coachSessionId, { historyVisible: true, updatedAt: now });
 }
 
-export async function completeSpeakingCoachSession(
+export async function completeCoachSession(
   ctx: MutationCtx,
   input: {
     coachSessionId?: Id<"coachSessions">;
-    historyVisible: boolean;
+    historyVisible?: boolean;
     now: number;
   },
 ) {
   if (!input.coachSessionId) return;
   await ctx.db.patch(input.coachSessionId, {
-    historyVisible: input.historyVisible,
+    ...(input.historyVisible === undefined ? {} : { historyVisible: input.historyVisible }),
     status: "completed",
     completedAt: input.now,
     updatedAt: input.now,

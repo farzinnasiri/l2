@@ -1,9 +1,5 @@
 import type { Id } from "@backend/_generated/dataModel";
-import { termId, type TermId } from "@shared/vocabulary/model";
-
-export function termIdFromDocument(id: Id<"terms">): TermId {
-  return termId(String(id));
-}
+import { type TermId } from "@shared/vocabulary/model";
 
 export function termIdToDocument(id: TermId): Id<"terms"> {
   return id as unknown as Id<"terms">;

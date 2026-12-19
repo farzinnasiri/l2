@@ -27,17 +27,6 @@ export const registerDevice = mutation({
   },
 });
 
-export const forgetDevice = mutation({
-  args: { token: v.string() },
-  returns: v.null(),
-  handler: async (ctx, args) => {
-    const userId = await requireUserId(ctx);
-    const existing = await ctx.db.query("pushDevices").withIndex("by_token", (q) => q.eq("token", args.token)).unique();
-    if (existing?.userId === userId) await ctx.db.patch(existing._id, { disabledAt: Date.now() });
-    return null;
-  },
-});
-
 export const reply = mutation({
   args: { notificationId: v.id("notifications"), replyKey: v.string(), text: v.string() },
   returns: v.union(v.literal("sent"), v.literal("not_found"), v.literal("expired"), v.literal("already_replied")),

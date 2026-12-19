@@ -28,14 +28,6 @@ export type GuidedLearningAssistance = {
   source: "production_dock" | "teacher";
 };
 
-export type GuidedLearningInputMode = "text" | "audio" | "mixed";
-
-export type GuidedLearningAudioEvidence = {
-  kind: "listening_stimulus" | "learner_speech";
-  audioId: string;
-  script: string | null;
-};
-
 export type GuidedLearningPracticeSlot = {
   id: string;
   index: number;

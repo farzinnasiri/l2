@@ -116,12 +116,6 @@ export const LEARNING_TARGET_CATEGORIES: LearningTargetCategory[] = [
   },
 ];
 
-export const DEFAULT_LEARNING_TARGET = LEARNING_TARGET_CATEGORIES[0].targets[0];
-
-export function findLearningTarget(id: string) {
-  return LEARNING_TARGET_CATEGORIES.flatMap((category) => category.targets).find((item) => item.id === id);
-}
-
 export function customLearningTarget(label: string): LearningTarget {
   const normalized = label.trim();
   return {
