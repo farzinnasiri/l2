@@ -6,14 +6,8 @@ import { ActionMenu, type ActionMenuItem } from '@/components/action-menu';
 import { Glass, liquidGlass } from '@/components/glass';
 import { useColors } from '@/components/ui';
 
-/** Everything on the phone composer is sized from this one height, so + and the pill always line up. */
 export const PHONE_COMPOSER_HEIGHT = 44;
 
-/**
- * The phone composer, as in Messages: a glass + beside a glass pill holding the text and its controls. The quick
- * composer over Today and the composer in Chat are both this row, so they look the same.
- * The + is always there (dimmed when it can't be used), so nothing appears or shifts as a conversation loads.
- */
 export function PhoneComposerRow({ plusRef, onPlus, plusMenu, plusDisabled, plusLabel = 'Add images or a focus', hidePlus, tint, children }: {
   plusRef?: Ref<ComponentRef<typeof Pressable>>;
   onPlus?: () => void;
@@ -21,7 +15,6 @@ export function PhoneComposerRow({ plusRef, onPlus, plusMenu, plusDisabled, plus
   plusDisabled?: boolean;
   plusLabel?: string;
   hidePlus?: boolean;
-  /** Tints the glass where what's behind it is busy enough to fight the text. */
   tint?: string;
   children: ReactNode;
 }) {
@@ -44,7 +37,6 @@ export function PhoneComposerRow({ plusRef, onPlus, plusMenu, plusDisabled, plus
   </View>;
 }
 
-/** Send, inside the pill. It fades in when there is something to send rather than popping. */
 export function PhoneSend({ visible, enabled, onPress }: { visible: boolean; enabled: boolean; onPress: () => void }) {
   const p = useColors();
   if (!visible) return null;

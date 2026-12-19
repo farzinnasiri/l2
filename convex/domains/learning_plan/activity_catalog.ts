@@ -70,6 +70,7 @@ function levelFit(level: number, launchKind: ActivityEvidenceLaunchKind) {
       speaking: 0.95,
       challenge_exam: 1,
       life: 0.95,
+      zone: 1,
     } satisfies Record<ActivityEvidenceLaunchKind, number>)[launchKind];
   }
   if (level >= 4) {
@@ -85,6 +86,7 @@ function levelFit(level: number, launchKind: ActivityEvidenceLaunchKind) {
       speaking: 1,
       challenge_exam: 1,
       life: 0.95,
+      zone: 0.95,
     } satisfies Record<ActivityEvidenceLaunchKind, number>)[launchKind];
   }
   return 0.95;

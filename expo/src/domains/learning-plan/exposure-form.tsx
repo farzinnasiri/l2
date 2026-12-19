@@ -29,10 +29,6 @@ const sourceIcons: Record<ExposureSource, IconType> = { youtube: SquarePlay, fil
 const comprehensionLabels = ['Hardly any', 'A few parts', 'The gist', 'Most', 'Nearly all'] as const;
 const comprehensionColors = ['#67717e', '#c16c47', '#b89638', '#168e91', '#298350'] as const;
 
-/**
- * Logging time with the language, on one screen: how long, how closely, how much you followed.
- * What it was (source, topics, a note) waits behind a disclosure because most people skip it.
- */
 export function ExposureForm({ learningProfileId, summary, onSaved, onSavingChange }: {
   learningProfileId: Id<'learningProfiles'>;
   summary: LearningOverview['outsideL2'];

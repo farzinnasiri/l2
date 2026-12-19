@@ -21,10 +21,6 @@ export const tabs = [
   },
 ] as const;
 
-/**
- * iPhone has three tabs. Home becomes Today (the day's plan and L2's line), Plan folds into Today and Progress,
- * and Chat opens from the L2 bar on every tab.
- */
 export const nativeTabs = [
   { name: 'home', label: 'Today', sf: { default: 'sun.horizon', selected: 'sun.horizon.fill' }, md: 'today' },
   { name: 'explore', label: 'Practice', sf: { default: 'scope', selected: 'scope' }, md: 'exercise' },
@@ -47,7 +43,6 @@ export function goBack(fallback: Href = '/home') {
 
 export const readingsHref: Href = { pathname: '/library', params: { tab: 'readings' } };
 
-/** Plan isn't a tab on iPhone: its day lives on Today. */
 function withoutPlan(href: Href): Href {
   if (href === '/plan') return '/home';
   if (typeof href === 'object' && href.pathname === '/plan') return { ...href, pathname: '/home' };

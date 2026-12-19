@@ -11,6 +11,7 @@ const app = defineApp({
     OPENAI_API_KEY: v.string(),
     SPEAKING_ENABLED: v.optional(v.string()),
     L2_PRONUNCIATION_PRACTICE: v.optional(v.string()),
+    L2_ZONE: v.optional(v.string()),
     OPENROUTER_API_KEY: v.string(),
     TTS_FEMALE_VOICE: v.optional(v.string()),
     TTS_MALE_VOICE: v.optional(v.string()),

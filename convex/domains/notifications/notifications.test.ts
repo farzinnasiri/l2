@@ -6,7 +6,7 @@ import type { Id } from "../../_generated/dataModel";
 import * as aiService from "../../platform/ai/service";
 import * as generalConversation from "../../platform/ai/general_conversation";
 import type { PushMessage } from "../../platform/push/expo";
-import { learningPlanAccount } from "../learning_plan/plan_account.fixture";
+import { createTestAccount } from "../../platform/testing/account.fixture";
 
 const phone = "ExponentPushToken[learner-phone]";
 
@@ -37,7 +37,7 @@ describe("messages from L2 on the phone", () => {
   });
 
   it("sends a check-in the learner can answer from the notification, and L2's answer comes back the same way", async () => {
-    const { t, learner, learningProfileId } = await learningPlanAccount();
+    const { t, learner, learningProfileId } = await createTestAccount();
     const at = (iso: string) => vi.setSystemTime(new Date(iso));
     const settle = () => t.finishAllScheduledFunctions(vi.runAllTimers);
     await learner.mutation(api.domains.notifications.interface.registerDevice, { token: phone, platform: "ios" });

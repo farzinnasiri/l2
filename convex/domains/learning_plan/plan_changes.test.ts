@@ -3,10 +3,10 @@
 import { describe, expect, it } from "vitest";
 import { api, internal } from "../../_generated/api";
 import type { Id } from "../../_generated/dataModel";
-import { learningPlanAccount } from "./plan_account.fixture";
+import { createTestAccount } from "../../platform/testing/account.fixture";
 
 async function todayWithL2() {
-  const account = await learningPlanAccount();
+  const account = await createTestAccount();
   const { t, learner, learningProfileId } = account;
   await learner.mutation(api.domains.learning_plan.interface.ensureToday, { learningProfileId });
   const { activity, generalConversationId } = await t.run(async (ctx) => {

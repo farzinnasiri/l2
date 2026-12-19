@@ -5,7 +5,6 @@ import type { SceneStructure } from '@shared/scene-description/model';
 import type { SceneTeachingPoint } from '@shared/scene-description/teaching';
 import { PracticeWorkingOn } from './practice/points';
 
-/** Beside the conversation on a wide window: what's being worked on, and the structures this picture calls for. */
 export function SceneNotes({ points, structures, onOpenStructure }: {
   points: SceneTeachingPoint[]; structures: SceneStructure[]; onOpenStructure?: (index: number) => void;
 }) {

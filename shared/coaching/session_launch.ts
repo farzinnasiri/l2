@@ -3,4 +3,5 @@ export type SessionLaunch<ActivityId extends string = string> =
   | { kind: "roleplay"; channel: "in_person" | "text_messages" | "call"; situation: string; outcomeKey?: string }
   | { kind: "news"; region: string; topic?: string }
   | { kind: "practice" }
-  | { kind: "life" };
+  | { kind: "life" }
+  | { kind: "zone" };

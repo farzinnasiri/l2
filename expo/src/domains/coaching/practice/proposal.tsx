@@ -11,29 +11,18 @@ import { easing } from '@/theme/motion';
 import { control, radius, space, type as typography } from '@/theme/tokens';
 import { SetupHeading, SetupStage, StructuredError, StructuredInput } from '../structured-ui';
 
-/**
- * How every practice starts: L2 suggests one thing, the learner adjusts a few settings and confirms.
- * Describe a scene, Roleplay, Learn with L2 and Reading Lab all open on this screen; each supplies its own
- * suggestion, settings and choices, and none of them has a step-by-step wizard.
- */
 export function PracticeProposal({ stage, art, title, description, loading, focus, settings, error, primary, surprise, choose, children }: {
   stage: string;
-  /** A picture of what will happen: Scene's illustration or the mode's mark. */
   art?: ReactNode;
   title: string;
   description?: string;
-  /** Shown instead of the suggestion while L2 is finding one. */
   loading?: string;
-  /** Something carried in from elsewhere, such as a point to practise, which the learner can remove. */
   focus?: { label: string; onRemove?: () => void };
-  /** `ProposalSetting` rows. */
   settings: ReactNode;
   error?: string | null;
   primary: { label: string; disabled?: boolean; onPress: () => void };
-  /** Hidden when the practice was prescribed and can't change. */
   surprise?: { disabled?: boolean; onPress: () => void };
   choose?: { disabled?: boolean; onPress: () => void };
-  /** The mode's chooser sheet. */
   children?: ReactNode;
 }) {
   const { width, height } = useWindowDimensions();
@@ -67,7 +56,6 @@ export function PracticeProposal({ stage, art, title, description, loading, focu
   </SetupStage>;
 }
 
-/** Difficulty in the same words in every practice. */
 export function difficultyChoices(level: number | null | undefined) {
   return [
     { id: 'simple', label: 'More support' },
@@ -76,7 +64,6 @@ export function difficultyChoices(level: number | null | undefined) {
   ] as const;
 }
 
-/** The mark above a suggestion for modes without a picture of their own. */
 export function ProposalArt({ icon: Icon }: { icon: LucideIcon }) {
   const colors = useColors();
   const { height } = useWindowDimensions();
@@ -86,7 +73,6 @@ export function ProposalArt({ icon: Icon }: { icon: LucideIcon }) {
   </View>;
 }
 
-/** One adjustable setting of a suggestion; tapping it opens a menu of options. */
 export function ProposalSetting<T extends string>({ icon: Icon, label, options, value, disabled, fixed, onChange }: {
   icon: LucideIcon; label: string; options: readonly { id: T; label: string; disabled?: boolean }[]; value: T;
   disabled?: boolean; fixed?: boolean; onChange: (id: T) => void;
@@ -112,7 +98,6 @@ export function ProposalSetting<T extends string>({ icon: Icon, label, options, 
 
 export type ProposalChoice = { id: string; label: string; detail?: string; selected?: boolean; disabled?: boolean; onPress: () => void };
 
-/** I’ll choose: write your own idea, or pick from the mode's lists. */
 export function ProposalChooser({ open, title, inputLabel, placeholder, initial, useLabel = 'Use this idea', groups, onUse, onClose, children }: {
   open: boolean;
   title: string;
@@ -121,10 +106,8 @@ export function ProposalChooser({ open, title, inputLabel, placeholder, initial,
   initial?: string;
   useLabel?: string;
   groups: { heading?: string; choices: ProposalChoice[] }[];
-  /** Omit to hide the free-text idea. */
   onUse?: (text: string) => void;
   onClose: () => void;
-  /** Extra controls above the lists, such as the news region. */
   children?: ReactNode;
 }) {
   const colors = useColors();
@@ -157,23 +140,16 @@ export function ProposalChooser({ open, title, inputLabel, placeholder, initial,
   </Sheet>;
 }
 
-/**
- * While L2 prepares what the learner confirmed: the same suggestion, its real stages, and a way to leave.
- * A failure keeps the choices and offers to try again.
- */
 export function PracticeCreation({ stage, art, title, description, detail, failure, stages, status, note, children, error, actions }: {
   stage: string;
   art?: ReactNode;
   title: string;
   description?: string;
-  /** The confirmed settings, such as "At my level · About 10 replies". */
   detail?: string;
   failure?: { heading: string; body: string };
   stages: readonly { label: string; state: 'done' | 'current' | 'next' }[];
   status: string;
-  /** What the learner can do while waiting, such as leave and come back. */
   note?: string;
-  /** Extra waiting controls, such as a ready notification. */
   children?: ReactNode;
   error?: string | null;
   actions: ReactNode;
@@ -200,7 +176,6 @@ export function PracticeCreation({ stage, art, title, description, detail, failu
   </SetupStage>;
 }
 
-/** The stages of something L2 is preparing, such as a picture or a reading. */
 function CreationStages({ stages, label }: { stages: readonly { label: string; state: 'done' | 'current' | 'next' }[]; label: string }) {
   const colors = useColors();
   const current = stages.findIndex(stage => stage.state === 'current');

@@ -8,10 +8,6 @@ import { motionTiming } from '@/theme/motion';
 
 const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 
-/**
- * The one progress mark L2 uses, on every platform: a word's stage in the Library, a plan activity, time with
- * the language. Not started shows a dashed track; done turns the ring and the glyph to the success colour with a check.
- */
 export function ProgressRing({ progress, size = 40, color, children, label, role = 'progressbar' }: {
   progress: number; size?: number; color?: string; children?: ReactNode; label?: string; role?: 'progressbar' | 'image';
 }) {

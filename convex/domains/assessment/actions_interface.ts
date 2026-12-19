@@ -39,7 +39,7 @@ const reviewSchema = z.object({
 });
 
 export const startExamination = action({
-  args: { timeZone: v.optional(v.string()) },
+  args: {},
   handler: async (ctx): Promise<Id<"examinations">> => {
     const profile = await requireAiAccess(ctx, "examination_start", 30);
     return await ctx.runMutation(internal.domains.assessment.interface.begin, {

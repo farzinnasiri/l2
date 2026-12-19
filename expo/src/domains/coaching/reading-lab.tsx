@@ -235,10 +235,6 @@ export type ReadingLabPassage = { text: string; context: string };
 
 export type ReadingLabFinishing = ReturnType<typeof useReadingLabFinish>;
 
-/**
- * Finishing a reading, shared by the header's Finish and the reader: mark it read, ask how clear it felt,
- * then show the review at the end of the reading.
- */
 export function useReadingLabFinish(article: Doc<'readingLabPieces'> | null, onReviewed?: () => void) {
   const play = useInteractionSound();
   const markRead = useMutation(api.domains.reading.lab_interface.markRead);
@@ -314,7 +310,6 @@ export function useReadingLabFinish(article: Doc<'readingLabPieces'> | null, onR
     clearSupport: () => setSupportNeeded(false) };
 }
 
-/** The practice header for a reading: its title, where the learner is, and Finish. */
 export function ReadingLabHeader({ article, finishing, onHome, onHistory }: {
   article: Doc<'readingLabPieces'>; finishing: ReadingLabFinishing; onHome: () => void; onHistory?: () => void;
 }) {
@@ -344,7 +339,6 @@ export function ReadingLabArticle({ article, finishing, onDiscuss, onExit, onFoc
   const flight = useRef(false);
   const [working, setWorking] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  // After an unclear first read, the second pass starts with translations on.
   const [translationChoice, setTranslations] = useState<boolean | null>(null);
   const translations = translationChoice ?? finishing.supportNeeded;
   const [orientationOpen, setOrientationOpen] = useState(false);
@@ -377,7 +371,6 @@ export function ReadingLabArticle({ article, finishing, onDiscuss, onExit, onFoc
   }
 
   const { reflectionOpen, supportNeeded } = finishing;
-  // Finishing can start from the header, so the narration stops when the reflection opens.
   const stopNarration = useEffectEvent(() => narration.stop());
   useEffect(() => { if (reflectionOpen) stopNarration(); }, [reflectionOpen]);
 

@@ -58,7 +58,7 @@ The redesign must keep every **keep**.
 ### Decisions for Farzin
 
 1. **Tabs change.** Home + Plan become **Today** and **Progress**: Today · Practice · Library · Progress.
-2. **Chat leaves Home.** L2 is one bar above the tab bar on every tab ("Message L2", or "Ask about these words" on Library). It opens the same Chat screen.
+2. **Chat leaves Home.** L2 is one bar above the tab bar on every tab, with a mic on the right that opens Chat already listening. Its placeholder rotates between a few short invitations, or says "Ask about these words" on Library. Today drops the face from the bar, since L2 is already in its sky. It opens the same Chat screen.
 3. **Settings moves** to the avatar on Today, as a native grouped list.
 
 ## Structure
@@ -78,7 +78,8 @@ Bottom accessory ┃ (face) Message L2 …                 🎙 ┃   → Chat (
 
 Today      large title "Today", date; avatar → Settings sheet
            L2's line (face + one sentence, tap → Chat on that topic)
-           Hero: the next activity (object card, mode colour) [Start]
+           Hero: the next activity (compact card, mode colour) [Start]; tap it for the details and a swap
+           Today fits a non-Plus phone without scrolling on an ordinary day
            The rest of today: rows with a check (Everyday 1000 step, time with Italian [Log])
            The active Challenge: one row, day 3 of 7
 

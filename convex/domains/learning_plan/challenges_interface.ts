@@ -8,7 +8,7 @@ import {
   lockInDaysLeft,
   orderedChallengeSteps,
 } from "../../../shared/challenges/lock_in";
-import { advanceLearnerDay, learnerDay, legacyClientClockArgs } from "../learning_profile/clock";
+import { advanceLearnerDay, learnerDay } from "../learning_profile/clock";
 import { emitSuccess } from "../../platform/observability/wide_events";
 import { requireCompletedLearningProfile } from "../learning_profile/interface";
 import { actorLearningProfile, l2ActorValidator, learnerActor } from "../learning_profile/actor";
@@ -39,9 +39,8 @@ import {
 } from "./agreement";
 
 
-const dateArgs = {
+const profileArgs = {
   learningProfileId: v.id("learningProfiles"),
-  ...legacyClientClockArgs,
 };
 const status = v.union(v.literal("active"), v.literal("completed"), v.literal("expired"), v.literal("stopped"));
 
@@ -197,7 +196,7 @@ async function visibleChallenge(ctx: QueryCtx, learningProfile: Doc<"learningPro
 }
 
 export const listChallenges = query({
-  args: dateArgs,
+  args: profileArgs,
   returns: v.array(challengeSummary),
   handler: async (ctx, args) => challengeSummaries(
     ctx, await actorLearningProfile(ctx, await learnerActor(ctx), args.learningProfileId),
@@ -234,7 +233,7 @@ export const l2GetChallenge = internalQuery({
 });
 
 export const getLockIn = query({
-  args: dateArgs,
+  args: profileArgs,
   returns: v.union(lockInView, v.null()),
   handler: async (ctx, args) => {
     const { learningProfile } = await requireCompletedLearningProfile(ctx, args.learningProfileId);
@@ -274,7 +273,7 @@ async function shownAgreement(
 }
 
 export const start = mutation({
-  args: { ...dateArgs, challengeKey: v.string() },
+  args: { ...profileArgs, challengeKey: v.string() },
   returns: v.object({ endsOn: v.string() }),
   handler: async (ctx, args) => {
     const { userId, learningProfile } = await requireCompletedLearningProfile(ctx, args.learningProfileId);
@@ -292,7 +291,7 @@ export const start = mutation({
 });
 
 export const extend = mutation({
-  args: { ...dateArgs, challengeKey: v.string(), agreementId: v.optional(v.id("planAgreements")) },
+  args: { ...profileArgs, challengeKey: v.string(), agreementId: v.optional(v.id("planAgreements")) },
   returns: v.object({ endsOn: v.string() }),
   handler: async (ctx, args) => {
     const { userId, learningProfile } = await requireCompletedLearningProfile(ctx, args.learningProfileId);
@@ -307,7 +306,7 @@ export const extend = mutation({
 });
 
 export const stop = mutation({
-  args: { ...dateArgs, challengeKey: v.string(), agreementId: v.optional(v.id("planAgreements")) },
+  args: { ...profileArgs, challengeKey: v.string(), agreementId: v.optional(v.id("planAgreements")) },
   returns: v.null(),
   handler: async (ctx, args) => {
     const { userId, learningProfile } = await requireCompletedLearningProfile(ctx, args.learningProfileId);
@@ -339,7 +338,7 @@ export const stop = mutation({
 });
 
 export const keepGoingToday = mutation({
-  args: dateArgs,
+  args: profileArgs,
   returns: v.null(),
   handler: async (ctx, args) => {
     const { userId, learningProfile } = await requireCompletedLearningProfile(ctx, args.learningProfileId);
@@ -356,7 +355,7 @@ export const keepGoingToday = mutation({
 
 
 export const setFinaleDone = mutation({
-  args: { ...dateArgs, challengeKey: v.string(), agreementId: v.optional(v.id("planAgreements")), done: v.boolean() },
+  args: { ...profileArgs, challengeKey: v.string(), agreementId: v.optional(v.id("planAgreements")), done: v.boolean() },
   returns: v.null(),
   handler: async (ctx, args) => {
     const { userId, learningProfile } = await requireCompletedLearningProfile(ctx, args.learningProfileId);

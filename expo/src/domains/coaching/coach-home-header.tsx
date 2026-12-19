@@ -162,7 +162,6 @@ export function CoachHomeHeader({ onBack, onExit, data, onHistory, historyDisabl
   const back = onBack && <HeaderButton icon={ChevronLeft} label="Back" onPress={onBack} />;
   const wideBack = back || (onExit && <HeaderButton icon={ChevronLeft} label="Back to Home" onPress={onExit} />);
   const leave = back || (onHome && <HeaderButton icon={HomeIcon} label={homeLabel} onPress={onHome} />);
-  // On iPhone a conversation is a pushed page: back, who you're talking to, and the two things you do here.
   const nativeChat = Platform.OS !== 'web' && onBack;
   const header = nativeChat ? <View style={styles.chatBar}>
     <View style={styles.chatSide}><CircleButton icon={ChevronLeft} label="Back" onPress={onBack} /></View>

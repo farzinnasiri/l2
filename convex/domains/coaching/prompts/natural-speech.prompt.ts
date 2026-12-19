@@ -78,7 +78,8 @@ function bubbles(texts: string[]) {
   return texts.map((text) => `[${text}]`).join(" ");
 }
 
-export function buildNaturalSpeechPrompt(learningLanguage: string, rotation: Rotation = FIRST_ROTATION) {
+/** With `samples: false`, leaves out the sample rewrites and chats, whose subjects would steer a chat that picks its own topics. */
+export function buildNaturalSpeechPrompt(learningLanguage: string, rotation: Rotation = FIRST_ROTATION, { samples = true } = {}) {
   const pack = naturalSpeechPack(learningLanguage);
   if (!pack) return undefined;
 
@@ -114,14 +115,14 @@ Texting: ${pack.texting}
 Mixing: ${pack.mixing}
 
 What sounds fake in ${pack.language}:
-${pack.avoid}
+${pack.avoid}${samples ? `
 
 Stiff versus natural. Learn the move, not the line:
 ${rewrites}
 
 Short chats (each [ ] is one bubble). These show texture only. Never reuse these lines; write fresh ones in the same spirit, at the learner's level:
 
-${chats}`;
+${chats}` : ""}`;
 }
 
 export function buildActiveFocusRepetitionPrompt(targetChunks: readonly string[]) {

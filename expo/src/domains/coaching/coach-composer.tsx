@@ -42,6 +42,7 @@ type Props = {
   embedded?: boolean;
   compactSurface?: boolean;
   hideDictation?: boolean;
+  dictateOnOpen?: boolean;
   maxLength?: number;
   autoFocus?: boolean;
   onDictatingChange?: (active: boolean) => void;
@@ -68,14 +69,13 @@ type Props = {
 };
 
 export function CoachComposer({ value, onChange, onSend, disabled, readOnly, attach, attachMenu, attachments,
-  ref, embedded, compactSurface, hideDictation, autoFocus, maxLength = MAX_MESSAGE_LENGTH, onDictatingChange, onComposingChange, template, onTemplateChange, onHintRevealed, onDropImages, hasAttachments = false,
+  ref, embedded, compactSurface, hideDictation, dictateOnOpen, autoFocus, maxLength = MAX_MESSAGE_LENGTH, onDictatingChange, onComposingChange, template, onTemplateChange, onHintRevealed, onDropImages, hasAttachments = false,
   placeholder = 'Chat with L2…', accessibilityLabel = 'Message to L2', stacked = false, language, homeLanguage, speak }: Props) {
   const colors = useColors();
   const { width } = useWindowDimensions();
   const desktopHome = Platform.OS === 'web' && !!homeLanguage && !stacked;
   const standaloneHome = desktopHome && !embedded;
   const wideEmbedded = !!embedded && !stacked && Platform.OS === 'web';
-  // On a phone the composer is one row, as in Messages: + beside a pill that holds the text, the mic and Send.
   const phone = Platform.OS !== 'web';
   const play = useInteractionSound();
   const surface = useRef<ComponentRef<typeof View>>(null);
@@ -355,7 +355,6 @@ export function CoachComposer({ value, onChange, onSend, disabled, readOnly, att
         placeholderTextColor={colors.muted}
         onFocus={() => setFocused(true)}
         onBlur={() => setFocused(false)}
-        // On a phone the field grows by itself, as in Messages; a measured height there lagged a frame and jumped.
         onContentSizeChange={Platform.OS === 'web' ? undefined : ({ nativeEvent }) => {
           setDraftLines(Math.round((nativeEvent.contentSize.height - phoneComposerText.paddingTop - phoneComposerText.paddingBottom) / phoneComposerText.lineHeight));
         }}
@@ -378,7 +377,7 @@ export function CoachComposer({ value, onChange, onSend, disabled, readOnly, att
     </View>
   );
   const dictation = !hideDictation && (
-    <CoachDictation disabled={disabled} expanded={dictating} onBusy={active => { setDictating(active); if (active) setShowCharacters(false); onDictatingChange?.(active); }} onError={setMicError}
+    <CoachDictation disabled={disabled} expanded={dictating} autoStart={dictateOnOpen} onBusy={active => { setDictating(active); if (active) setShowCharacters(false); onDictatingChange?.(active); }} onError={setMicError}
         onText={text => {
           const next = template ? composeProductionTemplateDraft(template.fixed, [slot, text].filter(Boolean).join(' '))
             : [value.trimEnd(), text].filter(Boolean).join(' ');

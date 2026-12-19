@@ -12,7 +12,6 @@ import {
   type AiReasoningEffort,
   type AiTextWorkload,
 } from "./models";
-import type { Meaning } from "../../../shared/vocabulary/model";
 import { exampleContainsPhrase } from "../../../shared/vocabulary/phrase_pack";
 import { createWideEvent } from "../../../shared/observability/wide-events";
 import {
@@ -97,12 +96,12 @@ async function withAiTimeout<T>(
   }
 }
 
-function geminiRequiresReasoning(model: string) {
-  return /^google\/gemini-4(?:[.-]|$)/i.test(model);
+function isGemini4Generation(model: string) {
+  return /^google\/gemini-(?:4|helium)(?:[.-]|$)/i.test(model);
 }
 
 function openRouterReasoning(route: AiModelRoute, effort = route.reasoningEffort) {
-  if (effort === "none" && geminiRequiresReasoning(route.model)) {
+  if (effort === "none" && isGemini4Generation(route.model)) {
     return { effort: "low" };
   }
   return effort === "none" ? { enabled: false } : effort ? { effort } : undefined;
@@ -391,7 +390,7 @@ export async function structuredOutput<T extends z.ZodType>(
       maxRetries: options.maxRetries,
     });
     const nativeOpenRouterSchema = modelRoute.provider === "openrouter"
-      && /^google\/gemini-4(?:[.-]|$)/i.test(modelRoute.model);
+      && isGemini4Generation(modelRoute.model);
     const structured = nativeOpenRouterSchema ? null : model.withStructuredOutput(schema, {
       name: options.name,
       strict: true,
@@ -1143,37 +1142,6 @@ export async function generateDistractors(
     console.error("Failed to generate distractors:", error);
     return [];
   }
-}
-
-export async function generateContextIfNeeded(
-  term: string,
-  language: string,
-  accessPlanKey?: string,
-): Promise<Meaning> {
-  return await structuredOutput(
-    z.object({
-      grammaticalContext: z.string(),
-      translation: z.string(),
-      examples: z
-        .array(
-          z.object({
-            text: z.string(),
-            translation: z.string(),
-          }),
-        )
-        .length(1),
-    }),
-    `
-Generate one simple, natural example for the ${language} word "${term}".
-Return a learner-friendly meaning, grammatical context, and exactly one example with its English translation.
-`.trim(),
-    {
-      model: "meaningGeneration",
-      temperature: 0.4,
-      name: "term_context",
-      accessPlanKey,
-    },
-  );
 }
 
 export function openRouterClient(options: { maxRetries?: number; timeout?: number } = {}) {

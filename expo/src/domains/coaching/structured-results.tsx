@@ -89,14 +89,9 @@ function RoleplayMoments({ messages }: { messages: Doc<'roleplayMessages'>[] }) 
 
 type ReviewCriterion = { id: string; label: string; score: number; rationale: string; rationaleTranslation?: string };
 
-/**
- * The review of every practice, in one order: what happened, what you practised, what to try next,
- * words worth keeping, what to do now, and the score behind a tap. Modes add their own sections before the score.
- */
 export function PracticeResult({ title, headline, summary, notice, practised, next, terms, profileId, actions, score, children }: {
   title: string;
   headline?: string;
-  /** `plain` text is already in English, so it has no Listen or Translate. */
   summary: { text: string; translation?: string; plain?: boolean };
   notice?: string;
   practised: PracticePoint[];

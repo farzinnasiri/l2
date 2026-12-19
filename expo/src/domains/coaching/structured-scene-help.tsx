@@ -18,7 +18,6 @@ import { useTermSaver } from './use-term-saver';
 type SceneSession = NonNullable<FunctionReturnType<typeof api.domains.scene_description.interface.get>>;
 type SceneTool = 'words' | 'structure' | `pattern-${number}`;
 
-/** Describe a scene's help: the shared practice help, plus the picture's words and sentence patterns. */
 export function useSceneHelp({ scene, replyId, draft, disabled, tools, onSupport, hintDepth = 'clue', alwaysTranslate = false, onTranslate }: {
   scene: SceneSession | null | undefined;
   replyId?: Id<'chatMessages'>;

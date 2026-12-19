@@ -3,14 +3,14 @@
 import { describe, expect, it, vi } from "vitest";
 import { api, internal } from "../../../_generated/api";
 import type { Id } from "../../../_generated/dataModel";
-import { learningPlanAccount } from "../../learning_plan/plan_account.fixture";
+import { createTestAccount } from "../../../platform/testing/account.fixture";
 import { emptyLearnerPortraitNotes } from "../learner_portrait";
 
 const knows = api.domains.coaching.portrait.knowledge_interface;
 const portrait = internal.domains.coaching.portrait.interface;
 
 async function withPortrait() {
-  const account = await learningPlanAccount();
+  const account = await createTestAccount();
   const { t, learningProfileId } = account;
   await t.run((ctx) => ctx.db.insert("learnerPortraits", {
     learningProfileId,
@@ -79,7 +79,7 @@ describe("What L2 knows", () => {
     expect(exported.markdown).toContain("## Coming up\n\n- Trip to Rome on 2027-04-10");
     expect(JSON.parse(exported.json)).toMatchObject({ format: "l2.what-l2-knows", version: 1, language: "it" });
 
-    const fresh = await learningPlanAccount();
+    const fresh = await createTestAccount();
     await expect(fresh.learner.query(knows.previewImport, { learningProfileId: fresh.learningProfileId, json: "{\"hello\":1}" }))
       .rejects.toThrow("isn't a What L2 knows export");
     const preview = await fresh.learner.query(knows.previewImport, { learningProfileId: fresh.learningProfileId, json: exported.json });
@@ -93,7 +93,7 @@ describe("What L2 knows", () => {
   });
 
   it("never skips an older unread conversation when many are waiting", async () => {
-    const { t, learningProfileId } = await learningPlanAccount();
+    const { t, learningProfileId } = await createTestAccount();
     await t.run(async (ctx) => {
       for (let index = 0; index < 10; index += 1) {
         const at = 1_000 + index * 10;

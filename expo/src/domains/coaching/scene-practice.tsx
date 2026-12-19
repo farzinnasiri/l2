@@ -23,7 +23,6 @@ export function useOpenedScene(id: Id<'sceneDescriptionSessions'>, awaitingOpen:
   }, [awaitingOpen, focused, id, markOpened]);
 }
 
-/** What Scene's first hint looks like at each depth, for the preview in How L2 helps. */
 export function sceneHintPreview(scene: Doc<'sceneDescriptionSessions'>, hint: PracticeHintDepth) {
   const sample = scene.lesson?.structures[0];
   return hint === 'clue' ? 'Pick one detail in the picture.'

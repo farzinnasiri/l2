@@ -4,13 +4,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CircleButton, Label, useColors } from '@/components/ui';
 import { KeyboardAvoidingView } from '@/platform/keyboard/keyboard';
 
-/** Lines of draft after which the phone composer offers to open the draft full screen. */
 export const LINES_BEFORE_EXPANDING = 4;
 
-/**
- * A long draft, opened full screen on a phone: the whole message in view, scrolling, with returns where you put
- * them. Collapsing keeps the draft in the composer; Send sends it from here.
- */
 export function ExpandedDraft({ open, value, placeholder, maxLength, canSend, onChange, onCollapse, onSend }: {
   open: boolean; value: string; placeholder: string; maxLength: number; canSend: boolean;
   onChange: (text: string) => void; onCollapse: () => void; onSend: () => void;

@@ -61,7 +61,6 @@ export function Sheet(props: SheetProps) {
         setMounted(false);
         if (open && !requestedClose) onClose();
       }}>
-      {/* A sheet that fits its content never grows past the screen: the body scrolls, the title and footer stay. */}
       <View style={fixed ? { flex: 1 } : { maxHeight: height - top - 56 }} accessibilityViewIsModal accessibilityLabel={title}>
         <SheetHeader title={title} heading={heading} dismissible={dismissible} closeLabel={closeLabel} onClose={requestClose} style={headerStyle} />
         <ScrollView style={fixed ? { flex: 1 } : { flexGrow: 0, flexShrink: 1 }} keyboardShouldPersistTaps="handled"

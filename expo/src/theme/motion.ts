@@ -1,4 +1,4 @@
-import { cubicBezier, Easing, FadeIn, FadeInDown, FadeOut, ReduceMotion } from 'react-native-reanimated';
+import { cubicBezier, Easing, FadeIn, FadeInDown, FadeOut, LinearTransition, ReduceMotion } from 'react-native-reanimated';
 
 export const duration = {
   press: 120,
@@ -49,6 +49,8 @@ export const enter = {
 export const exit = {
   fade: FadeOut.duration(duration.fast).easing(easing.out).reduceMotion(ReduceMotion.System),
 };
+
+export const glide = LinearTransition.duration(duration.surface).easing(easing.out).reduceMotion(ReduceMotion.System);
 
 export function project(velocity: number, decelerationRate = 0.998) {
   'worklet';

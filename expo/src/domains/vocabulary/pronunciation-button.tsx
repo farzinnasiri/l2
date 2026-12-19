@@ -154,7 +154,6 @@ export function PronunciationButton({ text, language, label, preload = false, di
           minHeight: quiet ? 32 : 44, minWidth: quiet ? 36 : 44, alignItems: "center", justifyContent: "center",
           opacity: pressed || disabled ? 0.65 : 1,
           ...(showLabel && styles.labeledControl),
-          // The same round control as every header button, tinted while it plays.
           ...(circle && { minWidth: inline ? 20 : 34, minHeight: inline ? 20 : 34, borderRadius: 17,
             backgroundColor: loading || status.playing ? colors.accentSoft : roundFill(colors, pressed) }),
         })}>

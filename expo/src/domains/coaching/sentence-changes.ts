@@ -2,12 +2,10 @@ export type SentencePart = { text: string; changed: boolean };
 
 const wordKey = (word: string) => word.normalize('NFC').toLocaleLowerCase().replace(/[^\p{L}\p{N}’']+/gu, '');
 
-/** Marks the words that differ between a learner's sentence and its correction. Capitals and punctuation don't count. */
 export function sentenceChanges(before: string, after: string): { before: SentencePart[]; after: SentencePart[] } {
   const left = before.trim().split(/\s+/u).filter(Boolean);
   const right = after.trim().split(/\s+/u).filter(Boolean);
   const same = (i: number, j: number) => wordKey(left[i]!) === wordKey(right[j]!);
-  // Longest run of shared words, kept in order.
   const shared = Array.from({ length: left.length + 1 }, () => new Array<number>(right.length + 1).fill(0));
   for (let i = left.length - 1; i >= 0; i -= 1) {
     for (let j = right.length - 1; j >= 0; j -= 1) {

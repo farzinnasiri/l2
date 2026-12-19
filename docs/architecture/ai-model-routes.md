@@ -9,15 +9,27 @@ used in this repository, so this page holds the reasons.
 - **Gemini 4 Neon (low reasoning)** is the main model for conversation and
   teaching: strong tool calling, it stays in character, and it gives careful
   language coaching. Reviewers use it at medium reasoning.
-- **Gemini 4 Hydrogen (low reasoning, lowest-latency host)** runs Practice Call
-  replies and the reading and roleplay generators. A Practice Call reply is one
-  or two short spoken sentences, so latency matters most. It still needs better
-  in-character quality than DeepSeek without reasoning.
-- **DeepSeek V4.1 Flash** stays on simple utility and background work
-  (orientation, scene planning, phrase packs, speaking delegation).
+- **Gemini Helium (low reasoning, lowest-latency host)** runs the main Chat,
+  Practice Call replies and the reading and roleplay generators, and is the
+  fallback for every other text route. It replaced Gemini 4 Hydrogen, its
+  predecessor at the same price, in December 2026: on two quick calls it
+  answered in 1.1–1.6 s against Hydrogen's 3.8 s, because it spends fewer
+  hidden reasoning tokens. Published comparisons are mixed: Google reports it
+  ahead overall, and one small third-party test had Hydrogen slightly ahead at
+  low reasoning. The main Chat falls back to Neon.
+- **DeepSeek V4.1 Flash 1214**, the December 2026 checkpoint, stays on simple
+  utility and background work (orientation, scene planning, phrase packs,
+  speaking delegation).
 - **Translation** uses DeepSeek Flash with reasoning off. Measured on
   18 November 2026: reasoning on cost 60–200 hidden tokens and about 2 s;
   off, a chat bubble translates in about 0.3 s on the lowest-latency host.
+- **In the Zone** uses DeepSeek Flash with reasoning off on the
+  highest-throughput host, because the learner is looking at the screen while
+  it runs. Measured on 17 December 2026 over 15 calls each, the earlier Flash's
+  median was 0.6 s (0.8 s at the 90th percentile), Gemini 4 Hydrogen 2.6 s and
+  Gemini 4 Neon 6.8 s; the 1214 checkpoint answers in the same half second.
+  Each exchange is written after the learner answers, so L2 can follow up on
+  what they actually said; the time it takes shows as L2 typing.
 - **Reading import** uses Gemini 3.1 Flash Lite because PDF import depends on
   OpenRouter's file-parser plugin.
 - Every Access Plan uses the `standard` policy today. Giving a plan its own
@@ -27,7 +39,7 @@ used in this repository, so this page holds the reasons.
 
 Each one has a named function or constant in `convex/platform/ai/service.ts`.
 
-- `geminiRequiresReasoning`: Gemini 4 rejects a turn with no reasoning, so a
+- `isGemini4Generation`: Gemini 4 and Helium reject a turn with no reasoning, so a
   no-reasoning request is sent at low effort.
 - `OPENROUTER_MIN_TOKENS_INCLUDING_HIDDEN_REASONING`: OpenRouter counts hidden
   reasoning inside `max_tokens`. A small visible budget (240–500) would cut

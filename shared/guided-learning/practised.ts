@@ -9,10 +9,6 @@ const STATUS: Record<Exclude<GuidedLearningRequirementAssessment["result"], "not
   independent: "independent",
 };
 
-/**
- * Learn with L2's language points, read from what the lesson already records: L2 assesses each
- * requirement as the learner answers, and the review records what was taught and achieved.
- */
 export function guidedPractisedPoints(
   requirements: readonly GuidedLearningRequirement[],
   messages: readonly { role: string; assessments?: GuidedLearningRequirementAssessment[] }[],
@@ -29,7 +25,6 @@ export function guidedPractisedPoints(
       : item.understoodWithSupport ? "helped" : item.attempted ? "open" : undefined;
     if (status) latest.set(item.requirementId, status);
   }
-  // Requirements can share an outcome; the learner sees one point, as strong as its weakest part.
   const points = new Map<string, PracticePoint>();
   for (const requirement of requirements) {
     const status = latest.get(requirement.id);

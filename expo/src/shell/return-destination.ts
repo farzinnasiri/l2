@@ -3,7 +3,7 @@ import { PRACTICE_MODES } from '@/domains/practice/config';
 import { isProfileEditSection } from '@/domains/learning-profile/onboarding-flow';
 
 const id = /^[a-z0-9]{20,64}$/;
-const route = /^\/(?:home|chat|explore|library|practice|feed|assessment|settings|plan|life|onboarding|welcome|term\/[a-z0-9]{20,64}|reading\/[a-z0-9]{20,64})$/;
+const route = /^\/(?:home|chat|explore|library|practice|feed|assessment|settings|plan|life|zone|onboarding|welcome|term\/[a-z0-9]{20,64}|reading\/[a-z0-9]{20,64})$/;
 const practiceModes: string[] = Object.values(PRACTICE_MODES);
 const planSection = /^[a-zA-Z0-9_.:-]{1,128}$/;
 type Params = Record<string, string | string[] | undefined>;

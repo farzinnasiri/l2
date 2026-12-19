@@ -15,7 +15,7 @@ import { appDestination } from '@/shell/return-destination';
 export const unstable_settings = { anchor: '(tabs)' };
 
 const edgeToEdgeTop = (name: string, params: Record<string, unknown> | undefined) =>
-  (name === 'reading/[id]' && params?.kind === 'lab') || (name === 'assessment' && Boolean(params?.id));
+  (name === 'reading/[id]' && params?.kind === 'lab') || (name === 'assessment' && Boolean(params?.id)) || (name === 'zone' && Platform.OS !== 'web');
 
 function LearningRoutes() {
   const { learningProfileId, profile } = useL2();
@@ -37,7 +37,7 @@ function LearningRoutes() {
       <ExposureFeedbackProvider>
         <AppFrame>
           <Stack
-            screenOptions={{ headerShown: false, contentStyle: { backgroundColor: p.background } }}
+            screenOptions={{ headerShown: false, contentStyle: { backgroundColor: p.background }, statusBarStyle: p.dark ? 'light' : 'dark' }}
             screenLayout={({ route, children }) => {
               const edges: Edge[] = route.name === '(tabs)' ? (Platform.OS === 'web' ? ['top'] : [])
                 : edgeToEdgeTop(route.name, route.params as Record<string, unknown> | undefined) ? ['bottom'] : ['top', 'bottom'];
@@ -49,6 +49,7 @@ function LearningRoutes() {
             <Stack.Screen name="reading/[id]" />
             <Stack.Screen name="practice" />
             <Stack.Screen name="assessment" />
+            <Stack.Screen name="zone" options={{ gestureEnabled: false }} />
             <Stack.Screen name="life" options={{ gestureEnabled: false }} />
             <Stack.Screen name="settings" options={{ presentation: Platform.OS === 'web' ? 'card' : 'modal' }} />
           </Stack>

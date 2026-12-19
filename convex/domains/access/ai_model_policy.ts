@@ -15,6 +15,8 @@ export type AiTextWorkload =
   | "roleplayCallLive"
   | "lifeEncounterTurn"
   | "lifeMemory"
+  | "zoneWriter"
+  | "zoneReply"
   | "roleplayCoach"
   | "translation"
   | "meaningGeneration"
@@ -74,36 +76,41 @@ const GEMINI_4_NEON_MEDIUM = {
   reasoningEffort: "medium",
 } as const satisfies AiModelRoute;
 
-const GEMINI_4_HYDROGEN_LOW = {
+const GEMINI_HELIUM_LOW = {
   provider: "openrouter",
-  model: "google/gemini-4-hydrogen",
+  model: "google/gemini-helium",
   reasoningEffort: "low",
   providerSort: "latency",
 } as const satisfies AiModelRoute;
 
 const DEEPSEEK_FLASH_LOW = {
   provider: "openrouter",
-  model: "deepseek/deepseek-v4.1-flash",
+  model: "deepseek/deepseek-v4.1-flash-1214",
   reasoningEffort: "low",
   providerSort: "latency",
 } as const satisfies AiModelRoute;
 
 const DEEPSEEK_FLASH_FAST = {
   provider: "openrouter",
-  model: "deepseek/deepseek-v4.1-flash",
+  model: "deepseek/deepseek-v4.1-flash-1214",
   reasoningEffort: "none",
   providerSort: "latency",
 } as const satisfies AiModelRoute;
 
+const DEEPSEEK_FLASH_FASTEST = {
+  ...DEEPSEEK_FLASH_FAST,
+  providerSort: "throughput",
+} as const satisfies AiModelRoute;
+
 export const STANDARD_AI_MODEL_POLICY = {
   key: "standard",
-  version: 21,
-  textFallback: GEMINI_4_HYDROGEN_LOW,
+  version: 25,
+  textFallback: GEMINI_HELIUM_LOW,
   workloadFallbacks: {
     generalConversation: GEMINI_4_NEON_LOW,
   },
   workloads: {
-    generalConversation: GEMINI_4_HYDROGEN_LOW,
+    generalConversation: GEMINI_HELIUM_LOW,
     learnerPortrait: DEEPSEEK_FLASH_LOW,
     learningPlan: GEMINI_4_NEON_MEDIUM,
     contextualCoach: GEMINI_4_NEON_LOW,
@@ -113,23 +120,25 @@ export const STANDARD_AI_MODEL_POLICY = {
     guidedLearningLessonNotes: DEEPSEEK_FLASH_LOW,
     readingCoach: GEMINI_4_NEON_LOW,
     roleplayLive: GEMINI_4_NEON_LOW,
-    roleplayCallLive: GEMINI_4_HYDROGEN_LOW,
+    roleplayCallLive: GEMINI_HELIUM_LOW,
     lifeEncounterTurn: GEMINI_4_NEON_LOW,
     lifeMemory: DEEPSEEK_FLASH_LOW,
+    zoneWriter: DEEPSEEK_FLASH_FASTEST,
+    zoneReply: DEEPSEEK_FLASH_FASTEST,
     roleplayCoach: GEMINI_4_NEON_LOW,
     translation: DEEPSEEK_FLASH_FAST,
     meaningGeneration: DEEPSEEK_FLASH_LOW,
     termPreparation: DEEPSEEK_FLASH_LOW,
     practiceDistractors: DEEPSEEK_FLASH_LOW,
     roleplaySuggestion: DEEPSEEK_FLASH_LOW,
-    dailyReading: GEMINI_4_HYDROGEN_LOW,
-    roleplayScenario: GEMINI_4_HYDROGEN_LOW,
-    roleplayPromptCompiler: GEMINI_4_HYDROGEN_LOW,
+    dailyReading: GEMINI_HELIUM_LOW,
+    roleplayScenario: GEMINI_HELIUM_LOW,
+    roleplayPromptCompiler: GEMINI_HELIUM_LOW,
     roleplayReviewer: GEMINI_4_NEON_MEDIUM,
-    readingPlanner: GEMINI_4_HYDROGEN_LOW,
-    readingWriter: GEMINI_4_HYDROGEN_LOW,
+    readingPlanner: GEMINI_HELIUM_LOW,
+    readingWriter: GEMINI_HELIUM_LOW,
     readingReviewer: GEMINI_4_NEON_MEDIUM,
-    readingStructurer: GEMINI_4_HYDROGEN_LOW,
+    readingStructurer: GEMINI_HELIUM_LOW,
     readingOrientation: DEEPSEEK_FLASH_LOW,
     readingImport: {
       provider: "openrouter",

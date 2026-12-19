@@ -37,11 +37,6 @@ import {
   checkOfferedCard,
   type CardActionResult,
 } from "./cards";
-import {
-  proactiveInvitationTemplateById,
-  firstNameForProactiveInvitation,
-  renderProactiveInvitation,
-} from "./presence/proactive_invitations";
 
 const DEFAULT_TURN_MESSAGE_LIMIT = 60;
 
@@ -87,51 +82,6 @@ const createSurfaceGeneral = mutation({
       undefined,
       "surface",
     );
-    const coachSession = await ctx.db.get(coachSessionId);
-    if (!coachSession) throw new ConvexError("Coach session was not created");
-    const view = await loadCoachSessionView(ctx, coachSession);
-    if (!view) throw new ConvexError("Coach session was not created");
-    return view;
-  },
-});
-
-const createProactiveGeneral = mutation({
-  args: {
-    learningProfileId: v.id("learningProfiles"),
-    templateId: v.string(),
-  },
-  handler: async (ctx, args) => {
-    const { userId, learningProfile } = await requireCompletedLearningProfile(ctx, args.learningProfileId);
-    const template = proactiveInvitationTemplateById(args.templateId);
-    if (!template
-      || template.language !== learningProfile.language
-      || template.minLevel > (learningProfile.proficiency ?? 1)
-      || (template.maxLevel !== undefined && (learningProfile.proficiency ?? 1) > template.maxLevel)) {
-      throw new ConvexError("Proactive invitation is unavailable");
-    }
-    const user = await ctx.db.get(userId);
-    if (template.requiresName && !firstNameForProactiveInvitation(user?.displayName)) {
-      throw new ConvexError("Proactive invitation is unavailable");
-    }
-
-    const { coachSessionId, generalConversationId } = await createGeneralCoachSession(ctx, learningProfile._id);
-    const now = Date.now();
-    await Promise.all([
-      ctx.db.insert("chatMessages", {
-        sessionId: generalConversationId,
-        role: "assistant",
-        content: renderProactiveInvitation(template, user?.displayName),
-        sequence: 0,
-        createdAt: now,
-      }),
-      ctx.db.patch(generalConversationId, { updatedAt: now }),
-      ctx.db.patch(coachSessionId, { historyVisible: true, updatedAt: now }),
-    ]);
-    await emitSuccess(ctx, "chat_session_create", String(userId), {
-      "chat.session_id": String(generalConversationId),
-      "chat.origin": "proactive_home_invitation",
-      "proactive_invitation.template_id": template.id,
-    });
     const coachSession = await ctx.db.get(coachSessionId);
     if (!coachSession) throw new ConvexError("Coach session was not created");
     const view = await loadCoachSessionView(ctx, coachSession);
@@ -744,7 +694,6 @@ export {
   get,
   createGeneral,
   createSurfaceGeneral,
-  createProactiveGeneral,
   continueSurfaceGeneral,
   createFocusedGeneral,
   getConversationFocus,

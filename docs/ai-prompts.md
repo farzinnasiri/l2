@@ -82,6 +82,16 @@ Roleplay prompt operations are in `convex/domains/roleplay/prompts/`:
 - `review.prompt.ts` - completed-session review, including up to four `practised` language points marked independent, helped or open
 - `suggestion.prompt.ts` - situation suggestions
 
+## In the Zone
+
+In the Zone prompt operations are owned by `convex/domains/zone/prompts/`:
+
+- `exchange.prompt.ts` - writes the next Zone Exchange after the learner answers, as L2 with the same character and natural-speech voice as Chat: its line, three replies with their meaning and a word to practise, and L2's reaction to each reply. It knows whether the line opens a topic, carries it on, or bridges to a new one. Code drops a line L2 already sent and anything that would give away the learner's gender
+- `reply.prompt.ts` - reads one reply the learner wrote themselves, corrects it gently and answers it as L2, in the same voice, in the same call, so the learner waits once
+- `tidy.ts` - cleans what both return (quotes, full stops, apostrophes) before it is stored, and turns Italian accents written as apostrophes ("cosi'") into real accents ("così")
+
+The rules of the session itself (what the learner is asked to do, when English shows, when it offers to stop, the greeting) are code in `conversation.ts` and `openers.ts`, not prompt text.
+
 ## Learn with L2
 
 - `convex/domains/guided_learning/prompts/session.prompt.ts` - fixed teaching, level-language, evidence, and completion policy layered onto the shared L2 identity and learner context

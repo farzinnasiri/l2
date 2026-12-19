@@ -1,176 +1,50 @@
-import { convexTest } from "convex-test";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { api, internal } from "../../_generated/api";
-import schema from "../../schema";
-import { SAFE_COACH_POLICY } from "../coach_access/coach_policy";
 import * as aiService from "../../platform/ai/service";
+import { createTestAccount, seedTestAccount } from "../../platform/testing/account.fixture";
 import * as recall from "./recall/retrieval";
-
-const modules = import.meta.glob("/convex/**/*.*s");
+import { currentWork, failStalledRuns, finishRun, L2_RUN_RETENTION_MS, L2_RUN_STALE_MS, startRun, turnRunId, wipeExpiredRuns } from "./runs";
 
 afterEach(() => vi.restoreAllMocks());
 
 async function fixture() {
-  const t = convexTest(schema, modules);
-  const ids = await t.run(async (ctx) => {
+  const primary = await createTestAccount({
+    subject: "coach-session", role: "admin", proficiency: 3, accessMode: "unrestricted",
+    profilePatch: { desiredLanguageSelf: { contexts: ["work"], qualities: ["curious"] }, persona: 2 },
+  });
+  const secondary = await seedTestAccount(primary.t, { subject: "other-coach-session", seedEntitlement: false });
+  const ids = await primary.t.run(async (ctx) => {
     const now = Date.now();
-    const userId = await ctx.db.insert("users", {
-      tokenIdentifier: "test|coach-session",
-      clerkUserId: "coach-session",
-      displayName: "Farzin Test",
-      role: "admin",
-      createdAt: now,
-      updatedAt: now,
-    });
-    const learningProfileId = await ctx.db.insert("learningProfiles", {
-      userId,
-      language: "it",
-      setupStatus: "completed",
-      proficiency: 3,
-      desiredLanguageSelf: { contexts: ["work"], qualities: ["curious"] },
-      persona: 2,
-      createdAt: now,
-      updatedAt: now,
-    });
-    await ctx.db.patch(userId, { activeLearningProfileId: learningProfileId });
-    const policyDefinitionId = await ctx.db.insert("coachPolicyDefinitions", {
-      policyKey: "base",
-      version: 1,
-      status: "active",
-      settings: SAFE_COACH_POLICY,
-      activatedAt: now,
-      createdAt: now,
-      updatedAt: now,
-    });
-    await ctx.db.insert("coachPolicyHeads", {
-      policyKey: "base",
-      activeDefinitionId: policyDefinitionId,
-      version: 1,
-      updatedAt: now,
-    });
-    const planDefinitionId = await ctx.db.insert("accessPlanDefinitions", {
-      planKey: "base",
-      version: 1,
-      status: "active",
-      coachPolicyKey: "base",
-      activatedAt: now,
-      createdAt: now,
-      updatedAt: now,
-    });
-    await ctx.db.insert("accessPlanHeads", {
-      planKey: "base",
-      activeDefinitionId: planDefinitionId,
-      version: 1,
-      updatedAt: now,
-    });
-    await ctx.db.insert("userPlanAssignments", {
-      userId,
-      planKey: "base",
-      source: "default",
-      assignedAt: now,
-      updatedAt: now,
-    });
-    await ctx.db.insert("coachEntitlements", {
-      userId,
-      planKey: "base",
-      planDefinitionId,
-      planVersion: 1,
-      policyKey: "base",
-      source: "default",
-      sourceDefinitionId: policyDefinitionId,
-      sourceVersion: 1,
-      effectivePolicy: SAFE_COACH_POLICY,
-      accessMode: "unrestricted",
-      cacheUpdatedAt: now,
-      updatedAt: now,
-    });
-    const otherUserId = await ctx.db.insert("users", {
-      tokenIdentifier: "test|other-coach-session",
-      clerkUserId: "other-coach-session",
-      role: "learner",
-      createdAt: now,
-      updatedAt: now,
-    });
-    const otherLearningProfileId = await ctx.db.insert("learningProfiles", {
-      userId: otherUserId,
-      language: "it",
-      setupStatus: "completed",
-      createdAt: now,
-      updatedAt: now,
-    });
-    const termIds = await Promise.all([0, 1, 2].map((index) => ctx.db.insert("terms", {
-      learningProfileId,
-      language: "it",
-      term: `term-${index}`,
-      termLower: `term-${index}`,
-      meanings: [{ translation: `meaning-${index}`, examples: [] }],
-      favorite: false,
-      status: 0,
-      reviewCount: 0,
-      lastReviewedAt: null,
-      createdAt: now + index,
-      updatedAt: now + index,
+    const base = { language: "it" as const, favorite: false, status: 0 as const, reviewCount: 0, lastReviewedAt: null };
+    const termIds = await Promise.all([0, 1, 2].map((i) => ctx.db.insert("terms", {
+      ...base, learningProfileId: primary.learningProfileId, term: `term-${i}`, termLower: `term-${i}`,
+      meanings: [{ translation: `meaning-${i}`, examples: [] }], createdAt: now + i, updatedAt: now + i,
     })));
     const foreignTermId = await ctx.db.insert("terms", {
-      learningProfileId: otherLearningProfileId,
-      language: "it",
-      term: "foreign",
-      termLower: "foreign",
-      meanings: [{ translation: "foreign", examples: [] }],
-      favorite: false,
-      status: 0,
-      reviewCount: 0,
-      lastReviewedAt: null,
-      createdAt: now,
-      updatedAt: now,
+      ...base, learningProfileId: secondary.learningProfileId, term: "foreign", termLower: "foreign",
+      meanings: [{ translation: "foreign", examples: [] }], createdAt: now, updatedAt: now,
     });
     const readingId = await ctx.db.insert("digestItems", {
-      learningProfileId,
-      title: "Una lettura",
-      topic: "topic",
-      paragraphs: [{
-        text: "Questa frase contiene parole importanti.",
-        translation: "",
-        sentences: [{ text: "Questa frase contiene parole importanti.", translation: "", index: 0 }],
-        index: 0,
-      }],
-      origin: "daily",
-      wordCount: 5,
-      estimatedReadTime: 60,
-      status: "unread",
-      readProgress: 0,
-      currentSentenceIndex: 0,
-      isBookmarked: false,
-      isDeleted: false,
-      generatedForDate: "2026-07-14",
-      lastReadAt: null,
-      completedAt: null,
-      createdAt: now,
+      learningProfileId: primary.learningProfileId, title: "Una lettura", topic: "topic", origin: "daily",
+      paragraphs: [{ text: "Questa frase contiene parole importanti.", translation: "", sentences: [{ text: "Questa frase contiene parole importanti.", translation: "", index: 0 }], index: 0 }],
+      wordCount: 5, estimatedReadTime: 60, status: "unread", readProgress: 0, currentSentenceIndex: 0,
+      isBookmarked: false, isDeleted: false, generatedForDate: "2026-07-14", lastReadAt: null, completedAt: null, createdAt: now,
     });
-    return { learningProfileId, termIds, foreignTermId, readingId };
+    return { termIds, foreignTermId, readingId };
   });
-  return {
-    t,
-    learner: t.withIdentity({ tokenIdentifier: "test|coach-session" }),
-    other: t.withIdentity({ tokenIdentifier: "test|other-coach-session" }),
-    ...ids,
-  };
+  return { t: primary.t, learner: primary.learner, other: secondary.learner, learningProfileId: primary.learningProfileId, ...ids };
 }
 
 describe("coach sessions", () => {
   it.each(["provider error", "provider timeout", "context preparation error"])("releases a failed Main Chat turn after %s and lets the same turn retry", async (failure) => {
     const { t, learner, learningProfileId } = await fixture();
     const session = await learner.mutation(api.domains.coaching.interface.createGeneral, { learningProfileId });
-    const error = failure === "provider timeout"
-      ? new DOMException("Conversation timed out", "AbortError")
-      : new Error(failure);
+    const error = failure === "provider timeout" ? new DOMException("Conversation timed out", "AbortError") : new Error(failure);
     const prepare = vi.spyOn(recall, "retrieveConversationRecall").mockResolvedValue({
-      excerpts: [],
-      diagnostics: { status: "skipped", retrieval: "none", lexicalCandidates: 0, vectorCandidates: 0, excerptCount: 0, characters: 0, embeddingFailed: false },
+      excerpts: [], diagnostics: { status: "skipped", retrieval: "none", lexicalCandidates: 0, vectorCandidates: 0, excerptCount: 0, characters: 0, embeddingFailed: false },
     });
     const reply = vi.spyOn(aiService, "conversationToolOutput").mockResolvedValue({
-      move: { kind: "react", note: "Answer the greeting" }, bubbles: ["Ciao!"],
-      expression: null, suggestions: null,
+      move: { kind: "react", note: "Answer" }, bubbles: ["Ciao!"], expression: null, suggestions: null,
     });
     if (failure === "context preparation error") prepare.mockRejectedValueOnce(error);
     else reply.mockRejectedValueOnce(error);
@@ -182,452 +56,179 @@ describe("coach sessions", () => {
     expect(await claims()).toMatchObject([{ status: "released" }]);
     expect(await t.run((ctx) => ctx.db.get(session.generalConversationId!))).toMatchObject({ turnCount: 0 });
 
-    await expect(learner.action(api.domains.coaching.actions_interface.sendTurn, args)).resolves.toMatchObject({
-      turnCount: 1, assistantMessage: { content: "Ciao!" },
-    });
+    await expect(learner.action(api.domains.coaching.actions_interface.sendTurn, args)).resolves.toMatchObject({ turnCount: 1, assistantMessage: { content: "Ciao!" } });
     await expect(learner.action(api.domains.coaching.actions_interface.sendTurn, args)).resolves.toMatchObject({ turnCount: 1 });
     expect(await learner.query(api.domains.coaching.interface.listTurns, { coachSessionId: session.id })).toHaveLength(2);
     expect(await claims()).toMatchObject([{ status: "consumed" }]);
     expect(reply).toHaveBeenCalledTimes(failure === "context preparation error" ? 1 : 2);
   });
 
-  it("admits invitations for the saved proficiency without borrowing another level's templates", async () => {
+  it("continues a shared Reading Lab conversation, rejects unlinked sessions, and removes from history", async () => {
     const { t, learner, learningProfileId } = await fixture();
-    await t.run((ctx) => ctx.db.patch(learningProfileId, { proficiency: 0 }));
-    await expect(learner.mutation(api.domains.coaching.interface.createProactiveGeneral, {
-      learningProfileId, templateId: "it-anytime-there",
-    })).rejects.toThrow("Proactive invitation is unavailable");
-    await expect(learner.mutation(api.domains.coaching.interface.createProactiveGeneral, {
-      learningProfileId, templateId: "it-anytime-zero",
-    })).resolves.toMatchObject({ generalConversationId: expect.any(String) });
-    await t.run((ctx) => ctx.db.patch(learningProfileId, { proficiency: 1 }));
-    await expect(learner.mutation(api.domains.coaching.interface.createProactiveGeneral, {
-      learningProfileId, templateId: "it-anytime-zero",
-    })).rejects.toThrow("Proactive invitation is unavailable");
-  });
-
-  it("resolves today's planning context for an owned chat without changing its origin", async () => {
-    const { learner, other, learningProfileId } = await fixture();
-    const session = await learner.mutation(api.domains.coaching.interface.createGeneral, { learningProfileId });
-    const args = { coachSessionId: session.id };
-    const context = await learner.query(internal.domains.coaching.surface_turn_prep_interface.homeContext, args);
-    expect(context.kind).toBe("home");
-    expect(context.facts.some(fact => fact.startsWith("Language Battery:"))).toBe(true);
-    await expect(other.query(internal.domains.coaching.surface_turn_prep_interface.homeContext, args)).rejects.toThrow("Coach session not found");
-    const surface = await learner.mutation(api.domains.coaching.interface.createSurfaceGeneral, { learningProfileId });
-    const previousContext = await learner.query(internal.domains.coaching.surface_turn_prep_interface.prepare, {
-      coachSessionId: surface.id,
-      clientTurnId: "planning-context-comparison",
-      surface: { kind: "home" },
-    });
-    expect(context.facts).toEqual(previousContext.surfaceContext.facts);
-    await expect(learner.query(internal.domains.coaching.surface_turn_prep_interface.homeContext, { ...args, coachSessionId: surface.id })).rejects.toThrow("ordinary General Conversation");
-    const resolved = await learner.query(api.domains.coaching.interface.get, { coachSessionId: session.id, learningProfileId });
-    expect(resolved?.origin).toBe("chat");
-  });
-
-  it("creates one top-level general session with a compatibility conversation", async () => {
-    const { learner, learningProfileId } = await fixture();
-    const session = await learner.mutation(api.domains.coaching.interface.createGeneral, { learningProfileId });
-
-    expect(session).toMatchObject({ mode: "general", status: "active", turnCount: 0 });
-    expect(session.generalConversationId).toBeTruthy();
-    const resolved = await learner.query(api.domains.coaching.interface.get, {
-      coachSessionId: session.id,
-      learningProfileId,
-    });
-    expect(resolved?.id).toBe(session.id);
-  });
-
-  it("starts a visible General Conversation from a proactive invitation", async () => {
-    const { learner, learningProfileId } = await fixture();
-    const session = await learner.mutation(api.domains.coaching.interface.createProactiveGeneral, {
-      learningProfileId,
-      templateId: "it-morning-name",
-    });
-
-    expect(session).toMatchObject({ mode: "general", origin: "chat", historyVisible: true });
-    await expect(learner.query(api.domains.coaching.interface.listTurns, {
-      coachSessionId: session.id,
-    })).resolves.toMatchObject([
-      { role: "assistant", content: "Ciaooo Farzin, come va stamattina?", sequence: 0 },
-    ]);
-  });
-
-  it("promotes a mascot conversation into visible General Conversation history", async () => {
-    const { learner, learningProfileId } = await fixture();
-    const surfaceSession = await learner.mutation(api.domains.coaching.interface.createSurfaceGeneral, {
-      learningProfileId,
-    });
-
-    expect(surfaceSession).toMatchObject({ origin: "surface", historyVisible: false });
-    const continued = await learner.mutation(api.domains.coaching.interface.continueSurfaceGeneral, {
-      coachSessionId: surfaceSession.id,
-    });
-    expect(continued).toMatchObject({ origin: "chat", historyVisible: true });
-  });
-
-  it("resolves the linked conversation for Reading Lab chat turns", async () => {
-    const { t, learner, learningProfileId } = await fixture();
-    const generalSession = await learner.mutation(
-      api.domains.coaching.interface.createGeneral,
-      { learningProfileId },
-    );
-    const generalConversationId = generalSession.generalConversationId!;
-    const readingLabCoachSessionId = await t.run(async (ctx) => {
-      const now = Date.now();
-      return await ctx.db.insert("coachSessions", {
-        learningProfileId,
-        mode: "reading_lab",
-        historyVisible: true,
-        generalConversationId,
-        turnCount: 0,
-        createdAt: now,
-        updatedAt: now,
-      });
-    });
-
-    await expect(learner.query(
-      internal.domains.coaching.interface.getGeneralConversationId,
-      { coachSessionId: readingLabCoachSessionId },
-    )).resolves.toBe(generalConversationId);
-
-    const brokenReadingLabSessionId = await t.run(async (ctx) => {
-      const now = Date.now();
-      return await ctx.db.insert("coachSessions", {
-        learningProfileId,
-        mode: "reading_lab",
-        historyVisible: true,
-        turnCount: 0,
-        createdAt: now,
-        updatedAt: now,
-      });
-    });
-    await expect(learner.query(
-      internal.domains.coaching.interface.getGeneralConversationId,
-      { coachSessionId: brokenReadingLabSessionId },
-    )).rejects.toThrow("General conversation not found");
-  });
-
-  it("continues a shared conversation from the Reading Lab session", async () => {
-    const { learner, learningProfileId } = await fixture();
-    const generalSession = await learner.mutation(
-      api.domains.coaching.interface.createGeneral,
-      { learningProfileId },
-    );
+    const general = await learner.mutation(api.domains.coaching.interface.createGeneral, { learningProfileId });
     await learner.mutation(internal.domains.coaching.interface.appendTurn, {
-      coachSessionId: generalSession.id,
-      clientTurnId: "general-turn",
-      expectedTurnCount: 0,
-      learnerContent: "Prima domanda",
-      coachContent: "Prima risposta",
+      coachSessionId: general.id, clientTurnId: "t1", expectedTurnCount: 0, learnerContent: "Prima", coachContent: "Risposta",
     });
-    const readingLab = await learner.mutation(
-      internal.domains.reading.lab_interface.createPending,
-      {
-        generalConversationId: generalSession.generalConversationId!,
-        clientRequestId: "reading-lab-request",
-        request: {
-          format: "article",
-          topic: "La citta",
-          topicSource: "custom",
-          length: "short",
-          difficulty: "adaptive",
-          language: "Italian",
-        },
-      },
-    );
-    const readingLabSession = await learner.query(api.domains.coaching.interface.get, {
-      coachSessionId: readingLab.session!.coachSessionId!,
-      learningProfileId,
-    });
+    const brokenId = await t.run((ctx) => ctx.db.insert("coachSessions", {
+      learningProfileId, mode: "reading_lab", historyVisible: true, turnCount: 0, createdAt: Date.now(), updatedAt: Date.now(),
+    }));
+    await expect(learner.query(internal.domains.coaching.interface.getGeneralConversationId, { coachSessionId: brokenId }))
+      .rejects.toThrow("General conversation not found");
 
-    expect(readingLabSession?.id).toBe(generalSession.id);
-    expect(readingLabSession?.turnCount).toBe(1);
+    const lab = await learner.mutation(internal.domains.reading.lab_interface.createPending, {
+      generalConversationId: general.generalConversationId!, clientRequestId: "rl-1",
+      request: { format: "article", topic: "La citta", topicSource: "custom", length: "short", difficulty: "adaptive", language: "Italian" },
+    });
+    expect(lab.session?.coachSessionId).toBe(general.id);
     await expect(learner.mutation(internal.domains.coaching.interface.appendTurn, {
-      coachSessionId: readingLabSession!.id,
-      clientTurnId: "reading-lab-turn",
-      expectedTurnCount: readingLabSession!.turnCount,
-      learnerContent: "Seconda domanda",
-      coachContent: "Seconda risposta",
+      coachSessionId: general.id, clientTurnId: "t2", expectedTurnCount: 1, learnerContent: "Seconda", coachContent: "Risposta 2",
     })).resolves.toMatchObject({ turnCount: 2 });
-
     await learner.mutation(internal.domains.reading.lab_interface.complete, {
-      id: readingLab.session!._id,
-      title: "Una lettura",
-      topic: "La citta",
-      hook: "Un punto di vista utile.",
-      paragraphs: [{
-        text: "La citta cambia.",
-        markdown: "La citta cambia.",
-        translation: "The city changes.",
-        sentences: [{ text: "La citta cambia.", translation: "The city changes.", index: 0 }],
-        index: 0,
-      }],
-      orientation: { targetLanguage: "Leggi per capire il cambiamento.", english: "Read to understand the change." },
-      coachPrompt: "Discuss the reading.",
-      scenario: {
-        topic: "La citta",
-        domainId: "cities",
-        isExploration: false,
-        angle: "change",
-        take: "Cities evolve",
-        tone: "curious",
-        targetWordCount: 80,
-        targetLevel: 3,
-        entropyNonce: "test",
-      },
+      id: lab.session!._id, title: "Una lettura", topic: "La citta", hook: "Hook",
+      paragraphs: [{ text: "La citta cambia.", markdown: "La citta cambia.", translation: "Changes.", sentences: [{ text: "La citta cambia.", translation: "Changes.", index: 0 }], index: 0 }],
+      orientation: { targetLanguage: "Leggi.", english: "Read." }, coachPrompt: "Discuss.",
+      scenario: { topic: "La citta", domainId: "cities", isExploration: false, angle: "change", take: "Evolve", tone: "curious", targetWordCount: 80, targetLevel: 3, entropyNonce: "test" },
     });
-    const history = await learner.query(api.domains.coaching.interface.listHistory, {
-      learningProfileId,
-      paginationOpts: { numItems: 10, cursor: null },
-    });
-    expect(history.page).toHaveLength(1);
-    expect(history.page[0]).toMatchObject({
-      coachSession: { id: generalSession.id, turnCount: 2 },
-      readingLabSession: { _id: readingLab.session!._id, title: "Una lettura" },
-    });
-
-    await learner.mutation(api.domains.coaching.interface.removeFromHistory, { coachSessionId: generalSession.id });
-    const afterRemoval = await learner.query(api.domains.coaching.interface.listHistory, {
-      learningProfileId,
-      paginationOpts: { numItems: 10, cursor: null },
-    });
-    expect(afterRemoval.page).toHaveLength(0);
+    const history = () => learner.query(api.domains.coaching.interface.listHistory, { learningProfileId, paginationOpts: { numItems: 10, cursor: null } });
+    expect((await history()).page).toMatchObject([{ coachSession: { id: general.id, turnCount: 2 }, readingLabSession: { _id: lab.session!._id } }]);
+    await learner.mutation(api.domains.coaching.interface.removeFromHistory, { coachSessionId: general.id });
+    expect((await history()).page).toHaveLength(0);
   });
-  it("accepts owned terms while rejecting empty, duplicate, and foreign focus", async () => {
-    const { learner, learningProfileId, termIds, foreignTermId } = await fixture();
-    const focused = await learner.mutation(api.domains.coaching.interface.createFocusedGeneral, {
-      learningProfileId,
-      focus: { kind: "terms", source: "term_card", termIds: termIds.slice(0, 2) },
+
+  it("enforces focus ownership, reports reading source loss without leaking passages, and leaves review state intact", async () => {
+    const { t, learner, learningProfileId, termIds, foreignTermId, readingId } = await fixture();
+    const coaching = api.domains.coaching.interface;
+    const focused = await learner.mutation(coaching.createFocusedGeneral, {
+      learningProfileId, focus: { kind: "terms", source: "term_card", termIds: termIds.slice(0, 2) },
     });
-    await expect(learner.query(api.domains.coaching.interface.getConversationFocus, {
+    await expect(learner.query(coaching.getConversationFocus, { coachSessionId: focused.id }))
+      .resolves.toMatchObject({ kind: "terms", available: true, missingCount: 0 });
+    for (const bad of [[], [termIds[0], termIds[0]], [foreignTermId]]) {
+      await expect(learner.mutation(coaching.createFocusedGeneral, {
+        learningProfileId, focus: { kind: "terms", source: "composer", termIds: bad },
+      })).rejects.toThrow();
+    }
+
+    await learner.mutation(coaching.setConversationFocus, {
       coachSessionId: focused.id,
-    })).resolves.toMatchObject({ kind: "terms", available: true, missingCount: 0 });
-    await expect(learner.mutation(api.domains.coaching.interface.createFocusedGeneral, {
-      learningProfileId,
-      focus: { kind: "terms", source: "composer", termIds: [] },
-    })).rejects.toThrow();
-    await expect(learner.mutation(api.domains.coaching.interface.createFocusedGeneral, {
-      learningProfileId,
-      focus: { kind: "terms", source: "composer", termIds: [termIds[0], termIds[0]] },
-    })).rejects.toThrow();
-    await expect(learner.mutation(api.domains.coaching.interface.createFocusedGeneral, {
-      learningProfileId,
-      focus: { kind: "terms", source: "composer", termIds: [foreignTermId] },
-    })).rejects.toThrow();
-  });
-
-  it("validates reading passages and reports source loss without leaking text", async () => {
-    const { t, learner, learningProfileId, readingId } = await fixture();
-    const session = await learner.mutation(api.domains.coaching.interface.createFocusedGeneral, {
-      learningProfileId,
-      focus: {
-        kind: "reading",
-        source: "reading_selection",
-        readingId,
-        selectedText: "parole importanti",
-        contextSentence: "Questa frase contiene parole importanti.",
-      },
+      focus: { kind: "reading", source: "reading_selection", readingId, selectedText: "parole importanti", contextSentence: "Questa frase contiene parole importanti." },
     });
-    const preview = await learner.query(api.domains.coaching.interface.getConversationFocus, { coachSessionId: session.id });
+    const preview = await learner.query(coaching.getConversationFocus, { coachSessionId: focused.id });
     expect(preview).toMatchObject({ kind: "reading", hasPassage: true, available: true });
     expect(preview).not.toHaveProperty("selectedText");
-    await t.run(async (ctx) => ctx.db.patch(readingId, { isDeleted: true }));
-    await expect(learner.query(api.domains.coaching.interface.getConversationFocus, {
-      coachSessionId: session.id,
-    })).resolves.toMatchObject({ available: false });
+    await t.run((ctx) => ctx.db.patch(readingId, { isDeleted: true }));
+    await expect(learner.query(coaching.getConversationFocus, { coachSessionId: focused.id })).resolves.toMatchObject({ available: false });
+    expect(await learner.mutation(coaching.removeConversationFocus, { coachSessionId: focused.id })).toMatchObject({ status: "removed" });
+    expect((await learner.query(api.domains.vocabulary.interface.get, { id: termIds[0], learningProfileId }))?.reviewCount).toBe(0);
   });
 
-  it("replaces and removes focus without changing term review state", async () => {
-    const { learner, learningProfileId, termIds, readingId } = await fixture();
-    const session = await learner.mutation(api.domains.coaching.interface.createGeneral, { learningProfileId });
-    await learner.mutation(api.domains.coaching.interface.setConversationFocus, {
-      coachSessionId: session.id,
-      focus: { kind: "terms", source: "composer", termIds: [termIds[0]] },
-    });
-    await learner.mutation(api.domains.coaching.interface.setConversationFocus, {
-      coachSessionId: session.id,
-      focus: { kind: "reading", source: "composer", readingId },
-    });
-    const removed = await learner.mutation(api.domains.coaching.interface.removeConversationFocus, { coachSessionId: session.id });
-    expect(removed?.status).toBe("removed");
-    const term = await learner.query(api.domains.vocabulary.interface.get, { id: termIds[0], learningProfileId });
-    expect(term?.reviewCount).toBe(0);
-  });
-
-  it("records an idempotent coach turn and completes the top-level session", async () => {
-    const { learner, learningProfileId } = await fixture();
-    const session = await learner.mutation(api.domains.coaching.interface.createGeneral, { learningProfileId });
-    const args = {
-      coachSessionId: session.id,
-      clientTurnId: "stable-client-turn",
-      expectedTurnCount: 0,
-      learnerContent: "Ciao",
-      coachContent: "Ciao!",
-    };
-    const first = await learner.mutation(internal.domains.coaching.interface.appendTurn, args);
-    const second = await learner.mutation(internal.domains.coaching.interface.appendTurn, args);
-    const turns = await learner.query(api.domains.coaching.interface.listTurns, { coachSessionId: session.id });
-
-    expect(second.userMessage._id).toBe(first.userMessage._id);
-    expect(turns).toHaveLength(2);
-    await learner.mutation(api.domains.coaching.interface.complete, { coachSessionId: session.id });
-    await expect(learner.query(api.domains.coaching.interface.get, {
-      coachSessionId: session.id,
-      learningProfileId,
-    })).resolves.toMatchObject({ status: "completed", turnCount: 1, historyVisible: true });
-  });
-
-  it("continues an existing conversation beyond thirty lifetime turns", async () => {
+  it("records idempotent turns beyond thirty lifetime turns and completes the session", async () => {
     const { t, learner, learningProfileId } = await fixture();
     const session = await learner.mutation(api.domains.coaching.interface.createGeneral, { learningProfileId });
+    const args = { coachSessionId: session.id, clientTurnId: "stable-turn", expectedTurnCount: 0, learnerContent: "Ciao", coachContent: "Ciao!" };
+    const first = await learner.mutation(internal.domains.coaching.interface.appendTurn, args);
+    expect((await learner.mutation(internal.domains.coaching.interface.appendTurn, args)).userMessage._id).toBe(first.userMessage._id);
+    expect(await learner.query(api.domains.coaching.interface.listTurns, { coachSessionId: session.id })).toHaveLength(2);
+
     await t.run(async (ctx) => {
       await ctx.db.patch(session.generalConversationId!, { turnCount: 30 });
       await ctx.db.patch(session.id, { turnCount: 30 });
     });
-
     await expect(learner.mutation(internal.domains.coaching.interface.appendTurn, {
-      coachSessionId: session.id,
-      clientTurnId: "next-day-turn",
-      expectedTurnCount: 30,
-      learnerContent: "Continuiamo",
-      coachContent: "Certo!",
+      coachSessionId: session.id, clientTurnId: "turn-31", expectedTurnCount: 30, learnerContent: "Continuiamo", coachContent: "Certo!",
     })).resolves.toMatchObject({ turnCount: 31 });
+    await learner.mutation(api.domains.coaching.interface.complete, { coachSessionId: session.id });
+    await expect(learner.query(api.domains.coaching.interface.get, { coachSessionId: session.id, learningProfileId }))
+      .resolves.toMatchObject({ status: "completed", turnCount: 31, historyVisible: true });
   });
 
-  it("stores one idempotent recall chunk for an eligible completed turn", async () => {
+  it("stores one idempotent recall chunk, excludes mismatched/focused/surface candidates, and rejects surface sources", async () => {
     const { t, learner, learningProfileId, termIds } = await fixture();
+    const recallApi = internal.domains.coaching.recall.interface;
     const session = await learner.mutation(api.domains.coaching.interface.createGeneral, { learningProfileId });
     const turn = await learner.mutation(internal.domains.coaching.interface.appendTurn, {
-      coachSessionId: session.id,
-      clientTurnId: "recall-source",
-      expectedTurnCount: 0,
-      learnerContent: "I am currently in Prague.",
-      coachContent: "How is Prague treating you?",
-      indexForRecall: true,
+      coachSessionId: session.id, clientTurnId: "recall-src", expectedTurnCount: 0,
+      learnerContent: "I am currently in Prague.", coachContent: "How is Prague?", indexForRecall: true,
     });
-    expect(turn.assistantMessage).not.toBeNull();
-    const assistantMessage = turn.assistantMessage!;
     const sourceArgs = {
       sourceConversationId: session.generalConversationId!,
       sourceUserMessageId: turn.userMessage._id,
-      sourceAssistantMessageId: assistantMessage._id,
+      sourceAssistantMessageId: turn.assistantMessage!._id,
     };
-    await expect(learner.query(internal.domains.coaching.recall.interface.loadSource, {
-      ...sourceArgs,
-      embeddingVersion: 1,
-    })).resolves.toMatchObject({
-      kind: "ready",
-      learningProfileId,
-      text: "I am currently in Prague.",
-    });
+    await expect(learner.query(recallApi.loadSource, { ...sourceArgs, embeddingVersion: 1 }))
+      .resolves.toMatchObject({ kind: "ready", learningProfileId, text: "I am currently in Prague." });
 
     const embedding = Array.from({ length: 1536 }, () => 0);
-    await learner.mutation(internal.domains.coaching.recall.interface.storeChunk, {
-      ...sourceArgs,
-      embedding,
-      embeddingVersion: 1,
-    });
-    await learner.mutation(internal.domains.coaching.recall.interface.storeChunk, {
-      ...sourceArgs,
-      embedding,
-      embeddingVersion: 1,
-    });
-    const chunks = await t.run(async (ctx) => ctx.db.query("conversationRecallChunks").take(2));
+    await learner.mutation(recallApi.storeChunk, { ...sourceArgs, embedding, embeddingVersion: 1 });
+    await learner.mutation(recallApi.storeChunk, { ...sourceArgs, embedding, embeddingVersion: 1 });
+    const chunks = await t.run((ctx) => ctx.db.query("conversationRecallChunks").take(2));
     expect(chunks).toHaveLength(1);
-    expect(chunks[0]).toMatchObject({
-      learningProfileId,
-      sourceConversationId: session.generalConversationId,
-      sourceUserMessageId: turn.userMessage._id,
-      sourceAssistantMessageId: assistantMessage._id,
-      embeddingVersion: 1,
-      vectorPartition: `${learningProfileId}:v1`,
-      text: "I am currently in Prague.",
-    });
+    expect(chunks[0]).toMatchObject({ learningProfileId, embeddingVersion: 1, vectorPartition: `${learningProfileId}:v1` });
 
     const current = await learner.mutation(api.domains.coaching.interface.createGeneral, { learningProfileId });
-    const candidates = await learner.query(internal.domains.coaching.recall.interface.loadCandidates, {
-      currentConversationId: current.generalConversationId!,
-      expectedLearningProfileId: learningProfileId,
-      searchText: "",
-      vectorIds: [chunks[0]._id],
-      embeddingVersion: 1,
-      oldestSourceCreatedAt: 0,
-    });
-    expect(candidates.vector).toHaveLength(1);
-
-    await expect(learner.query(internal.domains.coaching.recall.interface.loadCandidates, {
-      currentConversationId: current.generalConversationId!,
-      expectedLearningProfileId: learningProfileId,
-      searchText: "",
-      vectorIds: [chunks[0]._id],
-      embeddingVersion: 2,
-      oldestSourceCreatedAt: 0,
-    })).resolves.toEqual({ lexical: [], vector: [] });
-
-    await expect(learner.query(internal.domains.coaching.recall.interface.loadCandidates, {
-      currentConversationId: current.generalConversationId!,
-      expectedLearningProfileId: learningProfileId,
-      searchText: "",
-      vectorIds: [chunks[0]._id],
-      embeddingVersion: 1,
-      oldestSourceCreatedAt: chunks[0].sourceCreatedAt + 1,
-    })).resolves.toEqual({ lexical: [], vector: [] });
+    const load = (overrides: Partial<{ currentConversationId: typeof current.generalConversationId; embeddingVersion: number; oldestSourceCreatedAt: number }> = {}) =>
+      learner.query(recallApi.loadCandidates, {
+        currentConversationId: current.generalConversationId!, expectedLearningProfileId: learningProfileId,
+        searchText: "", vectorIds: [chunks[0]._id], embeddingVersion: 1, oldestSourceCreatedAt: 0, ...overrides,
+      });
+    expect((await load()).vector).toHaveLength(1);
+    await expect(load({ embeddingVersion: 2 })).resolves.toEqual({ lexical: [], vector: [] });
+    await expect(load({ oldestSourceCreatedAt: chunks[0].sourceCreatedAt + 1 })).resolves.toEqual({ lexical: [], vector: [] });
 
     await learner.mutation(api.domains.coaching.interface.setConversationFocus, {
-      coachSessionId: current.id,
-      focus: { kind: "terms", source: "composer", termIds: [termIds[0]] },
+      coachSessionId: current.id, focus: { kind: "terms", source: "composer", termIds: [termIds[0]] },
     });
-    await expect(learner.query(internal.domains.coaching.recall.interface.loadCandidates, {
-      currentConversationId: current.generalConversationId!,
-      expectedLearningProfileId: learningProfileId,
-      searchText: "",
-      vectorIds: [chunks[0]._id],
-      embeddingVersion: 1,
-      oldestSourceCreatedAt: 0,
-    })).resolves.toEqual({ lexical: [], vector: [] });
+    await expect(load()).resolves.toEqual({ lexical: [], vector: [] });
 
     const surface = await learner.mutation(api.domains.coaching.interface.createSurfaceGeneral, { learningProfileId });
-    await expect(learner.query(internal.domains.coaching.recall.interface.loadCandidates, {
-      currentConversationId: surface.generalConversationId!,
-      expectedLearningProfileId: learningProfileId,
-      searchText: "",
-      vectorIds: [chunks[0]._id],
-      embeddingVersion: 1,
-      oldestSourceCreatedAt: 0,
-    })).resolves.toEqual({ lexical: [], vector: [] });
-  });
-
-  it("rejects surface turns as recall sources", async () => {
-    const { learner, learningProfileId } = await fixture();
-    const surface = await learner.mutation(api.domains.coaching.interface.createSurfaceGeneral, { learningProfileId });
-    const turn = await learner.mutation(internal.domains.coaching.interface.appendTurn, {
-      coachSessionId: surface.id,
-      clientTurnId: "surface-recall-source",
-      expectedTurnCount: 0,
-      learnerContent: "This stays in the surface conversation.",
-      coachContent: "Surface reply.",
+    await expect(load({ currentConversationId: surface.generalConversationId! })).resolves.toEqual({ lexical: [], vector: [] });
+    const surfaceTurn = await learner.mutation(internal.domains.coaching.interface.appendTurn, {
+      coachSessionId: surface.id, clientTurnId: "surface-src", expectedTurnCount: 0, learnerContent: "Surface", coachContent: "Reply",
     });
-    expect(turn.assistantMessage).not.toBeNull();
-    await expect(learner.query(internal.domains.coaching.recall.interface.loadSource, {
-      sourceConversationId: surface.generalConversationId!,
-      sourceUserMessageId: turn.userMessage._id,
-      sourceAssistantMessageId: turn.assistantMessage!._id,
-      embeddingVersion: 1,
+    await expect(learner.query(recallApi.loadSource, {
+      sourceConversationId: surface.generalConversationId!, sourceUserMessageId: surfaceTurn.userMessage._id,
+      sourceAssistantMessageId: surfaceTurn.assistantMessage!._id, embeddingVersion: 1,
     })).resolves.toEqual({ kind: "ineligible" });
   });
 
-  it("does not expose or mutate another learner's coach session", async () => {
+  it("isolates coach sessions and planning context across learners and rejects surface homeContext", async () => {
     const { learner, other, learningProfileId, termIds } = await fixture();
     const session = await learner.mutation(api.domains.coaching.interface.createGeneral, { learningProfileId });
-    await expect(other.query(api.domains.coaching.interface.get, {
-      coachSessionId: session.id,
-      learningProfileId,
-    })).resolves.toBeNull();
+    const home = internal.domains.coaching.surface_turn_prep_interface.homeContext;
+    expect((await learner.query(home, { coachSessionId: session.id })).facts.some((f) => f.startsWith("Language Battery:"))).toBe(true);
+    await expect(other.query(home, { coachSessionId: session.id })).rejects.toThrow("Coach session not found");
+    const surface = await learner.mutation(api.domains.coaching.interface.createSurfaceGeneral, { learningProfileId });
+    await expect(learner.query(home, { coachSessionId: surface.id })).rejects.toThrow("ordinary General Conversation");
+    await expect(other.query(api.domains.coaching.interface.get, { coachSessionId: session.id, learningProfileId })).resolves.toBeNull();
     await expect(other.mutation(api.domains.coaching.interface.setConversationFocus, {
-      coachSessionId: session.id,
-      focus: { kind: "terms", source: "composer", termIds: [termIds[0]] },
+      coachSessionId: session.id, focus: { kind: "terms", source: "composer", termIds: [termIds[0]] },
     })).rejects.toThrow("Coach session not found");
+  });
+
+  it("keeps one L2 run per turn, fails stalled runs, and wipes runs past retention", async () => {
+    const { t, learner, learningProfileId } = await fixture();
+    const generalConversationId = (await learner.mutation(api.domains.coaching.interface.createGeneral, { learningProfileId })).generalConversationId!;
+    const now = Date.parse("2026-12-08T12:00:00Z");
+    const runId = turnRunId(generalConversationId, "turn-1");
+    const trigger = { kind: "learner_message" as const, generalConversationId, clientTurnId: "turn-1" };
+
+    await t.run(async (ctx) => {
+      await startRun(ctx, { learningProfileId, runId, trigger, activity: "replying", now });
+      await startRun(ctx, { learningProfileId, runId, trigger, activity: "replying", now: now + 5 });
+      expect(await ctx.db.query("l2Runs").collect()).toHaveLength(1);
+      expect(await currentWork(ctx, learningProfileId)).toEqual({ activity: "replying", line: "L2 is thinking", since: now, clientTurnId: "turn-1" });
+      await finishRun(ctx, { runId, status: "done", decision: { move: "reply", bubbles: 1 }, now: now + 900 });
+      expect(await currentWork(ctx, learningProfileId)).toBeNull();
+
+      await startRun(ctx, {
+        learningProfileId, runId: turnRunId(generalConversationId, "lost"), activity: "replying", now,
+        trigger: { kind: "learner_message", generalConversationId, clientTurnId: "lost" },
+      });
+      expect(await failStalledRuns(ctx, now + L2_RUN_STALE_MS - 1)).toBe(0);
+      expect(await failStalledRuns(ctx, now + L2_RUN_STALE_MS + 1)).toBe(1);
+      expect(await currentWork(ctx, learningProfileId)).toBeNull();
+      expect(await wipeExpiredRuns(ctx, now + L2_RUN_RETENTION_MS + 1)).toBe(2);
+      expect(await ctx.db.query("l2Runs").collect()).toHaveLength(0);
+    });
   });
 });

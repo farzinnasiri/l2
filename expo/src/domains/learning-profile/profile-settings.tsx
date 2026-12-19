@@ -19,7 +19,6 @@ import {
 } from './profile-fields';
 
 type Profile = NonNullable<ReturnType<typeof useL2>['profile']>;
-/** Edits one part of the Learning Profile. `onCancel` also runs after a save, returning to where the edit started. */
 export function EditProfileSection({ section, profile, onCancel }: { section: ProfileEditSection; profile: Profile; onCancel: () => void }) {
   const { user, profiles, setLearningLanguage } = useL2();
   const play = useInteractionSound();

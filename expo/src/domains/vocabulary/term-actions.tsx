@@ -38,7 +38,6 @@ export function TermCompanion({ label, onPress, expression = "neutral", disabled
 }) {
   const surface = useCoachSurface();
   const showingCoach = surface?.open && surface.request.surface.kind === (lower ? "term" : "term_library");
-  // A term's own page has an Ask L2 button; on iPhone a face floating over its words would only repeat it.
   if (lower && Platform.OS !== "web") return null;
   return <ContextualCompanionFace label={label} expression={expression} open={!!showingCoach}
     onPress={onPress} onClose={() => { if (showingCoach) dismissCoachSurface(); }}

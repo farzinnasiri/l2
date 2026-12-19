@@ -54,14 +54,12 @@ function tipText(result: Assessed) {
   }
 }
 
-/** A round mic next to Hear. Opens Say it for a word or short phrase. */
 export function SayItButton({ text, language, learningProfileId }: {
   text: string; language: LanguageCode; learningProfileId: Id<'learningProfiles'>;
 }) {
   const colors = useColors();
   const enabled = useQuery(api.domains.vocabulary.interface.isPronunciationPracticeEnabled, {});
   const [open, setOpen] = useState(false);
-  // Android can't record PCM, and the engine needs it.
   if (!enabled || Platform.OS === 'android' || !isShortPronunciationTarget(text.trim())) return null;
   return <>
     <Pressable accessibilityRole="button" accessibilityLabel={`Say “${text}”`} hitSlop={4} onPress={() => setOpen(true)}
@@ -114,7 +112,6 @@ function SayIt({ text, language, learningProfileId }: { text: string; language: 
         .catch(() => {});
     }
     return () => { alive.current = false; audio.stop(); void audio.cancelRecording(); };
-    // The example and respelling load once per sheet.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -175,7 +172,6 @@ function SayIt({ text, language, learningProfileId }: { text: string; language: 
     }
   }
 
-  // Stop by itself once the learner has spoken and gone quiet, or near the length limit.
   const listen = useEffectEvent(() => {
     if (audio.elapsed >= MAX_PRONUNCIATION_SECONDS - 1.2) return void finish();
     const level = audio.level;

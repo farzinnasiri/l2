@@ -1,3 +1,3 @@
-import { practicePreferencesValidator } from "../coaching/practice_preferences";
+import { practicePreferencesValidator } from "../../schemaValidators";
 
 export const scenePracticePreferences = practicePreferencesValidator;

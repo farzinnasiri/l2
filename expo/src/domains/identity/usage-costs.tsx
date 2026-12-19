@@ -9,7 +9,6 @@ import { formatTokens, formatUsd } from './usd';
 const day = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' });
 const dayAndTime = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 
-/** What the AI behind L2 has cost you: the total, each conversation, and the work that belongs to no conversation. */
 export function UsageCosts() {
   const p = useColors();
   const summary = useQuery(api.domains.identity.usage_costs_interface.summary, {});

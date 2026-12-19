@@ -125,7 +125,6 @@ const ensureCurrentUser = mutation({
     email: v.optional(v.string()),
     imageUrl: v.optional(v.string()),
     displayName: v.optional(v.string()),
-    timezoneOffsetMinutes: v.optional(v.number()),
   },
   handler: async (ctx, { email, imageUrl, displayName }) => {
     const userId = await getOrCreateUserId(ctx, { email, imageUrl, displayName });

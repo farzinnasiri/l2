@@ -63,8 +63,6 @@ function admissionDenialCode(error: unknown) {
     : null;
 }
 
-const legacySpeakingRefreshArgs = { refreshMinute: v.optional(v.number()) };
-
 const transcriptFragmentValidator = v.object({
   speaker: v.union(v.literal("learner"), v.literal("l2")),
   eventId: v.string(),
@@ -77,7 +75,6 @@ const transcriptFragmentValidator = v.object({
 export const availability = query({
   args: {
     learningProfileId: v.id("learningProfiles"),
-    ...legacySpeakingRefreshArgs,
   },
   handler: async (ctx, args) => await speakingAvailability(ctx, args.learningProfileId),
 });

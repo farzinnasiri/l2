@@ -143,6 +143,10 @@ See [Challenges](docs/product/lock-in-challenges.md).
 | **Practice Help**                 | Private help above the writer in Scene, Learn with L2 and Roleplay: the hint ladder, Why?, and the mode's own look-back (Photo, Brief, Pattern). It never sends a message. | Copilot, SOS, cheat                             |
 | **Scene Description Review**      | The evidence-based assessment produced after a completed Scene Description Session.                                                               | Picture score, scene summary, image feedback    |
 | **Speaking Session**              | A timestamped, full-duplex coach-session mode in which the learner and L2 speak and may interrupt each other.                                     | Voice chat, call, audio chat                    |
+| **In the Zone**                   | The practice where the learner has a short text conversation with L2 at their level and energy, replying with a tap, a missing word, or their own words. | Quick practice, night mode, story mode          |
+| **Zone Session**                  | One sitting of In the Zone: prepared ahead, opened from Home or by L2, and ended by the learner, by a rest, or by going quiet. It is not a Coach Session. | Zone chat, Coach Session                        |
+| **Zone Exchange**                 | One line from L2 in a Zone Session with three replies the learner could send, each with L2's reaction to it. Most are written ahead by a model. | Card, exercise, step, beat                      |
+| **Zone Energy**                   | How much the learner can give right now, inferred from the hour and their answers. It decides what they are asked to do. The learner never sees it. | Difficulty, level, mood                         |
 
 ## Coach access and time
 
@@ -218,6 +222,10 @@ See [Challenges](docs/product/lock-in-challenges.md).
   Coach Session's shared conversation stream for learner and L2 turns, and may
   produce one **Scene Description Review** plus **Activity Evidence** through
   the learning-plan interface.
+- A **Zone Session** belongs to one learning profile, never reads or writes a
+  **Coach Session**, and produces one **Activity Evidence** entry that counts
+  towards the **Language Battery** but never completes a planned activity.
+- A learning profile has at most one unopened **Zone Session**.
 - A **Speaking Session** owns its live-audio lifecycle, usage ledger, and
   timestamped transcript, and may produce **Activity Evidence** through the
   learning-plan interface after sufficient learner production.

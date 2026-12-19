@@ -9,11 +9,9 @@ import { CoachDictation } from './coach-dictation';
 const web = Platform.OS === 'web';
 export const webPillTransition = { transition: 'background-color 160ms ease-out, border-color 160ms ease-out' } as ViewStyle;
 
-/** One helper above the composer: a glass capsule on the phone, a pill in the production dock on the web. */
 export function AssistButton({ label, shortLabel = label, icon: Icon, active = false, warning = false, recommended = false, busy = false, disabled = false,
   textOnly = false, accessibilityLabel = label, motionStyle, onPress }: {
   label: string;
-  /** Used where the row has to fit a phone-sized window. */
   shortLabel?: string;
   icon: LucideIcon;
   active?: boolean;
@@ -21,7 +19,6 @@ export function AssistButton({ label, shortLabel = label, icon: Icon, active = f
   recommended?: boolean;
   busy?: boolean;
   disabled?: boolean;
-  /** Drops the icon in a phone-sized browser window, so a row of four stays on one line. */
   textOnly?: boolean;
   accessibilityLabel?: string;
   motionStyle?: ComponentProps<typeof Animated.View>['style'];
@@ -52,7 +49,6 @@ export function AssistButton({ label, shortLabel = label, icon: Icon, active = f
 
 const MAX_MEANING_LENGTH = 2000;
 
-/** Where a learner says, in any language, what they want to express. */
 export function MeaningInput({ prompt, value, onChange, onSubmit, canSubmit, disabled, onDictating, submitLabel, maxLength = MAX_MEANING_LENGTH }: {
   prompt: string;
   value: string;

@@ -1,11 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { PRONUNCIATION_SAMPLE_RATE as rate } from "../../../../shared/audio/pronunciation";
 import { api } from "../../../_generated/api";
-import { createEverydayJourneyFixture } from "../everyday_journey.fixture";
+import { createTestAccount } from "../../../platform/testing/account.fixture";
 import { assessAcoustic } from "./acoustic";
 import { pronunciationWords } from "./syllables";
 
-// Formant-synthesized vowels stand in for a voice: [F1, F2, F3] for a, i, o.
 const vowels = [[720, 1250, 2450], [300, 2250, 3000], [400, 900, 2450]];
 type Syllable = { vowel: number; seconds: number; pitch: number; gap?: number };
 
@@ -92,7 +91,7 @@ describe("acoustic pronunciation engine", () => {
   });
 
   it("assesses a take only for the owner of the Learning Profile", async () => {
-    const { t, learner, learningProfileId } = await createEverydayJourneyFixture();
+    const { t, learner, learningProfileId } = await createTestAccount({ subject: "acoustic-learner", seedEntitlement: false });
     const pcm = (samples: Float32Array) => Int16Array.from(samples, value => Math.round(value * 32767)).buffer;
     const reference = voice(target);
     const args = { learningProfileId, text: "ciao", voiceId: "female-1", reference: pcm(reference.samples), attempt: pcm(voice(target, { tract: 1.05 }).samples) };

@@ -3,7 +3,7 @@ import type { Id } from "../../_generated/dataModel";
 import { mutation, type MutationCtx } from "../../_generated/server";
 import { requireCompletedLearningProfile } from "../learning_profile/interface";
 import { collectLearningPlanState } from "./evidence";
-import { advanceLearnerDay, legacyClientClockArgs } from "../learning_profile/clock";
+import { advanceLearnerDay } from "../learning_profile/clock";
 import { emitSuccess } from "../../platform/observability/wide_events";
 import {
   comprehensionLevelValidator,
@@ -68,7 +68,6 @@ async function recalculateExposureEvidenceCredits(
 const log = mutation({
   args: {
     learningProfileId: v.id("learningProfiles"),
-    ...legacyClientClockArgs,
     durationMinutes: v.number(),
     comprehensionLevel: v.optional(comprehensionLevelValidator),
     attentionMode: v.optional(exposureAttentionModeValidator),

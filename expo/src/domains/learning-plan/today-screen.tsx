@@ -1,13 +1,12 @@
 import { useQuery } from 'convex/react';
-import { Image } from 'expo-image';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
 import { ChevronRight, History } from 'lucide-react-native';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { api } from '@backend/_generated/api';
 import type { Id } from '@backend/_generated/dataModel';
+import { DaySky, daySky, daySlot } from '@/components/day-sky';
 import { Sheet } from '@/components/sheet';
 import { Label, Waiting, useColors } from '@/components/ui';
 import { CoachFace } from '@/domains/coaching/coach-face';
@@ -24,29 +23,10 @@ import { LANGUAGES } from '@shared/learning-profile/languages';
 import { proficiencyBand } from '@shared/learning-profile/proficiency';
 import { ExposureForm } from './exposure-form';
 import { TodayActivities } from './today-activities';
+import { useZoneInvitation, ZoneButton } from '@/domains/zone/zone-button';
 
-type Slot = 'morning' | 'daytime' | 'evening' | 'night';
-
-const LANDSCAPES: Record<Slot, number> = {
-  morning: require('../../../assets/images/today-morning.png'),
-  daytime: require('../../../assets/images/today-daytime.png'),
-  evening: require('../../../assets/images/today-evening.png'),
-  night: require('../../../assets/images/today-night.png'),
-};
-
-/** Sky behind the painted landscape, top to horizon. The landscapes have transparent skies. */
-const SKIES: Record<Slot, { light: string[]; dark: string[]; ink: 'dark' | 'light' }> = {
-  morning: { light: ['#8fc3ec', '#b9dbf3', '#e4eef4', '#f6eedf'], dark: ['#0e2140', '#1a3560', '#34497a', '#5b5f86'], ink: 'dark' },
-  daytime: { light: ['#6fb0e6', '#a9d3f3', '#d8ebf7', '#eef4f3'], dark: ['#0b1d38', '#14325a', '#244b74', '#3f5f80'], ink: 'dark' },
-  evening: { light: ['#5d4a8c', '#a8679a', '#e59c7c', '#f6d3a8'], dark: ['#1d1838', '#3b2a55', '#6b3f5e', '#8a5a5e'], ink: 'light' },
-  night: { light: ['#050b1c', '#0c1a3d', '#1d2f63', '#2f3f78'], dark: ['#050b1c', '#0c1a3d', '#1d2f63', '#2f3f78'], ink: 'light' },
-};
-
-function slotFor(hour: number): Slot {
-  return hour >= 5 && hour < 11 ? 'morning' : hour >= 11 && hour < 17 ? 'daytime' : hour >= 17 && hour < 21 ? 'evening' : 'night';
-}
-
-const SCENE = 312;
+const SCENE = 284;
+const SCENE_SINK = 28;
 const WEEKDAYS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 
 export function TodayScreen() {
@@ -64,6 +44,7 @@ function Today({ learningProfileId }: { learningProfileId: Id<'learningProfiles'
   const params = useLocalSearchParams<{ view?: string }>();
   const data = useQuery(api.domains.learning_plan.today_interface.get, { learningProfileId });
   const checkIn = useQuery(api.domains.coaching.check_ins_interface.getToday, { learningProfileId });
+  const zone = useZoneInvitation(learningProfileId);
   const [logging, setLogging] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -71,10 +52,15 @@ function Today({ learningProfileId }: { learningProfileId: Id<'learningProfiles'
   useEffect(() => { if (params.view === 'activity') setLogging(true); }, [params.view]);
 
   const now = new Date();
-  const slot = slotFor(now.getHours());
-  const sky = SKIES[slot];
-  const skyColors = p.dark ? sky.dark : sky.light;
-  const ink = sky.ink === 'dark' && !p.dark ? '#10304e' : '#f4f6ff';
+  const slot = daySlot(now.getHours());
+  const { colors: skyColors, ink } = daySky(slot, p.dark);
+  const skyBar = ink === '#10304e' ? 'dark' : 'light';
+  const tabs = useNavigation().getParent();
+  const pageBar = p.dark ? 'light' : 'dark';
+  useFocusEffect(useCallback(() => {
+    tabs?.setOptions({ statusBarStyle: skyBar });
+    return () => tabs?.setOptions({ statusBarStyle: pageBar });
+  }, [tabs, skyBar, pageBar]));
   const language = profile ? LANGUAGES[profile.learningLanguage] : LANGUAGES.it;
   const firstName = user?.displayName && !user.displayName.includes('@') ? user.displayName.trim().split(/[\s._-]+/)[0] : null;
   const date = new Intl.DateTimeFormat(undefined, { weekday: 'long', day: 'numeric', month: 'long' }).format(now);
@@ -99,25 +85,12 @@ function Today({ learningProfileId }: { learningProfileId: Id<'learningProfiles'
   };
 
   const sceneHeight = top + SCENE;
-  const landscapeWidth = Math.max(width * 1.9, 720);
   return <View style={[styles.fill, { backgroundColor: p.background }]}>
     <ScrollView style={styles.fill} contentInsetAdjustmentBehavior="never" showsVerticalScrollIndicator={false}
       contentContainerStyle={{ paddingBottom: 140 }}>
       <View style={{ height: sceneHeight }} accessibilityLabel={`${date}. ${slot} in the hills.`}>
-        {/* Pulling down past the top shows more sky, not the page background. */}
         <View pointerEvents="none" style={[styles.skyAbove, { height, top: 1 - height, backgroundColor: skyColors[0] }]} />
-        <Svg width="100%" height="100%" style={StyleSheet.absoluteFill} pointerEvents="none">
-          <Defs>
-            <LinearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
-              {skyColors.map((color, index, all) =>
-                <Stop key={color + index} offset={index / (all.length - 1)} stopColor={color} />)}
-            </LinearGradient>
-          </Defs>
-          <Rect x="0" y="0" width="100%" height="100%" fill="url(#sky)" />
-        </Svg>
-        <Image source={LANDSCAPES[slot]} accessible={false} alt="" contentFit="contain"
-          style={{ position: 'absolute', width: landscapeWidth, height: landscapeWidth / 3, left: -(landscapeWidth - width) * 0.93,
-            bottom: -6, opacity: p.dark && slot !== 'night' ? 0.82 : 1 }} />
+        <DaySky slot={slot} dark={p.dark} width={width} sink={SCENE_SINK} />
         <View style={[styles.head, { marginTop: top + space.sm }]}>
           <Text style={[styles.date, { color: ink }]} accessibilityRole="header">{date}</Text>
           <View style={styles.headActions}>
@@ -157,8 +130,9 @@ function Today({ learningProfileId }: { learningProfileId: Id<'learningProfiles'
         ]} dotColor={ink} />
       </View>
       <View style={[styles.panel, { backgroundColor: p.background }]}>
+        <ZoneButton invitation={zone} battery={data?.learningPlan.languageBattery ?? null} />
         <SceneReturn learningProfileId={learningProfileId} onOpen={coachSessionId => router.push({ pathname: '/chat', params: { coachSessionId, fromHome: '1' } })} />
-        {data ? <TodayActivities learningProfileId={learningProfileId} overview={data.learningPlan}
+        {data ? <TodayActivities learningProfileId={learningProfileId} overview={data.learningPlan} quietLead={zone !== null}
           onAddTime={() => setLogging(true)} />
           : <Label variant="muted">Loading today…</Label>}
       </View>
@@ -251,7 +225,7 @@ const styles = StyleSheet.create({
   replyLabel: { fontFamily: 'Inter-SemiBold', fontSize: 15, lineHeight: 20 },
   dots: { flexDirection: 'row', justifyContent: 'center', gap: 7, marginTop: space.md },
   dot: { height: 7, borderRadius: 4 },
-  panel: { marginTop: -28, borderTopLeftRadius: 28, borderTopRightRadius: 28, paddingHorizontal: space.lg, paddingTop: 20,
+  panel: { marginTop: -28, borderTopLeftRadius: 28, borderTopRightRadius: 28, paddingHorizontal: space.lg, paddingTop: space.lg, gap: space.md,
     boxShadow: '0 -12px 28px -20px #10304e8c' },
   week: { flex: 0, gap: space.xs },
   weekHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },

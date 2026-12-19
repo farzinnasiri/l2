@@ -8,7 +8,6 @@ import { LanguageGlyphs } from './language-glyphs';
 
 export function CollectionPaper({ glyphs = true }: { glyphs?: boolean }) {
   const p = useColors();
-  // iPhone keeps one flat background from the status bar down; the tinted wash and drifting glyphs are web-only.
   if (Platform.OS !== 'web') return <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: p.background }]} />;
   const gradient = `linear-gradient(to bottom, ${p.accentSurface}, ${p.background} 544px)`;
   return <>

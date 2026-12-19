@@ -9,5 +9,5 @@ export function tabForPath(path: string): TabName | null {
 }
 
 export function isImmersivePath(path: string) {
-  return path.startsWith('/reading/') || path === '/assessment' || path === '/life' || path === '/practice';
+  return path.startsWith('/reading/') || path === '/assessment' || path === '/life' || path === '/zone' || path === '/practice';
 }

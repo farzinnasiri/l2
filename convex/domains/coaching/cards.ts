@@ -100,7 +100,6 @@ export const applyCardActionArgs = {
   action: v.union(v.literal("primary"), v.literal("save_selection"), v.literal("dismiss")),
   itemKeys: v.optional(v.array(v.string())),
   submissionId: v.string(),
-  timeZone: v.optional(v.string()),
 };
 
 export const cardActionResultValidator = v.union(
@@ -141,6 +140,8 @@ async function launchFromCard(
       return { route: "/practice?mode=smart&size=10" };
     case "life":
       return { route: "/life" };
+    case "zone":
+      return { route: "/zone" };
   }
 }
 

@@ -147,6 +147,5 @@ const styles = StyleSheet.create({
   dot: { width: 6, height: 6, borderRadius: 3 },
   link: { minHeight: 36, alignSelf: 'flex-start', marginTop: 'auto' },
   actions: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', alignItems: 'center', gap: 8 },
-  // The same pill as Start on the word review card beside it.
   pill: { minHeight: 44, paddingHorizontal: 24, paddingVertical: 8, borderRadius: 999 },
 });

@@ -17,8 +17,12 @@ export type Rotation = {
 };
 
 export function conversationRotation(history: ReadonlyArray<Pick<CoachMessage, "id" | "role">>, userMessage: string): Rotation {
-  const anchor = history[0]?.id ?? userMessage;
   const learnerTurns = history.filter((message) => message.role === "user").length;
+  return seededRotation(history[0]?.id ?? userMessage, learnerTurns);
+}
+
+/** The rotation for any conversation that has a stable anchor and counts the learner's turns. */
+export function seededRotation(anchor: string, learnerTurns: number): Rotation {
   const window = Math.floor(learnerTurns / ROTATION_LEARNER_TURNS);
   return {
     window,

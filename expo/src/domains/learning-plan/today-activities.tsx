@@ -3,7 +3,7 @@ import { useMutation, useQuery } from 'convex/react';
 import { ConvexError } from 'convex/values';
 import type { FunctionReturnType } from 'convex/server';
 import { useIsFocused, useRouter } from 'expo-router';
-import { Check, ChevronRight, Headphones, LoaderCircle, LockKeyhole, RotateCcw, Sparkles } from 'lucide-react-native';
+import { Check, ChevronDown, ChevronRight, Headphones, LoaderCircle, LockKeyhole, RotateCcw, Sparkles } from 'lucide-react-native';
 import { useEffect, useEffectEvent, useRef, useState, type ComponentRef, type Ref } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, { FadeIn, FadeInUp, FadeOut, ReduceMotion, useReducedMotion } from 'react-native-reanimated';
@@ -21,6 +21,7 @@ import { goToTab } from '@/shell/navigation';
 import { ProgressRing } from '@/components/progress-ring';
 import { ACTIVITY_ICONS, activityIdentity, modeColors } from '@/theme/modes';
 import { radius, space } from '@/theme/tokens';
+import { enter } from '@/theme/motion';
 import { haptic } from '@/platform/haptics';
 
 const planApi = api.domains.learning_plan.interface;
@@ -72,15 +73,15 @@ export function useEnsureToday(learningProfileId: Id<'learningProfiles'>, plan: 
   return { shouldEnsure, failed, retry: () => { setFailed(false); setAttempt(value => value + 1); } };
 }
 
-export function TodayActivities({ learningProfileId, overview, presentation = 'island', onNavigate, onAddTime, addTimeRef, hero = true }: {
+export function TodayActivities({ learningProfileId, overview, presentation = 'island', onNavigate, onAddTime, addTimeRef, hero = true, quietLead }: {
   learningProfileId: Id<'learningProfiles'>;
   overview: LearningOverview;
   presentation?: 'island' | 'page';
   onNavigate?: (action: () => void) => void;
   onAddTime?: () => void;
   addTimeRef?: Ref<ComponentRef<typeof View>>;
-  /** Lead with the next activity as a card. */
   hero?: boolean;
+  quietLead?: boolean;
 }) {
   const router = useRouter();
   const focused = useIsFocused();
@@ -262,7 +263,7 @@ export function TodayActivities({ learningProfileId, overview, presentation = 'i
       <Button label="Try again" variant="secondary" onPress={retryPreparation} />
     </View> : shouldEnsure ? <Label variant="muted" accessibilityLiveRegion="polite">Preparing today’s activities…</Label> : null}
     {plan && !shouldEnsure && <>
-      {lead && <NextActivityCard activity={lead} disabled={!!busyId} onStart={() => open(lead)}
+      {lead && <NextActivityCard activity={lead} quiet={quietLead} compact={presentation === 'island'} disabled={!!busyId} onStart={() => open(lead)}
         swap={lead.swappable && !plan.swapUsed ? () => void act(lead.id, () => swapActivity({ learningProfileId, activityId: lead.id })) : undefined}
         swapping={busyId === lead.id} />}
       {hero && !lead && activities.length > 0 && plan.completedCount >= plan.totalCount && <View style={[styles.doneCard, { backgroundColor: p.successSoft }]}>
@@ -299,16 +300,47 @@ export function TodayActivities({ learningProfileId, overview, presentation = 'i
   </View>;
 }
 
-/** The one thing to do next, in its mode's colour. Shared by desktop Plan and iPhone Today. */
-export function NextActivityCard({ activity, onStart, disabled, swap, swapping }: {
-  activity: Activity; onStart: () => void; disabled?: boolean; swap?: () => void; swapping?: boolean;
+export function NextActivityCard({ activity, onStart, disabled, quiet, compact, swap, swapping }: {
+  activity: Activity; onStart: () => void; disabled?: boolean; quiet?: boolean; compact?: boolean; swap?: () => void; swapping?: boolean;
 }) {
   const p = useColors();
+  const [open, setOpen] = useState(false);
   const identity = activityIdentity(activity.launchKind);
   const Icon = activityIcons[activity.launchKind as keyof typeof activityIcons] ?? activityIcons.practice;
   const colors = identity ? modeColors(identity, p.dark)
     : { ink: p.accent, surface: p.accentSurface, border: p.accent + '1f', onInk: p.onAccent };
   const kind = identity?.label ?? 'Next up';
+  const startLabel = activity.status === 'in_progress' ? 'Continue' : 'Start';
+  if (compact) {
+    const more = !!activity.detail || !!swap;
+    return <View style={[styles.hero, styles.compact, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+      <View style={styles.compactRow}>
+        <Pressable accessibilityRole={more ? 'button' : undefined} accessibilityState={more ? { expanded: open } : undefined}
+          accessibilityLabel={`${kind}, ${activity.minutes} minutes. ${activity.title}.${more ? open ? ' Hide details' : ' Show details' : ''}`}
+          disabled={!more} onPress={() => { haptic('selection'); setOpen(value => !value); }}
+          style={({ pressed }) => [styles.copy, { opacity: pressed ? .7 : 1 }]}>
+          <View style={styles.compactKind}>
+            <View style={[styles.compactGlyph, { backgroundColor: colors.ink }]}><Icon size={12} color={colors.onInk} /></View>
+            <Label style={[styles.heroKindLabel, { color: colors.ink }]} numberOfLines={1}>{kind} · {activity.minutes} min</Label>
+            {more && <ChevronDown size={15} color={colors.ink} style={{ transform: [{ rotate: open ? '180deg' : '0deg' }] }} />}
+          </View>
+          <Label style={[styles.compactTitle, { color: p.text }]} numberOfLines={open ? undefined : 2}>{activity.title}</Label>
+        </Pressable>
+        <Pressable accessibilityRole="button" accessibilityLabel={`${startLabel} ${activity.title}`} disabled={disabled} onPress={onStart}
+          style={({ pressed }) => [styles.start, styles.compactStart, { backgroundColor: quiet ? colors.ink + '1f' : colors.ink, opacity: disabled ? .5 : 1, transform: [{ scale: pressed ? .97 : 1 }] }]}>
+          <Label style={styles.startLabel} color={quiet ? colors.ink : colors.onInk}>{startLabel}</Label>
+        </Pressable>
+      </View>
+      {open && <Animated.View entering={enter.fade} style={styles.compactMore}>
+        {!!activity.detail && <Label variant="muted">{activity.detail}</Label>}
+        {swap && <Pressable accessibilityRole="button" accessibilityLabel={`Swap ${activity.title} for something else`} disabled={disabled}
+          onPress={swap} hitSlop={6} style={({ pressed }) => [styles.swap, { backgroundColor: colors.ink + '1a', opacity: pressed || disabled ? .6 : 1 }]}>
+          {swapping ? <LoaderCircle size={14} color={colors.ink} /> : <RotateCcw size={14} color={colors.ink} />}
+          <Label style={[styles.swapLabel, { color: colors.ink }]}>Something else</Label>
+        </Pressable>}
+      </Animated.View>}
+    </View>;
+  }
   return <View style={[styles.hero, { backgroundColor: colors.surface, borderColor: colors.border }]}>
     <View style={styles.heroKind}>
       <View style={[styles.heroGlyph, { backgroundColor: colors.ink }]}><Icon size={15} color={colors.onInk} /></View>
@@ -319,8 +351,8 @@ export function NextActivityCard({ activity, onStart, disabled, swap, swapping }
     <Label style={[styles.heroTitle, { color: p.text }]} numberOfLines={2}>{activity.title}</Label>
     {!!activity.detail && <Label variant="muted" numberOfLines={2}>{activity.detail}</Label>}
     <Pressable accessibilityRole="button" accessibilityLabel={`Start ${activity.title}`} disabled={disabled} onPress={onStart}
-      style={({ pressed }) => [styles.start, { backgroundColor: colors.ink, opacity: disabled ? .5 : 1, transform: [{ scale: pressed ? .97 : 1 }] }]}>
-      <Label style={styles.startLabel} color={colors.onInk}>{activity.status === 'in_progress' ? 'Continue' : 'Start'}</Label>
+      style={({ pressed }) => [styles.start, { backgroundColor: quiet ? colors.ink + '1f' : colors.ink, opacity: disabled ? .5 : 1, transform: [{ scale: pressed ? .97 : 1 }] }]}>
+      <Label style={styles.startLabel} color={quiet ? colors.ink : colors.onInk}>{startLabel}</Label>
     </Pressable>
   </View>;
 }
@@ -357,5 +389,14 @@ const styles = StyleSheet.create({
   heroKindLabel: { flex: 1, fontFamily: 'Inter-SemiBold', fontSize: 13, lineHeight: 18 },
   heroTitle: { fontFamily: 'Inter-Bold', fontSize: 22, lineHeight: 28, letterSpacing: -0.45, marginTop: space.xs },
   start: { alignSelf: 'flex-end', minHeight: 44, paddingHorizontal: 24, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center', marginTop: space.sm },
+  compact: { paddingVertical: space.md, paddingHorizontal: space.lg },
+  compactRow: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  compactKind: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 22 },
+  compactGlyph: { width: 20, height: 20, borderRadius: 6, alignItems: 'center', justifyContent: 'center' },
+  compactTitle: { fontFamily: 'Inter-Bold', fontSize: 17, lineHeight: 22, letterSpacing: -0.3, marginTop: 2 },
+  compactStart: { alignSelf: 'center', marginTop: 0, paddingHorizontal: 20 },
+  compactMore: { gap: space.sm, marginTop: space.sm },
+  swap: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 32, paddingHorizontal: 12, borderRadius: radius.pill },
+  swapLabel: { fontFamily: 'Inter-SemiBold', fontSize: 14, lineHeight: 18 },
   startLabel: { fontFamily: 'Inter-SemiBold', fontSize: 17, lineHeight: 22, letterSpacing: -0.3 },
 });

@@ -89,7 +89,7 @@ const unreadCount = query({
 });
 
 const navigationStatus = query({
-  args: { learningProfileId: v.id("learningProfiles"), localDate: v.optional(v.string()) },
+  args: { learningProfileId: v.id("learningProfiles") },
   handler: async (ctx, args) => {
     const { learningProfile } = await requireOwnedLearningProfile(ctx, args.learningProfileId);
     if (learningProfile.setupStatus !== "completed") {

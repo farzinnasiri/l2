@@ -56,6 +56,7 @@ function launchLabel(launch?: CardLaunch | ActivityLaunch) {
     case 'reading_lab': return 'Reading Lab';
     case 'news': return 'Today’s News';
     case 'life': return 'Borgo Life';
+    case 'zone': return 'In the Zone';
     case 'practice': return 'Practice';
     case 'guided_learning': return 'Learn with L2';
     case 'activity': return 'Activity';
@@ -196,7 +197,8 @@ export function ChatCardRenderer({ card, messageId, learningProfileId, onCardLau
       const target = destination?.launch ?? snapshot;
       const label = launchLabel(target);
       subtitle ??= target?.kind === 'practice' ? 'Recall words and phrases from your Library.'
-        : target?.kind === 'life' ? 'Use Italian in a neighborhood scene.' : undefined;
+        : target?.kind === 'life' ? 'Use Italian in a neighborhood scene.'
+          : target?.kind === 'zone' ? 'A short, easy chat with L2. Stop whenever you like.' : undefined;
       content = <>
         {label && <View style={[styles.pill, { backgroundColor: colors.mutedSurface }]}><Label variant="caption">{label}</Label></View>}
         {onCardLaunch && (active || destination) && <Button icon={ArrowRight} iconAfter

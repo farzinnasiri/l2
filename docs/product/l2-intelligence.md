@@ -260,6 +260,13 @@ in that session. The copy is selected from level-aware, time-aware templates
 written separately for Italian, German, Spanish, and French. Accepting it starts
 a real General Conversation rather than a second, temporary chat stream.
 
+In the Zone adds one more reason to write: the day after a Zone Session, L2 may
+send the first line it has ready for the next one. It uses the same single daily
+check-in as every other reason, and its message carries a card that opens the
+session. Inside a Zone Session, L2 keeps a few lasting facts the learner
+shares, such as what they study, and never adds them to the portrait.
+See [In the Zone](in-the-zone.md).
+
 This is not permission to make every surface proactive. Account-level mute
 controls, longer-term frequency learning, and annoyance or fatigue signals remain
 unresolved. Until those exist, proactive behavior stays short, dismissible, and

@@ -1,10 +1,5 @@
 import { useEffect, useState } from 'react';
 
-/**
- * What L2 seems to be doing while a reply is on its way, so a slow reply reads as someone thinking
- * rather than an app that stalled. Lines never claim a specific action (checking the plan, opening a
- * tool) or judge the learner's message, because they show whatever the learner just sent.
- */
 export const THINKING_LINES = [
   'Thinking about what you said',
   'Un attimo',
@@ -36,7 +31,6 @@ export const THINKING_LINES = [
 const FIRST_LINE_AFTER = 2600;
 const LINE_EVERY = 3000;
 
-/** A line from THINKING_LINES that takes over from the typing dots once a reply is slow, changing every few seconds, never twice in a row. */
 export function useThinkingLine(active: boolean) {
   const [line, setLine] = useState<string | null>(null);
   useEffect(() => {

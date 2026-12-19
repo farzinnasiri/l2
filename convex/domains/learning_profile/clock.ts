@@ -1,14 +1,8 @@
-import { v } from "convex/values";
 import type { Doc } from "../../_generated/dataModel";
 import type { MutationCtx } from "../../_generated/server";
 import { localDateAt, nextLocalMidnight } from "../../platform/time/local_calendar";
 
 type Profile = Pick<Doc<"learningProfiles">, "budgetTimeZone" | "learnerDay">;
-
-export const legacyClientClockArgs = {
-  localDate: v.optional(v.string()),
-  timeZone: v.optional(v.string()),
-};
 
 export type LearnerDay = { localDate: string; timeZone: string; endsAt: number };
 

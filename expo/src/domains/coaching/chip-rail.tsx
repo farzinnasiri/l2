@@ -5,24 +5,15 @@ import Animated, { LinearTransition, useReducedMotion } from 'react-native-reani
 import { Glass, liquidGlass } from '@/components/glass';
 import { useColors } from '@/components/ui';
 
-/** The side padding of the conversation column; a chip rail bleeds through it so chips scroll to the screen edge. */
 export const COLUMN_GUTTER = 16;
 
 const reflow = LinearTransition.duration(200);
 
-/**
- * A row of chips above the phone composer. It scrolls edge to edge, so a chip cut by the screen edge reads as
- * "there is more" rather than as a clipped box, and the first chip lines up with the composer's +.
- */
 export function ChipRail({ children }: { children: ReactNode }) {
   return <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled"
     style={styles.rail} contentContainerStyle={styles.railContent}>{children}</ScrollView>;
 }
 
-/**
- * A capsule in the composer's own glass. Active chips fill with the accent; a chip that found a problem takes the
- * warning tint. Liquid Glass gives its own touch response; elsewhere the chip scales down under the finger.
- */
 export function GlassChip({ label, icon: Icon, active, warning, busy, disabled, expanded, accessibilityLabel, onPress }: {
   label: string; icon?: LucideIcon; active?: boolean; warning?: boolean; busy?: boolean; disabled?: boolean;
   expanded?: boolean; accessibilityLabel?: string; onPress: () => void;

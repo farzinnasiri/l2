@@ -20,6 +20,9 @@ export const write = internalAction({
   handler: async (ctx, args): Promise<Id<"coachSessions"> | null> => {
     const claim = await ctx.runQuery(internal.domains.coaching.check_ins_interface.claimed, args);
     if (!claim) return null;
+    if (claim.facts.reason === "zone") {
+      return await ctx.runMutation(internal.domains.coaching.check_ins_interface.deliver, { runId: args.runId, text: checkInFallback(claim.facts) });
+    }
     const name = dailyMoodLearnerName(claim.displayName);
     const prompt = buildCheckInPrompt(claim.facts, {
       languageName: LANGUAGES[claim.language as keyof typeof LANGUAGES]?.label ?? claim.language,
@@ -34,7 +37,7 @@ export const write = internalAction({
         feature: "l2_check_in",
         correlationId: args.runId,
         contentPolicy: "metadata_only",
-        properties: { "check_in.reason": claim.facts.reason, ...(claim.facts.reason === "away" ? { "check_in.days_away": claim.facts.daysAway } : { "check_in.days_left": claim.facts.daysLeft }) },
+        properties: { "check_in.reason": claim.facts.reason, ...("daysAway" in claim.facts ? { "check_in.days_away": claim.facts.daysAway } : { "check_in.days_left": claim.facts.daysLeft }) },
       }, (trace) => {
         traceId = trace.traceId;
         return structuredOutput(checkInMessageSchema, prompt, { name: "l2_check_in", model: "generalConversation", temperature: 0.7, maxTokens: 400 });

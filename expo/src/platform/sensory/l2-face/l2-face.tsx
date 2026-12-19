@@ -31,7 +31,6 @@ export const L2_EXPRESSION_LABELS: Record<L2Expression, string> = {
 type FaceStyle = CSSProperties & Record<`--${string}`, string>;
 
 const percent = (value: number) => `${(value * 100).toFixed(3)}%`;
-// The rings nest, so each is sized against its parent; the eyes are placed on the surface.
 const band = face.eyeSpacing + face.eye;
 const GEOMETRY: FaceStyle = {
   "--inner-size": percent(face.inner / face.diameter),

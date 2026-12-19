@@ -34,10 +34,8 @@ type GuidedSessionProps = {
   onRestart: (mode: TextMode, preset?: SessionPreset) => void;
 };
 
-/** Learn with L2 moves through four steps before its review. */
 const STEPS = { check: 'Warm-up', show: 'Learn it', try: 'Practise', use: 'Use it' } as const;
 
-/** How help taken for a reply is recorded with it, so L2 knows what the learner built alone. */
 const ASSISTANCE: Partial<Record<PracticeSupport, GuidedLearningAssistance>> = {
   words: { kind: 'hint', depth: 'partial', source: 'production_dock' },
   structure: { kind: 'template', depth: 'partial', source: 'production_dock' },
@@ -63,7 +61,6 @@ export function GuidedSession({ id, session, availability, underOverlayHeader, o
   const [dictating, setDictating] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const [translation, setTranslation] = useState<{ id: string; request: number }>();
-  // Help taken for the reply being written, plus a translation of L2's message. Both go with the reply.
   const support = useRef(new Set<PracticeSupport>());
   const translated = useRef(false);
   const rows = (messages ?? []).map((message, index, saved) => {
@@ -90,7 +87,6 @@ export function GuidedSession({ id, session, availability, underOverlayHeader, o
   const task = messages?.findLast(message => message.role === 'assistant' && message.nextTask)?.nextTask;
   const requirements = data?.request.topic?.requirements ?? [];
   const pattern = requirements.filter(requirement => task?.requirementIds.includes(requirement.id));
-  // L2 corrected or helped with the last answer, so there is something to ask "Why?" about.
   const explainable = Boolean(latestReply && (latestReply.evidence === 'struggling' || latestReply.evidence === 'supported'
     || latestReply.assessments?.some(item => item.result === 'struggling' || item.result === 'supported')));
   const help = usePracticeHelp<'pattern'>({
@@ -239,7 +235,6 @@ export function GuidedSession({ id, session, availability, underOverlayHeader, o
   </StructuredThread>;
 }
 
-/** What the first hint looks like at each depth, for the preview in How L2 helps. */
 function guidedHintPreview(hint: PracticeHintDepth, requirement?: GuidedLearningRequirement) {
   const example = requirement?.examples[0]?.target;
   return hint === 'clue' ? 'A nudge toward the answer, in English.'
@@ -247,9 +242,7 @@ function guidedHintPreview(hint: PracticeHintDepth, requirement?: GuidedLearning
       : example ?? 'I’ll show a whole sentence you can adapt.';
 }
 
-/** The point the current task practises, to look back at while answering. */
 function PatternPanel({ requirements }: { requirements: GuidedLearningRequirement[] }) {
-  // Requirements often share an outcome; show each outcome once with its examples together.
   const groups = new Map<string, GuidedLearningRequirement['examples']>();
   for (const requirement of requirements) {
     groups.set(requirement.outcome, [...(groups.get(requirement.outcome) ?? []), ...requirement.examples.slice(0, 2)]);

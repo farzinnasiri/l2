@@ -29,6 +29,7 @@ import { L2_EXPRESSION_SEQUENCES } from '@/platform/sensory/expression-events';
 import type { L2Expression } from '@shared/sensory/model';
 import { MOTION_DURATION, MOTION_EASE_OUT } from '@/platform/sensory/motion';
 import { SceneReturn } from './scene-return';
+import { useZoneInvitation, ZoneButton } from '@/domains/zone/zone-button';
 import { HomeFace } from './home-art';
 import { LanguageGlyphs } from '@/components/language-glyphs';
 import { goToTab } from '@/shell/navigation';
@@ -133,6 +134,7 @@ export function CoachHome({ profile, data, name, now, availability, composer, co
   const date = new Date(now);
   const localHour = date.getHours();
   const profileId = profile.learningProfileId;
+  const zone = useZoneInvitation(profileId);
   const firstName = name && !name.includes('@') ? name.trim().split(/[\s._-]+/)[0] || null : null;
 
   useEffect(() => { homeArrived = true; }, []);
@@ -195,8 +197,9 @@ export function CoachHome({ profile, data, name, now, availability, composer, co
     </ScrollView>
     : <View accessibilityRole="group" accessibilityLabel={startersLabel} style={[styles.starters, styles.desktopStarters]}>{starterCards}</View>);
   const upNext = <>
+    {compact && <ZoneButton invitation={zone} battery={data?.learningPlan.languageBattery ?? null} />}
     <SceneReturn learningProfileId={profileId} onOpen={onOpenCheckIn} />
-    <UpNext learningProfileId={profileId} data={data} availability={availability} />
+    <UpNext learningProfileId={profileId} data={data} availability={availability} quiet={zone !== null} />
   </>;
   const links = <View style={[styles.links, !compact && styles.desktopLinks]}>
     <HomeLink label="Capture" icon={Plus} compact={compact} onPress={() => setCapture(true)} />
@@ -232,10 +235,11 @@ export function CoachHome({ profile, data, name, now, availability, composer, co
         <View style={styles.rest} />
         {starters}
       </> : <>
+        <ZoneButton invitation={zone} />
         {composer}
         {starters}
         <Animated.View entering={arrival(80)} style={styles.desktopLower}>
-          <View style={styles.fill}>{upNext}</View>
+          <View style={styles.desktopUpNext}>{upNext}</View>
           {links}
         </Animated.View>
       </>}
@@ -270,8 +274,8 @@ export function CoachHome({ profile, data, name, now, availability, composer, co
   );
 }
 
-function UpNext({ learningProfileId, data, availability }: {
-  learningProfileId: Id<'learningProfiles'>; data: HomeData | undefined; availability: CoachAvailability | undefined;
+function UpNext({ learningProfileId, data, availability, quiet }: {
+  learningProfileId: Id<'learningProfiles'>; data: HomeData | undefined; availability: CoachAvailability | undefined; quiet: boolean;
 }) {
   const colors = useColors();
   const nav = useRouter();
@@ -304,8 +308,8 @@ function UpNext({ learningProfileId, data, availability }: {
       <Label style={styles.upNextTitle} numberOfLines={2}>{title}</Label>
       {!!detail && <Label variant="caption" numberOfLines={1}>{detail}</Label>}
     </View>
-    {start && <View style={[styles.upNextGo, { backgroundColor: next ? colors.accent : colors.mutedSurface }]}>
-      {next ? <Play size={18} color={colors.onAccent} fill={colors.onAccent} /> : <ChevronRight size={18} color={colors.text} />}
+    {start && <View style={[styles.upNextGo, { backgroundColor: !next ? colors.mutedSurface : quiet ? colors.accentSoft : colors.accent }]}>
+      {next ? <Play size={18} color={quiet ? colors.onAccentSoft : colors.onAccent} fill={quiet ? colors.onAccentSoft : colors.onAccent} /> : <ChevronRight size={18} color={colors.text} />}
     </View>}
   </Pressable>;
 }
@@ -429,7 +433,7 @@ const styles = StyleSheet.create({
   compactHome: { gap: 20, paddingTop: 12, paddingBottom: 12 },
   compactSections: { gap: 12 },
   rest: { flexGrow: 1 },
-  fill: { flex: 1, minWidth: 0 },
+  desktopUpNext: { flex: 1, minWidth: 0, gap: 12 },
   strong: { fontFamily: 'Inter-SemiBold' },
   hero: { alignItems: 'center', gap: 14 },
   desktopHero: { marginBottom: 8 },

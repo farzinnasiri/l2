@@ -33,7 +33,6 @@ const SECTIONS = [
 type Section = typeof SECTIONS[number]["value"];
 
 const PAGE_SIZE = 10;
-// A phone scrolls one long list, so it asks for enough rows to fill a few screens at a time.
 const SCROLL_PAGE_SIZE = 30;
 const libraryCache = new Map<string, Doc<"terms">[]>();
 const LIBRARY_COACH_PROMPTS = [
@@ -202,7 +201,6 @@ function TermLibrary({ learningProfileId }: { learningProfileId: Id<"learningPro
   const [paging, setPaging] = useState({ key: cacheKey, page: 0 });
   const page = paging.key === cacheKey ? paging.page : 0;
   const paged = wide;
-  // Filtered pages come back sparse, so a filtered list asks for more at a time.
   const scrollStep = querySearch || activeTab !== "all" ? 60 : SCROLL_PAGE_SIZE;
   const pageStart = page * PAGE_SIZE;
   const shownTerms = paged ? displayTerms.slice(pageStart, pageStart + PAGE_SIZE) : displayTerms;
@@ -316,7 +314,6 @@ function TermLibrary({ learningProfileId }: { learningProfileId: Id<"learningPro
 
   const modalOpen = adding || deleteOpen;
   const filtered = activeTab !== "all";
-  // Search sits under the title, where iOS and the web both put it.
   const searchBox = <View style={[styles.searchBox, { backgroundColor: p.mutedSurface, borderColor: p.border }]}>
     <Search size={18} color={p.muted} />
     <TextInput ref={searchField} accessibilityLabel="Search your words" placeholder="Search your words" placeholderTextColor={p.muted}

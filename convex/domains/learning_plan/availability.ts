@@ -8,6 +8,7 @@ export function activityEvidenceAvailability(
     || kind === "capture"
     || kind === "exposure"
     || kind === "life"
+    || kind === "zone"
     ? "anytime" as const
     : "coach_window" as const;
 }

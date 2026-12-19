@@ -14,13 +14,11 @@ type FaceColors = State['colors'];
 type Tone = keyof FaceColors;
 type Side = 'left' | 'right';
 type Lid = 'upper' | 'lower';
-/** Everything about an expression that moves, as numbers that can be blended from one mood to the next. */
 type Pose = { rx: number; ry: number; rz: number } & Record<`${Side}${Lid}${'Rotation' | 'Position'}`, number>;
 type Look = { colors: FaceColors; pose: Pose };
 
 const SIDES: readonly Side[] = ['left', 'right'];
 const LIDS: readonly Lid[] = ['upper', 'lower'];
-// The eyes are drawn in brand units around the middle point between them, with room for a tilted face.
 const PAD = 8;
 const BAND_WIDTH = face.eyeSpacing + face.eye + PAD * 2;
 const BAND_HEIGHT = face.eye + PAD * 2;
@@ -56,7 +54,6 @@ export function CoachFace({ expression = 'happy', size = 104, animated = true }:
   const identity = useId().replace(/[^a-z0-9]/gi, '');
   const reduced = useReducedMotion();
   const state = L2_FACE_STATES[expression];
-  // A change of mood blends from wherever the face is now, colours and lids together.
   const from = useSharedValue<Look>({ colors: state.colors, pose: poseOf(state) });
   const to = useSharedValue<Look>({ colors: state.colors, pose: poseOf(state) });
   const mix = useSharedValue(1);

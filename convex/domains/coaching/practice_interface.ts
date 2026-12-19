@@ -2,7 +2,7 @@ import { ConvexError, v } from "convex/values";
 import { internalQuery, mutation } from "../../_generated/server";
 import { guidedPracticeHelpContext } from "../guided_learning/practice";
 import { roleplayPracticeHelpContext } from "../roleplay/practice";
-import { practicePreferencesValidator } from "./practice_preferences";
+import { practicePreferencesValidator } from "../../schemaValidators";
 import { requireOwnedCoachSession } from "./sessions";
 
 /**

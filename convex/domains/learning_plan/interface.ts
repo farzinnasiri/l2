@@ -26,7 +26,7 @@ import { reconcileLearningPlanStatus } from "./plan_status";
 import { activeLockIn, ensureLockInDay } from "./lock_in";
 import { plannedReplacement, replaceActivity } from "./plan_changes";
 import { openChallengeExam } from "./challenge_exam";
-import { advanceLearnerDay, learnerDay, legacyClientClockArgs } from "../learning_profile/clock";
+import { advanceLearnerDay, learnerDay } from "../learning_profile/clock";
 
 export const MAINTENANCE_MINUTES = 30;
 
@@ -82,9 +82,8 @@ async function onDemandActivityDenial(
   return null;
 }
 
-const dateArgs = {
+const profileArgs = {
   learningProfileId: v.id("learningProfiles"),
-  ...legacyClientClockArgs,
 };
 
 function retiredReadingSuggestion(activity: { activityId: string; status: Doc<"masteryMissions">["status"] }) {
@@ -307,7 +306,7 @@ export async function todayLearningPlanOverview(
 }
 
 const getOverview = query({
-  args: dateArgs,
+  args: profileArgs,
   handler: async (ctx, args) => {
     const { userId, learningProfile } = await requireCompletedLearningProfile(ctx, args.learningProfileId);
     const { localDate, timeZone } = learnerDay(learningProfile);
@@ -316,7 +315,7 @@ const getOverview = query({
 });
 
 const ensureToday = mutation({
-  args: dateArgs,
+  args: profileArgs,
   handler: async (ctx, args) => {
     const { userId, learningProfile } = await requireCompletedLearningProfile(ctx, args.learningProfileId);
     const now = Date.now();

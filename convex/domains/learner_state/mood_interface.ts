@@ -3,7 +3,7 @@ import { internalQuery, mutation, query } from "../../_generated/server";
 import { dailyMoodResponseValidator } from "../../schemaValidators";
 import { requireCompletedLearningProfile } from "../learning_profile/ownership";
 import { localDateAt } from "../../platform/time/local_calendar";
-import { advanceLearnerDay, learnerDay, legacyClientClockArgs } from "../learning_profile/clock";
+import { advanceLearnerDay, learnerDay } from "../learning_profile/clock";
 import { emitSuccess } from "../../platform/observability/wide_events";
 import { LOCK_IN_LIGHT_DAY_MOODS } from "../../../shared/challenges/lock_in";
 import { lightenLockInDay } from "../learning_plan/lock_in";
@@ -11,7 +11,6 @@ import { lightenLockInDay } from "../learning_plan/lock_in";
 const getForToday = query({
   args: {
     learningProfileId: v.id("learningProfiles"),
-    ...legacyClientClockArgs,
   },
   handler: async (ctx, args) => {
     const { learningProfile } = await requireCompletedLearningProfile(ctx, args.learningProfileId);
@@ -30,7 +29,6 @@ const getForToday = query({
 const respond = mutation({
   args: {
     learningProfileId: v.id("learningProfiles"),
-    ...legacyClientClockArgs,
     response: dailyMoodResponseValidator,
   },
   handler: async (ctx, args) => {

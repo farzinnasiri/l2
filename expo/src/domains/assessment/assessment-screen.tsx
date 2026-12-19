@@ -242,7 +242,6 @@ const setupStyles = StyleSheet.create({
   skill: { flex: 1, alignItems: "center", gap: 7 },
   skillName: { fontSize: 11, textAlign: "center" },
   level: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 8 },
-  // The same capsule as every primary button on iPhone.
   begin: { flexDirection: "row", minHeight: Platform.OS === "web" ? 44 : 50, alignItems: "center", justifyContent: "center", gap: 8,
     borderRadius: Platform.OS === "web" ? 12 : 999, marginTop: 8 },
   history: { flexDirection: "row", alignItems: "center", minHeight: 32, paddingTop: 8, gap: 6 },

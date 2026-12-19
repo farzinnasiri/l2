@@ -18,7 +18,6 @@ const estimates = [
 ] as const;
 type Estimate = typeof estimates[number]["value"];
 
-/** How the learner said the reading felt, in their words. */
 export function readingEstimateLabel(value: string | undefined) {
   return estimates.find((estimate) => estimate.value === value)?.label;
 }

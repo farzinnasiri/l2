@@ -21,7 +21,7 @@ import {
   completeEverydayJourneySession,
   readEverydayPracticeCandidates,
 } from "../vocabulary/everyday_journey";
-import { advanceLearnerDay, legacyClientClockArgs } from "../learning_profile/clock";
+import { advanceLearnerDay } from "../learning_profile/clock";
 import { everydayJourneyActivityForDate } from "../learning_plan/everyday_activity";
 type TermDoc = Doc<"terms">;
 
@@ -136,7 +136,6 @@ const startSession = mutation({
     mode: practiceModeValidator,
     scope: v.optional(practiceScopeValidator),
     difficulty: v.optional(practiceDifficultyValidator),
-    ...legacyClientClockArgs,
     learningActivityId: v.optional(v.id("masteryMissions")),
     termIds: v.optional(v.array(v.id("terms"))),
   },
@@ -293,7 +292,7 @@ const recordResult = mutation({
       userId,
       outcome: args.outcome,
       recalled: args.recalled === true,
-      practiceSessionId: session._id,
+      source: { practiceSessionId: session._id },
       reviewedAt: now,
     });
     const sessionResult = await appendPracticeSessionResult(ctx, {

@@ -4,3 +4,7 @@ import { env } from "../_generated/server";
 export function pronunciationPracticeEnabled() {
   return env.L2_PRONUNCIATION_PRACTICE !== "0";
 }
+
+export function zoneEnabled() {
+  return env.L2_ZONE !== "0";
+}

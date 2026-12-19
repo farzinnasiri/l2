@@ -11,40 +11,6 @@ const CLIENT_CLOCK_ARGS = new Set([
   "now", "localDate", "timeZone", "presentationNow", "timezoneOffsetMinutes", "refreshMinute",
 ]);
 
-const LEGACY_CLIENT_CLOCK_ARGS_FOR_ONE_RELEASE = new Set(Object.entries({
-  "domains/assessment/actions_interface.ts:startExamination": ["timeZone"],
-  "domains/coach_access/availability_interface.ts:getStatus": ["presentationNow"],
-  "domains/coaching/actions_interface.ts:sendTurn": ["surface.localDate", "surface.timeZone", "surface.now", "homeContext.localDate", "homeContext.timeZone"],
-  "domains/coaching/chat_home_interface.ts:get": ["localDate", "timeZone", "timezoneOffsetMinutes", "now"],
-  "domains/coaching/interface.ts:applyCardAction": ["timeZone"],
-  "domains/identity/interface.ts:ensureCurrentUser": ["timezoneOffsetMinutes"],
-  "domains/learner_state/mood_interface.ts:getForToday": ["localDate", "timeZone"],
-  "domains/learner_state/mood_interface.ts:respond": ["localDate", "timeZone"],
-  "domains/learning_plan/challenges_interface.ts:listChallenges": ["localDate", "timeZone"],
-  "domains/learning_plan/challenges_interface.ts:getLockIn": ["localDate", "timeZone"],
-  "domains/learning_plan/challenges_interface.ts:start": ["localDate", "timeZone"],
-  "domains/learning_plan/challenges_interface.ts:extend": ["localDate", "timeZone"],
-  "domains/learning_plan/challenges_interface.ts:stop": ["localDate", "timeZone"],
-  "domains/learning_plan/challenges_interface.ts:keepGoingToday": ["localDate", "timeZone"],
-  "domains/learning_plan/challenges_interface.ts:setFinaleDone": ["localDate", "timeZone"],
-  "domains/learning_plan/exposure_interface.ts:log": ["localDate", "timeZone"],
-  "domains/learning_plan/interface.ts:getOverview": ["localDate", "timeZone"],
-  "domains/learning_plan/interface.ts:ensureToday": ["localDate", "timeZone"],
-  "domains/life_episode/actions_interface.ts:talkTurn": ["localDate", "timeZone"],
-  "domains/life_episode/interface.ts:loadState": ["localDate", "timeZone"],
-  "domains/life_episode/interface.ts:initGame": ["localDate", "timeZone"],
-  "domains/life_episode/interface.ts:syncCheckpoint": ["localDate", "timeZone"],
-  "domains/practice/interface.ts:startSession": ["localDate", "timeZone"],
-  "domains/reading/interface.ts:navigationStatus": ["localDate"],
-  "domains/speaking/interface.ts:availability": ["refreshMinute"],
-  "domains/vocabulary/everyday_journey.ts:get": ["localDate", "timeZone"],
-  "domains/vocabulary/everyday_journey.ts:activate": ["localDate", "timeZone"],
-}).flatMap(([id, paths]) => paths.map((path) => `${id} ${path}`)));
-
-const ALLOWED_UNTIL_STOP = new Map([
-  ["domains/coaching/chat_home_interface.ts:get", "kept one release for installed apps; learning_plan/today_interface.ts:get replaces it"],
-]);
-
 const SCREEN_WORDS = new Set(["home", "screen", "tab", "page", "island", "feed", "inbox"]);
 
 function words(name: string) {
@@ -91,11 +57,9 @@ it("finds the public API", () => {
   expect(publicFunctions().length).toBeGreaterThan(100);
 });
 
-it("takes no caller clock, except the optional legacy args installed apps still send", () => {
+it("takes no caller clock", () => {
   const offenders = publicFunctions().flatMap(({ id, args }) => args
-    .filter(({ path, name, optional }) => CLIENT_CLOCK_ARGS.has(name)
-      && !(optional && LEGACY_CLIENT_CLOCK_ARGS_FOR_ONE_RELEASE.has(`${id} ${path}`))
-      && !ALLOWED_UNTIL_STOP.has(`${id} ${path}`))
+    .filter(({ name }) => CLIENT_CLOCK_ARGS.has(name))
     .map(({ path }) => `${id} ${path}`));
   expect(offenders).toEqual([]);
 });
@@ -103,7 +67,6 @@ it("takes no caller clock, except the optional legacy args installed apps still 
 it("names public functions for what they do, not for a screen", () => {
   const offenders = publicFunctions()
     .filter(({ module, name }) => [...words(module), ...words(name)].some((word) => SCREEN_WORDS.has(word)))
-    .map(({ id }) => id)
-    .filter((id) => !ALLOWED_UNTIL_STOP.has(id));
+    .map(({ id }) => id);
   expect(offenders).toEqual([]);
 });

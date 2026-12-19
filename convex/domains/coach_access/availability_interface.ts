@@ -36,7 +36,7 @@ function decisions(input: { unrestricted: boolean; usage: DayUsage; policy: Coac
 }
 
 const getStatus = query({
-  args: { learningProfileId: v.id("learningProfiles"), presentationNow: v.optional(v.number()) },
+  args: { learningProfileId: v.id("learningProfiles") },
   returns: v.object({
     state: v.literal("available"),
     accessMode: v.union(v.literal("available"), v.literal("unrestricted")),

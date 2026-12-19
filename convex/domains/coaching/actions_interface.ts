@@ -82,7 +82,7 @@ const sendTurn = action({
     })),
     surface: v.optional(coachSurfaceRefValidator),
     sceneSupport: v.optional(v.array(sceneSupportValidator)),
-    homeContext: v.optional(v.object({ localDate: v.optional(v.string()), timeZone: v.optional(v.string()) })),
+    homeContext: v.optional(v.object({})),
   },
   handler: async (ctx, args): Promise<CoachTurnResult> => {
     const surfacePreparationStartedAt = Date.now();

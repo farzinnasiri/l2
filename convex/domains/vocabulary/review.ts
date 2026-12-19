@@ -10,7 +10,7 @@ export async function applyPracticeReview(
     userId: Id<"users">;
     outcome: ReviewOutcome;
     recalled: boolean;
-    practiceSessionId: Id<"practiceSessions">;
+    source: { practiceSessionId: Id<"practiceSessions"> } | { zoneSessionId: Id<"zoneSessions"> };
     reviewedAt: number;
   },
 ) {
@@ -18,6 +18,7 @@ export async function applyPracticeReview(
     { level: args.term.status, lastReviewedAt: args.term.lastReviewedAt },
     { outcome: args.outcome, recalled: args.recalled, reviewedAt: args.reviewedAt },
   );
+  const practiceSessionId = "practiceSessionId" in args.source ? args.source.practiceSessionId : undefined;
   const everydayTransition = await applyEverydayMasteryTransition(
     ctx,
     args.term,
@@ -25,7 +26,7 @@ export async function applyPracticeReview(
     {
       userId: args.userId,
       source: "practice",
-      practiceSessionId: args.practiceSessionId,
+      practiceSessionId,
     },
   );
   await ctx.db.patch(args.term._id, {
@@ -33,7 +34,9 @@ export async function applyPracticeReview(
     reviewCount: args.term.reviewCount + 1,
     lastReviewedAt: held === "not_due" ? args.term.lastReviewedAt : args.reviewedAt,
     lastReviewOutcome: args.outcome,
-    lastPracticeSessionId: args.practiceSessionId,
+    ...("zoneSessionId" in args.source
+      ? { lastZoneSessionId: args.source.zoneSessionId }
+      : { lastPracticeSessionId: args.source.practiceSessionId }),
     updatedAt: args.reviewedAt,
   });
 

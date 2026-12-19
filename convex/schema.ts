@@ -133,10 +133,12 @@ import {
 
 import { lifeTables } from "./domains/life_episode/tables";
 import { notificationTables } from "./domains/notifications/tables";
+import { zoneTables } from "./domains/zone/tables";
 
 export default defineSchema({
   ...lifeTables,
   ...notificationTables,
+  ...zoneTables,
   users: defineTable({
     tokenIdentifier: v.string(),
     clerkUserId: v.string(),
@@ -379,6 +381,7 @@ export default defineSchema({
       v.union(v.literal("promote"), v.literal("review")),
     ),
     lastPracticeSessionId: v.optional(v.id("practiceSessions")),
+    lastZoneSessionId: v.optional(v.id("zoneSessions")),
     catalogTrack: v.optional(v.literal("everyday_1000")),
     catalogPriority: v.optional(termCatalogPriorityValidator),
     catalogRank: v.optional(v.number()),

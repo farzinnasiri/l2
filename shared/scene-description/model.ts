@@ -6,7 +6,6 @@ import type { PracticeExample, PracticeExplanation, PracticePoint, PracticeSayHe
 
 export type SceneExample = PracticeExample;
 
-/** A pattern the learner can reuse. `frame.text` stops right before the one detail they add. */
 export type SceneStructure = {
   name: string;
   pattern: string;
@@ -20,13 +19,10 @@ export type SceneWordKind = "thing" | "action" | "detail" | "connector";
 export type SceneWord = { text: string; meaning: string; kind: SceneWordKind };
 export type ScenePhotoDetail = { x: number; y: number; text: string; meaning: string; phrase: string; translation: string };
 
-/** Prepared once with the scene, so Words and Structure open instantly. */
 export type SceneLesson = { structures: SceneStructure[]; words: SceneWord[] };
 
-/** "Why?" on one of L2's corrections. */
 export type SceneExplanation = PracticeExplanation;
 
-/** Help with one thought, from the smallest clue to the whole sentence. */
 export type SceneSayHelp = PracticeSayHelp;
 
 export const MAX_SCENE_WORDS = 24;
@@ -60,7 +56,6 @@ export type SceneDescriptionReview = {
   nextStepTranslation: string;
   termCandidates: SceneDescriptionReviewTermCandidate[];
   practised?: ScenePractisedPoint[];
-  /** L2's first line if the learner tries this scene again. */
   retryPrompt?: string;
 };
 

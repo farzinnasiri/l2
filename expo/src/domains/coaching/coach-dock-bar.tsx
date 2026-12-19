@@ -5,8 +5,8 @@ import type { CoachDock } from '@/shell/coach-dock';
 import { radius, space } from '@/theme/tokens';
 import { CoachFace } from './coach-face';
 
-export function CoachDockBar({ dock, bare = false, inline = false, leading }: {
-  dock: CoachDock; bare?: boolean; inline?: boolean; leading?: ReactNode;
+export function CoachDockBar({ dock, bare = false, inline = false, face = true, label, leading, trailing }: {
+  dock: CoachDock; bare?: boolean; inline?: boolean; face?: boolean; label?: ReactNode; leading?: ReactNode; trailing?: ReactNode;
 }) {
   const colors = useColors();
   const { coach } = dock;
@@ -19,9 +19,10 @@ export function CoachDockBar({ dock, bare = false, inline = false, leading }: {
     {coach ? <Pressable accessibilityRole="button" accessibilityLabel={coach.open ? 'Close L2 coach' : coach.label}
       accessibilityState={{ expanded: coach.open, disabled: coach.disabled }} disabled={coach.disabled} onPress={coach.press}
       style={({ pressed }) => [styles.coach, surface, { opacity: pressed || coach.disabled ? .8 : 1 }]}>
-      <CoachFace size={inline ? 26 : 32} expression={coach.expression} />
-      {!inline && <Label numberOfLines={1} color={colors.muted} style={styles.label}>{coach.label}</Label>}
+      {(face || inline) && <CoachFace size={inline ? 26 : 32} expression={coach.expression} />}
+      {!inline && (label ?? <Label numberOfLines={1} color={colors.muted} style={styles.label}>{coach.label}</Label>)}
     </Pressable> : <View style={styles.fill} />}
+    {trailing}
   </View>;
 }
 

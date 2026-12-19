@@ -3,7 +3,7 @@ import type { checkInFactsValidator } from "../../../schemaValidators";
 
 type CheckInFacts = Infer<typeof checkInFactsValidator>;
 
-export function buildCheckInPrompt(facts: CheckInFacts, learner: { languageName: string; band: string; name?: string }) {
+export function buildCheckInPrompt(facts: Exclude<CheckInFacts, { reason: "zone" }>, learner: { languageName: string; band: string; name?: string }) {
   const who = learner.name || "the learner";
   if (facts.reason === "away") {
     return `You are L2, ${who}'s language companion. You are writing first, without being asked. ${who} hasn't been around for ${facts.daysAway} days, and you'd like to catch up.
@@ -21,6 +21,7 @@ Write one short message, at most two sentences, that ${who} would be glad to get
 }
 
 export function checkInFallback(facts: CheckInFacts) {
+  if (facts.reason === "zone") return facts.line;
   if (facts.reason === "away") return "How has your week been? Tell me in a few words, any language.";
   return facts.reason === "deadline_near"
     ? `"${facts.challengeTitle}" ends ${facts.daysLeft <= 1 ? "today" : "tomorrow"}. Want to do the final test together?`

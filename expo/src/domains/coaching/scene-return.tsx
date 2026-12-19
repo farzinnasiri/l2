@@ -28,7 +28,7 @@ export function SceneReturn({ learningProfileId, onOpen }: {
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, marginBottom: 12, borderRadius: 16 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 16 },
   label: { fontFamily: 'Inter-SemiBold' },
   copy: { flex: 1, gap: 2 },
 });

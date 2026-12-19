@@ -17,14 +17,12 @@ import { PracticePhraseSheet } from './phrase-sheet';
 
 type HintStage = PracticeHintDepth | 'word' | 'chunk';
 
-/** Help the writing tools gave (ProductionAssistance), recorded the same way as help from the panel. */
 export const PRACTICE_SUPPORT: Record<AssistanceUsed, PracticeSupport> = {
   template: 'structure', generated_answer: 'sentence', correction: 'correction', self_corrected: 'self_corrected',
 };
 type Gap = ReturnType<typeof sceneDraftGap>;
 type Core = 'hint' | 'why' | 'ask';
 
-/** What a mode's own help tools get from the shared help: the same panel, request handling and draft edits. */
 export type PracticeHelpControls<Extra extends string> = {
   busy: boolean;
   alwaysTranslate: boolean;
@@ -34,16 +32,10 @@ export type PracticeHelpControls<Extra extends string> = {
   insert: (text: string, support: PracticeSupport, selection?: Gap['selection']) => void;
 };
 
-/**
- * The help above the composer, the same in every practice mode: one boxed panel that only the learner sees,
- * the hint ladder (clue, word, phrase, start, whole example), "Why?" on L2's reply and "How do I say…?".
- * A mode adds its own tools (Scene's words and patterns, Roleplay's brief) without changing how the panel behaves.
- */
 export function usePracticeHelp<Extra extends string = never>({
   scope, surface, draft, disabled, tools, onSupport, hintDepth = 'clue', alwaysTranslate = false, onTranslate, translateLabel,
   say, why, menu = [], extra, onShow, onMenu,
 }: {
-  /** Changes when the conversation moves on. Open help closes and cached answers are dropped. */
   scope: string;
   surface: ProductionAssistanceSurface;
   draft: string;
@@ -55,9 +47,7 @@ export function usePracticeHelp<Extra extends string = never>({
   onTranslate?: () => void;
   translateLabel?: string;
   say: (request: { draft?: string; meaning?: string }) => Promise<PracticeSayHelp | null | undefined>;
-  /** "Why?" on the latest reply, where this mode offers it. */
   why?: { explanation?: PracticeExplanation; load: () => Promise<PracticeExplanation | null | undefined | void> };
-  /** More help this mode offers, listed under the panel's menu. */
   menu?: { id: Extra; title: string }[];
   extra?: (tool: Extra, help: PracticeHelpControls<Extra>) => { title: string; body: ReactNode } | null;
   onShow?: (tool: Extra, help: PracticeHelpControls<Extra>) => void;
@@ -268,7 +258,6 @@ export function usePracticeHelp<Extra extends string = never>({
   };
 }
 
-/** The one boxed panel above the composer. Only the learner sees it. */
 export function HelpSurface({ step, heading, children }: { step: string; heading: ReactNode; children: ReactNode }) {
   const { height } = useWindowDimensions();
   const surface = useRef<ComponentRef<typeof View>>(null);

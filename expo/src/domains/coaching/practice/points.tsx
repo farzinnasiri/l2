@@ -9,7 +9,6 @@ const STATUS = {
   independent: { label: 'On your own', icon: Check },
 } as const;
 
-/** One language point and how far the learner got with it. The same in every practice, live and in the review. */
 export function PracticePointRow({ point, live }: { point: PracticePoint; live?: boolean }) {
   const colors = useColors();
   const { label, icon: Icon } = STATUS[point.status];
@@ -24,7 +23,6 @@ export function PracticePointRow({ point, live }: { point: PracticePoint; live?:
   </View>;
 }
 
-/** Beside the conversation on a wide window: what's being worked on right now. */
 export function PracticeWorkingOn({ points }: { points: PracticePoint[] }) {
   if (!points.length) return null;
   return <Card style={styles.card}>

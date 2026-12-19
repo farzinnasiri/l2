@@ -3,7 +3,6 @@ import { api } from '@backend/_generated/api';
 import type { Id } from '@backend/_generated/dataModel';
 import type { PracticePreferences } from '@shared/coaching/practice';
 
-/** The shared backend of a practice reached through its Coach Session: private help and How L2 helps settings. */
 export function usePracticeService(coachSessionId: Id<'coachSessions'>) {
   const help = useAction(api.domains.coaching.practice_actions_interface.help);
   const update = useMutation(api.domains.coaching.practice_interface.updatePreferences);

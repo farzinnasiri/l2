@@ -18,9 +18,6 @@ export type CoachSurfaceRef =
     }
   | {
       kind: "home";
-      localDate?: string;
-      timeZone?: string;
-      now?: number;
     }
   | {
       kind: "reading_list";

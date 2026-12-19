@@ -39,7 +39,7 @@ function Navigation() {
       },
     }}>
       <StatusBar style={p.dark ? 'light' : 'dark'} />
-      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: p.background } }} />
+      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: p.background }, statusBarStyle: p.dark ? 'light' : 'dark' }} />
     </ThemeProvider>
   );
 }

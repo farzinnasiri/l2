@@ -4,10 +4,6 @@ import { Platform, Pressable, StyleSheet, Switch, View } from 'react-native';
 import { Label, useColors } from '@/components/ui';
 import { radius, space } from '@/theme/tokens';
 
-/**
- * The grouped list Settings is built from, on every platform: a quiet title, rows on one rounded surface
- * with hairlines between them, and an optional line of help under the group.
- */
 export function SettingsGroup({ title, footer, children }: { title?: string; footer?: string; children: ReactNode }) {
   const p = useColors();
   const rows = Children.toArray(children).filter(isValidElement);

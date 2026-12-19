@@ -8,7 +8,6 @@ import { phraseForGap, type sceneDraftGap } from '../scene-draft-gap';
 import { useStructuredOperation } from '../structured-session-state';
 import { StructuredError } from '../structured-ui';
 
-/** "How do I say…?": the learner asks in their own words and gets just the phrase their draft is missing. */
 export function PracticePhraseSheet({ open, say, gap, disabled, onUse, onExample, onClose, onClosed }: {
   open: boolean;
   say: (request: { meaning: string; draft?: string }) => Promise<PracticeSayHelp | null | undefined>;

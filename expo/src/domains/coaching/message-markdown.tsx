@@ -83,7 +83,6 @@ const stripRootWhitespace = () => (tree: { children: { type: string; value?: str
 };
 const rehypePlugins = [stripRootWhitespace];
 
-/** `textStyle` sets the ink and size of every paragraph, so a translation can read as secondary text and keep its formatting. */
 export const MessageMarkdown = memo(function MessageMarkdown({ text, compact = false, selectable, textStyle }: {
   text: string; compact?: boolean; selectable?: boolean; textStyle?: StyleProp<TextStyle>;
 }) {
@@ -94,7 +93,6 @@ export const MessageMarkdown = memo(function MessageMarkdown({ text, compact = f
 
 const styles = StyleSheet.create({
   markdown: { gap: 8, minWidth: 0 },
-  // A phone reads Chat at the iOS body size.
   text: Platform.OS === 'web' ? { fontFamily: 'Inter-Regular', fontSize: 15, lineHeight: 24.375 } : { fontFamily: 'Inter-Regular', fontSize: 17, lineHeight: 23 },
   compact: { fontSize: 14, lineHeight: 20 },
   title: { fontFamily: 'Inter-SemiBold', fontSize: 18, lineHeight: 25 },

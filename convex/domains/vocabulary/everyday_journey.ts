@@ -3,7 +3,7 @@ import type { Doc, Id } from "../../_generated/dataModel";
 import { mutation, query, type MutationCtx, type QueryCtx } from "../../_generated/server";
 import { requireCompletedLearningProfile } from "../learning_profile/interface";
 import { emitSuccess } from "../../platform/observability/wide_events";
-import { advanceLearnerDay, learnerDay, legacyClientClockArgs } from "../learning_profile/clock";
+import { advanceLearnerDay, learnerDay } from "../learning_profile/clock";
 import { catalogMeanings } from "./meanings";
 import {
   completeCurrentEverydayJourneyActivity,
@@ -358,7 +358,6 @@ export async function completeEverydayJourneySession(
 const get = query({
   args: {
     learningProfileId: v.id("learningProfiles"),
-    ...legacyClientClockArgs,
   },
   handler: async (ctx, args) => {
     const { learningProfile } = await requireCompletedLearningProfile(ctx, args.learningProfileId);
@@ -373,7 +372,6 @@ const get = query({
 const activate = mutation({
   args: {
     learningProfileId: v.id("learningProfiles"),
-    ...legacyClientClockArgs,
   },
   handler: async (ctx, args) => {
     const { userId, learningProfile } = await requireCompletedLearningProfile(ctx, args.learningProfileId);

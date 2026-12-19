@@ -14,20 +14,15 @@ import { KeyboardStickyView } from '@/platform/keyboard/keyboard';
 import { useL2 } from '@/shell/l2-provider';
 import { LANGUAGES } from '@shared/learning-profile/languages';
 
-/**
- * The quick composer: tap the L2 bar (or Reply on Today) and the tab bar folds away while the bar becomes a
- * composer above the keyboard. Sending opens Chat with the message on its way.
- */
 type ReplyTo = { coachSessionId: Id<'coachSessions'>; text: string };
-type ComposerState = { open: boolean; replyTo?: ReplyTo; bringIn?: BringIntoTalk };
+type ComposerState = { open: boolean; replyTo?: ReplyTo; bringIn?: BringIntoTalk; dictate?: boolean };
 
 let state: ComposerState = { open: false };
 const listeners = new Set<() => void>();
 const emit = (next: ComposerState) => { state = next; listeners.forEach(listener => listener()); };
 
-/** `bringIn` is what the L2 bar's + picked: the composer opens with that picker already up. */
-export function openComposer({ replyTo, bringIn }: { replyTo?: ReplyTo; bringIn?: BringIntoTalk }) {
-  emit({ open: true, replyTo, bringIn });
+export function openComposer({ replyTo, bringIn, dictate }: { replyTo?: ReplyTo; bringIn?: BringIntoTalk; dictate?: boolean }) {
+  emit({ open: true, replyTo, bringIn, dictate });
 }
 
 export function closeComposer() {
@@ -43,13 +38,13 @@ export function QuickComposer() {
   const composer = useQuickComposer();
   const { profile } = useL2();
   if (!composer.open || !profile) return null;
-  return <Composer replyTo={composer.replyTo} startWith={composer.bringIn} profileId={profile.learningProfileId} language={LANGUAGES[profile.learningLanguage].label} />;
+  return <Composer replyTo={composer.replyTo} startWith={composer.bringIn} dictate={composer.dictate} profileId={profile.learningProfileId} language={LANGUAGES[profile.learningLanguage].label} />;
 }
 
 type Focus = { coachSessionId: Id<'coachSessions'>; label: string };
 
-function Composer({ replyTo, startWith, profileId, language }: {
-  replyTo?: ReplyTo; startWith?: BringIntoTalk; profileId: Id<'learningProfiles'>; language: string;
+function Composer({ replyTo, startWith, dictate, profileId, language }: {
+  replyTo?: ReplyTo; startWith?: BringIntoTalk; dictate?: boolean; profileId: Id<'learningProfiles'>; language: string;
 }) {
   const p = useColors();
   const router = useRouter();
@@ -96,8 +91,6 @@ function Composer({ replyTo, startWith, profileId, language }: {
       <Pressable accessibilityRole="button" accessibilityLabel="Close the composer" onPress={close}
         style={[StyleSheet.absoluteFill, { backgroundColor: p.dark ? '#0000008c' : '#0d101352' }]} />
     </Animated.View>
-    {/* The same glass row as the L2 bar it replaces and the composer in Chat. Glass never sits over a blur or inside
-        a fade, since iOS drops the material in both; a tint keeps a card title behind it from reading through. */}
     <KeyboardStickyView style={[styles.dock, { bottom: Math.max(bottom, 12) }]} offset={{ opened: Math.max(bottom, 12) - 8 }}>
       <View style={styles.stack}>
         {replyTo && <View style={[styles.quote, { backgroundColor: p.card }]}>
@@ -113,7 +106,7 @@ function Composer({ replyTo, startWith, profileId, language }: {
         {(attachments.images.length > 0 || !!attachments.error) && <View style={[styles.images, { backgroundColor: p.card }]}>
           <CoachAttachmentPreview attachments={attachments} />
         </View>}
-        <CoachComposer ref={input} maxLength={4000} autoFocus={!startWith} value={text} onChange={setText} onSend={send}
+        <CoachComposer ref={input} maxLength={4000} autoFocus={!startWith && !dictate} dictateOnOpen={dictate} value={text} onChange={setText} onSend={send}
           disabled={attachments.busy} hasAttachments={!!attachments.images.length} placeholder={`Say anything in ${language}…`}
           attachMenu={{
             items: bringIntoTalkItems({ images: true, focus: !replyTo && !focus,

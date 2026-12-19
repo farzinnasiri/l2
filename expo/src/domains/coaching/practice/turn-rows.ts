@@ -1,7 +1,6 @@
 type Row = { _id: string; role: string; clientTurnId?: string };
 type Pending = { clientTurnId: string; failed?: boolean } | null;
 
-/** Keys a turn by the id its optimistic copy and L2's reply share, so a row keeps its place from pending to settled. */
 export function practiceTurnRows(messages: readonly Row[]) {
   const used = new Set<string>();
   return messages.map(message => {
@@ -12,7 +11,6 @@ export function practiceTurnRows(messages: readonly Row[]) {
   });
 }
 
-/** What StructuredThread needs to follow a practice conversation: the turn key and L2's newest reply row. */
 export function practiceThreadPlacement(messages: readonly Row[], turn: { pending: Pending }, latestReplyId: string | undefined, settled: string) {
   const rowIds = practiceTurnRows(messages);
   const { pending } = turn;

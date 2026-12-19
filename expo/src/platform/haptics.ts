@@ -1,13 +1,6 @@
 import * as Haptics from 'expo-haptics';
 import { Platform } from 'react-native';
 
-/**
- * L2's haptic vocabulary. One name per kind of moment, so the same moment feels the same everywhere:
- * - selection: a value or page changed (tabs, segments, pager, steppers)
- * - light: something opens from a tap (composer, sheet, start)
- * - soft: something leaves you (send)
- * - success / warning / error: an outcome
- */
 export type HapticMoment = 'selection' | 'light' | 'soft' | 'success' | 'warning' | 'error';
 
 export function haptic(moment: HapticMoment) {

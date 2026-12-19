@@ -10,7 +10,6 @@ import {
 import {
   requireOwnedGeneralConversation,
 } from "./sessions";
-import { appendCoachTurn, getCoachTurnByClientId } from "./turns";
 import { planChangePlainText } from "../learning_plan/plan_changes";
 
 const GENERAL_CONVERSATION_LIMITS = {
@@ -169,37 +168,6 @@ const listMessages = internalQuery({
   },
 });
 
-const getTurnByClientId = internalQuery({
-  args: { generalConversationId: v.id("chatSessions"), clientTurnId: v.string() },
-  handler: async (ctx, args) => {
-    const { conversation } = await requireOwnedConversation(ctx, args.generalConversationId);
-    return await getCoachTurnByClientId(ctx, conversation, args.clientTurnId);
-  },
-});
-
-const appendTurn = internalMutation({
-  args: {
-    generalConversationId: v.id("chatSessions"),
-    clientTurnId: v.string(),
-    expectedTurnCount: v.number(),
-    userContent: v.string(),
-    assistantContent: v.string(),
-    assistantExpression: v.optional(l2ExpressionValidator),
-    coachAccessClaimId: v.optional(v.id("coachAccessClaims")),
-  },
-  handler: async (ctx, args) => {
-    const { conversation } = await requireOwnedConversation(ctx, args.generalConversationId);
-    return await appendCoachTurn(ctx, conversation, {
-      clientTurnId: args.clientTurnId,
-      expectedTurnCount: args.expectedTurnCount,
-      learnerContent: args.userContent,
-      coachContent: args.assistantContent,
-      coachExpression: args.assistantExpression,
-      accessClaimId: args.coachAccessClaimId,
-    });
-  },
-});
-
 export {
   getLearningProfile,
   resolveConversationFocus,
@@ -207,6 +175,4 @@ export {
   setFocusedOpeningFailed,
   claimFocusedOpening,
   listMessages,
-  getTurnByClientId,
-  appendTurn,
 };

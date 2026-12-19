@@ -481,7 +481,6 @@ const styles = StyleSheet.create({
   unavailable: { minHeight: 360, justifyContent: "center", alignItems: "center", gap: 16 },
 });
 
-/** The bar grows to each new task instead of jumping. */
 function ProgressFill({ color, value }: { color: string; value: number }) {
   const width = useSharedValue(value);
   useEffect(() => {

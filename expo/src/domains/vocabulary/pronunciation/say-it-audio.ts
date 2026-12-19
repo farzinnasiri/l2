@@ -6,7 +6,6 @@ import { setLearningAudioMode } from '@/platform/audio/foreground-mode';
 import { monoPcmWavHeader } from '../speech-wav';
 import type { AudioSpan, SayItAudio } from './say-it-audio-types';
 
-/** Linear PCM at 16 kHz, so the take reaches the engine exactly as recorded. iOS only: Android can't record PCM. */
 const takeOptions: RecordingOptions = {
   extension: '.wav',
   sampleRate: PRONUNCIATION_SAMPLE_RATE,
@@ -24,7 +23,6 @@ const takeOptions: RecordingOptions = {
   web: {},
 };
 
-/** The 16-bit samples of a WAV file as 16 kHz mono PCM. */
 export function wavToTakePcm(bytes: Uint8Array): ArrayBuffer {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   let rate = PRONUNCIATION_SAMPLE_RATE;

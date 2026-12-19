@@ -6,34 +6,32 @@ import { SessionHeader } from '../structured-ui';
 
 export type PracticeFinish = { label: string; disabled: boolean; busy?: boolean; emphasized?: boolean; onPress: () => void };
 
-/**
- * The header of every practice: back, the title with one progress line, and Finish.
- * The right side always holds Finish while the practice runs, so the title never moves; history lives in How L2 helps.
- */
-export function PracticeHeader({ title, detail, onHome, onHistory, accessory, finish, onOpen, openLabel }: {
+export function PracticeHeader({ title, detail, gain, onHome, onHistory, accessory, finish, onOpen, openLabel, ink: over }: {
   title: string;
-  /** One line of progress, such as "4 of about 10 replies" or "Step 2 of 4 · Practise". */
   detail: string;
+  gain?: string;
   onHome: () => void;
   onHistory?: () => void;
-  /** Shown before Finish, such as Scene's picture lens or Roleplay's pace ring. */
   accessory?: ReactNode;
   finish?: PracticeFinish;
-  /** On the web, the title opens the situation, such as the full picture. */
   onOpen?: () => void;
   openLabel?: string;
+  ink?: string;
 }) {
   const colors = useColors();
-  if (Platform.OS === 'web') return <SessionHeader title={title} detail={detail} onOpen={onOpen} openLabel={openLabel} finish={finish}>
+  if (Platform.OS === 'web') return <SessionHeader title={title} detail={gain ? `${detail} ${gain}` : detail} onOpen={onOpen} openLabel={openLabel} finish={finish}>
     {accessory}
   </SessionHeader>;
-  const ink = finish?.emphasized ? colors.accent : colors.text;
+  const ink = finish?.emphasized ? colors.accent : over ?? colors.text;
   return <View style={styles.header}>
-    <CircleButton label="Back to Today" icon={ChevronLeft} onPress={onHome} />
-    <View style={styles.heading} accessible accessibilityRole="header" accessibilityLabel={`${title}. ${detail}`}>
-      <Label numberOfLines={1} style={styles.strong}>{title}</Label>
-      <Label variant="caption" numberOfLines={1}>{detail}</Label>
-    </View>
+    <CircleButton label="Back to Today" icon={ChevronLeft} onPress={onHome} ink={over} />
+    <Pressable style={({ pressed }) => [styles.heading, { opacity: onOpen && pressed ? 0.6 : 1 }]} disabled={!onOpen} onPress={onOpen}
+      accessible accessibilityRole={onOpen ? 'button' : 'header'} accessibilityLabel={[title, detail, gain, onOpen && openLabel].filter(Boolean).join('. ')}>
+      <Label numberOfLines={1} color={over} style={styles.strong}>{title}</Label>
+      <Label variant="caption" numberOfLines={1} color={over && over + 'c7'}>
+        {detail}{gain ? <Label variant="caption" color={colors.success} style={styles.strong}>{`  ${gain}`}</Label> : null}
+      </Label>
+    </Pressable>
     {accessory}
     {finish ? <Pressable accessibilityRole="button" accessibilityLabel={finish.label}
       accessibilityState={{ disabled: finish.disabled, busy: finish.busy }} disabled={finish.disabled} onPress={finish.onPress}

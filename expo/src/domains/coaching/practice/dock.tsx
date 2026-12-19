@@ -9,21 +9,14 @@ import { DEFAULT_PRACTICE_PREFERENCES, type PracticeHintDepth, type PracticePref
 import { CoachFace } from '../coach-face';
 import { useStructuredOperation } from '../structured-session-state';
 
-/** Something to look back at while writing: Scene's photo, Roleplay's brief, Learn with L2's pattern. */
 export type PracticeReference = { label: string; icon: LucideIcon; open: boolean; onPress: () => void; accessibilityLabel?: string };
 
-/** Which "How L2 helps" settings a mode offers. Feedback only matters where L2 corrects as it goes. */
 export type PracticeOptionRow = 'hint' | 'feedback' | 'translation';
 
-/**
- * The row above the composer in every practice: How L2 helps, L2's hint and one thing to look back at.
- * Check sits at the end of the same row (see ProductionAssistance), so help always lives in one place.
- */
 export function PracticeDock({ preferences, rows, onSave, preview, disabled, hintOpen, onHint, reference, finishLabel, onFinish, onHome, onHistory, onOptions, onReturn, extraAction }: {
   preferences?: PracticePreferences;
   rows: PracticeOptionRow[];
   onSave: (preferences: PracticePreferences) => Promise<unknown>;
-  /** What the first hint looks like at each depth, for the preview in How L2 helps. */
   preview: (hint: PracticeHintDepth) => string;
   disabled: boolean;
   hintOpen: boolean;
@@ -33,10 +26,8 @@ export function PracticeDock({ preferences, rows, onSave, preview, disabled, hin
   onFinish?: () => void;
   onHome: () => void;
   onHistory?: () => void;
-  /** Closes other help and says whether the writer had focus, so closing the sheet can return there. */
   onOptions: () => boolean;
   onReturn: () => void;
-  /** A mode action that belongs with Leave and Finish, such as Start over. */
   extraAction?: { label: string; icon: LucideIcon; disabled?: boolean; onPress: () => void };
 }) {
   const colors = useColors();

@@ -17,16 +17,10 @@ import { readableSelection } from '@/platform/browser/text-selection';
 import { haptic } from '@/platform/haptics';
 import { nextSelection } from './lookup-selection';
 
-/** Where a selection's meaning comes from: the chat itself, or the Reading Lab piece the words were quoted from. */
 export type LookupSource = { context: string; readingLabSessionId?: Id<'readingLabPieces'> };
 
 const appear = FadeIn.duration(180);
 
-/**
- * Look up from a bubble in one sheet: the message with every word tappable, and the meaning of what you tapped right
- * under it, fetched as soon as you tap, with Listen and Save beside it. Tap a second word to look up the phrase
- * between them.
- */
 export function WordLookup({ text, open, learningProfileId, language, source, onClose, onClosed }: {
   text: string; open: boolean; learningProfileId: Id<'learningProfiles'>; language: LanguageCode;
   source: (selected: string) => LookupSource; onClose: () => void; onClosed: () => void;

@@ -10,8 +10,6 @@ export default function TabsLayout() {
   const colors = useColors();
   const composer = useQuickComposer();
   const folded = composer.open;
-  // The composer belongs to the tabs: leaving them (for Chat, a word, Settings) never leaves it open behind.
-  // It must not close when the L2 bar unmounts, because opening the composer is what hides the bar.
   useEffect(() => () => closeComposer(), []);
   return <View style={{ flex: 1 }}>
     <NativeTabs tintColor={colors.accent} minimizeBehavior="onScrollDown" hidden={folded}>
@@ -19,7 +17,6 @@ export default function TabsLayout() {
       <NativeTabs.Trigger name="feed" hidden />
       <NativeTabs.Trigger name="plan" hidden />
       {nativeTabs.map(tab => (
-        // Today paints its own sky behind the status bar, so it keeps the system from adding a top inset.
         <NativeTabs.Trigger key={tab.name} name={tab.name} disableAutomaticContentInsets={tab.name === 'home'}>
           <NativeTabs.Trigger.Icon sf={tab.sf} md={tab.md} />
           <NativeTabs.Trigger.Label>{tab.label}</NativeTabs.Trigger.Label>

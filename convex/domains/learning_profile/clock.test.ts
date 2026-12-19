@@ -48,16 +48,15 @@ it("advances ended days in the background so queries roll over at midnight", asy
   expect(profile.learnerDay?.localDate).toBe("2026-12-06");
 });
 
-it("uses the learner day and ignores the device date installed apps still send", async () => {
+it("uses the server learner day without accepting a client clock", async () => {
   const { t, asUser, learningProfileId } = await romeProfile();
   await t.run(async (ctx) => { await ctx.db.patch(learningProfileId, { setupStatus: "completed" }); });
   vi.useFakeTimers();
   vi.setSystemTime(Date.UTC(2026, 11, 5, 23, 30));
-  const deviceClock = { localDate: "2026-12-05", timeZone: "America/New_York" };
   const saved = await asUser.mutation(api.domains.learner_state.mood_interface.respond, {
-    learningProfileId, ...deviceClock, response: "dismissed",
+    learningProfileId, response: "dismissed",
   });
   expect(saved.localDate).toBe("2026-12-06");
-  const today = await asUser.query(api.domains.learner_state.mood_interface.getForToday, { learningProfileId, ...deviceClock });
+  const today = await asUser.query(api.domains.learner_state.mood_interface.getForToday, { learningProfileId });
   expect(today?.localDate).toBe("2026-12-06");
 });

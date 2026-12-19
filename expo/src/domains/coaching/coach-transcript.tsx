@@ -39,12 +39,6 @@ const phoneArrive = FadeInDown.withInitialValues({ opacity: 0, transform: [{ tra
 type RevealRow = { key: string; chars: number };
 type Landing = { key: string; holdMs: number };
 
-/**
- * On a phone, rows that arrive together come in one at a time, paced by bubbleGap, with L2's typing dots in between.
- * When L2's reply lands where its dots were, a reaction on the learner's message can hold the first bubble a beat.
- * Nothing is laid out before it shows, so the thread never opens a gap and then fills it.
- * Rows already there when the thread opens, and older rows loaded above, show at once.
- */
 function useRevealedRows(rows: RevealRow[], enabled: boolean, landing: Landing | null) {
   const keys = rows.map(row => row.key);
   const chars = useRef(new Map<string, number>());
@@ -74,7 +68,6 @@ function useRevealedRows(rows: RevealRow[], enabled: boolean, landing: Landing |
     const lastKnown = keys.reduce((found, key, index) => known.has(key) ? index : found, -1);
     const fresh = keys.filter(key => !known.has(key));
     fresh.forEach(key => known.add(key));
-    // A whole thread arriving (a different conversation, the first load) or older rows above show at once.
     const immediate = !enabled || fresh.length > 4 ? fresh : fresh.filter(key => keys.indexOf(key) < lastKnown);
     const queued = fresh.filter(key => !immediate.includes(key));
     if (immediate.length) setShown(current => new Set([...current, ...immediate]));
@@ -162,12 +155,10 @@ function PhoneTurns({ messages, pending, error, waitingLabel, onTranslate, ...se
   const visible = rows.filter(row => shown.has(row.key)).map(row => row.key === holding
     ? { ...row, pending: true, bubble: <TurnBubble hideAvatar thinking waitingLabel={waitingLabel} /> } : row);
   const typing = waiting && !visible.at(-1)?.pending;
-  // While L2's reply is still on its way, the dots hold its place under its key, so the reply lands where they were.
   const hiddenPending = rows.find(row => row.pending && !shown.has(row.key));
   const typingKey = hiddenPending?.key ?? 'typing';
   if (!visible.length && !typing) return null;
   const latestReplyKey = visible.findLast(row => row.role === 'assistant')?.key;
-  // One list, so the dots standing in for L2's reply and the reply itself are the same row.
   const items = [...visible, ...(typing ? [{ key: typingKey, role: 'assistant' as const, pending: true,
     bubble: hiddenPending?.bubble ?? <TurnBubble hideAvatar thinking waitingLabel={waitingLabel} /> }] : [])];
   return <View style={styles.phoneTurns}>
@@ -256,10 +247,8 @@ function PendingReply({ pending, hideAvatar, waitingLabel, error }: {
   const work = useQuery(api.domains.coaching.runs_interface.getCurrentWork,
     !failed && learningProfileId ? { learningProfileId } : 'skip');
   const line = work && work.activity !== 'replying' && work.clientTurnId === pending.clientTurnId ? `${work.line}…` : undefined;
-  // Uploads keep their own label; otherwise a slow reply shows what L2 is "thinking", unless real work has a line.
   const thinkingLine = useThinkingLine(!failed && !line && !waitingLabel);
   const shown = line ?? (thinkingLine ? `${thinkingLine}…` : undefined);
-  // Only real work is announced; the rotating lines would make a screen reader talk every few seconds.
   return <TurnBubble hideAvatar={hideAvatar} thinking={!failed} failed={failed} waitingLabel={line ?? waitingLabel}>
     {failed ? error : shown ? <Animated.View key={shown} entering={appear}><Label variant="muted">{shown}</Label></Animated.View> : null}
   </TurnBubble>;
@@ -274,11 +263,6 @@ const lineBreath = {
   '50%': { opacity: 0.55 },
 };
 
-/**
- * On a phone L2 first types, as in Messages: just the dots. If the reply is slow, the dots give way to a line of what
- * L2 seems to be doing, and that line turns over every few seconds. The line sits in the dots' own height, so the thread
- * never moves while it changes, and real work (a lookup, an upload) replaces the dots at once.
- */
 function PhoneThinking({ pending, waitingLabel, error }: { pending: PendingTurn; waitingLabel?: string; error?: ReactNode }) {
   const { learningProfileId } = useL2();
   const colors = useColors();
@@ -370,7 +354,6 @@ export function useCoachTranscript(list: RefObject<ComponentRef<typeof ScrollVie
       list.current?.scrollToEnd({ animated: false });
       return;
     }
-    // On a phone, a new bubble glides into view; a whole thread loading lands at its end without a long scroll.
     const grew = typeof height === 'number' ? height - settledHeight.current : 0;
     if (typeof height === 'number') settledHeight.current = height;
     const glide = !web && !reduced && settledHeight.current > 0 && grew > 0 && grew < 400 && lastScroll.current.contentHeight > 0;

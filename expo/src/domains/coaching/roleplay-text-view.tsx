@@ -11,16 +11,11 @@ import { useRoleplayAudio } from './roleplay-call-view';
 import { useStructuredOperation } from './structured-session-state';
 import { RoleplayGoals, type RoleplayChannelProps } from './structured-ui';
 
-/**
- * A roleplay held by text message: the situation, then the thread with Listen and Translate on each message.
- * It sits inside the same practice conversation as an in-person roleplay; only the messages look different.
- */
 export function RoleplayTextMessages({ session, messages, language, alwaysTranslate, translateRequest, onTranslate, onReplay }: {
   session: RoleplayChannelProps['session'];
   messages: Doc<'roleplayMessages'>[];
   language: LanguageCode;
   alwaysTranslate: boolean;
-  /** Translate the latest message from the other person, once per request. */
   translateRequest?: { id: string; request: number };
   onTranslate: (messageId: string) => void;
   onReplay: () => void;

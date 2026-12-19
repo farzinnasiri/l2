@@ -24,7 +24,6 @@ import type { ComposerHandle, ComposerTemplate } from './coach-composer';
 import { coachLayout } from './coach-transcript';
 import { MAX_MESSAGE_LENGTH, newClientTurnId } from './use-coach-conversation';
 
-/** How the learner's draft came to be. `self_corrected` is a fix they wrote after reading a check. */
 export type AssistanceUsed = 'template' | 'generated_answer' | 'correction' | 'self_corrected';
 type Intent = ProductionAssistanceIntent;
 type Help = { key: string; scope: string; draft: string; result: ProductionAssistanceResult };
@@ -35,7 +34,6 @@ export function ProductionAssistance({
   generatedDraft, onReturnToDraft, faceOverride, leadingActions, externalPanel, externalPanelOpen, onOpenTool, hideDisplayFace, composerDictating, practice,
 }: {
   profileId: Id<'learningProfiles'>; surface: ProductionAssistanceSurface; context?: string; contextKey?: string;
-  /** The practice layout: the session's own help row and a quiet Check. Scene always uses it. */
   practice?: boolean;
   value: string; change: (value: string) => void; disabled: boolean; waiting?: boolean; hideDisplayFace?: boolean;
   insert?: ComposerHandle['insertAfterCursor']; replace?: (text: string) => void;
@@ -44,7 +42,6 @@ export function ProductionAssistance({
   onAssistanceUsed?: (kind: AssistanceUsed) => void;
   faceOverride?: ReactNode;
   leadingActions?: ReactNode;
-  /** Help owned by the session, shown where this component shows its own. */
   externalPanel?: ReactNode;
   externalPanelOpen?: boolean;
   onOpenTool?: () => void;

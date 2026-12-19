@@ -6,6 +6,8 @@ import type { checkInFactsValidator } from "../../schemaValidators";
 import { learnerTimeZone } from "../learning_profile/clock";
 import { challengeStanding, practisedOn, type ChallengeStanding } from "../learning_plan/standing";
 import { lastSeenAt, notify } from "../notifications/delivery";
+import { zonePlayedSince, zoneWaiting } from "../zone/thread_status";
+import { buildSessionLaunchCard } from "./cards";
 import { checkInRunId, finishRun, startRun } from "./runs";
 import { createGeneralCoachSession } from "./sessions";
 
@@ -17,6 +19,7 @@ export const CHECK_IN_HOURS = { fromMinute: 10 * 60, untilMinute: 20 * 60 } as c
 export const CHECK_INS_IGNORED_BEFORE_PAUSE = 2;
 export const AWAY_AFTER_DAYS = 3;
 export const AWAY_CHECK_INS_DAYS_APART = 4;
+export const ZONE_CHECK_INS_DAYS_APART = 2;
 const USUAL_MINUTE_WHEN_UNKNOWN = 18 * 60;
 const LAST_SEND_MINUTE = CHECK_IN_HOURS.untilMinute - 15;
 const USUAL_TIME_SAMPLE = 20;
@@ -32,22 +35,25 @@ export type CheckInGate = {
   standing: ChallengeStanding | null;
   daysAway: number | null;
   daysSinceCheckIn: number | null;
+  zoneWaiting: { line: string } | null;
 };
 
 export function checkInDecision(gate: CheckInGate): { reason: CheckInReason } | { skip: CheckInSkip } {
   if (!gate.enabled) return { skip: "turned_off" };
   const away = !gate.standing && gate.daysAway !== null && gate.daysAway >= AWAY_AFTER_DAYS;
-  if (!gate.standing && !away) return { skip: "no_challenge" };
+  const zoneWaits = gate.zoneWaiting !== null && (gate.daysSinceCheckIn === null || gate.daysSinceCheckIn >= ZONE_CHECK_INS_DAYS_APART);
+  if (!gate.standing && !away && !zoneWaits) return { skip: "no_challenge" };
   if (gate.checkedInToday) return { skip: "already_checked_in" };
   if (gate.localMinute < gate.sendFromMinute || gate.localMinute >= CHECK_IN_HOURS.untilMinute) return { skip: "quiet_hours" };
   if (gate.talkedToday || gate.standing?.practisedToday) return { skip: "active_today" };
   if (gate.ignoredInARow >= CHECK_INS_IGNORED_BEFORE_PAUSE) return { skip: "ignored" };
+  if (gate.standing && gate.standing.daysLeft <= 2 && !gate.standing.finalTestMet) return { reason: "deadline_near" };
+  if (zoneWaits) return { reason: "zone" };
   if (!gate.standing) {
     return gate.daysSinceCheckIn === null || gate.daysSinceCheckIn >= AWAY_CHECK_INS_DAYS_APART
       ? { reason: "away" }
       : { skip: "nothing_to_say" };
   }
-  if (gate.standing.daysLeft <= 2 && !gate.standing.finalTestMet) return { reason: "deadline_near" };
   if (gate.standing.startedBeforeToday && !gate.standing.practisedYesterday) return { reason: "missed_day" };
   return { skip: "nothing_to_say" };
 }
@@ -71,11 +77,12 @@ async function recentCheckIns(ctx: Pick<QueryCtx, "db">, learningProfileId: Id<"
   return done.filter((run) => run.trigger.kind === "check_in" && run.decision?.coachSessionId);
 }
 
-async function ignoredInARow(ctx: Pick<QueryCtx, "db">, checkIns: Doc<"l2Runs">[]) {
+async function ignoredInARow(ctx: Pick<QueryCtx, "db">, learningProfileId: Id<"learningProfiles">, checkIns: Doc<"l2Runs">[]) {
   let ignored = 0;
   for (const run of checkIns.slice(0, CHECK_INS_IGNORED_BEFORE_PAUSE)) {
     const session = await ctx.db.get(run.decision!.coachSessionId!);
     if (session && session.turnCount > 0) break;
+    if (run.trigger.kind === "check_in" && run.trigger.reason === "zone" && await zonePlayedSince(ctx, learningProfileId, run.startedAt)) break;
     ignored += 1;
   }
   return ignored;
@@ -112,16 +119,18 @@ export async function checkInGate(ctx: QueryCtx, learningProfile: Doc<"learningP
     localMinute: localMinuteAt(now, timeZone),
     sendFromMinute: sendFromMinute(conversations.map((conversation) => localMinuteAt(conversation.updatedAt, timeZone))),
     checkedInToday: Boolean(await runByRunId(ctx, checkInRunId(learningProfile._id, localDate))),
-    ignoredInARow: await ignoredInARow(ctx, checkIns),
+    ignoredInARow: await ignoredInARow(ctx, learningProfile._id, checkIns),
     talkedToday: (conversations[0]?.updatedAt ?? 0) >= instantForLocal(localDate, 0, timeZone),
     standing,
     daysAway: active ? localDaysBetween(active, localDate) : null,
     daysSinceCheckIn: lastCheckIn ? localDaysBetween(lastCheckIn, localDate) : null,
+    zoneWaiting: await zoneWaiting(ctx, learningProfile._id, addLocalDays(localDate, -1), timeZone),
   };
 }
 
 function checkInFacts(gate: CheckInGate, reason: CheckInReason): CheckInFacts {
   if (reason === "away") return { kind: "check_in", reason, daysAway: gate.daysAway ?? AWAY_AFTER_DAYS, ignoredInARow: gate.ignoredInARow };
+  if (reason === "zone") return { kind: "check_in", reason, ...gate.zoneWaiting! };
   const standing = gate.standing!;
   return {
     kind: "check_in",
@@ -178,6 +187,7 @@ export async function deliverCheckIn(ctx: MutationCtx, input: { runId: string; t
     sessionId: generalConversationId,
     role: "assistant",
     content: text,
+    ...(claimed.facts.reason === "zone" ? { ui: buildSessionLaunchCard("In the Zone", { kind: "zone" }) } : {}),
     sequence: 0,
     createdAt: input.now,
   });

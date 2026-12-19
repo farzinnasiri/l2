@@ -1,4 +1,3 @@
-/** Dollars at a precision that still shows a fraction of a cent, since most single AI calls cost less than one. */
 export function formatUsd(value: number) {
   if (value <= 0) return '$0';
   if (value >= 100) return `$${value.toFixed(0)}`;

@@ -53,7 +53,6 @@ function Section({ title, action, children }: { title: string; action?: ReactNod
   </View>;
 }
 
-/** Challenges live here on every platform: the active one, or a few to choose from. */
 function Challenges({ learningProfileId }: { learningProfileId: NonNullable<ReturnType<typeof useL2>['learningProfileId']> }) {
   const colors = useColors();
   const { wide } = useLayoutClass();
@@ -114,6 +113,7 @@ function Modes({ profile, availability }: {
       ? { pathname: '/chat', params: { readingLab: '1', fromHome: '1' } }
       : { pathname: '/chat', params: { mode, fromHome: '1' } });
   };
+  const zone = useQuery(api.domains.zone.interface.invitation, { learningProfileId: profile.learningProfileId });
   const tiles: Tile[] = MODES.map(option => {
     const allowed = option.mode === 'reading_lab' ? availability?.capabilities.reading_lab_start.allowed === true
       : structuredEnabled(option.mode, profile) && startAllowed(option.mode, availability);
@@ -121,6 +121,10 @@ function Modes({ profile, availability }: {
       : option.mode === 'scene_description' ? 'Say what you see.'
         : resolveAdaptivePhrase(DESCRIPTIONS[option.mode], profile.learningLanguage, profile.proficiencyLevel).text;
     return { key: option.mode, identity: option, detail, onPress: allowed ? () => open(option.mode) : undefined };
+  });
+  if (zone) tiles.unshift({
+    key: 'zone', identity: MODE_IDENTITY.zone, detail: zone.carryOn ? 'Carry on where you stopped.' : 'A short, easy chat with L2.',
+    onPress: () => { play('navigation.forward'); haptic('light'); router.push('/zone'); },
   });
   if (profile.learningLanguage === 'it') tiles.push({
     key: 'life', identity: { ...MODE_IDENTITY.life, label: 'Borgo delle Tessere' }, detail: 'Talk with the neighbours.',

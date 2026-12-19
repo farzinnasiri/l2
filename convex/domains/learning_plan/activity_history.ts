@@ -156,7 +156,7 @@ export async function collectActivityHistory(ctx: ReadCtx, input: {
         credits: 1,
       });
     }
-    if (term.lastReviewedAt && !term.lastPracticeSessionId) {
+    if (term.lastReviewedAt && !term.lastPracticeSessionId && !term.lastZoneSessionId) {
       activityCredits.push({
         date: localDateAt(term.lastReviewedAt, input.timeZone),
         credits: 2,

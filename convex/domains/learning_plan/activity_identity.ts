@@ -34,5 +34,6 @@ export function learningActivityLabel(kind: Doc<"activityEvidence">["launchKind"
     case "exposure": return "Italian in your day";
     case "speaking": return "Speak with L2";
     case "life": return "L2 Life";
+    case "zone": return "In the Zone";
   }
 }

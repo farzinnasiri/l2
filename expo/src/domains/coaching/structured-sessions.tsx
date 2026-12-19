@@ -113,7 +113,6 @@ function RoleplaySession({ id, session, availability, underOverlayHeader, onRest
   const capturePace = useRef<ReturnType<typeof useStructuredRoleplayPace>['capture']>(() => undefined);
   const turnEvidence = useRef<RoleplayTurnEvidence>({});
   const dictatedDraft = useRef<string | null>(null);
-  // Help taken for the reply being written. It goes with the reply as support, so the review knows what was built alone.
   const support = useRef(new Set<PracticeSupport>());
   type TurnTiming = RoleplayTurnEvidence & { clientTurnId: string; responseMs?: number; activeResponseMs?: number; systemWaitMs?: number; usedTranslation?: boolean };
   const turnTiming = useRef<TurnTiming>(null);
@@ -375,14 +374,12 @@ function RoleplaySession({ id, session, availability, underOverlayHeader, onRest
   </StructuredThread>;
 }
 
-/** The roleplay's situation, your role and goals: shown before it starts, and to look back at during it. */
 function RoleplayBrief({ session, heading }: { session: RoleplayChannelProps['session']; heading?: boolean }) {
   const { scenario } = session;
   const role = scenario?.participantRole || scenario?.learnerRole;
   return <View style={styles.section}>
     {heading ? <Label variant="heading">{scenario?.title ?? 'Roleplay'}</Label> : <Label style={briefStyles.strong}>{scenario?.title ?? 'Roleplay'}</Label>}
     <Label variant="muted">{scenario?.setting}</Label>
-    {/* Some scenarios write the role as a sentence ("You are Luca, …"); don't say "You are" twice. */}
     {!!role && <Label>{/^you\b/i.test(role) ? role : `You are · ${role}`}</Label>}
     {!!scenario?.participantContext && <Label>{scenario.participantContext}</Label>}
     <RoleplayGoals session={session} />
@@ -390,7 +387,6 @@ function RoleplayBrief({ session, heading }: { session: RoleplayChannelProps['se
   </View>;
 }
 
-/** What the first hint looks like at each depth, for the preview in How L2 helps. */
 function roleplayHintPreview(hint: PracticeHintDepth, name: string) {
   return hint === 'clue' ? `A nudge about what ${name} needs from you.`
     : hint === 'start' ? 'I’ll start your reply for you.' : 'I’ll show a whole reply you can adapt.';
@@ -442,7 +438,6 @@ function SceneSession({ id, session, availability, underOverlayHeader, onOpen, o
   const play = useInteractionSound();
   const { profile } = useL2();
   const tools = useRef<SessionComposerTools>(null);
-  // Help taken for the reply being written. It goes with the reply, so L2 knows what the learner built alone.
   const support = useRef(new Set<SceneSupport>());
   const active = data?.status === 'ready';
   const canContinue = turnAllowed('scene_description', availability, session);
@@ -630,12 +625,6 @@ function SceneSession({ id, session, availability, underOverlayHeader, onOpen, o
 }
 
 const reviewActions = StyleSheet.create({
-  reply: { gap: 5 },
-  why: { minHeight: 36, paddingHorizontal: 8, paddingVertical: 4 },
-  speaker: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  short: { minHeight: 32, paddingVertical: 4, paddingHorizontal: 10, borderRadius: 8 },
-  leaving: { marginBottom: 8, gap: 8 },
-  leavingAction: { minHeight: 36, paddingVertical: 6, paddingHorizontal: 12, borderRadius: 18 },
   ended: { gap: 12 },
   scene: { minHeight: 36, paddingVertical: 5, borderRadius: 12 },
   sceneRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },

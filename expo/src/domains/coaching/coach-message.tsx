@@ -28,7 +28,6 @@ import { ChatCardRenderer, type CoachCardActions } from './chat-card-renderer';
 import { PlanChangeNote } from '@/domains/learning-plan/plan-change-note';
 import { haptic } from '@/platform/haptics';
 
-/** On a phone, Chat reads like Messages: plain bubbles, no avatars, long press for more. */
 const phone = Platform.OS !== 'web';
 
 export type CoachSelectionOptions = CoachCardActions & {
@@ -81,7 +80,6 @@ export function SelectableCoachText({ text, children, language, selectionContext
     setOpen(true);
   });
 
-  // Holding a bubble is for looking words up; Listen, Translate and Copy sit under the bubble.
   function openLookup() {
     haptic('light');
     Keyboard.dismiss();
@@ -273,7 +271,6 @@ function useReplyTranslation(text: string, supplied?: string, onTranslate?: () =
 
 type ReplyTranslation = ReturnType<typeof useReplyTranslation>;
 
-/** A translation keeps the reply's formatting, so bold and lists read as they do in the reply itself. */
 function TranslationText({ text, failed, style }: { text: string; failed: boolean; style: StyleProp<TextStyle> }) {
   return <View accessibilityLiveRegion="polite">
     {failed ? <Text style={style}>{text}</Text> : <MessageMarkdown selectable text={text} textStyle={style} />}
@@ -293,10 +290,6 @@ function TranslateButton({ state }: { state: ReplyTranslation }) {
   </Pressable>;
 }
 
-/**
- * One bubble on a phone, L2's or yours, with Listen, Translate and Copy right under it on its own side. Its
- * translation opens inside the bubble, under its own words, so each bubble translates on its own.
- */
 export function PhoneBubble({ mine, message, images, onTranslate, translationRequest, replyAction, ...selection }: {
   translationRequest?: TranslationRequest; replyAction?: ReactNode;
   mine: boolean; message: Pick<CoachMessage, 'content'> & Partial<Pick<CoachMessage, 'reaction' | 'createdAt'>>; images?: PendingTurn['previews']; onTranslate?: () => void;

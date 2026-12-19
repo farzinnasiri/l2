@@ -5,10 +5,6 @@ import type { DraftCheckAssistance } from '@shared/coaching/production_assistanc
 import { type as typography } from '@/theme/tokens';
 import { sentenceChanges, type SentencePart } from './sentence-changes';
 
-/**
- * A check that says which kind of problem it is, shows where it is, and lets the learner repair it before seeing the
- * answer. A nicer wording for a correct sentence is shown straight away, since there's nothing to repair.
- */
 export function DraftCheckResult({ draft, check, disabled, onApply, onFixMyself }: {
   draft: string;
   check: DraftCheckAssistance;

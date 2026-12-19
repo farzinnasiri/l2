@@ -5,7 +5,6 @@ import type { Id } from '@backend/_generated/dataModel';
 import { useInteractionSound } from '@/platform/audio/interaction-sound';
 import { useStructuredOperation } from './structured-session-state';
 
-/** Saves one word from a session to the Term Library, or archives it again. */
 export function useTermSaver(profileId: Id<'learningProfiles'>, candidate: { term: string; contextPhrase?: string }) {
   const getMeaning = useAction(api.platform.ai.interface.getTermMeaning);
   const save = useMutation(api.domains.vocabulary.interface.addOrAppendMeaning);

@@ -352,7 +352,7 @@ function ProfileWorkspace({ profile, name }: { profile: Profile; name?: string }
     if (!receipt.route) return;
     if (launch?.kind === 'reading') {
       router.push({ pathname: '/reading/[id]', params: { id: launch.readingId, activity } });
-    } else if (route === '/practice' || route === '/life') {
+    } else if (route === '/practice' || route === '/life' || route === '/zone') {
       router.push(appDestination(route, Object.fromEntries(launchParams)));
     } else if (activity) {
       router.push({ pathname: '/chat', params: { activity, fromHome: '1' } });
@@ -444,7 +444,6 @@ function ProfileWorkspace({ profile, name }: { profile: Profile; name?: string }
     draftInChat(prompt);
     router.setParams({ chatDraft: undefined });
   });
-  // A message written in the quick composer arrives with chatSend: send it once the conversation can take it.
   const consumeChatSend = useEffectEvent((content: string) => {
     router.setParams({ chatDraft: undefined, chatSend: undefined });
     send({ content: content.slice(0, MAX_MESSAGE_LENGTH) }, false, canAttach ? takeImagesHandedToChat() : []);
@@ -537,13 +536,11 @@ function ProfileWorkspace({ profile, name }: { profile: Profile; name?: string }
       </View>
     </> : undefined} />;
 
-  // Wide scenes put the picture beside the chat, over the margins the glyphs sit in.
   const roomForAside = useSessionAside();
   const sessionFillsWidth = savedMode === 'scene_description' && roomForAside;
   const webConversation = Platform.OS === 'web' && !isHome && conversationReady && !isReadingLab;
   const webSetup = Platform.OS === 'web' && Boolean(cardSessionSetup || readingSetup || setupMode && setupMode !== 'speaking');
   const setupClearance = webSetup && (compactConversation ? styles.setupCompact : styles.setupWide);
-  // On the phone a practice draws its own header (Back, title, Finish); a call keeps the app's header for its way back.
   const practiceOwnsHeader = Platform.OS !== 'web' && Boolean(session) && !setupMode && !activityId && (Boolean(loadedArticle) || savedMode === 'scene_description'
     || savedMode === 'guided_learning' || savedMode === 'roleplay' && roleplay != null && roleplay.channel !== 'call');
   const overlayHeader = webConversation || webSetup || Platform.OS === 'web' && (savedMode === 'guided_learning' || savedMode === 'roleplay' || savedMode === 'scene_description');
@@ -982,7 +979,6 @@ function ToolRow({ Icon, title, detail, disabled, onPress }: {
   </Pressable>;
 }
 
-/** Taps that send a whole message: glass chips on a phone, the card-style pills on the web. */
 function Suggestion({ label, onPress }: { label: string; onPress: () => void }) {
   if (Platform.OS === 'web') return <CardSuggestion label={label} onPress={onPress} />;
   return <GlassChip label={label} onPress={onPress} />;
@@ -1025,10 +1021,6 @@ const starterIn = FadeIn.duration(200);
 const starterAway = FadeOut.duration(140);
 const starterIntoComposer = FadeOutDown.duration(240).easing(Easing.bezier(0.77, 0, 0.175, 1));
 
-/**
- * A new conversation on iPhone: L2, one line, and the day's starters above the composer. A starter goes into the
- * composer to be sent or changed; it drops toward it while the others fade, and L2 glides into the space they leave.
- */
 function ChatStart({ starters, disabled, hidden, heroRef, onPick }: {
   starters: { message: string }[]; disabled: boolean; hidden: boolean;
   heroRef: RefObject<ComponentRef<typeof View> | null>; onPick: (content: string) => void;
@@ -1036,7 +1028,6 @@ function ChatStart({ starters, disabled, hidden, heroRef, onPick }: {
   const colors = useColors();
   const reduced = useReducedMotion();
   const [picked, setPicked] = useState<string | null>(null);
-  // Tapping anywhere that isn't a starter puts the keyboard away, as in Messages.
   return <Pressable accessible={false} onPress={Keyboard.dismiss} style={chatStart.wrap}>
     <Animated.View layout={reduced ? undefined : heroGlide} style={chatStart.hello}>
       <View ref={heroRef}><CoachFace size={72} expression="happy" /></View>

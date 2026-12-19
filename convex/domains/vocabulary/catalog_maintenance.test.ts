@@ -1,13 +1,22 @@
 import { expect, it } from "vitest";
 import { makeFunctionReference } from "convex/server";
 import { api } from "../../_generated/api";
-import { createEverydayJourneyFixture, insertEverydayCatalogBand } from "./everyday_journey.fixture";
+import { createTestAccount } from "../../platform/testing/account.fixture";
 
 const revise = makeFunctionReference<"mutation">("domains/vocabulary/catalog_maintenance_interface:reviseExamples");
 
 it("previews and applies reviewed Italian content while preserving learner edits and SRS state", async () => {
-  const { t, learner, learningProfileId } = await createEverydayJourneyFixture();
-  await insertEverydayCatalogBand(t, 1);
+  const { t, learner, learningProfileId } = await createTestAccount({ subject: "catalog-maintenance", seedEntitlement: false });
+  await t.run(async (ctx) => {
+    for (let priorityOrder = 1; priorityOrder <= 10; priorityOrder += 1) {
+      const term = `p1-term-${priorityOrder}`;
+      await ctx.db.insert("termCatalogEntries", {
+        language: "it", rank: priorityOrder, priority: 1, priorityOrder, term, termLower: term,
+        meaning: `Meaning ${priorityOrder}`,
+        examples: [{ contextPhrase: `${term} in context.`, contextTranslation: `Meaning ${priorityOrder} in context.` }],
+      });
+    }
+  });
   await learner.mutation(api.domains.vocabulary.everyday_journey.activate, { learningProfileId });
   const snapshot = await t.run(async (ctx) => {
     const catalog = await ctx.db.query("termCatalogEntries").collect();

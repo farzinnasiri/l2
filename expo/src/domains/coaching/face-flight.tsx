@@ -20,11 +20,6 @@ function rectOf(ref: { current: ComponentRef<typeof View> | null }): Rect | null
   return rect && rect.width > 4 && rect.height > 4 ? { x: rect.x, y: rect.y, width: rect.width, height: rect.height } : null;
 }
 
-/**
- * A new conversation on iPhone has one L2: the big face in the middle. When the first message goes, that face lifts,
- * flies up and settles into the header as the small face, so there are never two L2s on screen and the one you were
- * talking to is the one that answers. One CoachFace makes the trip, so its expression blends instead of swapping.
- */
 export function useFaceFlight() {
   const root = useRef<ComponentRef<typeof View>>(null);
   const hero = useRef<ComponentRef<typeof View>>(null);

@@ -20,21 +20,14 @@ export function TurnFailure({ turn }: { turn: Pick<Turn, 'error' | 'retry' | 'ed
   </Card>;
 }
 
-/**
- * The conversation of a practice with L2: your turns, L2's replies with Listen · Translate · Why?, and the reply on its way.
- * On a phone your turns are message bubbles and L2 is named above its reply.
- */
 export function PracticeTurns({ messages, rowIds, turn, onEdit, latestReplyId, language, translation, replyAction }: {
   messages: readonly CoachMessage[];
   rowIds: string[];
   turn: Turn;
-  /** Editing a failed reply; restores the help that went into it. */
   onEdit?: () => void;
   latestReplyId?: string;
   language?: LanguageCode;
-  /** Translation of L2's latest reply: always, or once per request. */
   translation?: { always: boolean; request: number };
-  /** Shown under L2's latest reply, such as "Why?". */
   replyAction?: ReactNode;
 }) {
   const native = Platform.OS !== 'web';
@@ -61,12 +54,10 @@ export function PracticeTurns({ messages, rowIds, turn, onEdit, latestReplyId, l
   </>;
 }
 
-/** "Why?" under L2's latest reply. */
 export function WhyButton({ disabled, onPress }: { disabled: boolean; onPress: () => void }) {
   return <Button variant="ghost" label="Why?" disabled={disabled} style={styles.why} onPress={onPress} />;
 }
 
-/** The one inline warning before finishing a practice that won't count. */
 export function FinishWarning({ message, busy, onFinish, onKeepGoing }: {
   message: string; busy: boolean; onFinish: () => void; onKeepGoing: () => void;
 }) {

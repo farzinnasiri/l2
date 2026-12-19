@@ -246,6 +246,7 @@ export const learningActivitySlotKindValidator = v.union(
 );
 
 export const activityEvidenceLaunchKindValidator = v.union(
+  v.literal("zone"),
   v.literal("life"),
   v.literal("challenge_exam"),
   v.literal("practice"),
@@ -260,6 +261,7 @@ export const activityEvidenceLaunchKindValidator = v.union(
 );
 
 export const activityEvidenceSourceKindValidator = v.union(
+  v.literal("zone_session"),
   v.literal("life_session"),
   v.literal("practice_session"),
   v.literal("reading"),
@@ -558,8 +560,6 @@ export const coachAccessGrantModeValidator = v.union(
   v.literal("unrestricted"),
 );
 
-export const coachAvailabilityStateValidator = v.union(v.literal("limited"), v.literal("available"));
-
 export const coachAccessModeValidator = v.union(
   v.literal("limited"),
   v.literal("available"),
@@ -829,9 +829,6 @@ export const coachSurfaceRefValidator = v.union(
   }),
   v.object({
     kind: v.literal("home"),
-    localDate: v.optional(v.string()),
-    timeZone: v.optional(v.string()),
-    now: v.optional(v.number()),
   }),
   v.object({
     kind: v.literal("reading_list"),
@@ -1751,7 +1748,7 @@ export const sceneDescriptionPlanValidator = v.object({
   openingQuestion: v.string(),
 });
 
-export const checkInReasonValidator = v.union(v.literal("deadline_near"), v.literal("missed_day"), v.literal("away"));
+export const checkInReasonValidator = v.union(v.literal("deadline_near"), v.literal("missed_day"), v.literal("away"), v.literal("zone"));
 
 export const checkInFactsValidator = v.union(
   v.object({
@@ -1771,6 +1768,11 @@ export const checkInFactsValidator = v.union(
     reason: v.literal("away"),
     daysAway: v.number(),
     ignoredInARow: v.number(),
+  }),
+  v.object({
+    kind: v.literal("check_in"),
+    reason: v.literal("zone"),
+    line: v.string(),
   }),
 );
 

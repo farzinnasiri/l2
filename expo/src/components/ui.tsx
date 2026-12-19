@@ -11,7 +11,6 @@ import { Search, X as CloseGlyph } from 'lucide-react-native';
 import { cssEasing, duration } from '@/theme/motion';
 import { control, radius, space, type } from '@/theme/tokens';
 
-/** The iPhone app (native) as against the web app, whose layout serves the desktop too. */
 const phone = Platform.OS !== 'web';
 
 export { ColorsContext, palette, useColors, type Appearance, type ThemeColor } from '@/theme/appearance';
@@ -110,28 +109,24 @@ export function IconButton({ ref, icon: Icon, label, onPress, disabled, selected
   </Pressable>;
 }
 
-/**
- * The round chrome button: a small filled circle inside a 44pt target. With no `icon` it closes (X);
- * pages also use it for back, history and new, so every header's controls look alike.
- */
-export function CircleButton({ ref, label, onPress, disabled, icon: Icon }: {
+export function CircleButton({ ref, label, onPress, disabled, icon: Icon, ink }: {
   ref?: Ref<ComponentRef<typeof Pressable>>;
   label: string;
   onPress: () => void;
   disabled?: boolean;
   icon?: ComponentType<{ size: number; color: string; strokeWidth?: number }>;
+  ink?: string;
 }) {
   const p = useColors();
   const Glyph = Icon ?? CloseGlyph;
   return <Pressable ref={ref} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled }}
     disabled={disabled} onPress={onPress} hitSlop={6} style={[styles.closeTarget, { opacity: disabled ? .45 : 1 }]}>
-    {({ pressed }) => <View style={[styles.closeCircle, { backgroundColor: roundFill(p, pressed) }]}>
-      <Glyph size={17} color={p.text} strokeWidth={2.4} />
+    {({ pressed }) => <View style={[styles.closeCircle, { backgroundColor: ink ? ink + (pressed ? '33' : '1f') : roundFill(p, pressed) }]}>
+      <Glyph size={17} color={ink ?? p.text} strokeWidth={2.4} />
     </View>}
   </Pressable>;
 }
 
-/** The look of a round control without its own press handling, for the trigger inside a menu. */
 export function RoundTrigger({ icon: Icon, accented, children }: {
   icon?: ComponentType<{ size: number; color: string }>; accented?: boolean; children?: ReactNode;
 }) {
@@ -143,7 +138,6 @@ export function RoundTrigger({ icon: Icon, accented, children }: {
   </View>;
 }
 
-/** The one fill every round control uses, so a header's buttons, a listen button and a menu trigger all match. */
 export function roundFill(p: { text: string; dark: boolean }, pressed = false) {
   return p.text + (pressed ? '1f' : p.dark ? '17' : '0d');
 }
@@ -159,7 +153,6 @@ export function HeaderButton({ ref, icon: Icon, label, onPress, disabled, accent
   children?: ReactNode;
 }) {
   const p = useColors();
-  // Looks exactly like CircleButton; it also takes children (a flag, an avatar) and an accent.
   return <Pressable ref={ref} accessibilityRole="button" accessibilityLabel={label} disabled={disabled}
     accessibilityState={{ disabled, expanded }} onPress={onPress} hitSlop={6} style={[styles.closeTarget, { opacity: disabled ? 0.45 : 1 }]}>
     {({ pressed }) => <View style={[styles.closeCircle, { backgroundColor: accented ? p.accentSoft : roundFill(p, pressed) }]}>
@@ -179,7 +172,6 @@ export function Field({ label, ...props }: TextInputProps & { label: string }) {
   );
 }
 
-/** A search box as iOS draws it: a quiet filled capsule with a magnifier, cleared with the system's own button on iPhone. */
 export function SearchField({ ref, value, onChangeText, placeholder, ...props }: Omit<TextInputProps, 'style'> & {
   ref?: Ref<ComponentRef<typeof TextInput>>; value: string; onChangeText: (text: string) => void; placeholder: string;
 }) {
@@ -197,7 +189,6 @@ export function SearchField({ ref, value, onChangeText, placeholder, ...props }:
   </View>;
 }
 
-/** One choice in a row of filters. A filter narrows what's shown; it never starts an action. */
 export function FilterChip({ label, selected, onPress, disabled }: { label: string; selected: boolean; onPress: () => void; disabled?: boolean }) {
   const p = useColors();
   const play = useInteractionSound();
@@ -277,7 +268,6 @@ const styles = StyleSheet.create({
   content: { alignSelf: 'center', width: '100%', maxWidth: 760, padding: space.lg + space.xs, gap: space.lg },
   headingGroup: { gap: space.xs },
   pressed: { transform: [{ scale: 0.97 }] },
-  // On iPhone buttons are capsules, and a secondary one is a quiet fill instead of an outline, as in iOS.
   phoneButton: { minHeight: 50, borderRadius: radius.pill, paddingHorizontal: space.xl },
   button: { minHeight: control.min + 2, paddingHorizontal: space.lg, paddingVertical: 10, borderWidth: 1, borderRadius: radius.md,
     justifyContent: 'center', alignItems: 'center' },

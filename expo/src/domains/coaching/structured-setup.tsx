@@ -109,7 +109,6 @@ function randomMoment(current?: RoleplayMoment): RoleplayMoment {
   return options[Math.floor(Math.random() * options.length)] ?? all[0];
 }
 
-/** Roleplay starts like every practice: one suggested moment, a few settings, Start. */
 function RoleplaySetup(props: SetupProps) {
   const launch = props.preset ?? props.activity?.launch;
   const preset: (Extract<SessionPreset, { kind: 'roleplay' }> & {
@@ -219,7 +218,6 @@ function randomSkill(current?: GuidedChoice): GuidedChoice {
   return options[Math.floor(Math.random() * options.length)] ?? all[0];
 }
 
-/** Learn with L2 starts like every practice: one suggested skill or chapter, a few settings, Start. */
 function GuidedSetup(props: SetupProps) {
   const launch = props.preset ?? props.activity?.launch;
   const preset = launch?.kind === 'guided_learning' ? launch : undefined;
@@ -275,7 +273,6 @@ function GuidedSetup(props: SetupProps) {
 
   function openChooser() {
     setChoosing(true);
-    // Chapter progress lives with the learner's sessions; fetch it once, the list shows without it meanwhile.
     if (!parent) void setup.run(async () => { setParent(await setup.ensureParent()); }, 'Couldn’t get your chapter progress.');
   }
 

@@ -40,10 +40,6 @@ const appearanceOptions = [
 ] as const;
 const speedLabels = { slow: 'Slow', normal: 'Normal', fast: 'Fast' } as const;
 
-/**
- * One grouped list on every platform. Changes apply as you make them; the theme previews while it saves.
- * Profile edits open in place (`?edit=`) and come back here when saved.
- */
 export function SettingsScreen() {
   const { edit } = useLocalSearchParams<{ edit?: string }>();
   const { profile } = useL2();
@@ -77,7 +73,6 @@ function SettingsList({ subpage, setSubpage }: { subpage?: Subpage; setSubpage: 
   const accent = draftColor ?? storedColor;
   const sound = draftSound ?? settings?.soundEffectsEnabled !== false;
 
-  // The draft previews the theme at once; it clears when the saved value comes back.
   useFocusEffect(useCallback(() => {
     setSettingsPreview({ mode: draftMode, color: draftColor, sound: draftSound });
     return () => setSettingsPreview(null);

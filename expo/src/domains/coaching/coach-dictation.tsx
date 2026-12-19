@@ -16,8 +16,8 @@ const recordingOptions = {
   isMeteringEnabled: true,
 };
 
-export function CoachDictation({ disabled, expanded = false, compact = false, label = 'Dictate a message', onText, onBusy, onError }: {
-  disabled: boolean; expanded?: boolean; compact?: boolean; label?: string;
+export function CoachDictation({ disabled, expanded = false, compact = false, autoStart = false, label = 'Dictate a message', onText, onBusy, onError }: {
+  disabled: boolean; expanded?: boolean; compact?: boolean; autoStart?: boolean; label?: string;
   onText: (text: string) => void; onBusy: (busy: boolean) => void; onError: (message: string) => void;
 }) {
   const colors = useColors();
@@ -92,6 +92,13 @@ export function CoachDictation({ disabled, expanded = false, compact = false, la
       if (alive.current) setLocked(false);
     }
   }
+
+  const started = useRef(false);
+  useEffect(() => {
+    if (!autoStart || started.current) return;
+    started.current = true;
+    void start();
+  });
 
   const Icon = recording ? Square : Mic;
   const unavailable = locked || (disabled && !recording);

@@ -14,10 +14,9 @@ import {
 } from "./commands";
 import { endRun, findMemory, recordMeeting } from "./memory";
 import { familiarityValidator, lineValidator, noteValidator, talkArgs, talkResultValidator } from "./tables";
-import { advanceLearnerDay, learnerDay, legacyClientClockArgs } from "../learning_profile/clock";
+import { advanceLearnerDay, learnerDay } from "../learning_profile/clock";
 
 const saveArgs = { learningProfileId: v.id("learningProfiles"), packId: v.string() };
-const dateArgs = legacyClientClockArgs;
 const saveFields = { stateJson: v.string(), version: v.number() };
 const engagementValidator = v.object({
   activeSeconds: v.number(), missionsCompleted: v.number(), freeTalkTurns: v.number(), batteryGainEstimate: v.number(),
@@ -92,7 +91,7 @@ const loadStateReturnValidator = v.object({
 });
 
 export const loadState = query({
-  args: { ...saveArgs, ...dateArgs },
+  args: saveArgs,
   returns: loadStateReturnValidator,
   handler: async (ctx, args): Promise<Infer<typeof loadStateReturnValidator>> => {
     const { profile, pack } = await ownedPack(ctx, args);
@@ -121,7 +120,7 @@ export const loadState = query({
 });
 
 export const initGame = mutation({
-  args: { ...saveArgs, ...dateArgs, name: v.string(), avatar: v.union(v.literal("male"), v.literal("female")) },
+  args: { ...saveArgs, name: v.string(), avatar: v.union(v.literal("male"), v.literal("female")) },
   returns: v.object(saveFields),
   handler: async (ctx, args) => {
     const { profile, pack } = await ownedPack(ctx, args);
@@ -139,7 +138,7 @@ export const initGame = mutation({
 });
 
 export const syncCheckpoint = mutation({
-  args: { ...saveArgs, ...dateArgs, version: v.number(), eventsJson: v.string() },
+  args: { ...saveArgs, version: v.number(), eventsJson: v.string() },
   returns: v.object({ ...saveFields, todayEngagement: engagementValidator }),
   handler: async (ctx, args) => {
     const { profile, pack } = await ownedPack(ctx, args);

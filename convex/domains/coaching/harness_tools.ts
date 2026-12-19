@@ -17,6 +17,7 @@ import {
   isActiveCard,
   readPackSnapshot,
 } from "./cards";
+import { zoneEnabled } from "../../platform/features";
 
 const text = (max: number) => z.string().trim().min(1).max(max);
 const handle = text(160);
@@ -209,7 +210,7 @@ export function buildHarnessTools(context: HarnessContext): ConversationTool[] {
     },
     {
       name: "offer",
-      description: "Stage one preview card. Activity requires an inspected candidate (or 'practice' / 'life'); existing_pack requires an inspected handle; challenge requires an inspected challengeKey. make_challenge has L2 write a new Challenge for the learner's goal and shows it to start; nothing starts until they confirm. A Challenge offer returns its lastDay if started today: when you mention when it ends, take the date from lastDay (never work one out yourself) and write it the way people say it, like «il 23 dicembre», never as YYYY-MM-DD.",
+      description: "Stage one preview card. Activity requires an inspected candidate (or 'practice' / 'life' / 'zone'); 'zone' is the one for a tired learner, or one with only a few minutes. existing_pack requires an inspected handle; challenge requires an inspected challengeKey. make_challenge has L2 write a new Challenge for the learner's goal and shows it to start; nothing starts until they confirm. A Challenge offer returns its lastDay if started today: when you mention when it ends, take the date from lastDay (never work one out yourself) and write it the way people say it, like «il 23 dicembre», never as YYYY-MM-DD.",
       schema: offerSchema,
       execute: async (input) => {
         const request = offerSchema.parse(input);
@@ -221,6 +222,7 @@ export function buildHarnessTools(context: HarnessContext): ConversationTool[] {
             const candidate = candidates.get(request.candidate);
             if (request.candidate === "practice") card = buildSessionLaunchCard("Practice", { kind: "practice" });
             else if (request.candidate === "life" && learningProfile.language === "it") card = buildSessionLaunchCard("Borgo Life", { kind: "life" });
+            else if (request.candidate === "zone" && zoneEnabled()) card = buildSessionLaunchCard("In the Zone", { kind: "zone" });
             else if (candidate?.kind === "activity") card = buildSessionLaunchCard(candidate.title, { kind: "activity", activityId: candidate.id });
             else return { error: "Choose an inspected Activity" };
             break;
