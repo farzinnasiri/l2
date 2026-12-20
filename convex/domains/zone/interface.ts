@@ -8,7 +8,7 @@ import { ZONE_FACES, ZONE_MESSAGE_MAX_LENGTH } from "../../../shared/zone/model"
 import { requireCompletedLearningProfile } from "../learning_profile/interface";
 import {
   acceptExchange, answerTurn, attachLateReply, currentSession, endSession, isIdle, openSession, prepareSession,
-  reopenSession, resumeSession, settleWaiting, skipTurn, wakeSession, ZONE_SESSION,
+  reopenSession, settleWaiting, skipTurn, wakeSession, ZONE_SESSION,
 } from "./sessions";
 import { replyContext, writerContext } from "./prompt_context";
 import { zoneExchangeValidator } from "./tables";
@@ -61,8 +61,6 @@ export const open = mutation({
   handler: async (ctx, args) => {
     const { learningProfile } = await requireCompletedLearningProfile(ctx, args.learningProfileId);
     const now = Date.now();
-    const resumed = await resumeSession(ctx, learningProfile, now);
-    if (resumed) return resumed._id;
     const prepared = await prepareSession(ctx, learningProfile, now);
     return (await openSession(ctx, prepared, learningProfile, now))._id;
   },

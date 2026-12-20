@@ -159,7 +159,7 @@ it("credits one Battery evidence record per session and handles more/stop rest o
   expect(await t.run((ctx) => ctx.db.query("zoneMemories").first())).toMatchObject({ sessions: 1, facts: [] });
 });
 
-it("closes idle sessions, wakes on a late answer, resumes within the expiry window, and never after Finish", async () => {
+it("closes idle sessions, wakes on a late answer, and opens a fresh one after idling or Finish", async () => {
   const { t, learner, profile, view, session, answer, opened } = await account();
   await opened();
   await answer();
@@ -170,9 +170,6 @@ it("closes idle sessions, wakes on a late answer, resumes within the expiry wind
   await learner.mutation(zone.answer, { ...profile, sessionId, turn, reply: reply.key, said: reply.text, helped: false });
   expect(await session(sessionId)).toMatchObject({ status: "active", flow: { answered: 2 } });
   await t.finishAllScheduledFunctions(vi.runAllTimers);
-  expect(await learner.mutation(zone.open, profile)).toBe(sessionId);
-  await t.finishAllScheduledFunctions(vi.runAllTimers);
-  vi.setSystemTime(EVENING + 5 * 3_600_000);
   expect(await learner.mutation(zone.open, profile)).not.toBe(sessionId);
   const fresh = await learner.mutation(zone.open, profile);
   await learner.mutation(zone.finish, { ...profile, sessionId: fresh });

@@ -62,7 +62,7 @@ bottom with one line that says what to do.
 - **Leaving is instant.** Finish is always there and never waits for a model.
   Finish ends the conversation for good, and the next one starts fresh. Leaving
   without Finish, by closing the app or going home, carries on the same
-  conversation if the learner comes back within a few hours.
+  conversation only if the learner is back within a few minutes.
 - **Patterns show themselves.** When the learner misses the same grammar
   pattern twice, the rule appears in one line under the right answer, then the
   chat carries on.

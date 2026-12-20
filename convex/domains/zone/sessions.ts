@@ -28,10 +28,9 @@ type Session = Doc<"zoneSessions">;
 type Profile = Doc<"learningProfiles">;
 
 export const ZONE_SESSION = {
-  idleMs: 20 * 60_000,
+  idleMs: 5 * 60_000,
   writerTimeoutMs: 45_000,
   preparedForMs: 3 * 3_600_000,
-  resumeWithinMs: 3 * 3_600_000,
   recentSessions: 20,
   exchangesAhead: 1,
   keptMessages: 60,
@@ -582,12 +581,4 @@ export async function wakeSession(ctx: MutationCtx, session: Session, profile: P
 export async function reopenSession(ctx: MutationCtx, session: Session, profile: Profile, now: number) {
   if (session.status !== "ended") return;
   await activateAgain(ctx, session, profile, closingDue(session.flow) ? keepGoing(session.flow, now) : session.flow, now);
-}
-
-export async function resumeSession(ctx: MutationCtx, profile: Profile, now: number) {
-  const [last] = await recentSessions(ctx, profile._id);
-  if (!last || last.endReason !== "idle" || closingDue(last.flow) || now - (last.endedAt ?? 0) > ZONE_SESSION.resumeWithinMs) return null;
-  if ((await currentSession(ctx, profile._id))?.status === "active") return null;
-  const resumed = await activateAgain(ctx, last, profile, last.flow, now);
-  return resumed.status === "active" ? resumed : null;
 }
