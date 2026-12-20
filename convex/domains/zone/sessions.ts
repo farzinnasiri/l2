@@ -586,7 +586,7 @@ export async function reopenSession(ctx: MutationCtx, session: Session, profile:
 
 export async function resumeSession(ctx: MutationCtx, profile: Profile, now: number) {
   const [last] = await recentSessions(ctx, profile._id);
-  if (!last || last.endReason === "rested" || closingDue(last.flow) || now - (last.endedAt ?? 0) > ZONE_SESSION.resumeWithinMs) return null;
+  if (!last || last.endReason !== "idle" || closingDue(last.flow) || now - (last.endedAt ?? 0) > ZONE_SESSION.resumeWithinMs) return null;
   if ((await currentSession(ctx, profile._id))?.status === "active") return null;
   const resumed = await activateAgain(ctx, last, profile, last.flow, now);
   return resumed.status === "active" ? resumed : null;

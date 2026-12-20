@@ -60,8 +60,9 @@ bottom with one line that says what to do.
 - **It stops by itself.** After the learner's usual number of replies at this
   hour, L2 asks whether to stop. "A bit more" adds four.
 - **Leaving is instant.** Finish is always there and never waits for a model.
-  Closing the app means the same thing. Coming back within a few hours carries
-  on the same conversation.
+  Finish ends the conversation for good, and the next one starts fresh. Leaving
+  without Finish, by closing the app or going home, carries on the same
+  conversation if the learner comes back within a few hours.
 - **Patterns show themselves.** When the learner misses the same grammar
   pattern twice, the rule appears in one line under the right answer, then the
   chat carries on.
