@@ -53,7 +53,7 @@ export async function writerContext(ctx: QueryCtx, session: Session, writingId: 
   if (!context) return null;
   const { profile, basics } = context;
   const { flow, agenda } = session;
-  const first = session.messages.length === 0 && session.ahead.length === 0;
+  const first = flow.written === 0;
   const hour = hourOf(localMinuteAt(session.updatedAt, learnerTimeZone(profile)));
   const brief = nextBrief({ flow, agenda, first, hour, random: seeded(`${session._id}:${writingId}`) });
   const topic = brief.topicMove === "open" ? flow.topic + 1 : flow.topic;

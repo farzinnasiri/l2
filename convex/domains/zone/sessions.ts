@@ -19,7 +19,7 @@ import { zoneHabits } from "./habits";
 import { pickSlots, recentTraces, termKey, trace } from "./journey";
 import { settleWord } from "./level_up";
 import { termForWord } from "./library_words";
-import { closing, greeting, MORE_REPLY, STOP_REPLY } from "./openers";
+import { closing, greeting, MORE_REPLY, STOP_REPLY, type ZoneMoment } from "./openers";
 import { photoPremise, readyPhoto } from "./photos";
 import type { ZoneEvent, ZoneExchange, ZoneFlow, ZoneReply, ZoneStoredMessage, ZoneVoice } from "./tables";
 import { hourOf, topicDeck } from "./topics";
@@ -31,6 +31,7 @@ export const ZONE_SESSION = {
   idleMs: 5 * 60_000,
   writerTimeoutMs: 45_000,
   preparedForMs: 3 * 3_600_000,
+  againWithinMs: 3 * 3_600_000,
   recentSessions: 20,
   exchangesAhead: 1,
   keptMessages: 60,
@@ -113,7 +114,7 @@ async function batterySnapshot(ctx: MutationCtx, profile: Profile, now: number) 
 }
 
 function needsWriting(session: Session) {
-  return session.status !== "ended" && session.ahead.length < ZONE_SESSION.exchangesAhead;
+  return session.status !== "ended" && session.ahead.filter((exchange) => exchange.kind !== "greeting").length < ZONE_SESSION.exchangesAhead;
 }
 
 async function runDry(ctx: MutationCtx, session: Session) {
@@ -129,8 +130,7 @@ async function requestWriting(ctx: MutationCtx, session: Session, profile: Profi
     return;
   }
   const id = crypto.randomUUID();
-  const first = session.messages.length === 0 && session.ahead.length === 0;
-  await ctx.db.patch(session._id, { writing: { id, at: now, first } });
+  await ctx.db.patch(session._id, { writing: { id, at: now } });
   await ctx.scheduler.runAfter(0, internal.domains.zone.actions_interface.writeExchange, { sessionId: session._id, writingId: id });
 }
 
@@ -206,16 +206,22 @@ export async function prepareSession(ctx: MutationCtx, profile: Profile, now: nu
   return (await ctx.db.get(id))!;
 }
 
+function momentOf(profile: Profile, past: Session[], now: number): ZoneMoment {
+  const earlier = past.find((session) => session.flow.answered > 0);
+  if (earlier?.endedAt && now - earlier.endedAt < ZONE_SESSION.againWithinMs) return "again";
+  const hour = hourOf(localMinuteAt(now, learnerTimeZone(profile)));
+  return hour === "midday" || hour === "afternoon" ? "day" : hour;
+}
+
 export async function openSession(ctx: MutationCtx, session: Session, profile: Profile, now: number): Promise<Session> {
   if (session.status !== "prepared") return session;
   const timeZone = learnerTimeZone(profile);
   const [past, battery] = await Promise.all([recentSessions(ctx, profile._id), batterySnapshot(ctx, profile, now)]);
   const habits = zoneHabits(past, now, timeZone);
-  const ahead = session.ahead.length ? session.ahead : [greeting(profile.language)];
   await ctx.db.patch(session._id, {
     status: "active",
     battery,
-    ahead,
+    ahead: [greeting(profile.language, momentOf(profile, past, now)), ...session.ahead],
     flow: { ...session.flow, restAt: habits.restAt, turnStartedAt: now },
     openedAt: now,
     updatedAt: now,
@@ -515,14 +521,12 @@ async function rememberShared(ctx: MutationCtx, session: Session, exchange: Zone
 }
 
 export async function acceptExchange(ctx: MutationCtx, session: Session, exchange: ZoneExchange | null, now: number) {
-  const first = session.writing?.first ?? false;
   if (!exchange) {
     await ctx.db.patch(session._id, { writing: undefined });
     await runDry(ctx, (await ctx.db.get(session._id))!);
     return;
   }
-  const greeted = first && session.ahead[0]?.kind === "greeting";
-  const [fresh] = greeted ? [] : await withTerms(ctx, session.learningProfileId, [exchange]);
+  const [fresh] = await withTerms(ctx, session.learningProfileId, [exchange]);
   if (fresh) await rememberShared(ctx, session, fresh, now);
   await ctx.db.patch(session._id, {
     ...(fresh ? { ...afterWriting(session, fresh), ahead: [...session.ahead, fresh] } : {}),

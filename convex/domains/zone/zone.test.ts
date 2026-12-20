@@ -52,6 +52,7 @@ async function account() {
   async function opened() {
     await learner.mutation(zone.prepare, profile); await background();
     await learner.mutation(zone.open, profile); await background();
+    await answer();
     const opened = await view();
     await setAgenda(opened.sessionId, { slots: [] });
     return opened;
@@ -62,14 +63,17 @@ async function account() {
 it("opens on taps, grades answers idempotently on the server, and closes on writer failure", async () => {
   const { learner, profile, view, background, answer, opened } = await account();
   const first = await opened();
-  expect(first).toMatchObject({ status: "active", now: { say: "tap", focus: false, line: { text: "Messaggio 1, hai fame?" } } });
+  expect(first).toMatchObject({ status: "active", messages: [{ from: "l2", text: expect.stringMatching(/com’è andata/iu) }, { from: "you" }, { from: "l2" }],
+    now: { say: "tap", focus: false, line: { text: "Messaggio 1, hai fame?" } } });
   const reply = first.now!.replies.find((c) => c.text === "Magari domani.")!;
   const submit = { ...profile, sessionId: first.sessionId, turn: first.turn, reply: reply.key, said: reply.text, helped: false };
   await Promise.all([learner.mutation(zone.answer, submit), learner.mutation(zone.answer, submit)]);
   await background();
-  expect(await view()).toMatchObject({ answered: 1, turn: first.turn + 1, messages: [
+  const after = await view();
+  expect(after).toMatchObject({ answered: 2, turn: first.turn + 1 });
+  expect(after.messages.slice(-3)).toMatchObject([
     { from: "l2", text: "Messaggio 1, hai fame?" }, { from: "you", text: "Magari domani.", outcome: "right" }, { from: "l2", text: "Va bene." },
-  ] });
+  ]);
   generate.mockRejectedValue(new Error("offline"));
   await answer();
   expect((await view()).now).toMatchObject({ closing: true });
@@ -140,7 +144,7 @@ it("promotes due terms only when typed from memory, and supports free-write judg
 it("credits one Battery evidence record per session and handles more/stop rest offers", async () => {
   const { t, learner, profile, view, setFlow, answer, opened } = await account();
   const before = (await opened()).battery!.now;
-  for (let count = 0; count < 2; count += 1) await answer();
+  await answer();
   expect(await t.run((ctx) => ctx.db.query("activityEvidence").collect())).toHaveLength(0);
   while ((await view()).answered < 6) await answer();
   expect(await t.run((ctx) => ctx.db.query("activityEvidence").collect())).toMatchObject([{ launchKind: "zone", credits: 1.5, attribution: "unplanned" }]);
@@ -168,7 +172,7 @@ it("closes idle sessions, wakes on a late answer, and opens a fresh one after id
   expect(await session(sessionId)).toMatchObject({ status: "ended", endReason: "idle" });
   const reply = now!.replies[0]!;
   await learner.mutation(zone.answer, { ...profile, sessionId, turn, reply: reply.key, said: reply.text, helped: false });
-  expect(await session(sessionId)).toMatchObject({ status: "active", flow: { answered: 2 } });
+  expect(await session(sessionId)).toMatchObject({ status: "active", flow: { answered: 3 } });
   await t.finishAllScheduledFunctions(vi.runAllTimers);
   expect(await learner.mutation(zone.open, profile)).not.toBe(sessionId);
   const fresh = await learner.mutation(zone.open, profile);

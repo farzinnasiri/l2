@@ -102,7 +102,7 @@ export const zoneTables = {
     settledTerms: v.array(v.string()),
     topics: v.array(v.string()),
     battery: v.optional(v.object({ localDate: v.string(), timeZone: v.string(), dailyCredits: v.array(v.number()), lifeMinutes: v.number() })),
-    writing: v.optional(v.object({ id: v.string(), at: v.number(), first: v.boolean() })),
+    writing: v.optional(v.object({ id: v.string(), at: v.number(), first: v.optional(v.boolean()) })),
     counted: v.optional(v.boolean()),
     endReason: v.optional(zoneEndReasonValidator),
     createdAt: v.number(),

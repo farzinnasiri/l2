@@ -6,9 +6,18 @@ import { pick } from "./topics";
 type Said = [text: string, translation: string];
 type Reply = { meaning: string; text: string; word?: [text: string, translation: string, wrong: [string, string]]; reactions: Said[]; face: ZoneFace };
 
-const GREETINGS: Record<LanguageCode, { lines: Said[]; replies: Reply[] }> = {
+/** When the learner opens the chat: the part of their day, or back again after chatting earlier today. */
+export type ZoneMoment = "morning" | "day" | "evening" | "late" | "again";
+
+const GREETINGS: Record<LanguageCode, { lines: Record<ZoneMoment, Said[]>; replies: Reply[] }> = {
   it: {
-    lines: [["Ciao! Come va?", "Hi! How’s it going?"], ["Ehi, tutto bene?", "Hey, all good?"], ["Ciao! Come stai oggi?", "Hi! How are you today?"], ["Eccoti! Come va?", "There you are! How’s it going?"]],
+    lines: {
+      morning: [["Buongiorno! Come va?", "Good morning! How’s it going?"], ["Buongiorno! Dormito bene?", "Good morning! Sleep well?"]],
+      day: [["Ciao! Come va la giornata?", "Hi! How’s the day going?"], ["Ehi, tutto bene?", "Hey, all good?"]],
+      evening: [["Buonasera! Com’è andata oggi?", "Good evening! How did today go?"], ["Ciao! Com’è andata la giornata?", "Hi! How did the day go?"]],
+      late: [["Ciao! Ancora in piedi? Tutto bene?", "Hi! Still up? All good?"], ["Ehi, nottata lunga? Come va?", "Hey, long night? How’s it going?"]],
+      again: [["Rieccoti! Come va?", "You’re back! How’s it going?"], ["Ehi, di nuovo qui! Tutto bene?", "Hey, back again! All good?"]],
+    },
     replies: [
       { meaning: "Good, thanks", text: "Bene, grazie!", word: ["grazie", "thanks", ["prego", "scusa"]], face: "happy", reactions: [
         ["Che bello! Allora facciamo due chiacchiere.", "Great! Let’s have a little chat, then."], ["Ottimo! Dai, chiacchieriamo un po’.", "Great! Come on, let’s chat a bit."], ["Mi fa piacere! Due parole insieme, allora.", "Glad to hear it! A few words together, then."]] },
@@ -19,7 +28,13 @@ const GREETINGS: Record<LanguageCode, { lines: Said[]; replies: Reply[] }> = {
     ],
   },
   de: {
-    lines: [["Hallo! Wie geht’s?", "Hi! How’s it going?"], ["Hey, alles gut?", "Hey, all good?"], ["Hi! Wie läuft’s heute?", "Hi! How’s today going?"]],
+    lines: {
+      morning: [["Guten Morgen! Wie geht’s?", "Good morning! How’s it going?"], ["Morgen! Gut geschlafen?", "Morning! Sleep well?"]],
+      day: [["Hallo! Wie läuft dein Tag?", "Hi! How’s your day going?"], ["Hey, alles gut?", "Hey, all good?"]],
+      evening: [["Guten Abend! Wie war dein Tag?", "Good evening! How was your day?"], ["Hi! Wie war’s heute?", "Hi! How was today?"]],
+      late: [["Hey, noch wach? Alles gut?", "Hey, still up? All good?"], ["Hi! Lange Nacht? Wie geht’s?", "Hi! Long night? How’s it going?"]],
+      again: [["Da bist du ja wieder! Wie geht’s?", "There you are again! How’s it going?"], ["Hey, schon wieder da! Alles gut?", "Hey, back already! All good?"]],
+    },
     replies: [
       { meaning: "Good, thanks", text: "Gut, danke!", word: ["danke", "thanks", ["bitte", "Entschuldigung"]], face: "happy", reactions: [
         ["Super! Dann lass uns ein bisschen quatschen.", "Great! Let’s chat a bit, then."], ["Schön! Dann plaudern wir ein bisschen.", "Nice! Let’s chat a little, then."]] },
@@ -30,7 +45,13 @@ const GREETINGS: Record<LanguageCode, { lines: Said[]; replies: Reply[] }> = {
     ],
   },
   es: {
-    lines: [["¡Hola! ¿Qué tal?", "Hi! How’s it going?"], ["¡Hey! ¿Todo bien?", "Hey! All good?"], ["¡Hola! ¿Cómo va el día?", "Hi! How’s the day going?"]],
+    lines: {
+      morning: [["¡Buenos días! ¿Qué tal?", "Good morning! How’s it going?"], ["¡Buenos días! ¿Has dormido bien?", "Good morning! Did you sleep well?"]],
+      day: [["¡Hola! ¿Cómo va el día?", "Hi! How’s the day going?"], ["¡Hey! ¿Todo bien?", "Hey! All good?"]],
+      evening: [["¡Hola! ¿Qué tal el día?", "Hi! How was the day?"], ["¡Buenas! ¿Cómo te ha ido hoy?", "Evening! How did today go?"]],
+      late: [["¡Hola! ¿Sigues por aquí? ¿Todo bien?", "Hi! Still around? All good?"], ["¡Hey! ¿Noche larga? ¿Qué tal?", "Hey! Long night? How’s it going?"]],
+      again: [["¡Otra vez por aquí! ¿Qué tal?", "Back again! How’s it going?"], ["¡Hey, ya estás de vuelta! ¿Todo bien?", "Hey, you’re back already! All good?"]],
+    },
     replies: [
       { meaning: "Good, thanks", text: "¡Bien, gracias!", word: ["gracias", "thanks", ["perdón", "de nada"]], face: "happy", reactions: [
         ["¡Genial! Entonces charlamos un poco.", "Great! Let’s chat a little, then."], ["¡Qué bien! Pues hablamos un rato.", "Great! Let’s talk for a bit, then."]] },
@@ -41,7 +62,13 @@ const GREETINGS: Record<LanguageCode, { lines: Said[]; replies: Reply[] }> = {
     ],
   },
   fr: {
-    lines: [["Salut ! Ça va ?", "Hi! How’s it going?"], ["Coucou, ça va bien ?", "Hey, all good?"], ["Salut ! Ta journée se passe bien ?", "Hi! Is your day going well?"]],
+    lines: {
+      morning: [["Bonjour ! Ça va ?", "Good morning! How’s it going?"], ["Bonjour ! La journée commence bien ?", "Good morning! Is the day starting well?"]],
+      day: [["Salut ! Ta journée se passe bien ?", "Hi! Is your day going well?"], ["Coucou, ça va bien ?", "Hey, all good?"]],
+      evening: [["Bonsoir ! Ta journée s’est bien passée ?", "Good evening! Did your day go well?"], ["Salut ! C’était comment, aujourd’hui ?", "Hi! How was today?"]],
+      late: [["Coucou ! Encore debout ? Ça va ?", "Hey! Still up? How’s it going?"], ["Salut ! Longue soirée ? Ça va ?", "Hi! Long evening? How’s it going?"]],
+      again: [["Te revoilà ! Ça va ?", "There you are again! How’s it going?"], ["Coucou, déjà de retour ! Ça va ?", "Hey, back already! How’s it going?"]],
+    },
     replies: [
       { meaning: "Good, thanks", text: "Ça va bien, merci !", word: ["merci", "thanks", ["pardon", "de rien"]], face: "happy", reactions: [
         ["Super ! Alors on discute un peu.", "Great! Let’s chat a bit, then."], ["Top ! On papote un peu, alors.", "Great! Let’s chat a little, then."]] },
@@ -102,10 +129,10 @@ const TIRED = 2;
 export const STOP_REPLY = "stop";
 export const MORE_REPLY = "more";
 
-/** A handwritten opening, for when nothing is written yet. Each session picks its own wording. */
-export function greeting(language: LanguageCode, random: () => number = Math.random): ZoneExchange {
+/** The handwritten hello every chat opens with, worded for the moment. */
+export function greeting(language: LanguageCode, moment: ZoneMoment, random: () => number = Math.random): ZoneExchange {
   const { lines, replies } = GREETINGS[language];
-  const line = pick(lines, random);
+  const line = pick(lines[moment], random);
   return {
     key: "greeting",
     kind: "greeting",

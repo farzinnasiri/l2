@@ -16,9 +16,10 @@ bottom with one line that says what to do.
 
 ## The rules
 
-- **It opens at once.** The next session is prepared while the learner is
-  elsewhere, and its first lines are written then. If they are not ready, L2
-  opens with a handwritten greeting while the rest is written.
+- **It opens at once, with a hello.** Every chat starts with a handwritten
+  greeting that fits the moment: good morning, how did today go, still up, or
+  "you're back" after an earlier chat today. The first real question is
+  written ahead while the learner is elsewhere, and comes after they answer.
 - **L2 is the only voice.** No characters and no story. Roleplay is where other
   people live.
 - **Effort and Stretch are separate.** Effort is whether the learner taps or
@@ -112,10 +113,12 @@ the second or so it takes shows as L2 typing. It is the same L2 as in Chat: the
 same character and the same voice, with the glue words, reactions and the odd
 emoji of how people really text. A line L2 already sent is never sent again.
 
-A session moves through a few topics. The first line greets the learner and
-names the topic, so they always know what the chat is about. L2 stays on a
-topic for a few exchanges, following up on each answer, and moves to the next
-one with a short bridge, like "by the way…".
+A session moves through a few topics. After the hello, L2 starts from zero with
+one concrete question about the learner's own life or day, or picks up
+something they told it in an earlier chat. It never opens as if they were
+already in the middle of something. L2 stays on a topic for a few exchanges,
+following up on each answer, and drifts to the next one the way a friend's chat
+does, without announcing it.
 
 No two sessions should feel the same. Each session draws its own topics at
 random from a wide pool, starting with one that fits the hour, mixed with the

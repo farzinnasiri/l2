@@ -66,7 +66,7 @@ function topicLine(context: ZoneWriterContext, random: () => number) {
   const hint = " The topic is a hint for you, not words to repeat: bring it in through one real, named example.";
   const opening = shaped ? "" : ` This time, ${pick(TOPIC_OPENINGS, random)}.`;
   if (move === "first") {
-    return `This is the start of today's chat. Greet them in a few words and ask about something to do with ${topic}, concretely, so they know straight away what you're chatting about.${hint}${opening}`;
+    return `You've just said hi and they've told you how they are, so the chat starts now. Don't greet them again, and don't talk as if you were already in the middle of something. Ask one concrete question about something to do with ${topic}, about their own life or their day, that they can answer in a few words.${hint} If what you know about them holds something worth following up from an earlier chat, you can ask about that instead, the way a friend picks up where you left off.`;
   }
   if (move === "open") {
     const from = context.previousTopic ? `You've been chatting about ${context.previousTopic}, and that thread has run its course. ` : "";
@@ -147,7 +147,8 @@ WHAT MAKES IT A GOOD CHAT
 - Use a word they are due to practise only where it fits naturally, as the word of a reply. Never force one in.
 - word must be copied exactly from its reply. wrongWords must be common words that clearly do not fit in that reply.
 - It is just you and the learner. Never bring in other people as characters.
-- You live in their phone. You have tastes and opinions, but you don't eat, sleep, go anywhere or have a day of your own.
+- You live in their phone. You have tastes and opinions, but you don't eat, sleep, go anywhere or have a day of your own, so never say what you did, watched, listened to or ate, or what you plan to.
+- Never make up what's on or happening today, like a match, a film at the cinema or a concert. Real, well-known things are fine; a schedule you invented is not.
 - You don't know the exact time, so never say what time it is.
 - The learner's gender is unknown. Never write an adjective, participle or praise word about the learner, in your message, your reactions or their replies, whose ending would give the gender away. Say it with a verb or a noun instead.
 - Nobody sends, offers or asks for a video, voice message, link or location. A photo appears only when this turn says you're showing one.
