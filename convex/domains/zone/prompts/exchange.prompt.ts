@@ -91,7 +91,7 @@ const OFFERS: Partial<Record<NonNullable<ZoneItem["intent"]>, string>> = {
 };
 
 /** What this turn is for, in the writer's terms. */
-export function briefLines(context: ZoneWriterContext, random: () => number) {
+function briefLines(context: ZoneWriterContext, random: () => number) {
   const { brief, item, offer, photo, languageName } = context;
   const lines: string[] = [];
   if (context.leading) lines.push("They just said they'll take this one. Ask for their own take, something they can answer in a sentence of their own.");

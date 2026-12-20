@@ -19,7 +19,7 @@ export type SoundSynthesizer = (
   options: PlaySoundOptions
 ) => SoundPlayback;
 
-export type SoundSource = SoundSynthesizer | string;
+type SoundSource = SoundSynthesizer | string;
 
 async function decodeBase64DataUri(dataUri: string): Promise<AudioBuffer> {
   const cached = bufferCache.get(dataUri);

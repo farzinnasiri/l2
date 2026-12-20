@@ -2,7 +2,7 @@ export const ZONE_INTENTS = ["clue", "explain", "choose_for_me", "show", "change
 export type ZoneIntent = (typeof ZONE_INTENTS)[number];
 
 /** One gap Zone can cut in a reply, with two wrong choices that are exact for that gap. */
-export type ZoneCloze = { word: string; wrong: [string, string] };
+type ZoneCloze = { word: string; wrong: [string, string] };
 
 /**
  * A piece of language Zone teaches on purpose. `forms` are the lowercase spellings that count as the item in a

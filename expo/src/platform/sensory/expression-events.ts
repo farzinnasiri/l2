@@ -1,6 +1,6 @@
 import type { L2Expression } from "@shared/sensory/model";
 
-export type L2ExpressionEvent =
+type L2ExpressionEvent =
   | "home_arrival"
   | "chat_response"
   | "activity_started"
@@ -8,7 +8,7 @@ export type L2ExpressionEvent =
   | "day_completed"
   | "activity_blocked";
 
-export type L2ExpressionStep = {
+type L2ExpressionStep = {
   expression: L2Expression;
   holdMs: number;
 };

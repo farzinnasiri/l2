@@ -2,7 +2,7 @@ import type { ZoneIntent } from "./catalog/types";
 import type { ZoneAgenda, ZoneBeat, ZoneFlow } from "./tables";
 import type { ZoneHour } from "./topics";
 
-export const EXCHANGES_PER_TOPIC = 4;
+const EXCHANGES_PER_TOPIC = 4;
 const CHATS_BETWEEN_LESSONS = 1;
 const RECALL_AFTER = 2;
 

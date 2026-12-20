@@ -21,7 +21,6 @@ import { goBack, goToTab } from '@/shell/navigation';
 const title = "Italian level check";
 
 export function AssessmentErrorBoundary({ retry }: ErrorBoundaryProps) {
-  const router = useRouter();
   return (
     <Screen title={title}>
       <Label variant="muted">Could not load this Examination. Please try again.</Label>
@@ -34,7 +33,6 @@ export function AssessmentErrorBoundary({ retry }: ErrorBoundaryProps) {
 export function AssessmentScreen() {
   const { id, begin } = useLocalSearchParams<{ id?: string; begin?: string }>();
   const { loading, profile, learningProfileId } = useL2();
-  const router = useRouter();
   if (loading) return <Screen title={title}><ActivityIndicator /></Screen>;
   if (!learningProfileId || profile?.learningLanguage !== "it") {
     return (

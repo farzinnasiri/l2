@@ -22,8 +22,7 @@ function Gradient({ colors, opacities }: { colors: readonly string[]; opacities?
   </Svg>;
 }
 
-/** The colours the Language Battery charges through: amber when low, Zone gold, then fresh green near full. */
-export function energyColors(level: number) {
+function energyColors(level: number) {
   return [
     interpolateColor(level, [0, 100], [AMBER, ZONE_GOLD.fill]),
     interpolateColor(level, [0, 55, 100], [AMBER, ZONE_GOLD.fill, FRESH]),

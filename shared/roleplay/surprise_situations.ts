@@ -10,13 +10,13 @@ export type SituationBucketSeed = {
   scenes: SituationSeed[];
 };
 
-export type SituationVariation = {
+type SituationVariation = {
   timing: string;
   socialContext: string;
   friction: string;
 };
 
-export const ROLEPLAY_PLANNING_BUCKETS: SituationBucketSeed[] = [
+const ROLEPLAY_PLANNING_BUCKETS: SituationBucketSeed[] = [
   {
     id: "money",
     label: "Money",
@@ -191,7 +191,7 @@ function pickOne<T>(items: readonly T[], seed?: string): T {
   return item;
 }
 
-export function pickSituationVariation(seed?: string): SituationVariation {
+function pickSituationVariation(seed?: string): SituationVariation {
   return {
     timing: pickOne(timingVariations, seed === undefined ? undefined : `${seed}:timing`),
     socialContext: pickOne(socialVariations, seed === undefined ? undefined : `${seed}:social`),

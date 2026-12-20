@@ -3,7 +3,7 @@ import { shuffleDeterministically } from "../../../shared/practice/deterministic
 import type { ZoneOutcome, ZoneReplyView, ZoneSay, ZoneTurnView } from "../../../shared/zone/model";
 import type { ZoneExchange, ZoneFlow, ZoneReply } from "./tables";
 
-export const ZONE_FLOW = {
+const ZONE_FLOW = {
   answersBeforeCredit: 3,
   firstCredit: 0.75,
   creditPerAnswer: 0.25,
@@ -23,7 +23,7 @@ export function creditsFor(answered: number) {
 const clamp = (value: number) => Math.round(Math.max(0, Math.min(1, value)) * 100) / 100;
 
 /** How much the learner is asked to do: a tap unless they chose the keyboard. Speed never moves it. */
-export function sayFor(exchange: Pick<ZoneExchange, "kind" | "beat">, flow: Pick<ZoneFlow, "effort" | "judge">): ZoneSay {
+function sayFor(exchange: Pick<ZoneExchange, "kind" | "beat">, flow: Pick<ZoneFlow, "effort" | "judge">): ZoneSay {
   if (exchange.kind !== "written") return "tap";
   const recall = exchange.beat === "recall";
   if (flow.effort === "tap") return recall ? "fill" : "tap";
@@ -31,7 +31,7 @@ export function sayFor(exchange: Pick<ZoneExchange, "kind" | "beat">, flow: Pick
 }
 
 /** How far the language can stretch them. Quick, unaided answers raise it; misses, help and skips lower it. */
-export function nextStretch(stretch: number, say: ZoneSay, outcome: ZoneOutcome, tookMs: number) {
+function nextStretch(stretch: number, say: ZoneSay, outcome: ZoneOutcome, tookMs: number) {
   if (outcome === "skip") return clamp(stretch - 0.05);
   if (outcome === "miss") return clamp(stretch - 0.1);
   if (outcome === "close") return clamp(stretch - 0.03);

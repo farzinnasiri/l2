@@ -6,12 +6,12 @@ import { ZONE_INTENTS } from "./catalog/types";
 const faceValidator = v.union(...ZONE_FACES.map((face) => v.literal(face)));
 const lineValidator = v.object({ text: v.string(), translation: v.string(), face: faceValidator });
 
-export const ZONE_BEATS = ["chat", "introduce", "use", "recall", "photo"] as const;
+const ZONE_BEATS = ["chat", "introduce", "use", "recall", "photo"] as const;
 export const ZONE_VOICES = ["plain", "warm", "playful", "dry", "bold"] as const;
-export const ZONE_EVENTS = ["met", "noticed", "chose", "recalled", "produced", "missed"] as const;
+const ZONE_EVENTS = ["met", "noticed", "chose", "recalled", "produced", "missed"] as const;
 
 export const zoneOutcomeValidator = v.union(v.literal("right"), v.literal("close"), v.literal("miss"), v.literal("skip"));
-export const zoneIntentValidator = v.union(...ZONE_INTENTS.map((intent) => v.literal(intent)));
+const zoneIntentValidator = v.union(...ZONE_INTENTS.map((intent) => v.literal(intent)));
 const beatValidator = v.union(...ZONE_BEATS.map((beat) => v.literal(beat)));
 const voiceValidator = v.union(...ZONE_VOICES.map((voice) => v.literal(voice)));
 const topicMoveValidator = v.union(v.literal("first"), v.literal("open"), v.literal("continue"));
@@ -74,7 +74,7 @@ export const zoneFlowValidator = v.object({
   turnStartedAt: v.number(),
 });
 
-export const zoneSlotValidator = v.object({
+const zoneSlotValidator = v.object({
   key: v.string(),
   fresh: v.boolean(),
   steps: v.array(beatValidator),
@@ -82,7 +82,7 @@ export const zoneSlotValidator = v.object({
   at: v.number(),
 });
 
-export const zoneAgendaValidator = v.object({
+const zoneAgendaValidator = v.object({
   slots: v.array(zoneSlotValidator),
   photo: v.optional(v.object({ premise: v.string(), storageId: v.id("_storage"), shown: v.boolean() })),
   callback: v.optional(v.string()),

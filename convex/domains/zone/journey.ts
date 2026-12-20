@@ -10,7 +10,7 @@ const MOST_IN_PROGRESS = 4;
 const STAGES = ["met", "noticed", "chose", "recalled", "owned"] as const;
 const RESTS_DAYS: Record<ZoneStage, number> = { met: 1, noticed: 1, chose: 1, recalled: 3, owned: 21 };
 
-export type ZoneStage = (typeof STAGES)[number];
+type ZoneStage = (typeof STAGES)[number];
 type Trace = Pick<Doc<"zoneTraces">, "key" | "event" | "at">;
 
 /** How far a learner has come with one piece of language, from everything that happened to it. */

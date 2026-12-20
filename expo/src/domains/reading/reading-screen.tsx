@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from "react";
 import { ActivityIndicator, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
-import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
+import { useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useMutation, useQuery } from "convex/react";
 import { AlignLeft, Bookmark, BookmarkCheck, Check, ChevronLeft, ChevronRight, ExternalLink, FileText, Headphones, Languages, LayoutList, MessageCircle, X } from "lucide-react-native";
 import Animated, { FadeIn, FadeInDown, FadeInLeft, FadeInRight, FadeOut, ReduceMotion, useReducedMotion } from "react-native-reanimated";
@@ -80,7 +80,6 @@ function followSentence(
 }
 
 function ReadingUnavailable() {
-  const router = useRouter();
   return <Screen title="Reading unavailable">
     <Button label="Close Reading" onPress={() => {
       goBack(readingsHref);
@@ -102,7 +101,6 @@ function ReadingReader({ reading, id, learningProfileId, activityId }: {
 }) {
   const colors = useColors();
   const play = useInteractionSound();
-  const router = useRouter();
   const { profile } = useL2();
   const { width, height } = useWindowDimensions();
   const wide = width >= breakpoints.wide;
@@ -178,7 +176,7 @@ function ReadingReader({ reading, id, learningProfileId, activityId }: {
   const close = useCallback(() => {
     stopNarration();
     goBack(readingsHref);
-  }, [router, stopNarration]);
+  }, [stopNarration]);
 
   useReaderFocus(back);
 
@@ -548,7 +546,6 @@ function LabDetail({ id, learningProfileId }: { id: Id<"readingLabPieces">; lear
 
 function LabReader({ session, learningProfileId }: { session: Doc<"readingLabPieces">; learningProfileId: ProfileId }) {
   const colors = useColors();
-  const router = useRouter();
   const reduced = useReducedMotion();
   const [focused, setFocused] = useState(false);
   const [glossOpen, setGlossOpen] = useState(false);
@@ -561,7 +558,7 @@ function LabReader({ session, learningProfileId }: { session: Doc<"readingLabPie
 
   const close = useCallback(() => {
     goBack(readingsHref);
-  }, [router]);
+  }, []);
   const finishing = useReadingLabFinish(session, () => scroll.current?.scrollToEnd({ animated: true }));
 
   useReaderFocus(back);

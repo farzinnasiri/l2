@@ -5,7 +5,7 @@ export type ProductionAssistanceIntent =
   | "check"
   | "express_meaning";
 
-export type ProductionAssistanceDepth = "chunk" | "frame" | "rescue";
+type ProductionAssistanceDepth = "chunk" | "frame" | "rescue";
 
 export type ProductionSuggestionSlot = {
   prompt: string;

@@ -1,8 +1,7 @@
 export const ZONE_FACES = ["happy", "excited", "surprised", "playful"] as const;
 export type ZoneFace = (typeof ZONE_FACES)[number];
 
-export const ZONE_SAYS = ["tap", "fill", "type", "write"] as const;
-export type ZoneSay = (typeof ZONE_SAYS)[number];
+export type ZoneSay = "tap" | "fill" | "type" | "write";
 
 export type ZoneOutcome = "right" | "close" | "miss" | "skip";
 export type ZonePhrase = { text: string; translation: string };

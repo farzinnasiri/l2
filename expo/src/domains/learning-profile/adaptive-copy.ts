@@ -438,7 +438,7 @@ export const ADAPTIVE_COPY = {
 
 export type AdaptiveCopyId = keyof typeof ADAPTIVE_COPY;
 
-export type ResolvedPhrase = {
+type ResolvedPhrase = {
   text: string;
   english: string;
   languageTag: LanguageCode | null;
