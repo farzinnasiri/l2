@@ -14,7 +14,7 @@ const DAY = 86_400_000;
 
 let written = 0;
 const writerOutput = () => ({
-  message: `Messaggio ${++written}: hai fame?`, messageInEnglish: `Message ${written}: are you hungry?`, face: "playful",
+  message: `Messaggio ${++written}, hai fame?`, messageInEnglish: `Message ${written}: are you hungry?`, face: "playful",
   replies: [
     { meaning: "Yes, starving", reply: "Sì, ho una fame da lupi.", word: "fame", wordInEnglish: "hunger", wrongWords: ["sonno", "freddo"], reaction: "Anch’io!", reactionInEnglish: "Me too!", reactionFace: "excited" },
     { meaning: "Maybe tomorrow", reply: "Magari domani.", word: "magari", wordInEnglish: "maybe", wrongWords: ["sempre", "mai"], reaction: "Va bene.", reactionInEnglish: "Okay.", reactionFace: "happy" },
@@ -62,13 +62,13 @@ async function account() {
 it("opens on taps, grades answers idempotently on the server, and closes on writer failure", async () => {
   const { learner, profile, view, background, answer, opened } = await account();
   const first = await opened();
-  expect(first).toMatchObject({ status: "active", now: { say: "tap", focus: false, line: { text: "Messaggio 1: hai fame?" } } });
+  expect(first).toMatchObject({ status: "active", now: { say: "tap", focus: false, line: { text: "Messaggio 1, hai fame?" } } });
   const reply = first.now!.replies.find((c) => c.text === "Magari domani.")!;
   const submit = { ...profile, sessionId: first.sessionId, turn: first.turn, reply: reply.key, said: reply.text, helped: false };
   await Promise.all([learner.mutation(zone.answer, submit), learner.mutation(zone.answer, submit)]);
   await background();
   expect(await view()).toMatchObject({ answered: 1, turn: first.turn + 1, messages: [
-    { from: "l2", text: "Messaggio 1: hai fame?" }, { from: "you", text: "Magari domani.", outcome: "right" }, { from: "l2", text: "Va bene." },
+    { from: "l2", text: "Messaggio 1, hai fame?" }, { from: "you", text: "Magari domani.", outcome: "right" }, { from: "l2", text: "Va bene." },
   ] });
   generate.mockRejectedValue(new Error("offline"));
   await answer();

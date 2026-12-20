@@ -1,5 +1,5 @@
-import { Lightbulb } from 'lucide-react-native';
-import { useState } from 'react';
+import { Lightbulb, PenLine, Puzzle } from 'lucide-react-native';
+import { useEffect, useState } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { Label, useColors } from '@/components/ui';
@@ -24,7 +24,7 @@ function instruction(turn: ZoneTurnView, reply: ZoneReplyView | null, language: 
 }
 
 export function ZoneTray({ session, turn, language, onAnswered }: {
-  session: ZoneSession; turn: ZoneTurnView | null; language: LanguageCode; onAnswered: (outcome: ReturnType<ZoneSession['pick']>) => void;
+  session: ZoneSession; turn: ZoneTurnView | null; language: LanguageCode; onAnswered: (outcome: ReturnType<ZoneSession['pick']>, tapped: boolean) => void;
 }) {
   const { wide } = useLayoutClass();
   const shortcuts = Platform.OS === 'web' && wide;
@@ -35,10 +35,16 @@ export function ZoneTray({ session, turn, language, onAnswered }: {
   const spoken = turn !== null && (turn.say === 'tap' || turn.closing);
 
   const ask = turn ? instruction(turn, reply, language) : '';
+  const colors = useColors();
+  const Mode = !turn || turn.closing || turn.say === 'tap' ? null : turn.say === 'fill' ? Puzzle : PenLine;
+  useEffect(() => { if (Mode) haptic('soft'); }, [Mode]);
   return <Animated.View entering={enter.fade} layout={glide} style={styles.tray}>
+    {Mode && <Animated.View key={turn?.key} entering={enter.fade} pointerEvents="none"
+      style={[styles.mode, { backgroundColor: colors.accentSurface, borderColor: colors.accent + '33' }]} />}
     <View style={styles.top}>
-      <Animated.View key={ask} entering={enter.fade} style={styles.askBox}>
-        <Label style={styles.ask} numberOfLines={1}>{ask || ' '}</Label>
+      <Animated.View key={ask} entering={enter.fade} style={[styles.askBox, styles.askRow]}>
+        {Mode && <Mode size={16} color={colors.accent} strokeWidth={2.4} />}
+        <Label style={styles.ask} color={Mode ? colors.accent : undefined} numberOfLines={1}>{ask || ' '}</Label>
       </Animated.View>
       <View style={styles.actions}>
         {typed && live && !session.helped && <Pill label={turn.say === 'type' ? 'Show me' : 'Help me'} icon
@@ -51,16 +57,16 @@ export function ZoneTray({ session, turn, language, onAnswered }: {
         role="group" accessibilityLabel={instruction(turn, reply, language)}>
         {reply && turn.say === 'fill'
           ? reply.choices.map((word, index) => <ReplyTile key={word} text={word} language={language} disabled={!live}
-            shortcut={shortcuts ? index + 1 : undefined} onPress={() => onAnswered(session.fill(word))} />)
+            shortcut={shortcuts ? index + 1 : undefined} onPress={() => onAnswered(session.fill(word), false)} />)
           : turn.replies.map((option, index) => <ReplyTile key={option.key} disabled={!live} language={language}
             text={spoken ? option.text : option.meaning} translation={spoken ? option.meaning : undefined}
-            shortcut={shortcuts ? index + 1 : undefined} onPress={() => onAnswered(session.pick(option))} />)}
+            shortcut={shortcuts ? index + 1 : undefined} onPress={() => onAnswered(session.pick(option), spoken)} />)}
       </Animated.View>}
       {typed && reply && <Animated.View key={`${turn.key}:${reply.key}`} entering={enter.fade}>
         <CoachComposer value={session.draft} onChange={session.setDraft} disabled={!live} autoFocus language={language}
           maxLength={ZONE_MESSAGE_MAX_LENGTH} accessibilityLabel={instruction(turn, reply, language)}
           placeholder={turn.say === 'type' ? 'The missing word…' : reply.meaning}
-          onSend={() => onAnswered(session.submit())} />
+          onSend={() => onAnswered(session.submit(), false)} />
       </Animated.View>}
     </View>
   </Animated.View>;
@@ -104,6 +110,8 @@ const styles = StyleSheet.create({
   tray: { gap: space.sm, paddingHorizontal: space.lg, paddingTop: space.sm, paddingBottom: space.md },
   top: { minHeight: 36, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.sm },
   askBox: { flexShrink: 1 },
+  askRow: { flexDirection: 'row', alignItems: 'center', gap: 7 },
+  mode: { position: 'absolute', top: 0, left: 0, right: 0, bottom: -120, borderTopLeftRadius: 26, borderTopRightRadius: 26, borderTopWidth: 1 },
   ask: { fontFamily: 'Inter-SemiBold', fontSize: 15, lineHeight: 20 },
   actions: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
   pill: { minHeight: 34, flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 14, borderRadius: radius.pill },

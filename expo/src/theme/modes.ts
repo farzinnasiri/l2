@@ -11,7 +11,7 @@ export const MODE_IDENTITY = {
   life: { label: 'Borgo', Icon: Footprints, ink: '#826444', tint: '#f3ebdd' },
 } as const satisfies Record<string, ModeIdentity>;
 
-export const ZONE_GOLD = { fill: '#f5c451', pressed: '#eab63c', ink: '#2b1d00' } as const;
+export const ZONE_GOLD = { fill: '#f5c451', soft: '#f7e6bd', pressed: '#eab63c', ink: '#2b1d00' } as const;
 
 export function activityIdentity(launchKind: string): ModeIdentity | undefined {
   switch (launchKind) {

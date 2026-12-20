@@ -171,7 +171,7 @@ export async function prepareSession(ctx: MutationCtx, profile: Profile, now: nu
   ]);
   const habits = zoneHabits(past, now, timeZone);
   const stretch = memory?.stretch ?? ZONE_SESSION.startingStretch;
-  const photo = await readyPhoto(ctx, { seen: memory?.seenPhotos ?? [], accessPlanKey, now });
+  const { photo, drawId } = await readyPhoto(ctx, { seen: memory?.seenPhotos ?? [], now });
   const callback = memory?.callbacks.findLast((candidate) => !candidate.usedAt)?.gist;
   const id = await ctx.db.insert("zoneSessions", {
     learningProfileId: profile._id,
@@ -197,6 +197,11 @@ export async function prepareSession(ctx: MutationCtx, profile: Profile, now: nu
     createdAt: now,
     updatedAt: now,
   });
+  if (drawId) {
+    await ctx.scheduler.runAfter(0, internal.domains.zone.photo_actions.draw, {
+      photoId: drawId, sessionId: id, learningProfileId: profile._id, accessPlanKey,
+    });
+  }
   const session = (await ctx.db.get(id))!;
   await requestWriting(ctx, session, profile, now);
   return (await ctx.db.get(id))!;
@@ -317,7 +322,7 @@ async function settleTurn(ctx: MutationCtx, session: Session, profile: Profile, 
   const saved = Boolean(word && (word.termId || await termForWord(ctx, profile._id, word.text)));
   const reveal = await traceTurn(ctx, session, profile, { ...input, say: view.say, step });
   const note = ("note" in judgement && judgement.note) || reveal;
-  const taught = reply?.item && !reply.intent ? reply.item : undefined;
+  const taught = reply?.item && !reply.intent ? reply.item : reply?.intent === "explain" ? exchange.item : undefined;
   const mine: ZoneStoredMessage[] = reply ? [{
     key: `${view.key}:you`,
     from: "you",

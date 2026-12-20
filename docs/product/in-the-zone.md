@@ -74,6 +74,16 @@ bottom with one line that says what to do.
   what this session has added in green. Tapping it shows this session so far:
   the gain, how many replies were right or corrected, and each word used, with
   how it went and where it now stands in the Library.
+- **The Battery is energy.** On Home, the In the Zone button is the Battery
+  itself: it fills with flowing light, amber when low, gold in the middle, fresh
+  green near full. Coming back after a session, it fills up to the new level,
+  and its words follow it: "Get in the zone", "Nearly in the zone", "You're in
+  the zone". The ending counts the gain up and celebrates it.
+- **The learner always knows what's asked.** Taps are the plain tray. When they
+  write their own reply or fill a word, the tray turns blue with its own icon,
+  with a soft tap of haptics as it changes.
+- **Any word can be looked up.** Holding a bubble opens the same lookup as in
+  Chat, to translate it and save it to the Library.
 - **It never says what the learner's gender is.** The writer is told to avoid
   it, and lines that still give it away are dropped.
 

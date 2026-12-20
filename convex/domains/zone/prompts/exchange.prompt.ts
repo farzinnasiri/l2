@@ -25,7 +25,7 @@ export const zoneExchangeSchema = z.object({
   messageInEnglish: z.string(),
   face: face.describe("L2's face while sending it."),
   replies: z.array(z.object({
-    meaning: z.string().describe("What the learner means, in English, first person, 1 to 6 words, as they would think it."),
+    meaning: z.string().describe("A faithful English translation of reply, first person, as natural English. Nothing added or left out."),
     reply: z.string().describe("That reply as the learner would text it, short and natural. No emoji."),
     word: z.string().describe("One useful word or short phrase from reply, copied exactly as written there. One to three words."),
     wordInEnglish: z.string(),
@@ -62,14 +62,17 @@ const VOICE: Record<(typeof ZONE_VOICES)[number], string> = {
 function topicLine(context: ZoneWriterContext, random: () => number) {
   const { topic } = context;
   const move = context.brief.topicMove;
+  const shaped = Boolean(context.brief.offer && OFFERS[context.brief.offer]);
+  const hint = " The topic is a hint for you, not words to repeat: bring it in through one real, named example.";
+  const opening = shaped ? "" : ` This time, ${pick(TOPIC_OPENINGS, random)}.`;
   if (move === "first") {
-    return `This is the start of today's chat. Greet them in a few words and open the topic, ${topic}, so they know straight away what you're chatting about. This time, ${pick(TOPIC_OPENINGS, random)}.`;
+    return `This is the start of today's chat. Greet them in a few words and ask about something to do with ${topic}, concretely, so they know straight away what you're chatting about.${hint}${opening}`;
   }
   if (move === "open") {
-    const from = context.previousTopic ? `You've been chatting about ${context.previousTopic}. ` : "";
-    return `${from}Now move on to a new topic: ${topic}. Change the subject the way a friend does, with a short bridge that says you're switching, and name the new topic so they never have to guess what you mean. This time, ${pick(TOPIC_OPENINGS, random)}. Don't open the way you opened the last topic.`;
+    const from = context.previousTopic ? `You've been chatting about ${context.previousTopic}, and that thread has run its course. ` : "";
+    return `${from}Drift to something to do with ${topic}, the way a friend's chat drifts: find a natural link from what they just said, or simply ask, as if it just crossed your mind. Never announce that you're changing the subject.${hint}${opening} Don't open the way you opened the last topic.`;
   }
-  return `You're chatting about ${topic}. Stay on it and build on what they just said. This time, ${pick(TOPIC_MOVES, random)}. Never jump to something unrelated.`;
+  return `You're chatting about ${topic}. Stay on it and build on what they just said.${shaped ? "" : ` This time, ${pick(TOPIC_MOVES, random)}.`} Never jump to something unrelated.`;
 }
 
 const said = (item: ZoneItem) => `“${item.text}” (${item.gloss})`;
@@ -81,7 +84,7 @@ function fixedReply(offer: ZoneItem, reaction: string) {
 }
 
 const OFFERS: Partial<Record<NonNullable<ZoneItem["intent"]>, string>> = {
-  choose_for_me: "Your message asks them to pick between two concrete things. Your reaction to reply 1 makes the choice yourself, with a reason.",
+  choose_for_me: "Your message must ask them to pick between two concrete, named things, a choice they could hand back to you. Your reaction to reply 1 makes the choice yourself, with a reason.",
   change_topic: "Your reaction to reply 1 agrees lightly and says you'll switch to something else; it does not name the new topic yet.",
   lead: "Your message asks for their own take on something. Your reaction to reply 1 hands them the floor warmly; next they'll put it in their own words.",
   clue: "Your message asks them to guess something small they can't know but could work out with a hint: something about you or a little mystery, never something about their own life. The other two replies are guesses. Your reaction to reply 1 gives one real clue that points at the answer, never the answer itself.",
@@ -95,8 +98,8 @@ export function briefLines(context: ZoneWriterContext, random: () => number) {
   else if (context.guessing) lines.push("You just gave them a clue. Now let them guess: your message invites the guess, the three replies are different guesses, and your reaction to each says whether it was right and tells the answer.");
   else if (brief.beat !== "photo") lines.push(topicLine(context, random));
   if (brief.beat === "introduce" && item && offer) {
-    lines.push(`This turn, bring in ${sense(item)} Use it yourself in your message, naturally and in exactly that sense, so it makes them curious.`);
-    lines.push(fixedReply(offer, `Your reaction to reply 1 explains what “${item.text}” means in one short line of very simple ${languageName}, without English. The other two replies answer your message without needing to understand it fully.`));
+    lines.push(`This turn, bring in ${sense(item)} Use it yourself in your message, naturally and in exactly that sense, so it makes them curious. If it needs a situation, take one from what they told you or from the chat, never an event in a day of your own.`);
+    lines.push(fixedReply(offer, `Your reaction to reply 1 explains what “${item.text}” means the way a friend would in chat: one short, natural sentence of very simple ${languageName}, without English, never a definition or an equals sign. The other two replies answer your message without needing to understand it fully.`));
   }
   if (brief.beat === "use" && item) {
     lines.push(`This turn, give them a natural reason to say ${sense(item)} Reply 1 contains ${forms(item)}, in exactly that sense, as the most natural answer to your message. The other two replies are different, true-to-life answers.`);
@@ -135,6 +138,9 @@ ${PACE[context.pace]}
 
 WHAT MAKES IT A GOOD CHAT
 - It flows. Your message follows from their last reply and your reaction to it. Everything you write could only come next in this chat.
+- It is concrete and about them. Name real, specific things (a show by its title, a dish, a city, a song) instead of talking about a category, and ask about their own life and taste rather than an abstract opinion. If they don't know it, that's a fine answer too.
+- It sounds like texting. Plain sentences, the way people really text: no colons, no labels or headings, no equals signs, no dictionary-style definitions.
+- Build only on what they actually said. Never assume a detail they didn't give you.
 - Your reaction to each reply is what you'd really text back to exactly that reply: a feeling or a stance (delight, surprise, mock outrage, agreement, a tease), the way a friend reacts, often with one of the glue words below and sometimes an emoji. Never a flat “I see”, “Interesting” or “Okay”. A reaction never asks anything, because your next message will.
 - The replies are different, true-to-life answers, not one right and two wrong. All are correct and natural ${languageName} that a native would text, at least one is very simple, and they can carry a glue word too.
 - Never send a message you already sent in this chat, and never ask the same thing again in other words.
@@ -149,7 +155,7 @@ WHAT MAKES IT A GOOD CHAT
 - Each message is one bubble. No quotation marks. Emoji only in your message and reactions, and sparingly; never in the replies. Write accents as accents (così, perché, è), never as an apostrophe.
 
 TONE AND ACCURACY
-Never laugh at the learner or at a mistake. Never invent facts about them: use only what they told you.${voice ? `\n\n${voice}` : ""}`,
+Never laugh at the learner or at a mistake. Never invent facts about them: use only what they told you. Keep heavy subjects light-touch: never turn war, death, illness or politics into a joke, a game or a this-or-that choice.${voice ? `\n\n${voice}` : ""}`,
     },
     {
       role: "user" as const,
@@ -189,12 +195,13 @@ export function givesGender(text: string, language: LanguageCode) {
 }
 
 const LONGEST_MESSAGE = 160;
+const COLON = /\s*:\s+/gu;
 const LONGEST_REPLY = 90;
 
 function replyFrom(reply: WriterOutput["replies"][number], key: string, language: LanguageCode): ZoneReply | null {
   const text = tidyTarget(reply.reply, language).replace(EMOJI, "").trim();
-  const reaction = tidyTarget(reply.reaction, language);
-  if (GENDERED[language].test(text) || GENDERED[language].test(reaction)) return null;
+  const reaction = tidyTarget(reply.reaction, language).replace(COLON, ", ");
+  if (GENDERED[language].test(text) || GENDERED[language].test(reaction) || /[?¿=]/u.test(reaction)) return null;
   const meaning = tidyEnglish(reply.meaning).replace(/\.$/u, "");
   if (!text || !reaction || !meaning || text.length > LONGEST_REPLY || reaction.length > LONGEST_MESSAGE) return null;
   const word = tidyTarget(reply.word, language).replace(/[.!?…,]+$/u, "");
@@ -239,7 +246,7 @@ export function alreadySaid(message: string, said: string[]) {
 export function writtenExchange(output: WriterOutput, context: ZoneWriterContext, brief: ZoneBrief = context.brief): ZoneExchange | null {
   const { language, item, offer } = context;
   const key = context.writingId.slice(0, 8);
-  const text = tidyTarget(output.message, language);
+  const text = tidyTarget(output.message, language).replace(COLON, ", ");
   const fixed = brief.offer && offer && output.replies[0] ? { ...output.replies[0], reply: offer.text, meaning: offer.gloss, word: "", wrongWords: [] } : null;
   const raw = fixed ? [fixed, ...output.replies.slice(1)] : output.replies;
   let replies = raw.flatMap((reply, at) => replyFrom(reply, `${key}-${at + 1}`, language) ?? []);

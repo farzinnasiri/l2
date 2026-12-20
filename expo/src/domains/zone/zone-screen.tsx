@@ -27,7 +27,7 @@ const web = Platform.OS === 'web';
 const HEADER = 56;
 const FACE = 92;
 const FACE_ROOM = 132;
-const FADE_UNDER = 56;
+const EDGE = 22;
 
 export function ZoneScreen() {
   const { profile, learningProfileId } = useL2();
@@ -76,7 +76,7 @@ function Zone({ learningProfileId, language }: { learningProfileId: Id<'learning
     <View style={styles.fill}>
       <KeyboardAvoidingView style={styles.fill} behavior={Platform.OS === 'ios' ? 'padding' : undefined} automaticOffset>
         <View style={[styles.fill, wide && styles.wide]}>
-          {view ? <Conversation session={session} language={language} under={skyHeight + FADE_UNDER} />
+          {view ? <Conversation session={session} language={language} top={skyHeight} />
             : <View style={[styles.fill, styles.middle]}>
               {session.failed && <>
                 <Label>That didn’t open.</Label>
@@ -101,7 +101,7 @@ function Sky({ face, slot, height }: { face: ZoneSession['face']; slot: DaySlot;
   const fade = useId().replace(/[^a-z0-9]/gi, '');
   const page = colors.background;
   return <View accessible={false} importantForAccessibility="no-hide-descendants" pointerEvents="none"
-    style={[styles.sky, { height: height + FADE_UNDER }]} onLayout={event => setWidth(event.nativeEvent.layout.width)}>
+    style={[styles.sky, { height }]} onLayout={event => setWidth(event.nativeEvent.layout.width)}>
     <View style={[styles.picture, { height }]}>
       {width > 0 && <DaySky slot={slot} dark={colors.dark} width={width} sink={18} />}
     </View>
@@ -112,13 +112,8 @@ function Sky({ face, slot, height }: { face: ZoneSession['face']; slot: DaySlot;
           <Stop offset="0.5" stopColor={page} stopOpacity={0.35} />
           <Stop offset="1" stopColor={page} stopOpacity={1} />
         </LinearGradient>
-        <LinearGradient id={`${fade}under`} x1="0" y1="0" x2="0" y2="1">
-          <Stop offset="0" stopColor={page} stopOpacity={1} />
-          <Stop offset="1" stopColor={page} stopOpacity={0} />
-        </LinearGradient>
       </Defs>
       <Rect x="0" y={height * 0.6} width="100%" height={height * 0.4} fill={`url(#${fade}into)`} />
-      <Rect x="0" y={height - 0.5} width="100%" height={FADE_UNDER + 0.5} fill={`url(#${fade}under)`} />
     </Svg>
     <View style={[styles.faceBox, { top: height - FACE_ROOM + (FACE_ROOM - FACE) / 2 - 6 }]}>
       <Animated.View key={face} entering={enter.fade} exiting={exit.fade} style={StyleSheet.absoluteFill}>
@@ -128,7 +123,9 @@ function Sky({ face, slot, height }: { face: ZoneSession['face']; slot: DaySlot;
   </View>;
 }
 
-function Conversation({ session, language, under }: { session: ZoneSession; language: LanguageCode; under: number }) {
+function Conversation({ session, language, top }: { session: ZoneSession; language: LanguageCode; top: number }) {
+  const colors = useColors();
+  const edge = useId().replace(/[^a-z0-9]/gi, '');
   const scroller = useRef<ComponentRef<typeof ScrollView>>(null);
   const play = useInteractionSound();
   const { rows, tray, view } = session;
@@ -141,6 +138,8 @@ function Conversation({ session, language, under }: { session: ZoneSession; lang
 
   const line = rows.findLast(row => row.from === 'l2' && !row.typing);
   useEffect(() => { if (!web && line?.text) AccessibilityInfo.announceForAccessibility(`L2: ${line.text}`); }, [line?.key, line?.text]);
+  const [firstLine] = useState(line?.key);
+  useEffect(() => { if (line?.key && line.key !== firstLine) haptic('soft'); }, [line?.key, firstLine]);
 
   const waiting = Boolean(view?.waiting);
   const moveOn = useEffectEvent(() => session.moveOn());
@@ -150,19 +149,31 @@ function Conversation({ session, language, under }: { session: ZoneSession; lang
     return () => clearTimeout(timer);
   }, [waiting]);
 
-  function answered(outcome: ReturnType<ZoneSession['pick']>) {
-    if (outcome === 'right' || outcome === 'close') { haptic('success'); play('interaction.confirm'); }
+  function answered(outcome: ReturnType<ZoneSession['pick']>, tapped: boolean) {
+    if (outcome === 'right' && tapped) { haptic('light'); play('interaction.confirm'); }
+    else if (outcome === 'right' || outcome === 'close') { haptic('success'); play('interaction.confirm'); }
     else if (outcome === 'miss') { haptic('warning'); play('interaction.subtle'); }
     else if (outcome) haptic('selection');
   }
 
   return <>
-    <ScrollView ref={scroller} style={styles.fill} contentContainerStyle={[styles.thread, { paddingTop: under }]}
-      keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}
-      onContentSizeChange={toEnd}
-      onLayout={() => requestAnimationFrame(toEnd)}>
-      <ZoneThread rows={rows} language={language} />
-    </ScrollView>
+    <View style={[styles.fill, { marginTop: top }]}>
+      <ScrollView ref={scroller} style={styles.fill} contentContainerStyle={styles.thread}
+        keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}
+        onContentSizeChange={toEnd}
+        onLayout={() => requestAnimationFrame(toEnd)}>
+        <ZoneThread rows={rows} language={language} />
+      </ScrollView>
+      <Svg width="100%" height={EDGE} style={styles.edge} pointerEvents="none">
+        <Defs>
+          <LinearGradient id={edge} x1="0" y1="0" x2="0" y2="1">
+            <Stop offset="0" stopColor={colors.background} stopOpacity={1} />
+            <Stop offset="1" stopColor={colors.background} stopOpacity={0} />
+          </LinearGradient>
+        </Defs>
+        <Rect x="0" y="0" width="100%" height={EDGE} fill={`url(#${edge})`} />
+      </Svg>
+    </View>
     <View onLayout={() => requestAnimationFrame(toEnd)}>
       <ZoneTray session={session} turn={tray} language={language} onAnswered={answered} />
     </View>
@@ -196,5 +207,6 @@ const styles = StyleSheet.create({
   picture: { position: 'absolute', top: 0, left: 0, right: 0, overflow: 'hidden' },
   header: { position: 'absolute', top: 0, left: 0, right: 0 },
   faceBox: { position: 'absolute', width: FACE, height: FACE },
-  thread: { flexGrow: 1, justifyContent: 'flex-end', gap: space.sm, paddingHorizontal: space.lg, paddingBottom: space.md },
+  thread: { flexGrow: 1, justifyContent: 'flex-end', gap: space.sm, paddingHorizontal: space.lg, paddingTop: EDGE, paddingBottom: space.md },
+  edge: { position: 'absolute', top: 0, left: 0, right: 0 },
 });

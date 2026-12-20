@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, { useReducedMotion } from 'react-native-reanimated';
 import { ImageViewer } from '@/components/image-viewer';
+import { SelectableCoachText } from '@/domains/coaching/coach-message';
 import { ProgressRing } from '@/components/progress-ring';
 import { Label, useColors } from '@/components/ui';
 import { PronunciationButton } from '@/domains/vocabulary/pronunciation-button';
@@ -57,7 +58,9 @@ function L2Line({ row, language }: { row: ZoneRow; language: LanguageCode }) {
       </Pressable>}
       {viewing && row.photo && <ImageViewer uri={row.photo} alt="Photo from L2" onClose={() => setViewing(false)} />}
       <View style={row.photo && styles.underPhoto}>
-        <Text accessibilityLanguage={language} style={[styles.line, { color: colors.text }]}>{row.text}</Text>
+        <SelectableCoachText text={row.text} language={language} selectionContext={{ speaker: 'L2' }}>
+          <Text accessibilityLanguage={language} style={[styles.line, { color: colors.text }]}>{row.text}</Text>
+        </SelectableCoachText>
         {open && !!row.translation && <Animated.View entering={enter.fade}>
           <Text style={[styles.translation, { color: colors.muted }]}>{row.translation}</Text>
         </Animated.View>}
@@ -87,7 +90,9 @@ function Mine({ row, language }: { row: ZoneRow; language: LanguageCode }) {
   return <View style={styles.mineGroup}>
     <View accessible accessibilityLanguage={language} accessibilityLabel={`You: ${row.text}`}
       style={[styles.bubble, styles.mine, { backgroundColor: fixed ? colors.mutedSurface : colors.accent }]}>
-      <Text style={[styles.mineText, { color: ink }]}>{row.text}</Text>
+      <SelectableCoachText text={row.text} language={language} selectionContext={{ speaker: 'Learner' }}>
+        <Text style={[styles.mineText, { color: ink }]}>{row.text}</Text>
+      </SelectableCoachText>
       {open && !!row.translation && <Animated.View entering={enter.fade}>
         <Text style={[styles.translation, { color: fixed ? colors.muted : colors.onAccent + 'cc' }]}>{row.translation}</Text>
       </Animated.View>}

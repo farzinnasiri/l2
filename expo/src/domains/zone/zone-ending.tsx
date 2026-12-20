@@ -1,20 +1,20 @@
 import { useMutation } from 'convex/react';
 import { Check, Plus } from 'lucide-react-native';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Animated from 'react-native-reanimated';
+import Animated, { ZoomIn, useReducedMotion } from 'react-native-reanimated';
 import { api } from '@backend/_generated/api';
 import type { Id } from '@backend/_generated/dataModel';
 import { Button, Label, PressableScale, useColors } from '@/components/ui';
 import { CoachFace } from '@/domains/coaching/coach-face';
 import { TERM_STATUSES, termStatusColor } from '@/domains/vocabulary/level-progress-ring';
 import { haptic } from '@/platform/haptics';
-import { MODE_IDENTITY, modeColors, ZONE_GOLD } from '@/theme/modes';
+import { MODE_IDENTITY, modeColors } from '@/theme/modes';
 import { enter } from '@/theme/motion';
 import { radius, space, useLayoutClass } from '@/theme/tokens';
 import type { LanguageCode } from '@shared/learning-profile/languages';
-import { BatteryGlyph } from './battery-glyph';
+import { EnergyBar } from './energy-bar';
 import type { ZoneView } from './use-zone-session';
 import { LevelRing } from './zone-thread';
 
@@ -28,23 +28,14 @@ export function ZoneEnding({ view, learningProfileId, language, onLeave, onMore 
   const today = battery ? battery.now - battery.morning : 0;
   const gold = modeColors(MODE_IDENTITY.zone, colors.dark);
   const { top } = useSafeAreaInsets();
+  const reduced = useReducedMotion();
   return <View style={[styles.fill, { paddingTop: top }]}>
     <ScrollView style={styles.fill} contentContainerStyle={[styles.content, wide && styles.wide]} showsVerticalScrollIndicator={false}>
-      <Animated.View entering={enter.rise} style={styles.hello}>
-        <CoachFace size={84} expression="happy" />
+      <Animated.View entering={reduced ? enter.fade : ZoomIn.springify().damping(11).stiffness(160)} style={styles.hello}>
+        <CoachFace size={132} expression={gained > 0 ? 'excited' : 'happy'} />
         <Label variant="title" accessibilityLanguage={language} style={styles.title}>{farewell.title}</Label>
       </Animated.View>
-      {battery && <View accessible accessibilityLabel={`Language Battery, ${battery.now} percent. ${change(gained, today, battery.fullToday)}`}
-        style={[styles.card, { backgroundColor: gold.surface }]}>
-        <View style={styles.batteryRow}>
-          <View style={styles.copy}>
-            <Text style={[styles.percent, { color: colors.text }]}>{battery.now}%</Text>
-            <Label variant="muted">Language Battery</Label>
-          </View>
-          <BatteryGlyph level={battery.now} size={34} color={colors.text} fill={ZONE_GOLD.fill} />
-        </View>
-        <Label style={styles.strong}>{change(gained, today, battery.fullToday)}</Label>
-      </View>}
+      {battery && <Charge before={battery.before} now={battery.now} line={change(gained, today, battery.fullToday)} surface={gold.surface} />}
       {levelUps.length > 0 && <View style={[styles.card, styles.levels, { backgroundColor: colors.card, borderColor: colors.border }]}>
         {levelUps.map(levelUp => <View key={levelUp.term} style={styles.level} accessible
           accessibilityLabel={`${levelUp.term} moved up from ${TERM_STATUSES[levelUp.from]} to ${TERM_STATUSES[levelUp.to]}`}>
@@ -65,9 +56,53 @@ export function ZoneEnding({ view, learningProfileId, language, onLeave, onMore 
 }
 
 function change(gained: number, today: number, fullToday: boolean) {
-  if (gained <= 0 && fullToday) return `Today already added ${today}, as much as one day can`;
-  if (gained <= 0) return today > 0 ? `Up ${today} earlier today` : 'A few more answers would charge it';
-  return today > gained ? `Up ${gained} just now, ${today} today` : `Up ${gained} just now`;
+  if (gained <= 0 && fullToday) return `Fully charged for today. You added ${today}%, as much as one day can`;
+  if (gained <= 0) return today > 0 ? `You charged it ${today}% earlier today` : 'A few more answers would charge it';
+  return today > gained ? `You charged it ${gained}% just now, ${today}% today` : `You charged it ${gained}% just now`;
+}
+
+const FILL_MS = 1300;
+
+function useCountUp(from: number, to: number) {
+  const reduced = useReducedMotion();
+  const [value, setValue] = useState(reduced ? to : from);
+  useEffect(() => {
+    if (reduced || from === to) { setValue(to); return; }
+    const started = Date.now();
+    let frame = 0;
+    const tick = () => {
+      const t = Math.min(1, (Date.now() - started) / FILL_MS);
+      setValue(Math.round(from + (to - from) * (1 - (1 - t) ** 3)));
+      if (t < 1) frame = requestAnimationFrame(tick);
+    };
+    const wait = setTimeout(() => { frame = requestAnimationFrame(tick); }, 350);
+    return () => { clearTimeout(wait); cancelAnimationFrame(frame); };
+  }, [from, to, reduced]);
+  return value;
+}
+
+function Charge({ before, now, line, surface }: { before: number; now: number; line: string; surface: string }) {
+  const colors = useColors();
+  const shown = useCountUp(before, now);
+  const [filled, setFilled] = useState(false);
+  const gained = now - before;
+  const [start, setStart] = useState(before);
+  useEffect(() => {
+    const wait = setTimeout(() => setStart(now), 350);
+    const done = setTimeout(() => { setFilled(true); if (now > before) haptic('success'); }, 350 + FILL_MS);
+    return () => { clearTimeout(wait); clearTimeout(done); };
+  }, [before, now]);
+  return <View accessible accessibilityLabel={`Language Battery, ${now} percent. ${line}`} style={[styles.card, { backgroundColor: surface }]}>
+    <View style={styles.batteryRow}>
+      <Text style={[styles.percent, { color: colors.text }]}>{shown}%</Text>
+      {gained > 0 && filled && <Animated.View entering={ZoomIn.springify().damping(9).stiffness(220)} style={[styles.chip, { backgroundColor: colors.successSoft }]}>
+        <Text style={[styles.gain, { color: colors.onSuccessSoft }]}>+{gained}%</Text>
+      </Animated.View>}
+    </View>
+    <EnergyBar level={start} from={before} height={18} round={9} track={colors.background + 'b3'} duration={FILL_MS} />
+    <Label variant="muted">Language Battery</Label>
+    <Label style={styles.strong}>{line}</Label>
+  </View>;
 }
 
 function SavePhrase({ phrase, learningProfileId, language }: {
@@ -113,6 +148,8 @@ const styles = StyleSheet.create({
   content: { flexGrow: 1, justifyContent: 'center', gap: space.md, paddingHorizontal: space.lg, paddingVertical: space.xl },
   wide: { width: '100%', maxWidth: 480, alignSelf: 'center' },
   hello: { alignItems: 'center', gap: space.xs, marginBottom: space.md },
+  chip: { borderRadius: 999, paddingHorizontal: 12, paddingVertical: 5 },
+  gain: { fontFamily: 'Inter-Bold', fontSize: 18, lineHeight: 22, fontVariant: ['tabular-nums'] },
   title: { marginTop: space.md, textAlign: 'center' },
   card: { borderRadius: radius.sheet, padding: space.lg + 2, gap: space.sm },
   batteryRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },

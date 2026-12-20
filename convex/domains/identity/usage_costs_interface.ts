@@ -43,6 +43,7 @@ const FEATURE_LABELS: Record<string, string> = {
   make_challenge: "Challenges",
   life_encounter_turn: "Life",
   life_memory: "Life memories",
+  zone_photo: "In the Zone photos",
   zone_writer: "In the Zone",
   zone_reply: "In the Zone",
   examination_listening: "Assessment",
