@@ -174,6 +174,10 @@ Do not reintroduce frontend-only selection for practice terms. The authenticated
 selection query and cooldown logic live in `convex/domains/practice/`; final
 SRS outcomes are applied through `convex/domains/vocabulary/`.
 
+## Paid experiments
+
+Use only `OPENROUTER_EXPERIMENTS_API_KEY` (OpenRouter key `L2_EXPERIMENTS`) for agent probes, benchmarks and model evaluations. Load it from the shell or the ignored root `.env.experiments.local`. Stop if missing. Never fall back to the app key or retrieve it from Convex for experiments. Keep the experiment key out of Expo and deployed app traffic.
+
 ## Local QA
 
 Clerk development test emails use the `+clerk_test` suffix. If a local

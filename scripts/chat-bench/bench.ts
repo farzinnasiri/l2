@@ -25,8 +25,8 @@ const reps = Number(flag("reps") ?? 1);
 const concurrency = Number(flag("concurrency") ?? 4);
 const scenarioIds = flag("scenarios")?.split(",");
 const modelSpecs = (flag("models") ?? "google/gemini-4-neon@low").split(",");
-const apiKey = process.env.OPENROUTER_API_KEY;
-if (!apiKey) throw new Error("OPENROUTER_API_KEY is not set (run through scripts/chat-bench/run.sh)");
+const apiKey = process.env.OPENROUTER_EXPERIMENTS_API_KEY;
+if (!apiKey) throw new Error("OPENROUTER_EXPERIMENTS_API_KEY is not set (run through scripts/chat-bench/run.sh)");
 
 type Effort = "none" | "low" | "medium" | "high";
 type ModelRoute = { spec: string; model: string; effort?: Effort; sort?: "latency" | "throughput"; provider?: string };

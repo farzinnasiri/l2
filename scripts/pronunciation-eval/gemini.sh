@@ -3,7 +3,8 @@
 # A few cents in total. Stops once this run has spent MAX_DOLLARS (default 0.25) on the key.
 set -euo pipefail
 cd "$(dirname "$0")"
-KEY="${OPENROUTER_API_KEY:-$(cd ../.. && npx convex env get OPENROUTER_API_KEY)}"
+KEY="$(node --env-file-if-exists=../../.env.experiments.local -p 'process.env.OPENROUTER_EXPERIMENTS_API_KEY || ""')"
+: "${KEY:?OPENROUTER_EXPERIMENTS_API_KEY is required}"
 MAX_DOLLARS="${MAX_DOLLARS:-0.25}"
 read -r -a VOICES <<< "${VOICES:-Kore Charon Aoede Puck}"
 if [ $# -gt 0 ]; then WORDS=("$@"); else
