@@ -111,7 +111,9 @@ their meaning in English and one word to practise, and L2's reaction to each
 reply. Only the first line is written ahead, so opening is instant; after that,
 the second or so it takes shows as L2 typing. It is the same L2 as in Chat: the
 same character and the same voice, with the glue words, reactions and the odd
-emoji of how people really text. A line L2 already sent is never sent again.
+emoji of how people really text. It looks like texting, not writing: mostly
+lowercase, no full stop at the end of a bubble, loose punctuation, with the
+grammar and spelling still right. A line L2 already sent is never sent again.
 
 A session moves through a few topics. After the hello, L2 starts from zero with
 one concrete question about the learner's own life or day, or picks up

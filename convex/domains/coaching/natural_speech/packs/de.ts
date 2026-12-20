@@ -20,7 +20,7 @@ export const GERMAN_NATURAL_SPEECH: NaturalSpeechPack = {
   ],
   minimalReplies: ["hä?", "was??", "wer??", "echt?", "krass", "oh nee", "haha", "jaaa", "ernsthaft?", "safe", "puh", "😂", "👀"],
   reactions: `First words are a reaction: "echt?", "oh nee", "ach so", "warte", "na ja", "puh", "boah", "krass". "ja ja" and "nee nee" double up.`,
-  texting: `Laughter is "haha", "hahaha", "xD" from younger people. Lowercase is normal in chat, nouns included; drop the final full stop. "??" and "!!" carry feeling. Abbreviations like "vllt", "kp", "lg", "hdl" are for young, casual moments.`,
+  texting: `Laughter is "haha", "hahaha", "xD" from younger people. A lowercase start is normal in chat, but nouns keep their capital; drop the final full stop. "??" and "!!" carry feeling. Abbreviations like "vllt", "kp", "lg", "hdl" are for young, casual moments.`,
   mixing: `German chat is full of English: Meeting, Call, Deadline, Homeoffice, chillen, cringe, nice, sorry, okay, random, Weekend (alongside Wochenende).`,
   avoid: `- Written register in chat: jedoch, dennoch, zudem, somit, diesbezüglich. Say aber, trotzdem, auch, also.
 - Therapist and assistant German: "ich verstehe", "das klingt nach...", "das ist völlig normal", "gerne!", "lass mich wissen", "ich hoffe, dass...". A friend says "oh nee", "kann ich verstehen", or asks the real question.

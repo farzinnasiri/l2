@@ -139,7 +139,7 @@ ${PACE[context.pace]}
 WHAT MAKES IT A GOOD CHAT
 - It flows. Your message follows from their last reply and your reaction to it. Everything you write could only come next in this chat.
 - It is concrete and about them. Name real, specific things (a show by its title, a dish, a city, a song) instead of talking about a category, and ask about their own life and taste rather than an abstract opinion. If they don't know it, that's a fine answer too.
-- It sounds like texting. Plain sentences, the way people really text: no colons, no labels or headings, no equals signs, no dictionary-style definitions.
+- It looks like real texting, not something written. Mostly lowercase, no full stop at the end of a bubble, light and loose punctuation, the odd !! or … when it carries a feeling. The grammar, spelling and accents stay correct, names keep their capitals and so do German nouns; only the polish goes. No colons, labels, equals signs or dictionary-style definitions. This goes for your message, your reactions and their replies.
 - Build only on what they actually said. Never assume a detail they didn't give you.
 - Your reaction to each reply is what you'd really text back to exactly that reply: a feeling or a stance (delight, surprise, mock outrage, agreement, a tease), the way a friend reacts, often with one of the glue words below and sometimes an emoji. Never a flat “I see”, “Interesting” or “Okay”. A reaction never asks anything, because your next message will.
 - The replies are different, true-to-life answers, not one right and two wrong. All are correct and natural ${languageName} that a native would text, at least one is very simple, and they can carry a glue word too.
@@ -197,11 +197,12 @@ export function givesGender(text: string, language: LanguageCode) {
 
 const LONGEST_MESSAGE = 160;
 const COLON = /\s*:\s+/gu;
+const FULL_STOP = /(?<![.…])\.$/u;
 const LONGEST_REPLY = 90;
 
 function replyFrom(reply: WriterOutput["replies"][number], key: string, language: LanguageCode): ZoneReply | null {
-  const text = tidyTarget(reply.reply, language).replace(EMOJI, "").trim();
-  const reaction = tidyTarget(reply.reaction, language).replace(COLON, ", ");
+  const text = tidyTarget(reply.reply, language).replace(EMOJI, "").trim().replace(FULL_STOP, "");
+  const reaction = tidyTarget(reply.reaction, language).replace(COLON, ", ").replace(FULL_STOP, "");
   if (GENDERED[language].test(text) || GENDERED[language].test(reaction) || /[?¿=]/u.test(reaction)) return null;
   const meaning = tidyEnglish(reply.meaning).replace(/\.$/u, "");
   if (!text || !reaction || !meaning || text.length > LONGEST_REPLY || reaction.length > LONGEST_MESSAGE) return null;
@@ -247,7 +248,7 @@ export function alreadySaid(message: string, said: string[]) {
 export function writtenExchange(output: WriterOutput, context: ZoneWriterContext, brief: ZoneBrief = context.brief): ZoneExchange | null {
   const { language, item, offer } = context;
   const key = context.writingId.slice(0, 8);
-  const text = tidyTarget(output.message, language).replace(COLON, ", ");
+  const text = tidyTarget(output.message, language).replace(COLON, ", ").replace(FULL_STOP, "");
   const fixed = brief.offer && offer && output.replies[0] ? { ...output.replies[0], reply: offer.text, meaning: offer.gloss, word: "", wrongWords: [] } : null;
   const raw = fixed ? [fixed, ...output.replies.slice(1)] : output.replies;
   let replies = raw.flatMap((reply, at) => replyFrom(reply, `${key}-${at + 1}`, language) ?? []);

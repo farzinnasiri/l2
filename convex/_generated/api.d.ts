@@ -250,6 +250,7 @@ import type * as domains_zone_interface from "../domains/zone/interface.js";
 import type * as domains_zone_journey from "../domains/zone/journey.js";
 import type * as domains_zone_level_up from "../domains/zone/level_up.js";
 import type * as domains_zone_library_words from "../domains/zone/library_words.js";
+import type * as domains_zone_opener_words from "../domains/zone/opener_words.js";
 import type * as domains_zone_openers from "../domains/zone/openers.js";
 import type * as domains_zone_photo_actions from "../domains/zone/photo_actions.js";
 import type * as domains_zone_photos from "../domains/zone/photos.js";
@@ -542,6 +543,7 @@ declare const fullApi: ApiFromModules<{
   "domains/zone/journey": typeof domains_zone_journey;
   "domains/zone/level_up": typeof domains_zone_level_up;
   "domains/zone/library_words": typeof domains_zone_library_words;
+  "domains/zone/opener_words": typeof domains_zone_opener_words;
   "domains/zone/openers": typeof domains_zone_openers;
   "domains/zone/photo_actions": typeof domains_zone_photo_actions;
   "domains/zone/photos": typeof domains_zone_photos;

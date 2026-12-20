@@ -63,16 +63,16 @@ async function account() {
 it("opens on taps, grades answers idempotently on the server, and closes on writer failure", async () => {
   const { learner, profile, view, background, answer, opened } = await account();
   const first = await opened();
-  expect(first).toMatchObject({ status: "active", messages: [{ from: "l2", text: expect.stringMatching(/com’è andata/iu) }, { from: "you" }, { from: "l2" }],
+  expect(first).toMatchObject({ status: "active", messages: [{ from: "l2", key: expect.stringContaining("greeting") }, { from: "you" }, { from: "l2" }],
     now: { say: "tap", focus: false, line: { text: "Messaggio 1, hai fame?" } } });
-  const reply = first.now!.replies.find((c) => c.text === "Magari domani.")!;
+  const reply = first.now!.replies.find((c) => c.text === "Magari domani")!;
   const submit = { ...profile, sessionId: first.sessionId, turn: first.turn, reply: reply.key, said: reply.text, helped: false };
   await Promise.all([learner.mutation(zone.answer, submit), learner.mutation(zone.answer, submit)]);
   await background();
   const after = await view();
   expect(after).toMatchObject({ answered: 2, turn: first.turn + 1 });
   expect(after.messages.slice(-3)).toMatchObject([
-    { from: "l2", text: "Messaggio 1, hai fame?" }, { from: "you", text: "Magari domani.", outcome: "right" }, { from: "l2", text: "Va bene." },
+    { from: "l2", text: "Messaggio 1, hai fame?" }, { from: "you", text: "Magari domani", outcome: "right" }, { from: "l2", text: "Va bene" },
   ]);
   generate.mockRejectedValue(new Error("offline"));
   await answer();
@@ -102,7 +102,7 @@ it("keeps the keyboard away after Sono a pezzi, however fast the taps", async ()
   const { learner, profile, view, background, session, answer } = await account();
   await learner.mutation(zone.open, profile);
   const greeting = await view();
-  const tired = greeting.now!.replies.find((reply) => reply.text === "Sono a pezzi.")!;
+  const tired = greeting.now!.replies[2]!;
   await learner.mutation(zone.answer, { ...profile, sessionId: greeting.sessionId, turn: greeting.turn, reply: tired.key, said: tired.text, helped: false });
   await background();
   for (let count = 0; count < 5; count += 1) await answer();
@@ -117,10 +117,10 @@ it("promotes due terms only when typed from memory, and supports free-write judg
     favorite: false, status: 1, reviewCount: 3, lastReviewedAt: EVENING - 10 * DAY, createdAt: EVENING - 30 * DAY, updatedAt: EVENING - 10 * DAY,
   }));
   const first = await opened();
-  await answer("right", (now) => now.replies.findIndex((r) => r.text === "Magari domani."));
+  await answer("right", (now) => now.replies.findIndex((r) => r.text === "Magari domani"));
   expect(await t.run((ctx) => ctx.db.get(termId))).toMatchObject({ status: 1 });
   await setFlow(first.sessionId, { effort: "keys", judge: false });
-  await answer("right", (now) => now.replies.findIndex((r) => r.text === "Magari domani."));
+  await answer("right", (now) => now.replies.findIndex((r) => r.text === "Magari domani"));
   expect(await t.run((ctx) => ctx.db.get(termId))).toMatchObject({ status: 2, lastZoneSessionId: first.sessionId });
   expect(await view()).toMatchObject({ levelUps: [{ term: "magari", from: 1, to: 2 }] });
 

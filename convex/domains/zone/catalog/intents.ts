@@ -13,20 +13,20 @@ const GLOSS: Record<ZoneIntent, string> = {
 
 const SAID: Record<LanguageCode, Record<ZoneIntent, string>> = {
   it: {
-    clue: "Dammi un indizio!", explain: "In che senso?", choose_for_me: "Fai tu.", show: "Fammi vedere!",
-    change_topic: "Cambiamo argomento?", easier: "Sono a pezzi.", lead: "Ci penso io.",
+    clue: "dammi un indizio!", explain: "in che senso?", choose_for_me: "fai tu", show: "fammi vedere!",
+    change_topic: "cambiamo argomento?", easier: "sono a pezzi", lead: "ci penso io",
   },
   de: {
-    clue: "Gib mir einen Tipp!", explain: "Wie meinst du das?", choose_for_me: "Entscheide du.", show: "Zeig mal!",
-    change_topic: "Lass uns das Thema wechseln.", easier: "Ich bin total kaputt.", lead: "Lass mich mal.",
+    clue: "gib mir einen Tipp!", explain: "wie meinst du das?", choose_for_me: "entscheide du", show: "zeig mal!",
+    change_topic: "lass uns das Thema wechseln", easier: "ich bin total kaputt", lead: "lass mich mal",
   },
   es: {
-    clue: "¡Dame una pista!", explain: "¿Qué quieres decir?", choose_for_me: "Elige tú.", show: "¡A ver, enséñamelo!",
-    change_topic: "¿Cambiamos de tema?", easier: "Estoy sin energía.", lead: "Déjamelo a mí.",
+    clue: "dame una pista!", explain: "¿qué quieres decir?", choose_for_me: "elige tú", show: "a ver, enséñamelo!",
+    change_topic: "¿cambiamos de tema?", easier: "estoy sin energía", lead: "déjamelo a mí",
   },
   fr: {
-    clue: "Donne-moi un indice !", explain: "C’est-à-dire ?", choose_for_me: "Choisis, toi.", show: "Fais voir !",
-    change_topic: "On change de sujet ?", easier: "Je n’ai plus d’énergie.", lead: "Laisse-moi faire.",
+    clue: "donne-moi un indice !", explain: "c’est-à-dire ?", choose_for_me: "choisis, toi", show: "fais voir !",
+    change_topic: "on change de sujet ?", easier: "j’ai plus d’énergie", lead: "laisse-moi faire",
   },
 };
 
