@@ -1,14 +1,26 @@
-import { LinearGradient } from 'expo-linear-gradient';
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, {
   Easing, interpolateColor, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withRepeat, withSequence, withTiming,
 } from 'react-native-reanimated';
+import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { ZONE_GOLD } from '@/theme/modes';
 
 const AMBER = '#f2a33a';
 const FRESH = '#a9d46c';
-const SHEEN = ['#ffffff00', '#ffffff73', '#ffffff00'] as const;
+const SHEEN = [0, 0.45, 0];
+
+function Gradient({ colors, opacities }: { colors: readonly string[]; opacities?: number[] }) {
+  const id = useId();
+  return <Svg style={StyleSheet.absoluteFill}>
+    <Defs>
+      <LinearGradient id={id} x1="0" y1="0" x2="1" y2="0">
+        {colors.map((color, index) => <Stop key={index} offset={index / (colors.length - 1)} stopColor={color} stopOpacity={opacities?.[index] ?? 1} />)}
+      </LinearGradient>
+    </Defs>
+    <Rect width="100%" height="100%" fill={`url(#${id})`} />
+  </Svg>;
+}
 
 /** The colours the Language Battery charges through: amber when low, Zone gold, then fresh green near full. */
 export function energyColors(level: number) {
@@ -43,11 +55,11 @@ export function EnergyBar({ level, from, height, round, track = ZONE_GOLD.soft, 
     onLayout={event => setWidth(event.nativeEvent.layout.width)}
     style={[styles.track, { borderRadius: round, backgroundColor: track }, height !== undefined && { height }, style]}>
     <Animated.View style={[styles.fill, { borderRadius: round }, fill]}>
-      <LinearGradient colors={[low, high]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={StyleSheet.absoluteFill} />
+      <Gradient colors={[low, high]} />
     </Animated.View>
     <Animated.View style={[styles.fill, { borderRadius: round }, fill]}>
       {width > 0 && <Animated.View style={[styles.sheen, { width: band }, flow]}>
-        <LinearGradient colors={SHEEN} start={{ x: 0, y: 0.5 }} end={{ x: 1, y: 0.5 }} style={StyleSheet.absoluteFill} />
+        <Gradient colors={['#ffffff', '#ffffff', '#ffffff']} opacities={SHEEN} />
       </Animated.View>}
     </Animated.View>
   </View>;
