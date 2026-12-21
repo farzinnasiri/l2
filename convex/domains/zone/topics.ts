@@ -12,11 +12,11 @@ export function hourOf(localMinute: number): ZoneHour {
 }
 
 const FOR_THE_HOUR: Record<ZoneHour, string[]> = {
-  morning: ["how they slept", "coffee, tea or nothing at all", "what is on their plate today", "the weather where they are", "a small thing they are looking forward to", "their morning routine"],
-  midday: ["what they are having for lunch, or wish they were", "how the morning went", "a favourite place to eat", "how they switch off on a break", "something they would rather be doing right now"],
+  morning: ["how they slept", "coffee, tea or nothing at all", "breakfast, sweet or savoury", "what is on their plate today", "the weather where they are", "a small thing they are looking forward to", "their morning routine"],
+  midday: ["what they are having for lunch, or wish they were", "what they cook when they are short of time", "how the morning went", "a favourite place to eat", "how they switch off on a break", "something they would rather be doing right now"],
   afternoon: ["how the day is going", "the afternoon slump and snacks", "music they have had on lately", "something that made them smile today", "plans for tonight"],
-  evening: ["how the day went", "what is for dinner", "a show or film they are into", "plans for the weekend", "a small win from today"],
-  late: ["what is keeping them up tonight", "a show or video they are watching lately", "late-night snacks, yes or no", "the best part of their day", "a song stuck in their head", "something they want to do tomorrow"],
+  evening: ["how the day went", "what is for dinner", "what they would order at an aperitivo", "a show or film they are into", "plans for the weekend", "a small win from today"],
+  late: ["what they are doing before bed", "a show or video they are watching lately", "late-night snacks, yes or no", "the best part of their day", "a song stuck in their head", "something they want to do tomorrow"],
 };
 
 const ANY_TIME = [
@@ -27,7 +27,16 @@ const ANY_TIME = [
   "books or podcasts lately", "a small luxury they love", "being a morning or a night person", "the best trip they have taken", "a skill they wish they had",
   "something they are proud of this month", "games, on a board, a screen or none", "a perfect rainy day", "a perfect breakfast", "the sea or the mountains",
   "how they relax", "a show everyone loves that they never watched", "their favourite time of year to travel", "a gadget they could not live without",
+  "what they would do with one extra free day", "an object at home they love", "their favourite room at home", "a small vice of theirs",
+  "how they save money on everyday things", "a dish from their childhood", "what they miss when they are away from home", "small superstitions and lucky charms",
+  "a series they would recommend", "the one thing they would take to a desert island", "their style and favourite colours", "how much they talk with their hands",
+  "small talk with strangers in a queue or a lift", "who makes them laugh the most", "the first thing they would change about where they live", "city or countryside",
+  "a gift they loved getting", "a stereotype about their country, true or false",
 ];
+
+/** The moves where L2 tells something true about everyday life where the language is spoken. The writer gets a few real facts with them. */
+export const TRUE_OPENING = "tell them something true and a bit surprising about it from everyday life where the language is spoken, and ask what they make of it";
+export const TRUE_THING = "don't ask anything this time: tell them something true and a bit surprising about it from everyday life where the language is spoken, and the replies are their reactions to it";
 
 /** How L2 can open a topic. One is picked at random each time, so the same topic never opens the same way twice in a row. */
 export const TOPIC_OPENINGS = [
@@ -41,10 +50,13 @@ export const TOPIC_OPENINGS = [
   "make a light guess about them and ask if you are right",
   "own up to a small preference of yours and ask about theirs",
   "ask what they would never pick, related to it",
+  TRUE_OPENING,
 ];
 
-/** How L2 can carry a topic on. One is picked at random for each message. */
+/** How L2 can carry a topic on. One is picked at random for each message; some say something instead of asking. */
 export const TOPIC_MOVES = [
+  "don't ask anything this time: share a take of your own on what they said, and the replies are what they'd text back to it",
+  TRUE_THING,
   "ask the natural follow-up to what they just said",
   "give your own take on what they said, then ask one small thing",
   "tease them lightly about their answer, then ask something",

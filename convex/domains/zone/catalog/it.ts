@@ -5,6 +5,49 @@ type Entry = Omit<ZoneItem, "kind" | "by" | "cloze"> & { cloze: [string, string,
 const entries = (kind: ZoneItem["kind"], by: ZoneItem["by"], list: Entry[]): ZoneItem[] =>
   list.map(({ cloze, ...entry }) => ({ ...entry, kind, by, cloze: cloze.map(([word, a, b]) => ({ word, wrong: [a, b] })) }));
 
+const EVERYDAY = entries("discovery", "l2", [
+  { key: "di-solito", text: "di solito", gloss: "usually", level: 1, forms: ["di solito"], cloze: [["solito", "solo", "sole"]],
+    note: "Usually, as a habit: di solito ceno tardi. The way people talk about their routines." },
+  { key: "dipende", text: "dipende", gloss: "it depends", level: 1, forms: ["dipende"], cloze: [["dipende", "difende", "dispiace"]],
+    note: "It depends, often on its own as a whole answer, or dipende da: dipende dal tempo." },
+  { key: "un-sacco", text: "un sacco", gloss: "a lot", level: 1, forms: ["un sacco"], cloze: [["sacco", "pacco", "secchio"]],
+    note: "Casual for a lot: mi piace un sacco, un sacco di gente." },
+  { key: "alla-fine", text: "alla fine", gloss: "in the end", level: 1, forms: ["alla fine"], cloze: [["fine", "fila", "fame"]],
+    note: "In the end, when all is said and done: alla fine sono rimasto a casa." },
+  { key: "ogni-tanto", text: "ogni tanto", gloss: "now and then", level: 1, forms: ["ogni tanto"], cloze: [["tanto", "quanto", "tutto"]],
+    note: "Now and then, not often but not never: ogni tanto cucino." },
+  { key: "vabbe", text: "vabbè", gloss: "oh well, fine", level: 1, forms: ["vabbè"], cloze: [["vabbè", "magari", "ecco"]],
+    note: "Oh well, fine: lets something go with a shrug: vabbè, pazienza." },
+  { key: "un-attimo", text: "un attimo", gloss: "a moment", level: 1, forms: ["un attimo"], cloze: [["attimo", "anno", "mese"]],
+    note: "A moment, or a little bit: aspetta un attimo, un attimo di pausa." },
+  { key: "in-realta", text: "in realtà", gloss: "actually", level: 2, forms: ["in realtà"], cloze: [["realtà", "fretta", "ritardo"]],
+    note: "Actually, in fact: corrects what someone might think: in realtà non mi piace tanto." },
+  { key: "almeno", text: "almeno", gloss: "at least", level: 2, forms: ["almeno"], cloze: [["almeno", "neanche", "ormai"]],
+    note: "At least: almeno è venerdì, almeno un caffè." },
+  { key: "appunto", text: "appunto", gloss: "exactly, that’s just it", level: 2, forms: ["appunto"], cloze: [["appunto", "apposta", "appena"]],
+    note: "Exactly, that’s just the point: agrees by pointing back at what was just said." },
+  { key: "anzi", text: "anzi", gloss: "actually, or rather", level: 2, forms: ["anzi"], cloze: [["anzi", "ancora", "anche"]],
+    note: "Or rather, on the contrary: corrects or strengthens what you just said: non è male, anzi!" },
+  { key: "piuttosto", text: "piuttosto", gloss: "rather, instead", level: 2, forms: ["piuttosto"], cloze: [["piuttosto", "purtroppo", "ormai"]],
+    note: "Rather, instead: piuttosto un tè. Before an adjective it means quite: piuttosto caro." },
+  { key: "per-forza", text: "per forza", gloss: "of course, it has to be", level: 2, forms: ["per forza"], cloze: [["forza", "fortuna", "fretta"]],
+    note: "Of course, there’s no way around it: per forza! Also necessarily: non per forza." },
+  { key: "praticamente", text: "praticamente", gloss: "basically", level: 2, forms: ["praticamente"], cloze: [["praticamente", "raramente", "lentamente"]],
+    note: "Basically, pretty much: praticamente vivo in ufficio." },
+  { key: "in-giro", text: "in giro", gloss: "out and about", level: 2, forms: ["in giro"], cloze: [["giro", "gita", "viaggio"]],
+    note: "Out and about: andare in giro, sono in giro per la città." },
+]);
+
+const EVERYDAY_REPLIES = entries("phrase", "you", [
+  { key: "anch-io", text: "anch’io / neanch’io", gloss: "me too / me neither", level: 1, forms: ["anch’io", "neanch’io"],
+    cloze: [["anch’io", "neanch’io", "io no"], ["neanch’io", "anch’io", "io sì"]],
+    note: "Anch’io agrees with something positive, me too; neanch’io agrees with a negative, me neither: non mi piace, neanch’io." },
+  { key: "come-mai", text: "Come mai?", gloss: "How come?", level: 1, forms: ["come mai"], cloze: [["mai", "poi", "già"]],
+    note: "How come? Asks for the reason, softer and more curious than perché." },
+  { key: "ho-voglia", text: "ho voglia di", gloss: "I feel like", level: 1, forms: ["ho voglia", "hai voglia"], cloze: [["voglia", "vista", "paura"]],
+    note: "Feeling like something: ho voglia di pizza, non ho voglia di uscire." },
+]);
+
 const DISCOVERIES = entries("discovery", "l2", [
   { key: "magari", text: "magari", gloss: "if only / maybe", level: 1, forms: ["magari"], cloze: [["magari", "sempre", "ormai"]],
     note: "On its own, Magari! is a wish: if only. Before a verb it means maybe: magari vengo." },
@@ -42,7 +85,7 @@ const IDIOMS = entries("idiom", "l2", [
   { key: "ore-piccole", text: "fare le ore piccole", gloss: "to stay up very late", level: 2, forms: ["ore piccole"], cloze: [["piccole", "corte", "basse"]],
     note: "To stay up into the small hours, one, two, three in the morning." },
   { key: "in-bocca-al-lupo", text: "in bocca al lupo", gloss: "good luck", level: 1, forms: ["in bocca al lupo"], cloze: [["lupo", "gatto", "cane"]],
-    note: "Good luck, literally into the wolf’s mouth. The usual answer is crepi!" },
+    note: "Good luck, said to someone before something of theirs that could go either way: an exam, an interview, a match. Literally into the wolf’s mouth; the usual answer is crepi!" },
   { key: "al-verde", text: "essere al verde", gloss: "to be broke", level: 2, forms: ["al verde"], cloze: [["verde", "rosso", "nero"]],
     note: "To have no money left at all." },
   { key: "occhio-della-testa", text: "costare un occhio della testa", gloss: "to cost an arm and a leg", level: 2, forms: ["occhio della testa"], cloze: [["occhio", "orecchio", "dito"]],
@@ -119,4 +162,5 @@ const PATTERNS = entries("pattern", "you", [
     note: "C’è for one thing, ci sono for more: c’è un gatto, ci sono due gatti." },
 ]);
 
-export const ITALIAN_ITEMS: ZoneItem[] = [...DISCOVERIES, ...IDIOMS, ...PHRASES, ...PATTERNS];
+/** In the order Zone teaches them: what Italians say most in real conversation first, colourful idioms last. */
+export const ITALIAN_ITEMS: ZoneItem[] = [...EVERYDAY, ...EVERYDAY_REPLIES, ...PATTERNS, ...DISCOVERIES, ...PHRASES, ...IDIOMS];

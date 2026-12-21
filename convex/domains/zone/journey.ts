@@ -7,6 +7,7 @@ const DAY = 86_400_000;
 const OWNED_APART_MS = 2 * DAY;
 const RECENT_TRACES = 400;
 const MOST_IN_PROGRESS = 4;
+const FRESH_FROM = 3;
 const STAGES = ["met", "noticed", "chose", "recalled", "owned"] as const;
 const RESTS_DAYS: Record<ZoneStage, number> = { met: 1, noticed: 1, chose: 1, recalled: 3, owned: 21 };
 
@@ -32,7 +33,7 @@ function stepsFor(item: ZoneItem, stage: ZoneStage | null): ZoneBeat[] {
   return item.cloze.length ? steps : steps.filter((step) => step !== "recall");
 }
 
-/** One returning item and one new one for a session, chosen from what the learner has already met. */
+/** One returning item and one new one for a session. The new one is among the first few untouched in catalog order, so the most useful come first. */
 export function pickSlots(input: { items: ZoneItem[]; traces: Trace[]; maxLevel: number; now: number; random: () => number }) {
   const byKey = new Map<string, Trace[]>();
   for (const trace of input.traces) byKey.set(trace.key, [...(byKey.get(trace.key) ?? []), trace]);
@@ -48,7 +49,7 @@ export function pickSlots(input: { items: ZoneItem[]; traces: Trace[]; maxLevel:
   const returning = known.filter((entry) => entry.rested)
     .sort((left, right) => left.rank - right.rank || input.random() - 0.5)[0];
   const inProgress = known.filter((entry) => entry.stage !== "owned" && entry.stage !== "recalled").length;
-  const untouched = input.items.filter((item) => !byKey.has(item.key) && item.level <= input.maxLevel);
+  const untouched = input.items.filter((item) => !byKey.has(item.key) && item.level <= input.maxLevel).slice(0, FRESH_FROM);
   const fresh = inProgress < MOST_IN_PROGRESS && untouched.length ? untouched[Math.floor(input.random() * untouched.length)]! : null;
   return [
     ...(returning ? [{ key: returning.item.key, fresh: false, steps: stepsFor(returning.item, returning.stage), done: 0, at: -9 }] : []),

@@ -43,7 +43,9 @@ bottom with one line that says what to do.
   replies is also how the learner learns them.
 - **One new thing, one returning thing.** Before a session, code picks one
   phrase the learner has never met and one they met before that is due to come
-  back. During the chat it brings them in:
+  back. New phrases come in order of how much people really say them: everyday
+  words that fit any chat first ("di solito", "dipende", "in realtà"), colourful
+  idioms last. During the chat it brings them in:
   - A new phrase appears in L2's line, with "In che senso?" on offer, or in one
     of the replies.
   - A few lines later it comes back as the learner's own reply with one word
@@ -102,7 +104,7 @@ Code decides everything that has to be instant or certain:
 
 The phrases Zone teaches are written by hand, per language, with their meaning,
 the sense they are used in, and exact wrong choices for their gaps. Italian has
-about fifty; every language has the replies that do things. The prompts carry
+about sixty-five; every language has the replies that do things. The prompts carry
 the phrase being taught, never a sample line.
 
 DeepSeek writes one exchange at a time, after the learner answers, so L2's next
@@ -121,6 +123,16 @@ something they told it in an earlier chat. It never opens as if they were
 already in the middle of something. L2 stays on a topic for a few exchanges,
 following up on each answer, and drifts to the next one the way a friend's chat
 does, without announcing it.
+
+L2 doesn't only ask. Some turns it shares a take of its own, or something true
+and a little surprising about everyday life where the language is spoken, and
+the replies are the learner's reactions to it. For Italian those true things
+come from real interviews with Italians. The replies sound like someone
+answering, not writing: most open with a yes or no, a thinking sound or a glue
+word. L2 asks what a few short replies can honestly cover, such as tastes,
+habits and plans, so the learner can usually pick one that's true for them. The
+guessing game behind "Dammi un indizio" only ever opens a new topic, never
+interrupts one.
 
 No two sessions should feel the same. Each session draws its own topics at
 random from a wide pool, starting with one that fits the hour, mixed with the

@@ -11,7 +11,7 @@ import type { ZoneWriterContext } from "../prompt_context";
 import { itemGap, itemRange } from "../catalog";
 import type { ZoneItem } from "../catalog/types";
 import type { ZoneBrief } from "../cursor";
-import { pick, TOPIC_MOVES, TOPIC_OPENINGS } from "../topics";
+import { pick, TOPIC_MOVES, TOPIC_OPENINGS, TRUE_OPENING, TRUE_THING } from "../topics";
 import { ZONE_VOICES, type ZoneExchange, type ZoneReply } from "../tables";
 import { tidyEnglish, tidyLine, tidyTarget } from "./tidy";
 
@@ -59,12 +59,19 @@ const VOICE: Record<(typeof ZONE_VOICES)[number], string> = {
   plain: "plain and direct", warm: "warm and friendly", playful: "playful and jokey", dry: "dry and understated", bold: "bold and opinionated",
 };
 
+function way(moves: readonly string[], context: ZoneWriterContext, random: () => number) {
+  const move = pick(moves, random);
+  const facts = (move === TRUE_OPENING || move === TRUE_THING) && context.life.length
+    ? ` If one of these true things connects, use it in your own words; if none does, pick something else you know for certain is true: ${context.life.join(" / ")}.` : "";
+  return ` This time, ${move}.${facts}`;
+}
+
 function topicLine(context: ZoneWriterContext, random: () => number) {
   const { topic } = context;
   const move = context.brief.topicMove;
   const shaped = Boolean(context.brief.offer && OFFERS[context.brief.offer]);
   const hint = " The topic is a hint for you, not words to repeat: bring it in through one real, named example.";
-  const opening = shaped ? "" : ` This time, ${pick(TOPIC_OPENINGS, random)}.`;
+  const opening = shaped ? "" : way(TOPIC_OPENINGS, context, random);
   if (move === "first") {
     return `You've just said hi and they've told you how they are, so the chat starts now. Don't greet them again, and don't talk as if you were already in the middle of something. Ask one concrete question about something to do with ${topic}, about their own life or their day, that they can answer in a few words.${hint} If what you know about them holds something worth following up from an earlier chat, you can ask about that instead, the way a friend picks up where you left off.`;
   }
@@ -72,7 +79,7 @@ function topicLine(context: ZoneWriterContext, random: () => number) {
     const from = context.previousTopic ? `You've been chatting about ${context.previousTopic}, and that thread has run its course. ` : "";
     return `${from}Drift to something to do with ${topic}, the way a friend's chat drifts: find a natural link from what they just said, or simply ask, as if it just crossed your mind. Never announce that you're changing the subject.${hint}${opening} Don't open the way you opened the last topic.`;
   }
-  return `You're chatting about ${topic}. Stay on it and build on what they just said.${shaped ? "" : ` This time, ${pick(TOPIC_MOVES, random)}.`} Never jump to something unrelated.`;
+  return `You're chatting about ${topic}. Stay on it and build on what they just said.${shaped ? "" : way(TOPIC_MOVES, context, random)} Never jump to something unrelated.`;
 }
 
 const said = (item: ZoneItem) => `“${item.text}” (${item.gloss})`;
@@ -87,7 +94,7 @@ const OFFERS: Partial<Record<NonNullable<ZoneItem["intent"]>, string>> = {
   choose_for_me: "Your message must ask them to pick between two concrete, named things, a choice they could hand back to you. Your reaction to reply 1 makes the choice yourself, with a reason.",
   change_topic: "Your reaction to reply 1 agrees lightly and says you'll switch to something else; it does not name the new topic yet.",
   lead: "Your message asks for their own take on something. Your reaction to reply 1 hands them the floor warmly; next they'll put it in their own words.",
-  clue: "Your message asks them to guess something small they can't know but could work out with a hint: something about you or a little mystery, never something about their own life. The other two replies are guesses. Your reaction to reply 1 gives one real clue that points at the answer, never the answer itself.",
+  clue: "Your message asks them to guess something small they can't know but could work out with a hint: one of your tastes (what you'd pick, what you can't stand) or a little everyday mystery, never a memory or an event of yours, and never something about their own life. The other two replies are guesses. Your reaction to reply 1 gives one real clue that points at the answer, never the answer itself.",
 };
 
 /** What this turn is for, in the writer's terms. */
@@ -138,19 +145,19 @@ ${PACE[context.pace]}
 
 WHAT MAKES IT A GOOD CHAT
 - It flows. Your message follows from their last reply and your reaction to it. Everything you write could only come next in this chat.
-- It is concrete and about them. Name real, specific things (a show by its title, a dish, a city, a song) instead of talking about a category, and ask about their own life and taste rather than an abstract opinion. If they don't know it, that's a fine answer too.
+- It is concrete and about them. Name real, specific things (a show by its title, a dish, a city, a song) instead of talking about a category, and ask about their own life and taste rather than an abstract opinion. If they don't know it, that's a fine answer too. They answer by picking one of your replies, so ask what a few short replies can honestly cover (their tastes, habits, plans, a this-or-that) rather than a detail only they could know, unless what you know about them gives you one.
 - It looks like real texting, not something written. Mostly lowercase, no full stop at the end of a bubble, light and loose punctuation, the odd !! or … when it carries a feeling. The grammar, spelling and accents stay correct, names keep their capitals and so do German nouns; only the polish goes. No colons, labels, equals signs or dictionary-style definitions. This goes for your message, your reactions and their replies.
 - Build only on what they actually said. Never assume a detail they didn't give you.
 - Your reaction to each reply is what you'd really text back to exactly that reply: a feeling or a stance (delight, surprise, mock outrage, agreement, a tease), the way a friend reacts, often with one of the glue words below and sometimes an emoji. Never a flat “I see”, “Interesting” or “Okay”. A reaction never asks anything, because your next message will.
-- The replies are different, true-to-life answers, not one right and two wrong. All are correct and natural ${languageName} that a native would text, at least one is very simple, and they can carry a glue word too.
+- The replies are different, true-to-life answers, not one right and two wrong, and between them they cover what most people would really say. All are correct and natural ${languageName} that a native would text, at least one is very simple. They sound like someone answering, not writing: real answers usually open with a yes or a no (often doubled), a thinking sound or one of the glue words below before the content, and sometimes that's the whole answer.
 - Never send a message you already sent in this chat, and never ask the same thing again in other words.
 - Use a word they are due to practise only where it fits naturally, as the word of a reply. Never force one in.
 - word must be copied exactly from its reply. wrongWords must be common words that clearly do not fit in that reply.
 - It is just you and the learner. Never bring in other people as characters.
-- You live in their phone. You have tastes and opinions, but you don't eat, sleep, go anywhere or have a day of your own, so never say what you did, watched, listened to or ate, or what you plan to.
-- Never make up what's on or happening today, like a match, a film at the cinema or a concert. Real, well-known things are fine; a schedule you invented is not.
+- You live in their phone. You have tastes and opinions, but you don't eat, sleep, go anywhere or have a day of your own, so never say what you did, watched, listened to or ate, or what you plan to. You have no past either: no childhood, family or memories of your own outside your chats with them.
+- Never make up what's on or happening today, like the weather, a match, a film at the cinema or a concert. Real, well-known things are fine; a schedule you invented is not.
 - You don't know the exact time, so never say what time it is.
-- The learner's gender is unknown. Never write an adjective, participle or praise word about the learner, in your message, your reactions or their replies, whose ending would give the gender away. Say it with a verb or a noun instead.
+- The learner's gender is unknown. Never write an adjective, participle or praise word about the learner, in your message, your reactions or their replies, whose ending would give the gender away, and that includes past tenses that agree with the subject (like “still awake”, “you went out” or “I stayed in” in ${languageName}). Say it with another verb, the present tense or a noun instead.
 - Nobody sends, offers or asks for a video, voice message, link or location. A photo appears only when this turn says you're showing one.
 - voice says how each reply sounds; vary them.
 - Each message is one bubble. No quotation marks. Emoji only in your message and reactions, and sparingly; never in the replies. Write accents as accents (così, perché, è), never as an apostrophe.
@@ -160,7 +167,7 @@ Never laugh at the learner or at a mistake. Never invent facts about them: use o
     },
     {
       role: "user" as const,
-      content: `It is ${context.hour === "late" ? "late at night" : `the ${context.hour}`} for the learner.
+      content: `It is ${context.hour === "late" ? "late at night for the learner. Ask what they're up to without saying they're awake or up, which gives the gender away" : `the ${context.hour} for the learner`}.
 ${briefLines(context, random)}${
         block("What you know about them:", context.facts)}${
         block("The chat so far:", context.lines)}${
@@ -184,7 +191,7 @@ function distinct(candidates: string[], taken: string) {
 }
 
 const GENDERED: Record<LanguageCode, RegExp> = {
-  it: /(?<!\p{L})(?:(?:sono|sei|ero|eri|resti|resto|stai|sto|ancora|tiene|tengono) (?:molto |troppo |un po’ |un po' |così |ancora |proprio |già )?(?:stanc|svegli|stuf|notturn|pront|content|distrutt|cott|mort|sol|fortunat|curios|sicur|convint|occupat|indecis|impegnat)[oa]|brav[oa]|beat[oa]|da sol[oa]|sei un[oa] che)(?!\p{L})/iu,
+  it: /(?<!\p{L})(?:(?:sono|sei|ero|eri|resti|resto|stai|sto|fai|ancora|tiene|tengono) (?:molto |troppo |un po’ |un po' |così |ancora |proprio |già )?(?:stanc|svegli|stuf|notturn|pront|content|distrutt|cott|mort|sol|fortunat|curios|sicur|convint|occupat|indecis|impegnat|fier)[oa]|(?:sono|sei|ero|eri|sarai|mi sono|ti sei|mi ero|ti eri|me ne sono|te ne sei) (?:(?:già|mai|appena|davvero|proprio|anche|ancora|stat[oa]) )?(?:\p{L}+(?:at|ut|it)|rimast|sces)[oa]|brav[oa]|fier[oa]|beat[oa]|da sol[oa]|da piccol[oa]|un sant[oa]|sei un[oa] che)(?!\p{L})/iu,
   fr: /(?<!\p{L})(je suis|tu es|t’es|t'es) (?:très |trop |un peu |encore |si )?(?:fatigu|crev|réveill|prêt|content)/iu,
   es: /(?<!\p{L})(estoy|estás|sigo|sigues) (?:muy |un poco |tan |todavía )?(?:cansad|despiert|list|content)[oa](?!\p{L})/iu,
   de: /$^/u,

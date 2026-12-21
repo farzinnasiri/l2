@@ -12,7 +12,8 @@ import { libraryWords } from "./library_words";
 import { seeded } from "./openers";
 import { photoPremise } from "./photos";
 import { readMemory } from "./sessions";
-import { hourOf, topicAt } from "./topics";
+import { everydayLife } from "./catalog/life";
+import { hourOf, shuffled, topicAt } from "./topics";
 
 const DUE_WORDS = 4;
 const KNOWN_WORDS = 30;
@@ -21,6 +22,7 @@ const RECENT_TRACES = 60;
 const MISSED_WORDS = 6;
 const STRETCH_LOW = 0.35;
 const VOICE_FROM = 3;
+const LIFE_FACTS = 3;
 
 type Session = Doc<"zoneSessions">;
 
@@ -87,6 +89,7 @@ export async function writerContext(ctx: QueryCtx, session: Session, writingId: 
     due: words.due,
     known: words.known,
     missed: missedWords(traces).slice(0, MISSED_WORDS),
+    life: shuffled(everydayLife(profile.language), seeded(`${writingId}:life`)).slice(0, LIFE_FACTS),
   };
 }
 
