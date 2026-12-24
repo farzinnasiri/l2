@@ -2,7 +2,7 @@ import { Image } from 'expo-image';
 import { ArrowUp, Languages } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import Animated, { useReducedMotion } from 'react-native-reanimated';
+import Animated from 'react-native-reanimated';
 import { ImageViewer } from '@/components/image-viewer';
 import { SelectableCoachText } from '@/domains/coaching/coach-message';
 import { ProgressRing } from '@/components/progress-ring';
@@ -34,15 +34,17 @@ export function ZoneTools({ text, translation, language, open, onToggle, align =
 }
 
 export function ZoneThread({ rows, language }: { rows: ZoneRow[]; language: LanguageCode }) {
+  const said = rows.filter(row => !row.typing);
   return <>
-    {rows.map((row, index) => {
-      const turned = index > 0 && rows[index - 1]!.from !== row.from;
+    {said.map((row, index) => {
+      const turned = index > 0 && said[index - 1]!.from !== row.from;
       return <Animated.View key={row.key} entering={enter.rise} layout={glide} style={turned && styles.turnGap}>
         {row.from === 'l2'
-          ? row.typing ? <Typing /> : <L2Line row={row} language={language} />
+          ? <L2Line row={row} language={language} />
           : <Mine row={row} language={language} />}
       </Animated.View>;
     })}
+    {said.length < rows.length && <View accessible accessibilityLiveRegion="polite" accessibilityLabel="L2 is typing" style={styles.typing} />}
   </>;
 }
 
@@ -108,18 +110,6 @@ function Mine({ row, language }: { row: ZoneRow; language: LanguageCode }) {
   </View>;
 }
 
-function Typing() {
-  const colors = useColors();
-  const reduced = useReducedMotion();
-  return <View accessible accessibilityLiveRegion="polite" accessibilityLabel="L2 is typing"
-    style={[styles.bubble, styles.theirs, styles.typing, { backgroundColor: theirFill(colors) }]}>
-    {[0, 1, 2].map(index => <Animated.View key={index} style={[styles.dot, { backgroundColor: colors.muted }, !reduced && {
-      animationName: { '0%, 60%, 100%': { opacity: 0.3 }, '30%': { opacity: 1 } }, animationDuration: '1000ms',
-      animationDelay: `${index * 140}ms`, animationIterationCount: 'infinite',
-    }]} />)}
-  </View>;
-}
-
 export function LevelRing({ levelUp, size }: { levelUp: ZoneLevelUp; size: number }) {
   const color = termStatusColor(levelUp.to, useColors());
   return <ProgressRing progress={levelUp.to / 4} size={size} color={color}><ArrowUp size={size * .46} color={color} strokeWidth={3} /></ProgressRing>;
@@ -159,8 +149,7 @@ const styles = StyleSheet.create({
   correction: { alignItems: 'flex-end', maxWidth: '88%', gap: 2, paddingRight: 4 },
   better: { fontFamily: 'Inter-SemiBold', fontSize: 16, lineHeight: 22, textAlign: 'right' },
   right: { textAlign: 'right' },
-  typing: { flexDirection: 'row', gap: 6, minHeight: 44, alignItems: 'center' },
-  dot: { width: 8, height: 8, borderRadius: 4 },
+  typing: { position: 'absolute', bottom: 0, width: 1, height: 1 },
   levelUp: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingRight: 4, minHeight: 26 },
   levelText: { fontFamily: 'Inter-Regular', fontSize: 14, lineHeight: 20, flexShrink: 1 },
   strong: { fontFamily: 'Inter-SemiBold' },

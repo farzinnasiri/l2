@@ -572,7 +572,7 @@ function TaskCoach({ task, sessionId, attempt, outcome, saving, onCoachChange }:
   }, [attempt, audioTyping, outcome, sessionId, task.id, task.term.id, task.type]);
   useLayoutEffect(() => {
     if (saving) return;
-    onCoachChange({ request, expression: outcome === "correct" ? "happy" : outcome === "incorrect" ? "confused" : "thinking" });
+    onCoachChange({ request, expression: outcome === "correct" ? "excited" : outcome === "incorrect" ? "confused" : "thinking" });
     return () => onCoachChange(null);
   }, [onCoachChange, outcome, request, saving]);
 

@@ -1,29 +1,14 @@
-import { useMutation, useQuery } from 'convex/react';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { Play } from 'lucide-react-native';
 import { useCallback, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withSequence, withSpring, withTiming } from 'react-native-reanimated';
-import { api } from '@backend/_generated/api';
-import type { Id } from '@backend/_generated/dataModel';
 import { PressableScale } from '@/components/ui';
 import { haptic } from '@/platform/haptics';
 import { enter } from '@/theme/motion';
 import { ZONE_GOLD } from '@/theme/modes';
 import { EnergyBar } from './energy-bar';
-
-const zone = api.domains.zone.interface;
-
-export function useZoneInvitation(learningProfileId: Id<'learningProfiles'>) {
-  const invitation = useQuery(zone.invitation, { learningProfileId });
-  const prepare = useMutation(zone.prepare);
-  useQuery(zone.session, invitation ? { learningProfileId } : 'skip');
-  const enabled = Boolean(invitation);
-  useFocusEffect(useCallback(() => {
-    if (enabled) void prepare({ learningProfileId }).catch(() => {});
-  }, [enabled, learningProfileId, prepare]));
-  return invitation;
-}
+import type { useZoneInvitation } from './use-zone-invitation';
 
 function invite(level: number | null, carryOn: boolean) {
   if (carryOn) return 'Carry on in the zone';

@@ -15,7 +15,7 @@ import { openComposer } from '@/shell/quick-composer';
 import { enter, exit } from '@/theme/motion';
 import { homeComposerHints } from '@shared/coaching/composer_hints';
 
-const MESSAGE_L2 = { id: -1, label: 'Message L2', expression: 'happy' as const, open: false, disabled: false,
+const MESSAGE_L2 = { id: -1, label: 'Message L2', expression: 'happy' as const, doing: undefined, open: false, disabled: false,
   press: () => { haptic('light'); openComposer({}); } };
 
 const BRING_IN = bringIntoTalkItems({ images: true, focus: true, full: false });

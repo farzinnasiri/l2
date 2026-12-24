@@ -17,7 +17,7 @@ import {
 } from '@shared/coaching/production_assistance';
 import { AssistButton, MeaningInput, webPillTransition } from './assist-parts';
 import { ChipRail } from './chip-rail';
-import { CoachFace } from './coach-face';
+import { L2Face } from '@/platform/sensory/l2-face/l2-face';
 import { CoachFaceFlight } from './coach-face-flight';
 import { DraftCheckResult } from './draft-check-result';
 import type { ComposerHandle, ComposerTemplate } from './coach-composer';
@@ -315,7 +315,8 @@ export function ProductionAssistance({
   const face = <View style={[styles.faceFrame, {
     backgroundColor: colors.accentSoft + 'b3', borderColor: issue ? colors.warning + 'b3' : colors.accent + '33',
   }]}>
-    <CoachFaceFlight><CoachFace size={36} expression={waiting || dictating || composerDictating ? 'thinking' : cueEngaged ? 'excited' : 'happy'} /></CoachFaceFlight>
+    <CoachFaceFlight><L2Face size={36} expression={cueEngaged ? 'excited' : 'happy'}
+      doing={waiting ? 'thinking' : dictating || composerDictating ? 'listening' : undefined} /></CoachFaceFlight>
   </View>;
 
   const sceneSurface = scene && [styles.sceneSurface, web && styles.sceneSurfaceInset, { backgroundColor: colors.card, borderColor: colors.border }];

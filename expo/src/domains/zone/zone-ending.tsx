@@ -7,7 +7,7 @@ import Animated, { ZoomIn, useReducedMotion } from 'react-native-reanimated';
 import { api } from '@backend/_generated/api';
 import type { Id } from '@backend/_generated/dataModel';
 import { Button, Label, PressableScale, useColors } from '@/components/ui';
-import { CoachFace } from '@/domains/coaching/coach-face';
+import { L2Face } from '@/platform/sensory/l2-face/l2-face';
 import { TERM_STATUSES, termStatusColor } from '@/domains/vocabulary/level-progress-ring';
 import { haptic } from '@/platform/haptics';
 import { MODE_IDENTITY, modeColors } from '@/theme/modes';
@@ -32,7 +32,7 @@ export function ZoneEnding({ view, learningProfileId, language, onLeave, onMore 
   return <View style={[styles.fill, { paddingTop: top }]}>
     <ScrollView style={styles.fill} contentContainerStyle={[styles.content, wide && styles.wide]} showsVerticalScrollIndicator={false}>
       <Animated.View entering={reduced ? enter.fade : ZoomIn.springify().damping(11).stiffness(160)} style={styles.hello}>
-        <CoachFace size={132} expression={gained > 0 ? 'excited' : 'happy'} />
+        <L2Face size={132} expression={gained > 0 ? 'excited' : 'happy'} />
         <Label variant="title" accessibilityLanguage={language} style={styles.title}>{farewell.title}</Label>
       </Animated.View>
       {battery && <Charge before={battery.before} now={battery.now} line={change(gained, today, battery.fullToday)} surface={gold.surface} />}

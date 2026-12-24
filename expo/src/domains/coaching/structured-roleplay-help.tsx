@@ -9,7 +9,7 @@ import { useInteractionSound } from '@/platform/audio/interaction-sound';
 import { runWithOneTransientRetry } from '@/domains/coaching/transient-action-retry';
 import { useL2 } from '@/shell/l2-provider';
 import { MessageMarkdown } from './message-markdown';
-import { CoachFace } from './coach-face';
+import { L2Face } from '@/platform/sensory/l2-face/l2-face';
 import { Sheet } from '@/components/sheet';
 import { CoachComposer } from './coach-composer';
 import { newClientTurnId } from './use-coach-conversation';
@@ -132,7 +132,7 @@ export function useRoleplayHelp({ id, draft, prompt, turnCount, disabled, canRea
       style={[helpStyles.reviewRail, wide && helpStyles.reviewRailWide, { borderBottomColor: colors.border + '8c' }]}>
       <Pressable accessibilityRole="button" aria-expanded={panel === 'review_summary'}
         disabled={!messages || ask.busy || disabled} style={helpStyles.reviewEntry} onPress={() => openReviewTool(reviewTools[0])}>
-        <View style={[helpStyles.reviewFace, { borderColor: colors.accent + '40' }]}><CoachFace size={36} expression="happy" /></View>
+        <View style={[helpStyles.reviewFace, { borderColor: colors.accent + '40' }]}><L2Face size={36} expression="happy" /></View>
         <View style={[helpStyles.reviewCue, { borderColor: colors.accent + '40' }]}>
           <Label style={helpStyles.reviewLabel}>Ask L2 about your review</Label>
           <ChevronRight size={13} color={colors.accent} />

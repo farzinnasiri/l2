@@ -1,11 +1,13 @@
 import { useMutation, useQuery } from 'convex/react';
 import type { FunctionReturnType } from 'convex/server';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import { api } from '@backend/_generated/api';
 import type { Id } from '@backend/_generated/dataModel';
+import type { L2FaceDoing } from '@/platform/sensory/l2-face/face-motion';
+import { useSpeaking } from '@/platform/sensory/l2-face/use-speaking';
 import { gradeZoneReply, zoneStep } from '@shared/zone/grading';
-import type { ZoneLine, ZoneMessage, ZoneOutcome, ZoneReplyView, ZoneTurnView } from '@shared/zone/model';
+import { ZONE_REPLY_PATIENCE_MS, type ZoneLine, type ZoneMessage, type ZoneOutcome, type ZoneReplyView, type ZoneTurnView } from '@shared/zone/model';
 
 const zone = api.domains.zone.interface;
 
@@ -55,6 +57,7 @@ export function useZoneSession(learningProfileId: Id<'learningProfiles'>) {
   const [helped, setHelped] = useState(false);
   const [sent, setSent] = useState<Sent | null>(null);
   const [skipping, setSkipping] = useState<string | null>(null);
+  const [leaving, setLeaving] = useState(false);
 
   const open = useCallback(async () => {
     try {
@@ -109,6 +112,14 @@ export function useZoneSession(learningProfileId: Id<'learningProfiles'>) {
     setSkipping(null);
     void open();
   }, [open]);
+  const over = Boolean(view && (leaving || (view.status === 'ended' && !sent)));
+  const waiting = Boolean(view?.waiting) && !over;
+  const moveOn = useEffectEvent(() => { if (at && view) void sendMoveOn({ ...at, turn: view.turn }).catch(catchUp); });
+  useEffect(() => {
+    if (!waiting) return;
+    const timer = setTimeout(moveOn, ZONE_REPLY_PATIENCE_MS);
+    return () => clearTimeout(timer);
+  }, [waiting]);
   const settleWith = (request: Promise<boolean>) => { void request.then(accepted => { if (!accepted) catchUp(); }, catchUp); };
 
   const busy = Boolean(sent || skipping || view?.waiting);
@@ -150,23 +161,26 @@ export function useZoneSession(learningProfileId: Id<'learningProfiles'>) {
     if (now && reply?.gap && (now.say === 'fill' || now.say === 'type')) {
       add({ key: `${now.key}:you`, from: 'you', text: '', draft: { before: reply.gap.before, after: reply.gap.after, cue: reply.gap.cue, filled: draft.trim() || null } });
     }
-    if (view.waiting && now) {
-      add({ key: `${now.key}:you`, from: 'you', text: view.waiting.text });
-      shown.push({ key: `${now.key}:re`, from: 'l2', text: '', typing: true });
-    }
-    if (!now && view.status === 'active') shown.push({ key: 'writing', from: 'l2', text: '', typing: true });
+    if (view.waiting) {
+      add({ key: `${view.waiting.key}:you`, from: 'you', text: view.waiting.text });
+      shown.push({ key: `${view.waiting.key}:re`, from: 'l2', text: '', typing: true });
+    } else if (!now && view.status === 'active') shown.push({ key: 'writing', from: 'l2', text: '', typing: true });
     return shown;
   }
 
   const tray = sent ? phase === 'next' && now && now.key !== sent.turn.key ? now : sent.turn : now;
   const thread = rows();
   const face = thread.findLast(row => row.from === 'l2' && row.face)?.face ?? 'happy';
+  const speaking = useSpeaking(thread.findLast(row => row.from === 'l2' && !row.typing)?.text);
+  const doing: L2FaceDoing | undefined = thread.at(-1)?.typing ? 'thinking' : speaking ? 'speaking' : draft.trim() ? 'listening' : undefined;
 
   return {
     view,
+    over,
     failed,
     tray,
     face,
+    doing,
     open,
     rows: thread,
     choosing,
@@ -175,7 +189,6 @@ export function useZoneSession(learningProfileId: Id<'learningProfiles'>) {
     setDraft,
     helped,
     sent,
-    waitingSince: view?.waiting?.at ?? null,
     pick(chosen: ZoneReplyView) {
       if (!choosing) return null;
       if (choosing.say === 'tap' || choosing.closing || (!chosen.gap && choosing.say !== 'write')) return send(choosing, chosen, chosen.text, false);
@@ -202,16 +215,16 @@ export function useZoneSession(learningProfileId: Id<'learningProfiles'>) {
       setSkipping(choosing.key);
       settleWith(sendSkip({ ...at, turn: choosing.turn }));
     },
-    moveOn() {
-      if (at && view?.waiting && now) void sendMoveOn({ ...at, turn: now.turn });
-    },
     finish() {
       ended.current = true;
-      if (at) void sendFinish(at);
+      if (at) void sendFinish(at).catch(() => {});
+      setLeaving(Boolean(view?.answered));
+      return view?.answered ? 'ending' as const : 'gone' as const;
     },
     reopen() {
       ended.current = false;
-      if (at) void sendMore(at);
+      setLeaving(false);
+      if (at) void sendMore(at).catch(catchUp);
     },
   };
 }

@@ -17,7 +17,7 @@ import type { SpeakingAvailability } from './structured-model';
 import type { OpenAILiveTransport } from '@/platform/audio/openai-live-webrtc';
 import { prepareLiveSpeaking, watchSpeakingBackground } from '@/platform/audio/live-speaking-transport';
 import { speakingCaption } from './structured-speaking-caption';
-import { CoachFace } from './coach-face';
+import { L2Face } from '@/platform/sensory/l2-face/l2-face';
 import { CoachFaceFlight } from './coach-face-flight';
 import { StructuredError, StructuredPage } from './structured-ui';
 
@@ -376,6 +376,7 @@ export function LiveSpeaking({ profileId, availability, voice, learningActivityI
     const expression = !interactive ? 'happy' : remoteSpeaking
       ? latest?.speaker === 'l2' && latest.text.trim().length > 80 ? 'excited' : 'happy'
       : latest?.speaker === 'learner' && latest.text.trim().length > 12 ? 'wideEyed' : 'happy';
+    const doing = !interactive ? ending || finalizationDelayed ? undefined : 'thinking' : remoteSpeaking ? 'speaking' : muted ? undefined : 'listening';
     const status = ending ? 'Wrapping up…' : finalizationDelayed ? 'Couldn’t confirm the call ended'
       : interactive ? muted ? 'Microphone muted' : remoteSpeaking ? 'L2 is speaking' : 'Listening'
       : startup === 'microphone' ? 'Opening your microphone…'
@@ -388,7 +389,7 @@ export function LiveSpeaking({ profileId, availability, voice, learningActivityI
           onPress={() => { setAddedTime(current => current + extension); requestHelp('continue'); }} />}
       </View>}
       <View style={callStyles.face}>
-        <CoachFace expression={expression}
+        <L2Face expression={expression} doing={doing}
           size={Math.min(180, Math.max(100, height * 0.22))} />
         <Label accessibilityLiveRegion="polite">{status}</Label>
       </View>
@@ -424,7 +425,7 @@ export function LiveSpeaking({ profileId, availability, voice, learningActivityI
 
   return <StructuredPage>
     <Animated.View entering={appearing} style={callStyles.ready}>
-      <View style={callStyles.face}><CoachFaceFlight><CoachFace size={112} /></CoachFaceFlight></View>
+      <View style={callStyles.face}><CoachFaceFlight><L2Face size={112} /></CoachFaceFlight></View>
       <Label variant="title" style={callStyles.center}>Let’s talk</Label>
       <Label variant="muted" style={callStyles.center}>{aim ?? 'A little conversation in your learning language.'}</Label>
       <StructuredError message={error} />

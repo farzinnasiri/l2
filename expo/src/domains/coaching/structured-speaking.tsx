@@ -13,7 +13,7 @@ import { useStructuredOperation } from './structured-session-state';
 import { LiveSpeaking } from './structured-live-speaking';
 import { SpeakingSession } from './structured-speaking-transcript';
 import { StructuredError, StructuredInput, StructuredPage } from './structured-ui';
-import { CoachFace } from './coach-face';
+import { L2Face } from '@/platform/sensory/l2-face/l2-face';
 
 export function SpeakingSetup({ profile, availability, activity, onExit }: {
   profile: CoachProfile;
@@ -117,7 +117,7 @@ function ExternalSpeaking({ profileId, activityId, onBack, onExit }: {
         <View style={externalStyles.column}>
           <HeaderButton icon={ChevronLeft} label="Back" onPress={goBack} disabled={operation.busy} />
           <View style={externalStyles.title}>
-            <CoachFace size={56} expression="happy" />
+            <L2Face size={56} expression="happy" />
             <Label variant="heading">Take L2 with you</Label>
           </View>
           <Label variant="muted">Copy the prompt into ChatGPT, Gemini, Claude, or another AI with voice mode. It includes your language, level, and what you’re practising. Then start talking.</Label>

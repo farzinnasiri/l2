@@ -1,3 +1,3 @@
-import { CoachFace } from './coach-face';
+import { L2Face } from '@/platform/sensory/l2-face/l2-face';
 
-export const HomeFace = CoachFace;
+export const HomeFace = L2Face;

@@ -1,7 +1,8 @@
 import { useSyncExternalStore } from 'react';
+import type { L2FaceDoing } from '@/platform/sensory/l2-face/face-motion';
 import type { L2Expression } from '@shared/sensory/model';
 
-export type CoachDockEntry = { id: number; label: string; expression: L2Expression; open: boolean; disabled: boolean; press: () => void };
+export type CoachDockEntry = { id: number; label: string; expression: L2Expression; doing?: L2FaceDoing; open: boolean; disabled: boolean; press: () => void };
 export type CoachDock = { coach: CoachDockEntry | null };
 
 let snapshot: CoachDock = { coach: null };

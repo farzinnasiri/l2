@@ -3,7 +3,7 @@ import { Platform, Pressable, StyleSheet, View, type ViewStyle } from 'react-nat
 import { Label, useColors } from '@/components/ui';
 import type { CoachDock } from '@/shell/coach-dock';
 import { radius, space } from '@/theme/tokens';
-import { CoachFace } from './coach-face';
+import { L2Face } from '@/platform/sensory/l2-face/l2-face';
 
 export function CoachDockBar({ dock, bare = false, inline = false, face = true, label, leading, trailing }: {
   dock: CoachDock; bare?: boolean; inline?: boolean; face?: boolean; label?: ReactNode; leading?: ReactNode; trailing?: ReactNode;
@@ -19,7 +19,7 @@ export function CoachDockBar({ dock, bare = false, inline = false, face = true, 
     {coach ? <Pressable accessibilityRole="button" accessibilityLabel={coach.open ? 'Close L2 coach' : coach.label}
       accessibilityState={{ expanded: coach.open, disabled: coach.disabled }} disabled={coach.disabled} onPress={coach.press}
       style={({ pressed }) => [styles.coach, surface, { opacity: pressed || coach.disabled ? .8 : 1 }]}>
-      {(face || inline) && <CoachFace size={inline ? 26 : 32} expression={coach.expression} />}
+      {(face || inline) && <L2Face size={inline ? 26 : 32} expression={coach.expression} doing={coach.doing} />}
       {!inline && (label ?? <Label numberOfLines={1} color={colors.muted} style={styles.label}>{coach.label}</Label>)}
     </Pressable> : <View style={styles.fill} />}
     {trailing}

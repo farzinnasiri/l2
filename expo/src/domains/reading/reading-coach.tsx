@@ -71,7 +71,7 @@ function ReadingCoachPanel({ learningProfileId, surface, request, suspended, doc
   }, [request]);
 
   return <ContextualCompanionFace label={`Ask L2 about ${context.toLowerCase()}`}
-    trigger={trigger} expression={busy || !readingList ? "thinking" : "neutral"} open={open} docked={docked} suspended={suspended}
+    trigger={trigger} expression="neutral" doing={busy || !readingList ? "thinking" : undefined} open={open} docked={docked} suspended={suspended}
     onPress={() => { onOpen?.(); setOpen(true); }} onClose={() => setOpen(false)}>
     {anchor => <ContextualCoachPanel learningProfileId={learningProfileId} open={open && !suspended && focused} docked={docked}
       onClose={() => setOpen(false)} request={panelRequest} entryKey={entry ?? null} onBusyChange={setBusy}

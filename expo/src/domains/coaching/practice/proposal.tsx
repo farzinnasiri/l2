@@ -7,6 +7,7 @@ import { Sheet } from '@/components/sheet';
 import { Button, Label, PressableScale, useColors } from '@/components/ui';
 import { proficiencyBand } from '@shared/learning-profile/proficiency';
 import { haptic } from '@/platform/haptics';
+import { L2Face } from '@/platform/sensory/l2-face/l2-face';
 import { easing } from '@/theme/motion';
 import { control, radius, space, type as typography } from '@/theme/tokens';
 import { SetupHeading, SetupStage, StructuredError, StructuredInput } from '../structured-ui';
@@ -38,7 +39,7 @@ export function PracticeProposal({ stage, art, title, description, loading, focu
   </View>;
   return <SetupStage stage={stage} actions={width < 640 ? actions : undefined}>
     {loading ? <View style={layout.loading}>
-      <ActivityIndicator color={colors.accent} />
+      <L2Face size={72} doing="thinking" />
       <Label variant="muted">{loading}</Label>
     </View> : <View style={layout.brief}>
       {!!art && <View aria-hidden style={[layout.art, height < 720 && layout.artCompact]}>{art}</View>}

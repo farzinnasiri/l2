@@ -9,7 +9,8 @@ import type { Id } from '@backend/_generated/dataModel';
 import { DaySky, daySky, daySlot } from '@/components/day-sky';
 import { Sheet } from '@/components/sheet';
 import { Label, Waiting, useColors } from '@/components/ui';
-import { CoachFace } from '@/domains/coaching/coach-face';
+import { L2Face } from '@/platform/sensory/l2-face/l2-face';
+import { useSpeaking } from '@/platform/sensory/l2-face/use-speaking';
 import { SceneReturn } from '@/domains/coaching/scene-return';
 import { CoachHistory } from '@/domains/coaching/coach-history';
 import { selectHomeCompanionExpression, selectHomeGreeting } from '@/domains/coaching/chat-home-model';
@@ -23,7 +24,8 @@ import { LANGUAGES } from '@shared/learning-profile/languages';
 import { proficiencyBand } from '@shared/learning-profile/proficiency';
 import { ExposureForm } from './exposure-form';
 import { TodayActivities } from './today-activities';
-import { useZoneInvitation, ZoneButton } from '@/domains/zone/zone-button';
+import { useZoneInvitation } from '@/domains/zone/use-zone-invitation';
+import { ZoneButton } from '@/domains/zone/zone-button';
 
 const SCENE = 284;
 const SCENE_SINK = 28;
@@ -73,6 +75,7 @@ function Today({ learningProfileId }: { learningProfileId: Id<'learningProfiles'
   const line = checkIn?.text ?? (phrase ? fillGreetingPlaceholders(phrase.text, {
     lang: phrase.languageTag ? language.nativeLabel : language.label, name: firstName,
   }) : undefined);
+  const speaking = useSpeaking(line);
   const expression = data ? selectHomeCompanionExpression({
     battery: data.learningPlan.languageBattery, todayActivity: data.todayActivity, daysSinceActivity: data.daysSinceActivity,
     termCount: data.termCount, completedPieces: data.completedPieces, unreadDelivered: data.unreadDelivered, localHour: now.getHours(),
@@ -109,7 +112,7 @@ function Today({ learningProfileId }: { learningProfileId: Id<'learningProfiles'
         <ScenePager width={width} pages={[
           <Pressable key="l2" accessibilityRole="button" accessibilityLabel={`L2 says: ${line ?? ''}. Reply`} onPress={reply}
             style={styles.say}>
-            <CoachFace size={52} expression={expression} />
+            <L2Face size={52} expression={expression} doing={speaking ? 'speaking' : undefined} />
             <View style={[styles.bubble, { backgroundColor: p.card }]}>
               <View style={[styles.tail, { backgroundColor: p.card }]} />
               <Label style={styles.line} numberOfLines={4} accessibilityLanguage={checkIn ? profile?.learningLanguage : undefined}>

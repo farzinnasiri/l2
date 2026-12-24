@@ -58,7 +58,7 @@ bottom with one line that says what to do.
 - **English is one tap away, never in the way.** Every bubble and every reply
   has Listen and Translate beside it. Nothing is translated until the learner
   asks.
-- **It gives the learner time to read.** L2 reacts, pauses, shows it is typing,
+- **It gives the learner time to read.** L2 reacts, pauses, thinks,
   and only then writes its next line, so two bubbles never land at once.
 - **It stops by itself.** After the learner's usual number of replies at this
   hour, L2 asks whether to stop. "A bit more" adds four.
@@ -111,7 +111,7 @@ DeepSeek writes one exchange at a time, after the learner answers, so L2's next
 line can follow up on what they actually said: L2's line, three replies with
 their meaning in English and one word to practise, and L2's reaction to each
 reply. Only the first line is written ahead, so opening is instant; after that,
-the second or so it takes shows as L2 typing. It is the same L2 as in Chat: the
+the second or so it takes shows as L2 thinking. It is the same L2 as in Chat: the
 same character and the same voice, with the glue words, reactions and the odd
 emoji of how people really text. It looks like texting, not writing: mostly
 lowercase, no full stop at the end of a bubble, loose punctuation, with the
@@ -169,8 +169,9 @@ Activity.
 ## When models are slow, down, or used up
 
 If L2's reading of a written reply takes too long, the conversation carries on
-and the reading is added when it arrives. If nothing is written ahead, L2 shows
-it is typing; if writing fails or the day's allowance runs out, L2 offers to
+and the reading is added when it arrives. Finishing while L2 is still reading
+keeps the reply too. If nothing is written ahead, L2 shows
+it is thinking; if writing fails or the day's allowance runs out, L2 offers to
 stop. The daily amounts live in `convex/domains/zone/ai_allowance.ts`.
 
 ## Switching it off

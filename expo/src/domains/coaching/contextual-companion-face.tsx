@@ -6,15 +6,16 @@ import { GestureDetector } from "react-native-gesture-handler";
 import Animated from "react-native-reanimated";
 import type { L2Expression } from "@shared/sensory/model";
 import type { L2CompanionAnchor } from "@/platform/sensory/l2-face/companion-position";
-import { CoachFace } from "./coach-face";
+import type { L2FaceDoing } from "@/platform/sensory/l2-face/face-motion";
+import { L2Face } from "@/platform/sensory/l2-face/l2-face";
 import { uiLayout } from "@/theme/layout";
 import { useContentInset } from "@/shell/sidebar-state";
 import { desktopCompanionSize, useCompanionAnchor } from "./companion-anchor";
 
-export function ContextualCompanionFace({ label, expression, open, onPress, onClose, docked = false,
+export function ContextualCompanionFace({ label, expression, doing, open, onPress, onClose, docked = false,
   suspended = false, disabled = false, mobileSize = 56, mobilePlacement = "reading", trigger, children,
 }: {
-  label: string; expression: L2Expression; open: boolean; onPress: () => void; onClose: () => void;
+  label: string; expression: L2Expression; doing?: L2FaceDoing; open: boolean; onPress: () => void; onClose: () => void;
   docked?: boolean; suspended?: boolean; disabled?: boolean; mobileSize?: number;
   mobilePlacement?: "reading" | "upper" | "lower";
   trigger?: RefObject<ComponentRef<typeof View> | null>;
@@ -35,8 +36,8 @@ export function ContextualCompanionFace({ label, expression, open, onPress, onCl
   }, [onClose, onPress, open]);
   useEffect(() => {
     if (!dockable || !focused || suspended) return;
-    showCoachDock({ id: dockId, label, expression, open, disabled, press: () => press.current() });
-  }, [disabled, dockId, dockable, expression, focused, label, open, suspended]);
+    showCoachDock({ id: dockId, label, expression, doing, open, disabled, press: () => press.current() });
+  }, [disabled, dockId, dockable, doing, expression, focused, label, open, suspended]);
   useEffect(() => {
     if (!dockable || !focused || suspended) hideCoachDock(dockId);
   }, [dockId, dockable, focused, suspended]);
@@ -60,7 +61,7 @@ export function ContextualCompanionFace({ label, expression, open, onPress, onCl
             if (open) onClose();
             else onPress();
           }} style={({ pressed }) => ({ opacity: pressed || disabled ? 0.82 : 1 })}>
-          <CoachFace size={size} expression={expression} />
+          <L2Face size={size} expression={expression} doing={doing} />
         </Pressable>
       </GestureDetector>
     </Animated.View>}

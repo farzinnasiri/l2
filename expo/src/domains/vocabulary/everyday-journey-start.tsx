@@ -12,7 +12,7 @@ import { EVERYDAY_BANDS, EVERYDAY_JOURNEY_POLICY } from '@shared/vocabulary/ever
 import { captureEverydayJourneyFailure, captureEverydayJourneyInteraction } from '@/domains/vocabulary/everyday-journey-observability';
 import { Sheet } from '@/components/sheet';
 import { Button, Label, useColors } from '@/components/ui';
-import { CoachFace } from '@/domains/coaching/coach-face';
+import { L2Face } from '@/platform/sensory/l2-face/l2-face';
 import { useInteractionSound } from '@/platform/audio/interaction-sound';
 import { useL2 } from '@/shell/l2-provider';
 import { motionTiming } from '@/theme/motion';
@@ -101,7 +101,7 @@ export function EverydayJourneyStart({ learningProfileId, open, onClose }: {
   const timing = motionTiming('surface');
   return <Sheet open={open} title={title} variant="adaptive" dismissible={phase !== 'preparing'} onClose={dismiss} onClosed={afterExit}
     heading={<View style={styles.hero}>
-      <CoachFace size={wide ? 100 : 76} expression={phase === 'ready' ? 'excited' : phase === 'preparing' ? 'thinking' : 'happy'} />
+      <L2Face size={wide ? 100 : 76} expression={phase === 'ready' ? 'excited' : 'happy'} doing={phase === 'preparing' ? 'thinking' : undefined} />
       <Label variant="heading" style={styles.heroTitle}>{title}</Label>
     </View>} bodyStyle={styles.body}>
     <Animated.View key={phase} entering={reduceMotion ? FadeIn.duration(motionDuration.press).easing(motionEasing.out) : FadeInRight.duration(timing.duration).easing(timing.easing)}

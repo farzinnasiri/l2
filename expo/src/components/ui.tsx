@@ -1,10 +1,11 @@
 import { useState, type ComponentRef, type ComponentType, type ReactNode, type Ref } from 'react';
 import {
-  ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View,
+  Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View,
   type PressableProps, type StyleProp, type TextInputProps, type TextProps, type TextStyle, type ViewStyle,
 } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { useInteractionSound } from '@/platform/audio/interaction-sound';
+import { L2Face } from '@/platform/sensory/l2-face/l2-face';
 import type { SoundRole } from '@/platform/sensory/sound-roles';
 import { useColors } from '@/theme/appearance';
 import { Search, X as CloseGlyph } from 'lucide-react-native';
@@ -249,7 +250,7 @@ export function Waiting({ label = 'Loading L2…' }: { label?: string }) {
   const colors = useColors();
   return (
     <View style={[styles.waiting, { backgroundColor: colors.background }]} accessibilityRole="progressbar">
-      <ActivityIndicator color={colors.accent} />
+      <L2Face size={72} doing="thinking" />
       <Label variant="muted">{label}</Label>
     </View>
   );

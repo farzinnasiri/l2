@@ -3,7 +3,7 @@ import { Keyboard, Pressable, StyleSheet, View } from 'react-native';
 import Animated, { Easing, FadeIn, FadeOut, FadeOutDown, LinearTransition, useReducedMotion } from 'react-native-reanimated';
 import { Label, useColors } from '@/components/ui';
 import { haptic } from '@/platform/haptics';
-import { CoachFace } from './coach-face';
+import { L2Face } from '@/platform/sensory/l2-face/l2-face';
 
 const heroGlide = LinearTransition.duration(260).easing(Easing.bezier(0.77, 0, 0.175, 1));
 const starterIn = FadeIn.duration(200);
@@ -19,7 +19,7 @@ export function ChatStart({ starters, disabled, hidden, heroRef, onPick }: {
   const [picked, setPicked] = useState<string | null>(null);
   return <Pressable accessible={false} onPress={Keyboard.dismiss} style={chatStart.wrap}>
     <Animated.View layout={reduced ? undefined : heroGlide} style={chatStart.hello}>
-      <View ref={heroRef}><CoachFace size={72} expression="happy" /></View>
+      <View ref={heroRef}><L2Face size={72} expression="happy" /></View>
       <Label variant="heading" style={chatStart.title}>What’s on your mind?</Label>
       <Label variant="muted" style={chatStart.center}>Write or talk. L2 answers in the language you’re learning.</Label>
     </Animated.View>

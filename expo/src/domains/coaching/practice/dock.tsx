@@ -6,7 +6,7 @@ import { Segmented } from '@/components/segmented';
 import { Button, Label, useColors } from '@/components/ui';
 import { haptic } from '@/platform/haptics';
 import { DEFAULT_PRACTICE_PREFERENCES, type PracticeHintDepth, type PracticePreferences } from '@shared/coaching/practice';
-import { CoachFace } from '../coach-face';
+import { L2Face } from '@/platform/sensory/l2-face/l2-face';
 import { useStructuredOperation } from '../structured-session-state';
 
 export type PracticeReference = { label: string; icon: LucideIcon; open: boolean; onPress: () => void; accessibilityLabel?: string };
@@ -78,7 +78,7 @@ export function PracticeDock({ preferences, rows, onSave, preview, disabled, hin
     <Pressable accessibilityRole="button" accessibilityLabel={hintOpen ? 'Close help' : 'Get a hint'}
       accessibilityState={{ expanded: hintOpen, disabled }} disabled={disabled} onPress={onHint}
       style={({ pressed }) => [styles.hint, { opacity: pressed || disabled ? 0.55 : 1 }]}>
-      <CoachFace size={24} animated={false} />
+      <L2Face size={24} />
       <Label color={colors.accent} numberOfLines={1} style={styles.label}>{hintOpen ? 'Close help' : narrow ? 'Hint' : 'Get a hint'}</Label>
     </Pressable>
     {reference && Reference && <Pressable accessibilityRole="button" accessibilityLabel={reference.accessibilityLabel ?? reference.label}
@@ -106,7 +106,7 @@ export function PracticeDock({ preferences, rows, onSave, preview, disabled, hin
       <View style={styles.settings}>
         {rows.includes('hint') && <>
           <View style={[styles.preview, { backgroundColor: colors.mutedSurface }]}>
-            <View style={styles.line}><CoachFace size={22} animated={false} /><Label variant="caption">First hint · Preview</Label></View>
+            <View style={styles.line}><Label variant="caption">First hint · Preview</Label></View>
             <Label accessibilityLiveRegion="polite">{preview(editing.hint)}</Label>
           </View>
           <Label style={styles.strong}>When I ask for help</Label>

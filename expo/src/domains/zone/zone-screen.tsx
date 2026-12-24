@@ -7,16 +7,15 @@ import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import type { Id } from '@backend/_generated/dataModel';
 import { DaySky, daySky, daySlot, type DaySlot } from '@/components/day-sky';
 import { Button, Label, useColors, Waiting } from '@/components/ui';
-import { CoachFace } from '@/domains/coaching/coach-face';
+import { L2Face } from '@/platform/sensory/l2-face/l2-face';
 import { PracticeHeader } from '@/domains/coaching/practice/header';
 import { useInteractionSound } from '@/platform/audio/interaction-sound';
 import { haptic } from '@/platform/haptics';
 import { KeyboardAvoidingView } from '@/platform/keyboard/keyboard';
 import { useL2 } from '@/shell/l2-provider';
-import { enter, exit } from '@/theme/motion';
+import { enter } from '@/theme/motion';
 import { space, useLayoutClass } from '@/theme/tokens';
 import type { LanguageCode } from '@shared/learning-profile/languages';
-import { ZONE_REPLY_PATIENCE_MS } from '@shared/zone/model';
 import { useZoneSession, type ZoneSession } from './use-zone-session';
 import { ZoneTray } from './zone-answers';
 import { ZoneEnding } from './zone-ending';
@@ -42,7 +41,6 @@ function Zone({ learningProfileId, language }: { learningProfileId: Id<'learning
   const { top } = useSafeAreaInsets();
   const { wide } = useLayoutClass();
   const session = useZoneSession(learningProfileId);
-  const [leaving, setLeaving] = useState(false);
   const [stats, setStats] = useState(false);
   const [slot] = useState(() => daySlot(new Date().getHours()));
   const sky = daySky(slot, colors.dark);
@@ -51,16 +49,14 @@ function Zone({ learningProfileId, language }: { learningProfileId: Id<'learning
   const home = () => { if (router.canGoBack()) router.back(); else router.replace('/home'); };
   const leave = () => {
     haptic('light');
-    session.finish();
-    if (view?.answered) setLeaving(true);
-    else home();
+    if (session.finish() === 'gone') home();
   };
   useZoneKeys({ session, onLeave: leave });
 
-  if (view && (leaving || (view.status === 'ended' && !session.sent))) {
+  if (view && session.over) {
     return <Animated.View entering={enter.fade} style={styles.fill}>
       <ZoneEnding view={view} learningProfileId={learningProfileId} language={language} onLeave={() => { haptic('soft'); home(); }}
-        onMore={() => { haptic('light'); session.reopen(); setLeaving(false); }} />
+        onMore={() => { haptic('light'); session.reopen(); }} />
     </Animated.View>;
   }
 
@@ -88,18 +84,19 @@ function Zone({ learningProfileId, language }: { learningProfileId: Id<'learning
             </View>}
         </View>
       </KeyboardAvoidingView>
-      <Sky face={session.face} slot={slot} height={skyHeight} />
+      <Sky session={session} slot={slot} height={skyHeight} />
       {!web && <View style={[styles.header, { paddingTop: inset }]}>{header}</View>}
     </View>
     {view && <ZoneStats view={view} language={language} open={stats} onClose={() => setStats(false)} />}
   </View>;
 }
 
-function Sky({ face, slot, height }: { face: ZoneSession['face']; slot: DaySlot; height: number }) {
+function Sky({ session: { face, doing, view }, slot, height }: { session: ZoneSession; slot: DaySlot; height: number }) {
   const colors = useColors();
   const [width, setWidth] = useState(0);
   const fade = useId().replace(/[^a-z0-9]/gi, '');
   const page = colors.background;
+  const battery = view?.battery ? view.battery.now / 100 : undefined;
   return <View accessible={false} importantForAccessibility="no-hide-descendants" pointerEvents="none"
     style={[styles.sky, { height }]} onLayout={event => setWidth(event.nativeEvent.layout.width)}>
     <View style={[styles.picture, { height }]}>
@@ -116,9 +113,7 @@ function Sky({ face, slot, height }: { face: ZoneSession['face']; slot: DaySlot;
       <Rect x="0" y={height * 0.6} width="100%" height={height * 0.4} fill={`url(#${fade}into)`} />
     </Svg>
     <View style={[styles.faceBox, { top: height - FACE_ROOM + (FACE_ROOM - FACE) / 2 - 6 }]}>
-      <Animated.View key={face} entering={enter.fade} exiting={exit.fade} style={StyleSheet.absoluteFill}>
-        <CoachFace size={FACE} expression={face} />
-      </Animated.View>
+      <L2Face size={FACE} expression={face} doing={doing} battery={battery} />
     </View>
   </View>;
 }
@@ -128,7 +123,7 @@ function Conversation({ session, language, top }: { session: ZoneSession; langua
   const edge = useId().replace(/[^a-z0-9]/gi, '');
   const scroller = useRef<ComponentRef<typeof ScrollView>>(null);
   const play = useInteractionSound();
-  const { rows, tray, view } = session;
+  const { rows, tray } = session;
   const [opened] = useState(rows.length);
   const toEnd = () => scroller.current?.scrollToEnd({ animated: rows.length > opened });
 
@@ -140,14 +135,6 @@ function Conversation({ session, language, top }: { session: ZoneSession; langua
   useEffect(() => { if (!web && line?.text) AccessibilityInfo.announceForAccessibility(`L2: ${line.text}`); }, [line?.key, line?.text]);
   const [firstLine] = useState(line?.key);
   useEffect(() => { if (line?.key && line.key !== firstLine) haptic('soft'); }, [line?.key, firstLine]);
-
-  const waiting = Boolean(view?.waiting);
-  const moveOn = useEffectEvent(() => session.moveOn());
-  useEffect(() => {
-    if (!waiting) return;
-    const timer = setTimeout(moveOn, ZONE_REPLY_PATIENCE_MS);
-    return () => clearTimeout(timer);
-  }, [waiting]);
 
   function answered(outcome: ReturnType<ZoneSession['pick']>, tapped: boolean) {
     if (outcome === 'right' && tapped) { haptic('light'); play('interaction.confirm'); }

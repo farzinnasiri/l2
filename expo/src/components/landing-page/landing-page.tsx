@@ -46,7 +46,7 @@ export default function LandingPage() {
 
       <header className={styles.header}>
         <LandingLink className={styles.brand} href="/" aria-label="L2 home">
-          <L2Face expression="happy" size="dock" />
+          <L2Face expression="happy" size={38} />
           <span className={styles.brandCopy}>
             <strong>L2</strong>
             <small>Your language teacher</small>

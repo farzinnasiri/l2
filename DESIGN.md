@@ -117,7 +117,17 @@ Blue is the default accent. Theme color is a pre-paint concern: a valid local pr
 
 ### Brand Mark
 
-The canonical L2 mark is the smiling green companion face at `expo/assets/brand/l2-face-smile.svg`. Product wordmarks and email artwork use the transparent face-only variant so the mark sits naturally on its surrounding surface; favicons and install icons derive from the same happy-expression palette. Dynamic companion expressions remain contextual UI; they do not redefine the static brand mark.
+The mark is L2 smiling up from the bottom of a green tile: only the top of the face shows, tilted a little, and the tile is the green of L2's outer ring. It lives at `expo/assets/brand/l2-mark.svg`, and `expo/scripts/l2-icon.py` draws it with every app, web and Android icon. The mark always smiles; round eyes that low look like a snout.
+
+### L2's Face
+
+One face everywhere: `L2Face` in `expo/src/platform/sensory/l2-face/`, drawn on iPhone and web from the same `face-motion.ts`.
+
+- **It keeps one colour.** Mood shows in the eyelids and the way it moves, never in a new colour. Dressing up for a language in onboarding is the one exception.
+- **The rings are its voice.** They ripple when it speaks, gather in when it listens, and open into a turning arc when it thinks. In the Zone the outer ring also fills as the Battery does.
+- **Mood and activity are separate.** `expression` is how L2 feels and may come from the server. `doing` (listening, thinking, speaking) is what is happening on this screen, and only the screen knows it.
+- **A mood passes.** L2 smiles, then goes back to looking around. It moves in short bursts and rests between them, and holds one pose when Reduce Motion is on.
+- **One living L2 on a screen, with a job.** It thinks where a page would show a spinner, and reacts to an answer. Do not add small frozen copies as decoration.
 
 **The Significance Rule.** Feedback intensity must match learning significance. A routine tap is nearly invisible; a saved term is affirmative; an incorrect answer is a gentle nudge; a completed session may become a short ritual.
 
@@ -355,7 +365,7 @@ The gold button is the first action on Home and Today, in the same place every d
 
 The screen is a practice: the shared practice header with Finish, L2's bubbles, and the learner's bubbles in the accent. There are no speaker labels or avatars; L2 is the face in the sky. Today's sky for the hour runs from the top of the phone, behind the status bar and the header, whose text takes the sky's ink, down to L2's face, which takes the face of L2's latest line. It melts into the page with no edge, and the conversation scrolls softly under it. The header shows the Language Battery with this session's gain in green; tapping it opens "This session": the gain, the replies, and each word used with how it went and its Library status. The conversation only grows at the bottom; nothing above it moves or disappears. The reply tray keeps one height and starts with one row: what to do now on the left, and Help and Skip as pills on the right. Replies are full-width tiles with the text on the left and Listen and Translate on the right; when the learner has to produce something, the tiles show what they want to say in English, and the reply waits in their bubble with a dashed outline and a gap until they finish it.
 
-After a reply, L2 reacts, pauses for about a second, shows it is typing, and then writes its next line, so the learner has time to read each bubble. When a bubble arrives, the ones above glide up instead of jumping, and the reply tray keeps its place and crossfades what it asks. The Zone opens with the ordinary push, and the ending fades in. A correction sits under what the learner wrote, so what they wrote always stays in their own words. Every bubble, L2's and the learner's, has Listen and Translate under it; English shows only when asked. On wide web the same column is centred. Keys 1 to 3 choose and Esc leaves.
+After a reply, L2 reacts, pauses for about a second, thinks, and then writes its next line, so the learner has time to read each bubble. Its face in the sky shows this; there are no typing dots. When a bubble arrives, the ones above glide up instead of jumping, and the reply tray keeps its place and crossfades what it asks. The Zone opens with the ordinary push, and the ending fades in. A correction sits under what the learner wrote, so what they wrote always stays in their own words. Every bubble, L2's and the learner's, has Listen and Translate under it; English shows only when asked. On wide web the same column is centred. Keys 1 to 3 choose and Esc leaves.
 
 The ending shows the face, a goodbye that fits the hour, the Battery, the words that levelled up, and one word to save. It has two actions: leave, and "One more".
 

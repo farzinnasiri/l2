@@ -12,7 +12,7 @@ import type { PhrasePack } from '@shared/vocabulary/phrase_pack';
 import { useInteractionSound } from '@/platform/audio/interaction-sound';
 import { ImageViewer } from '@/components/image-viewer';
 import { MessageMarkdown } from './message-markdown';
-import { CoachFace } from './coach-face';
+import { L2Face } from '@/platform/sensory/l2-face/l2-face';
 import type { CoachMessage, PendingTurn } from './use-coach-conversation';
 import { useL2 } from '@/shell/l2-provider';
 import { PronunciationButton } from '@/domains/vocabulary/pronunciation-button';
@@ -162,7 +162,7 @@ export function TurnBubble({ mine, content, images, thinking, failed, hideAvatar
     : <MessageMarkdown text={content} compact={compact} /> : null;
   return <View style={[styles.row, mine ? styles.mineRow : styles.replyRow, plain && styles.phoneRow,
     compact && { maxWidth: mine ? '72%' : '78%' }, !!reaction && styles.reactedRow]}>
-    {!mine && !hideAvatar && !compact && !plain && <View style={styles.avatar}><CoachFace size={29} expression={thinking ? 'thinking' : 'neutral'} animated={false} /></View>}
+    {!mine && !hideAvatar && !compact && !plain && <View style={styles.avatar}><L2Face size={29} expression="neutral" doing={thinking ? 'thinking' : undefined} animated={!!thinking} /></View>}
     <View style={[styles.bubble, mine ? styles.mine : styles.reply, {
     backgroundColor: failed ? colors.danger + '14' : colors.dark
       ? `${colors.card}${mine ? 'e6' : ''}` : mine ? '#ffffffe6' : '#ffffff',

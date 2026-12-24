@@ -549,6 +549,7 @@ function ProfileWorkspace({ profile, name }: { profile: Profile; name?: string }
       {isHome ? <CoachHomeBackdrop language={profile.learningLanguage} /> : !sessionFillsWidth && <LanguageGlyphs />}
       {!readingFocused && !practiceOwnsHeader && <View style={overlayHeader && styles.overlayHeader}><CoachHomeHeader onBack={path === '/chat' ? () => goBack('/home') : undefined} data={data} historyTrigger={historyTrigger}
         faceRef={faceFlight.header} faceHidden={chatStartShown || faceFlight.flying}
+        chatFace={{ replying: Boolean(pending && !pending.failure), lastReply: messages.findLast(message => message.role === 'assistant') }}
         newConversation={newConversation}
         onUtilityOpen={() => setHistoryOpen(false)}
         historyDisabled={Boolean(coachSessionId && (session === undefined || isSupported && turns === undefined))}

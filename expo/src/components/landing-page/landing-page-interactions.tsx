@@ -39,12 +39,8 @@ import {
   type ReactNode,
 } from "react";
 
-import {
-  L2_EXPRESSIONS,
-  L2_EXPRESSION_LABELS,
-  L2Face,
-  type L2Expression,
-} from "@/platform/sensory/l2-face/l2-face";
+import { L2Face } from "@/platform/sensory/l2-face/l2-face";
+import { L2_EXPRESSIONS, type L2Expression } from "@shared/sensory/model";
 import { LANGUAGES, type LanguageCode } from "@shared/learning-profile/languages";
 import {
   LANDING_LANGUAGE_STORAGE_KEY,
@@ -325,7 +321,6 @@ export function FloatingNarrator() {
     >
       <L2Face
         expression={expression}
-        size="guide"
         className={styles.floatingNarratorFace}
       />
     </motion.aside>
@@ -352,6 +347,27 @@ function greetingForHour(hour: number): string {
   if (hour < 18) return "Good afternoon.";
   return "Good evening.";
 }
+
+const AHEAD = { x: 0, y: 0 };
+
+const L2_EXPRESSION_LABELS: Record<L2Expression, string> = {
+  neutral: "Neutral",
+  happy: "Happy",
+  sad: "Sad",
+  angry: "Angry",
+  confused: "Confused",
+  suspicious: "Suspicious",
+  wideEyed: "Wide-eyed",
+  pokerFace: "Poker face",
+  oneEyeClosed: "One eye closed",
+  sideEye: "Side-eye",
+  playful: "Playful",
+  surprised: "Surprised",
+  sleepy: "Sleepy",
+  winking: "Winking",
+  thinking: "Thinking",
+  excited: "Excited",
+};
 
 const FACE_PLAY: Array<{ expression: L2Expression; quip: string }> = [
   { expression: "happy", quip: "Yes?" },
@@ -380,7 +396,7 @@ function LanguagePicker({
         aria-labelledby="landing-language-title"
       >
         <div className={styles.languagePickerFace} aria-hidden="true">
-          <L2Face expression="happy" size="guide" />
+          <L2Face expression="happy" />
           <span>Hi.</span>
         </div>
         <div className={styles.languagePickerIntro}>
@@ -837,7 +853,7 @@ export function HeroCompanion() {
                 animate={{ scale: 1, rotate: 0, opacity: 1 }}
                 transition={{ duration: 0.26, ease: EASE_OUT }}
               >
-                <L2Face expression={expression} size="card" className={styles.hcFace} />
+                <L2Face expression={expression} gaze={AHEAD} className={styles.hcFace} />
                 <AnimatePresence>
                   {lang.accessory === "mustache" ? <Mustache /> : null}
                 </AnimatePresence>

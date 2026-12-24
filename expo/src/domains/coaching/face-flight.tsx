@@ -3,7 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import Animated, { Easing, interpolate, useAnimatedStyle, useReducedMotion, useSharedValue, withSequence, withTiming } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import type { L2Expression } from '@shared/sensory/model';
-import { CoachFace } from './coach-face';
+import { L2Face } from '@/platform/sensory/l2-face/l2-face';
 
 type Rect = { x: number; y: number; width: number; height: number };
 type Flight = { from: Rect; to: Rect; size: number };
@@ -65,7 +65,7 @@ function FlyingFace({ flight, onLanded }: { flight: Flight; onLanded: () => void
     return { transform: [{ translateX: x - size / 2 }, { translateY: y - size / 2 }, { scale }] };
   });
   return <Animated.View pointerEvents="none" style={[styles.face, { width: size, height: size }, style]}>
-    <CoachFace size={size} expression={expression} />
+    <L2Face size={size} expression={expression} />
   </Animated.View>;
 }
 

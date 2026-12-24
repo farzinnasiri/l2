@@ -1,12 +1,10 @@
-"""Make L2's iOS app icons as Icon Composer files, so iOS 26 can render them as
-Liquid Glass and in the dark, clear and tinted Home Screen styles.
+"""Make every L2 icon and logo: L2 smiling up from the bottom of a green tile.
 
     uv run --with pillow python expo/scripts/l2-icon.py
 
-Writes expo/assets/L2.icon and expo/assets/L2-Dev.icon. Each is a set of layers
-(the face's rings, its eyes, and for Dev a band) plus icon.json, which tells
-iOS how to light and tint them. The face uses the brand mark's proportions,
-the same numbers as src/platform/sensory/l2-face/geometry.ts.
+Writes the iOS Icon Composer files (so the Home Screen can render them as glass, dark, clear and tinted), the flat app
+icons, the Android and web icons, and the brand mark. Dev carries a band, so the two apps are easy to tell apart.
+The colours and the smile are the ones in src/platform/sensory/l2-face/face-motion.ts.
 """
 import json
 import math
@@ -14,66 +12,80 @@ import shutil
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 
-ASSETS = Path(__file__).resolve().parent.parent / "assets"
+EXPO = Path(__file__).resolve().parent.parent
+ASSETS = EXPO / "assets"
+BRAND = ASSETS / "brand"
+WEB = EXPO / "public" / "icons"
 SIZE = 1024
 SCALE = 4  # draw large, then shrink, for smooth edges
-CENTRE = SIZE / 2
-# Brand mark units (assets/brand/l2-face-smile-transparent.svg); the face is 372 across.
-FACE, INNER, SURFACE, EYE, EYE_SPACING, EYE_RISE = 372, 336, 296, 52, 78, 10
-UNIT = 744 / FACE  # the face fills 744 of the 1024 canvas, as in the current icon
-HAPPY_LOWER_LID = {"left": (20, 40), "right": (-20, 40)}  # rotation, position: expressions.ts `happy`
 
-GREEN = {"outer": (0x33, 0x8A, 0x4A), "inner": (0x80, 0xC5, 0x8B), "surface": (0xBA, 0xDB, 0xBF)}
-EYE_WHITE = (0xF9, 0xFB, 0xF6)
-LIGHT_FILL = (0xF4, 0xF8, 0xFC)
-DARK_FILL = (0x10, 0x1C, 0x15)
-DEV_BAND = (45, 106, 196)
+TILE, TILE_DARK = "#1D7A45", "#0F2A1A"
+DISCS = {"outer-ring": (80, "#43B36B"), "inner-ring": (70, "#69CA89"), "surface": (60, "#8FE0A6")}
+INK = "#0C2B19"
+CENTRE_X, CENTRE_Y, UNIT, TILT = 512, 1000, 620 / 80, -8
+EYE_X, EYE_Y, EYE_WIDTH, EYE_HEIGHT, EYE_EDGE, LOWER_LID, SMILE = 26.9, -24, 15.6, 17.6, 2.7, 0.36, 0.62
+CORNER = 230
+DEV_BAND = "#2D6AC4"
 FONTS = ["/System/Library/Fonts/SFNS.ttf", "/System/Library/Fonts/Helvetica.ttc"]
 
 
-def canvas():
-    return Image.new("L", (SIZE * SCALE, SIZE * SCALE), 0)
+def eye(side: int) -> list[tuple[float, float]]:
+    steps, top, bottom = 40, [], []
+    turn = math.radians(TILT)
+    for index in range(steps + 1):
+        x = -math.cos(index / steps * math.pi)
+        edge = math.sqrt(max(0, 1 - x * x))
+        upper, lower = -edge, min(edge, 1 - 2 * LOWER_LID - SMILE * (1 - x * x) * 1.05)
+        if lower - upper < 0.17:
+            middle, half = (upper + lower) / 2, 0.085 * math.sqrt(edge + 0.02)
+            upper, lower = middle - half, middle + half
+        top.append((x, upper))
+        bottom.append((x, lower))
+    points = [(side * EYE_X + x * EYE_WIDTH, EYE_Y + y * EYE_HEIGHT) for x, y in top + bottom[::-1]]
+    return [(CENTRE_X + (x * math.cos(turn) - y * math.sin(turn)) * UNIT, CENTRE_Y + (x * math.sin(turn) + y * math.cos(turn)) * UNIT) for x, y in points]
 
 
-def finish(mask: Image.Image, colour) -> Image.Image:
-    alpha = mask.resize((SIZE, SIZE), Image.LANCZOS)
-    layer = Image.new("RGBA", (SIZE, SIZE), colour + (0,))
-    layer.putalpha(alpha)
-    return layer
+def shapes():
+    return [*DISCS, "eyes"]
 
 
-def disc(draw: ImageDraw.ImageDraw, diameter_units: float, fill: int):
-    r = diameter_units / 2 * UNIT * SCALE
-    c = CENTRE * SCALE
-    draw.ellipse((c - r, c - r, c + r, c + r), fill=fill)
-
-
-def ring(outer_units: float, inner_units: float) -> Image.Image:
-    mask = canvas()
+def layer(name: str, zoom: float = 1) -> Image.Image:
+    mask = Image.new("L", (SIZE * SCALE, SIZE * SCALE), 0)
     draw = ImageDraw.Draw(mask)
-    disc(draw, outer_units, 255)
-    disc(draw, inner_units, 0)
-    return mask
+    place = lambda x, y: ((SIZE / 2 + (x - SIZE / 2) * zoom) * SCALE, (SIZE / 2 + (y - SIZE / 2) * zoom) * SCALE)
+    if name == "eyes":
+        for side in (-1, 1):
+            outline = [place(*point) for point in eye(side)]
+            draw.polygon(outline, fill=255)
+            soft = EYE_EDGE / 2 * UNIT * zoom * SCALE
+            draw.line([*outline, outline[0]], fill=255, width=round(soft * 2))
+            for x, y in outline:
+                draw.ellipse((x - soft, y - soft, x + soft, y + soft), fill=255)
+    else:
+        reach = DISCS[name][0] * UNIT
+        draw.ellipse((*place(CENTRE_X - reach, CENTRE_Y - reach), *place(CENTRE_X + reach, CENTRE_Y + reach)), fill=255)
+    image = Image.new("RGBA", (SIZE, SIZE), INK if name == "eyes" else DISCS[name][1])
+    image.putalpha(mask.resize((SIZE, SIZE), Image.LANCZOS))
+    return image
 
 
-def eyes() -> Image.Image:
-    mask = canvas()
-    draw = ImageDraw.Draw(mask)
-    d = EYE * UNIT * SCALE
-    cy = (CENTRE - EYE_RISE * UNIT) * SCALE
-    for side, sign in (("left", -1), ("right", 1)):
-        cx = (CENTRE + sign * EYE_SPACING / 2 * UNIT) * SCALE
-        eye = canvas()
-        ImageDraw.Draw(eye).ellipse((cx - d / 2, cy - d / 2, cx + d / 2, cy + d / 2), fill=255)
-        # The lower lid, as the face draws it: a band whose top edge sits `position`% up the eye, turned about its centre.
-        rotation, position = HAPPY_LOWER_LID[side]
-        edge = (0.5 - position / 100) * d
-        a = math.radians(rotation)
-        points = [(x, y) for x, y in ((-d, edge), (d, edge), (d, edge + d), (-d, edge + d))]
-        lid = [(cx + x * math.cos(a) - y * math.sin(a), cy + x * math.sin(a) + y * math.cos(a)) for x, y in points]
-        ImageDraw.Draw(eye).polygon(lid, fill=0)
-        mask.paste(255, mask=eye)
-    return mask
+def tile(zoom: float = 1, fill: str | None = TILE) -> Image.Image:
+    image = Image.new("RGBA", (SIZE, SIZE), fill or (0, 0, 0, 0))
+    for name in shapes():
+        image.alpha_composite(layer(name, zoom))
+    return image
+
+
+def rounded(image: Image.Image) -> Image.Image:
+    mask = Image.new("L", (SIZE * SCALE, SIZE * SCALE), 0)
+    ImageDraw.Draw(mask).rounded_rectangle((0, 0, SIZE * SCALE, SIZE * SCALE), CORNER * SCALE, fill=255)
+    image = image.copy()
+    image.putalpha(mask.resize((SIZE, SIZE), Image.LANCZOS))
+    return image
+
+
+def save(image: Image.Image, path: Path, size: int = SIZE):
+    image.resize((size, size), Image.LANCZOS).save(path)
 
 
 def font(size: int) -> ImageFont.FreeTypeFont:
@@ -89,75 +101,91 @@ def font(size: int) -> ImageFont.FreeTypeFont:
 
 
 def band() -> tuple[Image.Image, Image.Image]:
-    # Above the bottom curve of the iOS squircle mask, as on the old Dev icon.
-    top, bottom = int(SIZE * 0.775), int(SIZE * 0.925)
-    strip = Image.new("RGBA", (SIZE, SIZE), DEV_BAND + (0,))
-    ImageDraw.Draw(strip).rectangle((0, top, SIZE, bottom), fill=DEV_BAND + (255,))
+    top, bottom = int(SIZE * 0.09), int(SIZE * 0.24)
+    strip = Image.new("RGBA", (SIZE, SIZE), (0, 0, 0, 0))
+    ImageDraw.Draw(strip).rectangle((0, top, SIZE, bottom), fill=DEV_BAND)
     label = Image.new("RGBA", (SIZE, SIZE), (255, 255, 255, 0))
-    draw = ImageDraw.Draw(label)
-    face = font(int((bottom - top) * 0.62))
-    box = draw.textbbox((0, 0), "DEV", font=face)
-    x = (SIZE - (box[2] - box[0])) / 2 - box[0]
-    y = (top + bottom) / 2 - (box[3] - box[1]) / 2 - box[1]
-    draw.text((x, y), "DEV", font=face, fill=(255, 255, 255, 255))
+    ImageDraw.Draw(label).text((SIZE / 2, (top + bottom) / 2), "DEV", font=font(int((bottom - top) * 0.62)), fill="white", anchor="mm")
     return strip, label
 
 
-def srgb(rgb) -> str:
-    return "extended-srgb:" + ",".join(f"{v / 255:.5f}" for v in rgb) + ",1.00000"
+def solid(colour: str) -> str:
+    return "extended-srgb:" + ",".join(f"{int(colour[i:i + 2], 16) / 255:.5f}" for i in (1, 3, 5)) + ",1.00000"
 
 
-def tinted(grey: float, alpha: float = 1.0):
-    return [{"appearance": "tinted", "value": {"solid": f"extended-gray:{grey:.5f},{alpha:.5f}"}}]
+def composer_layer(name: str, glass: bool, grey: float):
+    tinted = [{"appearance": "tinted", "value": {"solid": f"extended-gray:{grey:.5f},1.00000"}}]
+    return {"name": name, "image-name": f"{name}.png", "glass": glass, "fill-specializations": tinted}
 
 
-def layer(name: str, glass: bool, grey: float, alpha: float = 1.0):
-    return {"name": name, "image-name": f"{name}.png", "glass": glass, "fill-specializations": tinted(grey, alpha)}
-
-
-def write(name: str, dev: bool):
+def write_composer(name: str, dev: bool):
     root = ASSETS / f"{name}.icon"
     shutil.rmtree(root, ignore_errors=True)
     (root / "Assets").mkdir(parents=True)
-    images = {
-        "eyes": finish(eyes(), EYE_WHITE),
-        "surface": finish(ring(SURFACE, 0), GREEN["surface"]),
-        "inner-ring": finish(ring(INNER, SURFACE), GREEN["inner"]),
-        "outer-ring": finish(ring(FACE, INNER), GREEN["outer"]),
-    }
-    # Front to back: the eyes float in front of the face, which sits on the background.
+    images = {shape: layer(shape) for shape in shapes()}
     groups = [
-        {"name": "Eyes", "layers": [layer("eyes", True, 1.0)], "shadow": {"kind": "neutral", "opacity": 0.3}},
+        {"name": "Eyes", "layers": [composer_layer("eyes", False, 0.08)], "shadow": {"kind": "neutral", "opacity": 0}},
         {
             "name": "Face",
-            "layers": [layer("surface", False, 0.62, 0.55), layer("inner-ring", False, 0.85, 0.7), layer("outer-ring", True, 1.0)],
-            "translucency": {"enabled": True, "value": 0.15},
+            "layers": [composer_layer("surface", False, 1), composer_layer("inner-ring", False, 0.72), composer_layer("outer-ring", True, 0.5)],
             "shadow": {"kind": "neutral", "opacity": 0.4},
         },
     ]
     if dev:
-        strip, label = band()
-        images["band"], images["band-label"] = strip, label
+        images["band"], images["band-label"] = band()
         groups.insert(0, {
             "name": "Ribbon",
-            "layers": [layer("band-label", False, 1.0), layer("band", False, 0.25, 0.85)],
+            "layers": [composer_layer("band-label", False, 1), composer_layer("band", False, 0.25)],
             "shadow": {"kind": "neutral", "opacity": 0.35},
         })
     for image_name, image in images.items():
         image.save(root / "Assets" / f"{image_name}.png")
     icon = {
         "fill-specializations": [
-            {"value": {"solid": srgb(LIGHT_FILL)}},
-            {"appearance": "dark", "value": {"solid": srgb(DARK_FILL)}},
+            {"value": {"solid": solid(TILE)}},
+            {"appearance": "dark", "value": {"solid": solid(TILE_DARK)}},
             {"appearance": "tinted", "value": "automatic"},
         ],
         "groups": groups,
         "supported-platforms": {"squares": "shared"},
     }
     (root / "icon.json").write_text(json.dumps(icon, indent=2) + "\n")
-    print(f"wrote assets/{name}.icon")
+
+
+def svg(corner: int, attributes: str, clip: bool) -> str:
+    discs = "\n".join(f'    <circle cx="{CENTRE_X}" cy="{CENTRE_Y}" r="{radius * UNIT:g}" fill="{colour}"/>' for radius, colour in DISCS.values())
+    eyes = "\n".join('    <path fill="{0}" stroke="{0}" stroke-width="{1:g}" stroke-linejoin="round" d="M{2}Z"/>'.format(INK, EYE_EDGE * UNIT, "L".join(f"{x:.1f} {y:.1f}" for x, y in eye(side))) for side in (-1, 1))
+    tile_shape = f'<rect width="{SIZE}" height="{SIZE}"' + (f' rx="{corner}"' if corner else "")
+    opened = '  <clipPath id="tile">' + tile_shape + '/></clipPath>\n  <g clip-path="url(#tile)">' if clip else "  <g>"
+    return f"""<svg xmlns="http://www.w3.org/2000/svg" {attributes}viewBox="0 0 {SIZE} {SIZE}">
+  <title>L2</title>
+  <desc>A round green face smiling up from the bottom of a green tile.</desc>
+{opened}
+    {tile_shape} fill="{TILE}"/>
+{discs}
+{eyes}
+  </g>
+</svg>
+"""
 
 
 if __name__ == "__main__":
-    write("L2", dev=False)
-    write("L2-Dev", dev=True)
+    write_composer("L2", dev=False)
+    write_composer("L2-Dev", dev=True)
+    full, mark = tile(), rounded(tile())
+    full.convert("RGB").save(ASSETS / "app-icon.png")
+    dev_icon = full.copy()
+    for part in band():
+        dev_icon.alpha_composite(part)
+    dev_icon.convert("RGB").save(ASSETS / "app-icon-dev.png")
+    tile(zoom=0.6, fill=None).save(ASSETS / "adaptive-icon.png")
+    save(mark, ASSETS / "favicon.png", 192)
+    save(full, WEB / "apple-touch-icon.png", 180)
+    save(mark, WEB / "icon-192.png", 192)
+    save(mark, WEB / "icon-512.png", 512)
+    save(tile(zoom=0.82), WEB / "icon-maskable-512.png", 512)
+    for size in (96, 256, 512):
+        save(mark, BRAND / f"l2-mark-{size}.png", size)
+    (BRAND / "l2-mark.svg").write_text(svg(CORNER, "", True))
+    (BRAND / "l2-mark-bimi.svg").write_text(svg(0, 'version="1.2" baseProfile="tiny-ps" ', False))
+    print("wrote the iOS, Android, web and brand icons")

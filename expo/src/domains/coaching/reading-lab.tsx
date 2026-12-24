@@ -23,7 +23,7 @@ import { ReadingText } from '@/domains/reading/reading-text';
 import { paragraphSentences } from '@/domains/reading/reading-position';
 import { ReadingNarrationControls, useReadingNarration } from '@/domains/reading/reading-narration';
 import { ReadingReflection, readingEstimateLabel } from '@/domains/reading/reading-reflection';
-import { CoachFace } from './coach-face';
+import { L2Face } from '@/platform/sensory/l2-face/l2-face';
 import { LatestCoachTurn, useCoachTranscript } from './coach-transcript';
 import { useStructuredOperation } from './structured-session-state';
 import { difficultyChoices, PracticeCreation, PracticeProposal, ProposalArt, ProposalChooser, ProposalSetting, proposalStyles } from './practice/proposal';
@@ -602,7 +602,7 @@ export function ReadingLabDiscussion({ articleId, open, onToggle, onQuickAction,
           onToggle();
         }}>
         <View style={[styles.discussionFace, { borderColor: colors.accent + '40' }]}>
-          <CoachFace size={36} expression="happy" />
+          <L2Face size={36} expression="happy" />
         </View>
         {(open || cueEngaged) && <View style={[styles.discussionPill, { borderColor: colors.accent + '33' }]}>
           <Label style={styles.discussionCue}>{cue}</Label><ChevronRight size={14} color={colors.accent} />

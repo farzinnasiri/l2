@@ -8,7 +8,7 @@ import { LANGUAGES } from '@shared/learning-profile/languages';
 import Svg, { Path, Rect } from 'react-native-svg';
 import Animated, { cancelAnimation, useAnimatedStyle, useReducedMotion, useSharedValue, withSequence, withTiming } from 'react-native-reanimated';
 import { CircleButton, HeaderButton, Label, PressableScale, useColors } from '@/components/ui';
-import { CoachFace } from './coach-face';
+import { ChatFace, type ChatFaceState } from './chat-face';
 import { ProgressRing } from '@/components/progress-ring';
 import type { Palette } from '@/theme/appearance';
 import { LanguageProfileSwitcher } from '@/domains/learning-profile/language-profile-switcher';
@@ -30,9 +30,10 @@ function todayTone(colors: Palette, ready: boolean, progress: number, celebratin
   return { fill: colors.card, ink: colors.text, ring: colors.muted };
 }
 
-export function CoachHomeHeader({ onBack, onExit, data, onHistory, historyDisabled, onHome, onUtilityOpen, historyTrigger, conversationLabel, completion, newConversation, onSettings, faceRef, faceHidden }: {
+export function CoachHomeHeader({ onBack, onExit, data, onHistory, historyDisabled, onHome, onUtilityOpen, historyTrigger, conversationLabel, completion, newConversation, onSettings, faceRef, faceHidden, chatFace }: {
   faceRef?: Ref<ComponentRef<typeof View>>;
   faceHidden?: boolean;
+  chatFace: ChatFaceState;
   onBack?: () => void;
   onExit?: () => void;
   data: HomeData | null | undefined;
@@ -166,7 +167,7 @@ export function CoachHomeHeader({ onBack, onExit, data, onHistory, historyDisabl
   const header = nativeChat ? <View style={styles.chatBar}>
     <View style={styles.chatSide}><CircleButton icon={ChevronLeft} label="Back" onPress={onBack} /></View>
     <View style={styles.chatTitle} accessible accessibilityRole="header" accessibilityLabel="L2">
-      <View ref={faceRef} style={{ opacity: faceHidden ? 0 : 1 }}><CoachFace size={30} animated={false} /></View>
+      <View ref={faceRef} style={{ opacity: faceHidden ? 0 : 1 }}><ChatFace {...chatFace} /></View>
       <Text style={[styles.chatName, { color: colors.text, opacity: faceHidden ? 0 : 1 }]}>L2</Text>
     </View>
     <View style={[styles.chatSide, styles.chatActions]}>

@@ -19,7 +19,7 @@ import { SidebarHistory } from './sidebar-history';
 import { LanguageProfileSwitcher } from '@/domains/learning-profile/language-profile-switcher';
 import { setSidebarCollapsed, useSidebarCollapsed } from './sidebar-state';
 
-const mark = require('../../assets/brand/l2-face-smile-transparent.svg');
+const mark = require('../../assets/brand/l2-mark.svg');
 
 function NavLink({ name, href, label, selected, style, children }: {
   name: TabName; href: string; label: string; selected: boolean; style: StyleProp<ViewStyle>; children: ReactNode;

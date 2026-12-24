@@ -3,9 +3,10 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
+    "headless": "node --max-old-space-size=384 --env-file-if-exists=.env.experiments.local headless/engine/run.mjs",
     "lint": "eslint",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p headless",
     "lint:boundaries": "eslint -c eslint.boundaries.mjs convex shared expo/src"
   },
   "dependencies": {
@@ -23,8 +24,10 @@
     "zod": "^4.4.3"
   },
   "devDependencies": {
+    "@sinonjs/fake-timers": "15.5.0",
     "@testing-library/react": "^16.3.0",
     "@types/node": "^26.1.0",
+    "@types/sinonjs__fake-timers": "15.0.1",
     "@types/ws": "^8.18.1",
     "convex-test": "^0.0.54",
     "eslint": "^9.39.4",

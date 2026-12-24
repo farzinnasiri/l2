@@ -63,3 +63,6 @@ scripts/chat-bench/runs/*/prompts/
 !scripts/chat-bench/runs/hydrogen-trim-2/prompts/
 scripts/pronunciation-eval/corpus/
 scripts/pronunciation-eval/.build/
+
+# Local-only test credentials
+/.local/

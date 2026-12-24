@@ -537,8 +537,10 @@ export async function acceptExchange(ctx: MutationCtx, session: Session, exchang
   if (profile && updated.status === "active" && updated.ahead.length < ZONE_SESSION.exchangesAhead) await requestWriting(ctx, updated, profile, now);
 }
 
-export async function endSession(ctx: MutationCtx, session: Session, profile: Profile, reason: NonNullable<Session["endReason"]>, now: number) {
-  if (session.status !== "active") return;
+export async function endSession(ctx: MutationCtx, current: Session, profile: Profile, reason: NonNullable<Session["endReason"]>, now: number) {
+  if (current.status !== "active") return;
+  await settleWaiting(ctx, current, profile, null, now);
+  const session = (await ctx.db.get(current._id))!;
   const memory = await ensureMemory(ctx, profile._id, now);
   const played = session.flow.answered > 0;
   await ctx.db.patch(memory._id, {

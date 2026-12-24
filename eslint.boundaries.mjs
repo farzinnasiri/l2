@@ -1,10 +1,33 @@
+import { readFileSync } from "node:fs";
 import path from "node:path";
 import tseslint from "typescript-eslint";
 import reactHooks from "eslint-plugin-react-hooks";
 
 
+const unconverted = new Set(JSON.parse(readFileSync(new URL("./headless/unconverted.json", import.meta.url), "utf8")));
+const CONVEX_HOOKS = /^use(?:Query|Queries|PaginatedQuery|Mutation|Action|Convex)$/;
+
 const rootBoundaries = {
   rules: {
+    "components-only-draw": {
+      meta: { type: "problem", schema: [] },
+      create(context) {
+        const file = path.relative(import.meta.dirname, context.filename);
+        let calls = false;
+        return {
+          ImportDeclaration(node) {
+            if (node.source.value !== "convex/react") return;
+            const hook = node.specifiers.find((specifier) => CONVEX_HOOKS.test(specifier.imported?.name ?? ""));
+            if (!hook) return;
+            calls = true;
+            if (!unconverted.has(file)) context.report({ node: hook, message: "A component only draws. Move this into the screen's use-….ts hook, so it can run headless." });
+          },
+          "Program:exit"(node) {
+            if (!calls && unconverted.has(file)) context.report({ node, message: "This file no longer calls Convex. Remove it from headless/unconverted.json." });
+          },
+        };
+      },
+    },
     "expo-backend-imports": {
       meta: { type: "problem", schema: [] },
       create(context) {
@@ -39,6 +62,11 @@ export const boundaries = [
         { regex: "^@l2/", message: "The Next source tree is gone; import from @/, @shared/ or @backend/_generated." },
       ] }],
     },
+  },
+  {
+    files: ["expo/src/**/*.tsx"],
+    ignores: ["**/*.test.tsx"],
+    rules: { "l2/components-only-draw": "error" },
   },
   {
     files: ["shared/**/*.ts"],

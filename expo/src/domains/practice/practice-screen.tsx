@@ -22,7 +22,7 @@ import { KeyboardAvoidingView } from "@/platform/keyboard/keyboard";
 import { useInteractionSound } from "@/platform/audio/interaction-sound";
 import { resolveAdaptivePhrase } from "@/domains/learning-profile/adaptive-copy";
 import { useL2 } from "@/shell/l2-provider";
-import { CoachFace } from "@/domains/coaching/coach-face";
+import { L2Face } from "@/platform/sensory/l2-face/l2-face";
 import { dismissCoachSurface, openCoachSurface, useCoachSurface, type SurfaceRequest } from "@/domains/coaching/surface-handoff";
 
 import { PracticeSetup, type PracticeChoices } from "./practice-setup";
@@ -341,7 +341,7 @@ function PracticeSession({ profileId, language, proficiency, params }: {
       (run.phase === "choose" && (preferences === undefined || journey === undefined))) {
     return <View style={styles.preparing}>
       <CollectionPaper glyphs={false} />
-      <ActivityIndicator size="large" color={colors.accent} />
+      <L2Face size={96} doing="thinking" />
       <Label variant="muted" style={styles.progressText}>
         {resolveAdaptivePhrase("practice.preparingSession", language, proficiency).text}
       </Label>
@@ -513,6 +513,6 @@ function PracticeCoach({ expression, scope, onPress, disabled }: {
       if (open) dismissCoachSurface();
       else { Keyboard.dismiss(); onPress(); }
     }}>
-    <CoachFace size={32} expression={expression} animated={false} />
+    <L2Face size={32} expression={expression} />
   </HeaderButton>;
 }

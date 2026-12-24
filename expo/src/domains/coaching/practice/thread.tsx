@@ -2,7 +2,6 @@ import type { ReactNode } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 import { Button, Card, Label } from '@/components/ui';
 import type { LanguageCode } from '@shared/learning-profile/languages';
-import { CoachFace } from '../coach-face';
 import { MessageBubble, PhoneBubble, TurnBubble } from '../coach-message';
 import { StructuredError, StructuredMessage, ThreadRow, styles as sessionStyles } from '../structured-ui';
 import type { useStructuredTurn } from '../structured-session-state';
@@ -33,7 +32,7 @@ export function PracticeTurns({ messages, rowIds, turn, onEdit, latestReplyId, l
   const native = Platform.OS !== 'web';
   const { pending } = turn;
   const pendingSaved = messages.some(message => message.role === 'user' && message.clientTurnId === pending?.clientTurnId);
-  const speaker = native && <View style={styles.speaker}><CoachFace size={21} animated={false} /><Label variant="caption">L2</Label></View>;
+  const speaker = native && <View style={styles.speaker}><Label variant="caption">L2</Label></View>;
   return <>
     {messages.map((message, index) => message.role !== 'assistant'
       ? <ThreadRow key={rowIds[index]} id={rowIds[index]}>

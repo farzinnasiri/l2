@@ -123,7 +123,7 @@ Scan: one FAIL left, on C's Start button. It's a false positive: the button sits
 
 C, the hill town, with two conditions. First, the scene has to earn its space: L2 lives in it, and it can be swiped. Second, the app's core design language stays. We fix it and make it consistent, native on each platform (web now, iOS now, Android later).
 
-So the scene uses the **existing painted landscapes** (`assets/images/today-{morning,daytime,evening,night}.png`) rather than a new drawing. Type stays **Inter**, and colour stays the **appearance tokens** (`theme/appearance-tokens.ts`, including the user's accent). The face keeps its rings and expression colours. What changes is structure, spacing and behaviour.
+So the scene uses the **existing painted landscapes** (`assets/images/today-{morning,daytime,evening,night}.png`) rather than a new drawing. Type stays **Inter**, and colour stays the **appearance tokens** (`theme/appearance-tokens.ts`, including the user's accent). The face keeps its rings. What changes is structure, spacing and behaviour.
 
 ## Design language (kept, made consistent)
 
@@ -155,7 +155,7 @@ So the scene uses the **existing painted landscapes** (`assets/images/today-{mor
 8. **Settings.** A full sheet from the avatar (a page on desktop), as one grouped list on every platform: profile; Learning {language}; How L2 talks; App; What L2 knows; Log out. No icon squares and no tabs. Changes save as you make them; the theme previews while it saves. Profile edits open in place and come back to Settings.
 9. **Progress.** Pushed from the week page: the level as the hero, Check my level, this week's bars, and words by stage.
 10. **Today at night, dark.** The night landscape and the dark tokens. The panel switches to Done today / Still open.
-11. **Face.** One set of proportions everywhere, measured from the brand mark (`assets/brand/l2-face-smile-transparent.svg`) and kept in `platform/sensory/l2-face/geometry.ts`. Both the native and the web face draw from it. (9 Dec: the earlier "bigger eyes, thinner rings" made L2 look odd on the phone and drifted from the web, so it was dropped.)
+11. **Face.** Redrawn on 24 Dec. `DESIGN.md`, "L2's Face", has the rules.
 
 ## Navigation
 
@@ -180,7 +180,7 @@ So the scene uses the **existing painted landscapes** (`assets/images/today-{mor
 | Log time ✓ | sheet dismisses; Today's ring animates from 10 to 35 | success notification |
 | −/+ minutes, any tile or chip | value changes | selection |
 | Settings toggle, segment, swatch | applies at once | selection |
-| Face expression change | colours, lids and tilt blend over 420 ms from wherever they are, no hard steps | none |
+| Face expression change | lids, gaze and tilt spring from wherever they are, no hard steps; the colour never changes | none |
 
 With Reduce Motion on, folds and lifts become 200 ms crossfades. Haptics still fire.
 

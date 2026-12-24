@@ -4,7 +4,7 @@ import Animated, { FadeInUp, useReducedMotion } from 'react-native-reanimated';
 import { Circle, G, Path, Rect, Svg } from 'react-native-svg';
 import type { L2Expression } from '@shared/sensory/model';
 import type { LanguageDressing } from '@/domains/learning-profile/getting-ready/getting-ready-content';
-import { CoachFace } from '@/domains/coaching/coach-face';
+import { L2Face } from '@/platform/sensory/l2-face/l2-face';
 
 const art: Record<LanguageDressing['accessory'], React.ReactNode> = {
     mustache: (
@@ -56,6 +56,8 @@ const art: Record<LanguageDressing['accessory'], React.ReactNode> = {
     ),
 };
 
+const AHEAD = { x: 0, y: 0 };
+
 const positions = {
   mustache: { left: 0.255, top: 0.58, width: 0.49, height: 0.22 },
   glasses: { left: 0.15, top: 0.31, width: 0.7, height: 0.25 },
@@ -69,14 +71,7 @@ export function PreparationFace({ expression, size, accessory, colors }: {
   const reduced = useReducedMotion();
   const position = accessory && positions[accessory];
   return <View style={{ width: size, height: size * (accessory === 'scarf' ? 1.15 : 1) }}>
-    <CoachFace expression={expression} size={size} />
-    {colors && <View pointerEvents="none" style={{ position: 'absolute', inset: 0, width: size, height: size }}
-      accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-      <Svg width={size} height={size} viewBox="0 0 100 100">
-        <Circle cx={50} cy={50} r={47.5} strokeWidth={5} stroke={colors.outer} fill="none" />
-        <Circle cx={50} cy={50} r={42.3} strokeWidth={5.4} stroke={colors.inner} fill="none" />
-      </Svg>
-    </View>}
+    <L2Face expression={accessory && expression === 'excited' ? 'happy' : expression} size={size} colors={colors} gaze={accessory && AHEAD} />
     {accessory && position && <Animated.View key={accessory} pointerEvents="none"
       entering={reduced ? undefined : FadeInUp.duration(motionDuration.surface).easing(motionEasing.out)}
       style={{ position: 'absolute', left: position.left * size, top: position.top * size,

@@ -61,7 +61,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   scheme: variant.scheme,
   orientation: 'portrait',
   userInterfaceStyle: 'automatic',
-  // Dev carries a band (scripts/variant-icons.py).
+  // Dev carries a band (scripts/l2-icon.py).
   icon: variant.icon,
   ios: {
     icon: variant.iosIcon,
@@ -80,7 +80,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   android: {
     package: variant.id,
     softwareKeyboardLayoutMode: 'resize',
-    adaptiveIcon: { foregroundImage: './assets/l2-face.png', backgroundColor: '#f4f8fc' },
+    adaptiveIcon: { foregroundImage: './assets/adaptive-icon.png', backgroundColor: '#1D7A45' },
     intentFilters: [{
       action: 'VIEW',
       autoVerify: true,
@@ -91,7 +91,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   web: {
     bundler: 'metro',
     output: 'server',
-    favicon: './assets/l2-face.png',
+    favicon: './assets/favicon.png',
   },
   // Over-the-air updates carry JavaScript and assets only. The fingerprint
   // changes with native code, so an update never reaches a binary it can't run.

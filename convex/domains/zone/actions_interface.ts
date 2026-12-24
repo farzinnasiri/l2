@@ -42,7 +42,8 @@ export const writeExchange = internalAction({
       const exchange = await withL2AiTrace(ctx, {
         actorId: String(context.userId), feature: "zone_writer", sessionId: String(args.sessionId),
         properties: { "learning_profile.id": String(context.learningProfileId) },
-      }, async () => await written(context).catch(() => {
+      }, async () => await written(context).catch((error: unknown) => {
+        if (Date.now() - startedAt >= WRITER_TIMEOUT_MS) throw error;
         event.set("zone.second_attempt", true);
         return written(context.brief.beat === "chat" && !context.brief.offer ? context : asChat(context));
       }));

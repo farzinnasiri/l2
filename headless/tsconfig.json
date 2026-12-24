@@ -1,0 +1,32 @@
+{
+  "extends": "../expo/tsconfig.json",
+  "compilerOptions": {
+    "paths": {
+      "react-native": [
+        "./native/react-native.ts"
+      ],
+      "expo-router": [
+        "./native/expo-router.ts"
+      ],
+      "react": [
+        "../expo/node_modules/@types/react"
+      ],
+      "react-dom/client": [
+        "../expo/node_modules/@types/react-dom/client"
+      ],
+      "@/*": [
+        "../expo/src/*"
+      ],
+      "@shared/*": [
+        "../shared/*"
+      ],
+      "@backend/*": [
+        "../convex/*"
+      ]
+    }
+  },
+  "include": [
+    "./**/*.ts",
+    "../vitest.config.ts"
+  ]
+}

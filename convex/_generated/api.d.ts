@@ -240,6 +240,7 @@ import type * as domains_zone_ai_allowance from "../domains/zone/ai_allowance.js
 import type * as domains_zone_catalog_index from "../domains/zone/catalog/index.js";
 import type * as domains_zone_catalog_intents from "../domains/zone/catalog/intents.js";
 import type * as domains_zone_catalog_it from "../domains/zone/catalog/it.js";
+import type * as domains_zone_catalog_life from "../domains/zone/catalog/life.js";
 import type * as domains_zone_catalog_photos from "../domains/zone/catalog/photos.js";
 import type * as domains_zone_catalog_types from "../domains/zone/catalog/types.js";
 import type * as domains_zone_conversation from "../domains/zone/conversation.js";
@@ -533,6 +534,7 @@ declare const fullApi: ApiFromModules<{
   "domains/zone/catalog/index": typeof domains_zone_catalog_index;
   "domains/zone/catalog/intents": typeof domains_zone_catalog_intents;
   "domains/zone/catalog/it": typeof domains_zone_catalog_it;
+  "domains/zone/catalog/life": typeof domains_zone_catalog_life;
   "domains/zone/catalog/photos": typeof domains_zone_catalog_photos;
   "domains/zone/catalog/types": typeof domains_zone_catalog_types;
   "domains/zone/conversation": typeof domains_zone_conversation;

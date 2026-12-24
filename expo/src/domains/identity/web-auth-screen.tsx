@@ -35,7 +35,7 @@ export function WebAuthScreen({ signup = false }: { signup?: boolean }) {
     '--auth-title-font': 'Inter-Bold',
   } as const;
   const homeLink = <a href="/" aria-label="L2 home">
-    <Image source={require('../../../assets/brand/l2-face-smile-transparent.svg')} alt="L2" style={{ width: 56, height: 56 }} />
+    <Image source={require('../../../assets/brand/l2-mark.svg')} alt="L2" style={{ width: 56, height: 56 }} />
   </a>;
 
   return <div style={{ flex: 1, minHeight: 0, overflowY: 'auto' }}>
