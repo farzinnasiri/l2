@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Platform, View } from 'react-native';
 import { api } from '@backend/_generated/api';
 import type { Id } from '@backend/_generated/dataModel';
-import { Button, Label, Waiting } from '@/components/ui';
+import { Button, Label, Waiting, useColors } from '@/components/ui';
 import { useInteractionSound } from '@/platform/audio/interaction-sound';
 import { haptic } from '@/platform/haptics';
 import { useL2 } from '@/shell/l2-provider';
@@ -14,6 +14,8 @@ import type { GuidedLearningAssistance, GuidedLearningRequirement } from '@share
 import { LANGUAGES } from '@shared/learning-profile/languages';
 import { PracticeDock } from './practice/dock';
 import { PracticeHeader } from './practice/header';
+import { PracticePreparing } from './practice/proposal';
+import { MessageMarkdown } from './message-markdown';
 import { PRACTICE_SUPPORT, helpStyles, usePracticeHelp } from './practice/help';
 import { PracticeWorkingOn } from './practice/points';
 import { usePracticeService } from './practice/service';
@@ -67,7 +69,7 @@ export function GuidedSession({ id, session, availability, underOverlayHeader, o
     const previous = saved[index - 1];
     const clientTurnId = message.role === 'assistant' && previous?.role === 'user'
       && previous.sequence + 1 === message.sequence ? previous.clientTurnId : message.clientTurnId;
-    return { _id: message._id, role: message.role, content: message.content, clientTurnId, createdAt: message.createdAt } as unknown as CoachMessage;
+    return { _id: message._id, role: message.role, content: message.content, lines: message.lines, clientTurnId, createdAt: message.createdAt } as unknown as CoachMessage;
   });
   const active = data?.status === 'active';
   const canContinue = turnAllowed('guided_learning', availability, session);
@@ -99,6 +101,7 @@ export function GuidedSession({ id, session, availability, underOverlayHeader, o
     why: explainable && latestReply ? { load: () => practice.why(latestReply._id) } : undefined,
     menu: pattern.length ? [{ id: 'pattern', title: 'The pattern' }] : [],
     extra: () => ({ title: 'The pattern', body: <PatternPanel requirements={pattern} /> }),
+    reference: ['pattern'],
   });
   const completed = data && ['reviewing', 'completed', 'ended_incomplete'].includes(data.status);
   const result = useStructuredReview({
@@ -132,12 +135,12 @@ export function GuidedSession({ id, session, availability, underOverlayHeader, o
     } : undefined,
   };
   const restart = () => onRestart('guided_learning', preset);
-  if (status === 'starting') return <Waiting label={`Preparing ${request.target.label}…`} />;
-  if (status === 'failed') return <StructuredPage>
-    <Label variant="heading">This learning session needs another try</Label>
-    <Button label="Set up again" disabled={!startAllowed('guided_learning', availability)} onPress={restart} />
-    <Button label="Back to Chat" variant="ghost" onPress={onHome} />
-  </StructuredPage>;
+  if (status === 'starting' || status === 'failed') return <View style={practiceStyles.opening}>
+    <PracticeHeader title={request.target.label} detail="Learn with L2" onHome={onHome} onHistory={onHistory} />
+    <PracticePreparing eyebrow="L2 is getting your lesson ready" title={request.target.label} body={request.target.outcome}
+      failure={status === 'failed' ? 'L2 couldn’t start this lesson. Your choices are saved.' : null}
+      onRetry={startAllowed('guided_learning', availability) ? restart : undefined} />
+  </View>;
 
   const points = guidedPractisedPoints(requirements, messages, review?.coverage);
   const answered = (data.substantiveAttemptCount ?? 0) > 0;
@@ -243,18 +246,21 @@ function guidedHintPreview(hint: PracticeHintDepth, requirement?: GuidedLearning
 }
 
 function PatternPanel({ requirements }: { requirements: GuidedLearningRequirement[] }) {
+  const colors = useColors();
+  const web = Platform.OS === 'web';
   const groups = new Map<string, GuidedLearningRequirement['examples']>();
   for (const requirement of requirements) {
     groups.set(requirement.outcome, [...(groups.get(requirement.outcome) ?? []), ...requirement.examples.slice(0, 2)]);
   }
-  return <View style={helpStyles.groups}>
-    {[...groups].map(([outcome, examples]) => <View key={outcome} style={helpStyles.copy}>
-      <Label style={helpStyles.strong}>{outcome}</Label>
-      {examples.slice(0, 3).map((example, index) => <View key={`${index}-${example.target}`}>
-        <Label>{example.target}</Label>
-        <Label variant="muted">{example.english}</Label>
+  return <View style={web ? helpStyles.groups : helpStyles.sheetGroups}>
+    {[...groups].map(([outcome, examples]) => <View key={outcome} style={web ? helpStyles.copy : helpStyles.groups}>
+      <MessageMarkdown text={outcome} />
+      {examples.slice(0, 3).map((example, index) => <View key={`${index}-${example.target}`}
+        style={!web && [helpStyles.example, { backgroundColor: colors.accentSoft }]}>
+        <Label style={!web && helpStyles.strong}>{example.target.replaceAll('**', '')}</Label>
+        <Label variant="muted">{example.english.replaceAll('**', '')}</Label>
       </View>)}
     </View>)}
-    {Platform.OS === 'web' && <Label variant="caption">Use it in your own answer. Press Escape to go back to writing.</Label>}
+    <Label variant="caption">{web ? 'Use it in your own answer. Press Escape to go back to writing.' : 'Now use it in your own answer.'}</Label>
   </View>;
 }

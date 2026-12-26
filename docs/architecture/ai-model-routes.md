@@ -18,11 +18,16 @@ used in this repository, so this page holds the reasons.
   ahead overall, and one small third-party test had Hydrogen slightly ahead at
   low reasoning. The main Chat falls back to Neon.
 - **DeepSeek V4.1 Flash 1214**, the December 2026 checkpoint, stays on simple
-  utility and background work (orientation, scene planning, phrase packs,
+  utility and background work (scene planning, phrase packs,
   speaking delegation).
 - **Translation** uses DeepSeek Flash with reasoning off. Measured on
   18 November 2026: reasoning on cost 60–200 hidden tokens and about 2 s;
   off, a chat bubble translates in about 0.3 s on the lowest-latency host.
+- **Live practice turns** (Learn with L2, Roleplay, help and hints) use DeepSeek
+  Flash at low reasoning on the highest-throughput host. Measured on
+  26 December 2026 with real prompts: a lesson opening took 1.5–2.4 s, against
+  14–19 s before, and a roleplay turn 0.7–0.8 s. A whole reading in one pass on
+  Helium took 8.6–8.9 s, against 55–114 s for the former five stages.
 - **In the Zone** uses DeepSeek Flash with reasoning off on the
   highest-throughput host, because the learner is looking at the screen while
   it runs. Measured on 17 December 2026 over 15 calls each, the earlier Flash's

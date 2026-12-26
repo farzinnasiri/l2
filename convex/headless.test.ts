@@ -96,14 +96,11 @@ it("runs the learner's core path with no UI", async () => {
   };
 
   vi.spyOn(aiService, "structuredOutput").mockResolvedValueOnce(scenario);
-  vi.spyOn(aiService, "textOutput").mockResolvedValueOnce("You are Marta, a quick barista.");
   const prepared = await learner.action(api.domains.roleplay.actions_interface.generateScenario, {
     coachSessionId: receipt.coachSessionId, situation: receipt.launch.situation, channel: receipt.launch.channel,
     pressure: "realistic", difficulty: "adaptive", castMode: "one", clientRequestId: receipt.clientRequestId,
   });
-  expect(prepared?.status).toBe("ready");
-  const started = await learner.mutation(api.domains.roleplay.interface.start, { roleplaySessionId: prepared!._id });
-  expect(started?.status).toBe("active");
+  expect(prepared?.status).toBe("active");
 
   const [challenge] = await learner.query(api.domains.learning_plan.challenges_interface.listChallenges, { learningProfileId });
   const lockIn = await learner.mutation(api.domains.learning_plan.challenges_interface.start, {

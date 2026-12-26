@@ -20,10 +20,3 @@ export function readingMarkdownToPlainText(markdown: string) {
 export function normalizedReadingText(value: string) {
   return value.replace(/\s+/g, " ").trim();
 }
-
-export function reconcileReadingMarkdown(markdown: string, sentenceTexts: string[]) {
-  const canonicalText = normalizedReadingText(sentenceTexts.map((sentence) => sentence.trim()).join(" "));
-  const visibleMarkdownText = normalizedReadingText(readingMarkdownToPlainText(markdown));
-
-  return visibleMarkdownText === canonicalText ? markdown : canonicalText;
-}

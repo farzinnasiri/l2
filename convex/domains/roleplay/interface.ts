@@ -91,19 +91,6 @@ const listCoachMessages = query({
   },
 });
 
-const getSimulationPrompt = internalQuery({
-  args: {
-    roleplaySessionId: v.id("roleplaySessions"),
-  },
-  handler: async (ctx, args) => {
-    await requireOwnedRoleplaySession(ctx, args.roleplaySessionId);
-    return await ctx.db
-      .query("roleplaySimulationPrompts")
-      .withIndex("by_roleplaySessionId", (q) => q.eq("roleplaySessionId", args.roleplaySessionId))
-      .unique();
-  },
-});
-
 const getTurnByClientId = internalQuery({
   args: {
     roleplaySessionId: v.id("roleplaySessions"),
@@ -128,61 +115,63 @@ const getTurnByClientId = internalQuery({
   },
 });
 
-const start = mutation({
-  args: { roleplaySessionId: v.id("roleplaySessions") },
-  handler: async (ctx, args) => {
-    const { session, userId } = await requireOwnedRoleplaySession(ctx, args.roleplaySessionId);
-    if (!session.scenario) throw new ConvexError("Roleplay scenario is not ready");
-    if (session.status === "active") return session;
-    if (session.status !== "ready") throw new ConvexError("Roleplay is not ready");
+async function openScene(ctx: MutationCtx, roleplaySessionId: Id<"roleplaySessions">) {
+  const { session, userId } = await requireOwnedRoleplaySession(ctx, roleplaySessionId);
+  if (!session.scenario) throw new ConvexError("Roleplay scenario is not ready");
+  if (session.status === "active") return session;
+  if (session.status !== "ready") throw new ConvexError("Roleplay is not ready");
 
-    const now = Date.now();
-    const firstScene = session.scenario.scenes[0];
-    const openerPaceTargetMs = calculateRoleplayPaceTargetMs({
-      baseSeconds: session.scenario.turnTimeLimitSeconds,
-      promptText: session.scenario.opener.content,
-      pressure: session.request.pressure,
-      difficulty: session.request.difficulty,
-    });
-    await ctx.db.insert("roleplayMessages", {
-      roleplaySessionId: args.roleplaySessionId,
-      role: "scene",
-      speakerName: "Scene",
-      content: firstScene?.setup ?? session.scenario.setting,
-      translation: firstScene?.setupTranslation,
-      sceneIndex: 0,
-      turnIndex: 0,
-      createdAt: now,
-    });
-    await ctx.db.insert("roleplayMessages", {
-      roleplaySessionId: args.roleplaySessionId,
-      role: "npc",
-      speakerName: session.scenario.opener.speakerName,
-      content: session.scenario.opener.content,
-      translation: session.scenario.opener.translation,
-      sceneIndex: 0,
-      turnIndex: 0,
-      paceTargetMs: openerPaceTargetMs,
-      createdAt: now + 1,
-    });
-    await ctx.db.patch(args.roleplaySessionId, {
+  const now = Date.now();
+  const firstScene = session.scenario.scenes[0];
+  const openerPaceTargetMs = calculateRoleplayPaceTargetMs({
+    baseSeconds: session.scenario.turnTimeLimitSeconds,
+    promptText: session.scenario.opener.content,
+    pressure: session.request.pressure,
+    difficulty: session.request.difficulty,
+  });
+  await ctx.db.insert("roleplayMessages", {
+    roleplaySessionId,
+    role: "scene",
+    speakerName: "Scene",
+    content: firstScene?.setup ?? session.scenario.setting,
+    translation: firstScene?.setupTranslation,
+    sceneIndex: 0,
+    turnIndex: 0,
+    createdAt: now,
+  });
+  await ctx.db.insert("roleplayMessages", {
+    roleplaySessionId,
+    role: "npc",
+    speakerName: session.scenario.opener.speakerName,
+    content: session.scenario.opener.content,
+    translation: session.scenario.opener.translation,
+    sceneIndex: 0,
+    turnIndex: 0,
+    paceTargetMs: openerPaceTargetMs,
+    createdAt: now + 1,
+  });
+  await ctx.db.patch(roleplaySessionId, {
+    status: "active",
+    startedAt: now,
+    updatedAt: now,
+  });
+  if (session.coachSessionId) {
+    await ctx.db.patch(session.coachSessionId, {
       status: "active",
-      startedAt: now,
       updatedAt: now,
     });
-    if (session.coachSessionId) {
-      await ctx.db.patch(session.coachSessionId, {
-        status: "active",
-        updatedAt: now,
-      });
-    }
-    await emitSuccess(ctx, "roleplay_session_start", String(userId), {
-      "roleplay.id": String(args.roleplaySessionId),
-      "roleplay.difficulty": session.request.difficulty ?? "adaptive",
-      "roleplay.pressure": session.request.pressure ?? "medium",
-    });
-    return await ctx.db.get(args.roleplaySessionId);
-  },
+  }
+  await emitSuccess(ctx, "roleplay_session_start", String(userId), {
+    "roleplay.id": String(roleplaySessionId),
+    "roleplay.difficulty": session.request.difficulty ?? "adaptive",
+    "roleplay.pressure": session.request.pressure ?? "medium",
+  });
+  return await ctx.db.get(roleplaySessionId);
+}
+
+const start = mutation({
+  args: { roleplaySessionId: v.id("roleplaySessions") },
+  handler: async (ctx, args) => await openScene(ctx, args.roleplaySessionId),
 });
 
 const finish = mutation({
@@ -290,7 +279,7 @@ const createPending = internalMutation({
     const coachSessionId = await ctx.db.insert("coachSessions", {
       learningProfileId: generalConversation.learningProfileId,
       mode: "roleplay",
-      historyVisible: false,
+      historyVisible: true,
       generalConversationId: generalConversation._id,
       roleplaySessionId: id,
       accessLeaseExpiresAt: args.accessLeaseExpiresAt,
@@ -311,38 +300,12 @@ const completeScenario = internalMutation({
     briefGoals: v.optional(v.array(v.string())),
     greetingAudioStorageId: v.optional(v.id("_storage")),
     greetingAudioVoice: v.optional(v.string()),
-    prompt: v.object({
-      model: v.string(),
-      promptCompilerInput: v.string(),
-      simulationPrompt: v.string(),
-    }),
     coachAccessClaimId: v.optional(v.id("coachAccessClaims")),
   },
   handler: async (ctx, args) => {
     const { session } = await requireOwnedRoleplaySession(ctx, args.id);
     if (session.status !== "draft") throw new ConvexError("Roleplay scenario cannot be replaced");
     const now = Date.now();
-    const existingPrompt = await ctx.db
-      .query("roleplaySimulationPrompts")
-      .withIndex("by_roleplaySessionId", (q) => q.eq("roleplaySessionId", args.id))
-      .unique();
-    if (existingPrompt) {
-      await ctx.db.patch(existingPrompt._id, {
-        model: args.prompt.model,
-        promptCompilerInput: args.prompt.promptCompilerInput,
-        simulationPrompt: args.prompt.simulationPrompt,
-        updatedAt: now,
-      });
-    } else {
-      await ctx.db.insert("roleplaySimulationPrompts", {
-        roleplaySessionId: args.id,
-        model: args.prompt.model,
-        promptCompilerInput: args.prompt.promptCompilerInput,
-        simulationPrompt: args.prompt.simulationPrompt,
-        createdAt: now,
-        updatedAt: now,
-      });
-    }
     await ctx.db.patch(args.id, {
       status: "ready",
       scenario: args.scenario,
@@ -353,7 +316,7 @@ const completeScenario = internalMutation({
       updatedAt: now,
     });
     if (session.coachSessionId) {
-      await ctx.db.patch(session.coachSessionId, { historyVisible: true, updatedAt: now });
+      await ctx.db.patch(session.coachSessionId, { updatedAt: now });
     }
     await ctx.db.patch(session.chatSessionId, { updatedAt: now });
     await markCoachResultPersisted(ctx, args.coachAccessClaimId, {
@@ -361,6 +324,7 @@ const completeScenario = internalMutation({
       capabilities: ["roleplay_start"],
       accessKey: `roleplay-start:${session.chatSessionId}:${session.clientRequestId ?? ""}`,
     });
+    if (session.channel !== "call") return await openScene(ctx, args.id);
     return await ctx.db.get(args.id);
   },
 });
@@ -790,7 +754,6 @@ export {
   get,
   listMessages,
   listCoachMessages,
-  getSimulationPrompt,
   getTurnByClientId,
   start,
   finish,

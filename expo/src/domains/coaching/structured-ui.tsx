@@ -11,7 +11,7 @@ import { useL2 } from '@/shell/l2-provider';
 import type { ProductionAssistanceSurface } from '@shared/coaching/production_assistance';
 import { CoachComposer, type ComposerHandle, type ComposerTemplate, type DraftSelection } from './coach-composer';
 import { LatestCoachTurn, coachLayout } from './coach-transcript';
-import { CoachReplyActions, SelectableCoachText, TurnBubble } from './coach-message';
+import { CoachReplyActions, TurnBubble, useReplyTranslation } from './coach-message';
 import { ProductionAssistance, type AssistanceUsed } from './production-assistance';
 import { conversationLayout } from './conversation-layout';
 import { openSentenceStart, withoutWordsAlreadyBefore } from './reply-draft';
@@ -56,7 +56,7 @@ export function SetupStage({ stage, children, actions }: {
   </StructuredPage>;
 }
 
-export function SetupHeading({ children }: { children: ReactNode }) {
+export function SetupHeading({ children, centered }: { children: ReactNode; centered?: boolean }) {
   const colors = useColors();
   const heading = useRef<ComponentRef<typeof Text>>(null);
   useEffect(() => {
@@ -69,7 +69,7 @@ export function SetupHeading({ children }: { children: ReactNode }) {
     } else AccessibilityInfo.sendAccessibilityEvent(target, 'focus');
   }, []);
   return <Text ref={heading} accessibilityRole="header" aria-level={2}
-    style={[styles.setupTitle, { color: colors.text }]}>{children}</Text>;
+    style={[styles.setupTitle, centered && styles.setupTitleCentered, { color: colors.text }]}>{children}</Text>;
 }
 
 export function StructuredInput(props: TextInputProps) {
@@ -126,19 +126,17 @@ export function StructuredMessage({ mine, scene, speaker, content, translation, 
   onTranslate?: () => void;
   onExplain?: () => void;
 }) {
-  const colors = useColors();
+  const translating = useReplyTranslation(content, translation ? [{ text: content, translation }] : undefined, onTranslate, translationRequest);
   if (mine) return <TurnBubble mine content={content} />;
-  const actions = !!content.trim() && (scene || !!translation || !!onTranslate || !!onExplain) && <CoachReplyActions key={content}
-    text={content} translation={translation} allowTranslate={!!onTranslate} translationRequest={translationRequest}
-    onTranslate={onTranslate} onExplain={onExplain} speedControls={!!onTranslate && !scene} />;
   if (scene) return <Card variant="quiet" style={styles.sceneMessage}>
     <Label variant="caption">Scene</Label>
-    <SelectableCoachText text={content}><Text selectable style={{ color: colors.text, fontSize: 15, lineHeight: 23 }}>{content}</Text></SelectableCoachText>
-    {actions}
+    <Label>{translation || content}</Label>
   </Card>;
+  const actions = !!content.trim() && (!!translation || !!onTranslate || !!onExplain) && <CoachReplyActions key={content}
+    text={content} translation={translation || onTranslate ? translating : undefined} onExplain={onExplain} speedControls={!!onTranslate} />;
   return <View style={styles.speaker}>
     {!!speaker && <Label variant="caption">{speaker}</Label>}
-    <TurnBubble hideAvatar content={content}>{actions}</TurnBubble>
+    <TurnBubble hideAvatar content={content} body={translating.body()}>{actions}</TurnBubble>
   </View>;
 }
 
@@ -514,6 +512,7 @@ export const styles = StyleSheet.create({
   setup: { width: '100%', gap: 16 },
   setupContent: { gap: 8, padding: 20, borderRadius: 16 },
   setupPage: { gap: 8, paddingTop: 8 },
+  setupTitleCentered: { textAlign: 'center' },
   setupTitle: { fontFamily: 'Inter-Bold', fontSize: 26, lineHeight: 32, letterSpacing: -.6, outlineWidth: 0 },
   grow: { flexGrow: 1 },
   threadColumn: { paddingBottom: 24, gap: 18 },

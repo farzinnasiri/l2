@@ -1,6 +1,6 @@
 import { useQuery } from 'convex/react';
 import { useRouter } from 'expo-router';
-import { ChevronRight } from 'lucide-react-native';
+import { Brain, Route } from 'lucide-react-native';
 import { useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, View, type ViewStyle } from 'react-native';
 import { api } from '@backend/_generated/api';
@@ -11,32 +11,39 @@ import { useInteractionSound } from '@/platform/audio/interaction-sound';
 import { useL2 } from '@/shell/l2-provider';
 import { uiLayout } from '@/theme/layout';
 import { radius, space, useLayoutClass } from '@/theme/tokens';
-import { resolveAdaptivePhrase } from '@/domains/learning-profile/adaptive-copy';
 import { EverydayJourneyCard } from '@/domains/vocabulary/everyday-journey-card';
 import { Sheet } from '@/components/sheet';
 import { LockInCard, useLockIn } from '@/domains/learning-plan/lock-in-card';
 import { haptic } from '@/platform/haptics';
 import { MODE_IDENTITY, modeColors, type ModeIdentity } from '@/theme/modes';
 import { ChallengeList } from './practice-challenges';
+import { PracticeRow, PracticeRows } from './practice-rows';
+import { EverydayJourneyStart } from '@/domains/vocabulary/everyday-journey-start';
+import { CarryOn } from '@/domains/coaching/carry-on';
 
 const MODES = (['reading_lab', 'roleplay', 'guided_learning', 'scene_description'] as const).map(mode => ({ mode, ...MODE_IDENTITY[mode] }));
-const DESCRIPTIONS = { reading_lab: 'practice.readingMadeForYou', roleplay: 'practice.actOutScene', guided_learning: 'practice.buildSkill' } as const;
+const DESCRIPTIONS = {
+  reading_lab: 'Something to read at your level', roleplay: 'Calls, texts, in person',
+  guided_learning: 'One useful skill at a time', scene_description: 'Say what you see',
+} as const;
 
 export function PracticeTab() {
   const { profile, learningProfileId } = useL2();
   const availability = useQuery(api.domains.coach_access.availability_interface.getStatus,
     learningProfileId ? { learningProfileId } : 'skip');
+  const { wide } = useLayoutClass();
   if (!profile || !learningProfileId) return <Waiting label="Opening Practice…" />;
   return <View style={styles.screen}>
     <CollectionPaper />
     <CollectionHeader title="Practice" width={WIDE_LANE} />
     <ScrollView style={styles.screen} contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.content}>
       <View style={styles.lane}>
-        <View style={styles.words}>
+        {wide ? <View style={styles.words}>
           <Review />
           <EverydayJourney learningProfileId={learningProfileId} />
-        </View>
+        </View> : <CarryOn learningProfileId={learningProfileId} limit={3} />}
         <Section title="Ways to practise"><Modes profile={profile} availability={availability} /></Section>
+        {!wide && <Section title="Your words"><Words learningProfileId={learningProfileId} /></Section>}
         <Challenges learningProfileId={learningProfileId} />
       </View>
     </ScrollView>
@@ -58,15 +65,17 @@ function Challenges({ learningProfileId }: { learningProfileId: NonNullable<Retu
   const { wide } = useLayoutClass();
   const lockIn = useLockIn(learningProfileId);
   const [browsing, setBrowsing] = useState(false);
+  const [looking, setLooking] = useState<string>();
+  const look = (challengeKey?: string) => { setLooking(challengeKey); setBrowsing(true); };
   if (lockIn === undefined) return null;
   const active = lockIn?.status === 'active';
-  return <Section title="Challenges" action={<Pressable accessibilityRole="button" hitSlop={8} onPress={() => setBrowsing(true)}>
+  return <Section title="Challenges" action={<Pressable accessibilityRole="button" hitSlop={8} onPress={() => look()}>
     <Label color={colors.accent} style={styles.strong}>See all</Label>
   </Pressable>}>
-    {lockIn && <LockInCard learningProfileId={learningProfileId} lockIn={lockIn} compact={!wide} onChooseChallenge={() => setBrowsing(true)} />}
-    {!active && <ChallengeList learningProfileId={learningProfileId} limit={3} onSeeAll={() => setBrowsing(true)} />}
+    {lockIn && <LockInCard learningProfileId={learningProfileId} lockIn={lockIn} compact={!wide} onChooseChallenge={() => look()} />}
+    {!active && <ChallengeList learningProfileId={learningProfileId} limit={3} rows={!wide} onLook={look} onSeeAll={() => look()} />}
     <Sheet open={browsing} title="Challenges" variant="adaptive" maxWidth={640} onClose={() => setBrowsing(false)}>
-      <ChallengeList learningProfileId={learningProfileId} onDone={() => setBrowsing(false)} />
+      <ChallengeList learningProfileId={learningProfileId} rows={!wide} looking={looking} onLook={setLooking} onDone={() => setBrowsing(false)} />
     </Sheet>
   </Section>;
 }
@@ -74,6 +83,29 @@ function Challenges({ learningProfileId }: { learningProfileId: NonNullable<Retu
 function EverydayJourney({ learningProfileId }: { learningProfileId: NonNullable<ReturnType<typeof useL2>['learningProfileId']> }) {
   const journey = useQuery(api.domains.vocabulary.everyday_journey.get, { learningProfileId });
   return <EverydayJourneyCard journey={journey} learningProfileId={learningProfileId} style={[styles.wordsCard, styles.journey]} />;
+}
+
+function Words({ learningProfileId }: { learningProfileId: NonNullable<ReturnType<typeof useL2>['learningProfileId']> }) {
+  const router = useRouter();
+  const colors = useColors();
+  const [starting, setStarting] = useState(false);
+  const journey = useQuery(api.domains.vocabulary.everyday_journey.get, { learningProfileId });
+  const review = modeColors({ label: '', Icon: Brain, ink: '#0f7c86', tint: '#e8f7f8' }, colors.dark);
+  const everyday = modeColors({ label: '', Icon: Route, ink: '#1976c6', tint: '#eff6ff' }, colors.dark);
+  const steps = journey?.policy.stepsPerPriority ?? 0;
+  const progress = journey && journey.status !== 'complete' && !journey.canUnlockNext
+    ? (journey.activeStep - (journey.completedToday ? 0 : 1)) / steps : undefined;
+  const detail = !journey ? 'The words you’ll hear and use most' : journey.status === 'complete' ? 'All 1000 words done'
+    : journey.completedToday ? `Today’s step is done · ${journey.activeStep} of ${steps}` : `Next: step ${journey.activeStep} of ${steps}`;
+  return <>
+    <PracticeRows>
+      <PracticeRow first Icon={Brain} mode={review} title="Review your words" detail="The ones you’re about to forget" onPress={() => router.push('/practice')} />
+      <PracticeRow Icon={Route} mode={everyday} title="Everyday 1000" detail={detail} progress={progress}
+        onPress={journey === undefined ? undefined : () => journey ? router.push({ pathname: '/practice', params: { scope: 'everyday_1000', mode: 'smart' } }) : setStarting(true)} />
+    </PracticeRows>
+    {journey?.canUnlockNext && <EverydayJourney learningProfileId={learningProfileId} />}
+    <EverydayJourneyStart learningProfileId={learningProfileId} open={starting} onClose={() => setStarting(false)} />
+  </>;
 }
 
 function Review() {
@@ -117,36 +149,21 @@ function Modes({ profile, availability }: {
   const tiles: Tile[] = MODES.map(option => {
     const allowed = option.mode === 'reading_lab' ? availability?.capabilities.reading_lab_start.allowed === true
       : structuredEnabled(option.mode, profile) && startAllowed(option.mode, availability);
-    const detail = option.mode === 'roleplay' ? 'Calls, texts, in person.'
-      : option.mode === 'scene_description' ? 'Say what you see.'
-        : resolveAdaptivePhrase(DESCRIPTIONS[option.mode], profile.learningLanguage, profile.proficiencyLevel).text;
-    return { key: option.mode, identity: option, detail, onPress: allowed ? () => open(option.mode) : undefined };
+    return { key: option.mode, identity: option, detail: DESCRIPTIONS[option.mode], onPress: allowed ? () => open(option.mode) : undefined };
   });
   if (zone) tiles.unshift({
-    key: 'zone', identity: MODE_IDENTITY.zone, detail: zone.carryOn ? 'Carry on where you stopped.' : 'A short, easy chat with L2.',
+    key: 'zone', identity: MODE_IDENTITY.zone, detail: zone.carryOn ? 'Carry on where you stopped' : 'A short, easy chat with L2',
     onPress: () => { play('navigation.forward'); haptic('light'); router.push('/zone'); },
   });
   if (profile.learningLanguage === 'it') tiles.push({
-    key: 'life', identity: { ...MODE_IDENTITY.life, label: 'Borgo delle Tessere' }, detail: 'Talk with the neighbours.',
+    key: 'life', identity: { ...MODE_IDENTITY.life, label: 'Borgo delle Tessere' }, detail: 'Talk with the neighbours',
     onPress: () => { haptic('light'); router.push('/life'); },
   });
-  if (!wide) return <View style={[styles.list, { backgroundColor: colors.card, borderColor: colors.border }]}>
-    {tiles.map(({ key, identity, detail, onPress }, index) => {
-      const mode = modeColors(identity, colors.dark);
-      const Icon = identity.Icon;
-      return <Pressable key={key} accessibilityRole="button" accessibilityLabel={`${identity.label}. ${detail}`} disabled={!onPress} onPress={onPress}
-        style={({ pressed }) => [styles.listRow, { backgroundColor: pressed ? colors.mutedSurface : undefined, opacity: onPress || loading ? 1 : .5 }]}>
-        <View style={[styles.token, { backgroundColor: mode.surface }]}><Icon size={22} strokeWidth={1.9} color={mode.ink} /></View>
-        <View style={[styles.copy, styles.listCopy, index > 0 && { borderTopColor: colors.border, borderTopWidth: StyleSheet.hairlineWidth }]}>
-          <View style={styles.copy}>
-            <Label style={styles.modeTitle}>{identity.label}</Label>
-            <Label variant="caption" numberOfLines={1}>{onPress || loading ? detail : 'Not available right now'}</Label>
-          </View>
-          <ChevronRight size={16} color={colors.muted} />
-        </View>
-      </Pressable>;
-    })}
-  </View>;
+  if (!wide) return <PracticeRows>
+    {tiles.map(({ key, identity, detail, onPress }, index) => <PracticeRow key={key} first={index === 0} Icon={identity.Icon}
+      mode={modeColors(identity, colors.dark)} title={identity.label} detail={onPress || loading ? detail : 'Not available right now'}
+      dimmed={!onPress && !loading} onPress={onPress} />)}
+  </PracticeRows>;
   return <View style={styles.modes}>
     {tiles.map(({ key, identity, detail, onPress }) => {
       const mode = modeColors(identity, colors.dark);
@@ -161,7 +178,7 @@ function Modes({ profile, availability }: {
         </View>
         <View style={styles.copy}>
           <Label style={styles.modeTitle}>{identity.label}</Label>
-          <Label variant="caption" numberOfLines={1}>{onPress || loading ? detail : 'Not available right now'}</Label>
+          <Label variant="caption" numberOfLines={2}>{onPress || loading ? detail : 'Not available right now'}</Label>
         </View>
       </Pressable>;
     })}
@@ -182,22 +199,16 @@ const styles = StyleSheet.create({
   reviewStart: { alignSelf: 'flex-start', marginTop: space.md, minHeight: 44, paddingHorizontal: 24, borderRadius: radius.pill, backgroundColor: '#fdffff', alignItems: 'center', justifyContent: 'center' },
   reviewStartLabel: { fontFamily: 'Inter-SemiBold', fontSize: 15, lineHeight: 20 },
   journey: { borderRadius: radius.sheet, padding: space.lg + 2 },
-  list: { borderWidth: StyleSheet.hairlineWidth, borderRadius: radius.xl, overflow: 'hidden' },
-  listRow: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingLeft: space.lg },
-  listCopy: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: 64, paddingRight: space.lg, paddingVertical: space.sm },
-  token: { width: 40, height: 40, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
   words: { flexDirection: 'row', flexWrap: 'wrap', gap: space.md, alignItems: 'stretch' },
   wordsCard: { flexGrow: 1, flexBasis: 320 },
   review: { gap: space.xs, borderWidth: 1, borderRadius: radius.sheet, padding: space.lg + 2,
     boxShadow: '0 2px 4px #0d101314, 0 20px 34px -22px #0d1013cc' },
-  icon: { width: 44, height: 44, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
   copy: { flex: 1, minWidth: 0, gap: 2 },
   strong: { fontFamily: 'Inter-SemiBold' },
   modes: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   mode: { flexBasis: '45%', flexGrow: 1, minHeight: 132, borderWidth: 1, borderRadius: radius.xl,
     padding: space.md, gap: space.md, justifyContent: 'space-between', cursor: 'pointer' } as ViewStyle,
   modeWide: { flexBasis: 0, minHeight: 148 },
-  modeLast: { flexBasis: '100%', minHeight: 96 },
   modeIcon: { width: 48, height: 48, borderRadius: radius.lg, alignItems: 'center', justifyContent: 'center' },
   modeTitle: { fontFamily: 'Inter-SemiBold', fontSize: 16, lineHeight: 21 },
 });

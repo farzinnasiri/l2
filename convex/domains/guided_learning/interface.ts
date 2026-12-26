@@ -15,6 +15,7 @@ import {
   guidedLearningMemoryValidator,
   guidedLearningPhaseValidator,
   guidedLearningRequestValidator,
+  translatedLinesValidator,
   guidedLearningReviewCoreValidator,
   guidedLearningSessionValidator,
   guidedLearningSupportValidator,
@@ -39,6 +40,7 @@ import { completeCoachSession, requireOwnedCoachSession } from "../coaching/sess
 import { claimReview, markReviewFailed } from "../coaching/review_lease";
 import { applyGuidedLearningReview, guidedLearningTargetKey } from "./memory";
 import { emitSuccess } from "../../platform/observability/wide_events";
+import { lessonPreferencesForLevel } from "../../../shared/coaching/practice";
 
 const sessionResult = v.union(guidedLearningSessionValidator, v.null());
 const messagesResult = v.array(guidedLearningMessageValidator);
@@ -313,7 +315,7 @@ const create = internalMutation({
   },
   returns: v.object({ session: sessionResult, created: v.boolean() }),
   handler: async (ctx, args) => {
-    const { generalConversation } = await requireOwnedCoachSession(ctx, args.coachSessionId);
+    const { generalConversation, learningProfile } = await requireOwnedCoachSession(ctx, args.coachSessionId);
     if (!generalConversation) throw new ConvexError("General conversation not found");
     const existing = await ctx.db.query("guidedLearningSessions")
       .withIndex("by_chatSessionId_and_clientRequestId", (q) => q.eq("chatSessionId", generalConversation._id).eq("clientRequestId", args.clientRequestId))
@@ -386,6 +388,7 @@ const create = internalMutation({
       request,
       phase: "check",
       support: request.difficulty === "simple" ? "high" : "medium",
+      practicePreferences: lessonPreferencesForLevel(learningProfile.proficiency),
       challengeLevel: initialChallengeLevel(request.difficulty),
       turnCount: 0,
       substantiveAttemptCount: 0,
@@ -404,7 +407,7 @@ const create = internalMutation({
     const coachSessionId = await ctx.db.insert("coachSessions", {
       learningProfileId: generalConversation.learningProfileId,
       mode: "guided_learning",
-      historyVisible: false,
+      historyVisible: true,
       generalConversationId: generalConversation._id,
       guidedLearningSessionId: sessionId,
       accessLeaseExpiresAt: args.accessLeaseExpiresAt,
@@ -422,6 +425,7 @@ const activate = internalMutation({
   args: {
     sessionId: v.id("guidedLearningSessions"),
     message: v.string(),
+    lines: translatedLinesValidator,
     phase: guidedLearningPhaseValidator,
     support: guidedLearningSupportValidator,
     challengeLevel: v.number(),
@@ -438,6 +442,7 @@ const activate = internalMutation({
       guidedLearningSessionId: session._id,
       role: "assistant",
       content: args.message,
+      lines: args.lines,
       sequence: 0,
       evidence: "not_assessed",
       nextTask: args.nextTask,
@@ -452,7 +457,7 @@ const activate = internalMutation({
       updatedAt: now,
     });
     if (session.coachSessionId) {
-      await ctx.db.patch(session.coachSessionId, { historyVisible: true, updatedAt: now });
+      await ctx.db.patch(session.coachSessionId, { updatedAt: now });
     }
     await ctx.db.patch(session.chatSessionId, { updatedAt: now });
     await markCoachResultPersisted(ctx, args.coachAccessClaimId, {
@@ -629,6 +634,7 @@ const appendTurn = internalMutation({
     expectedTurnCount: v.number(),
     userContent: v.string(),
     assistantContent: v.string(),
+    lines: v.optional(translatedLinesValidator),
     phase: guidedLearningPhaseValidator,
     support: guidedLearningSupportValidator,
     challengeLevel: v.number(),
@@ -805,6 +811,7 @@ const appendTurn = internalMutation({
       guidedLearningSessionId: session._id,
       role: "assistant",
       content: args.assistantContent,
+      lines: args.lines,
       sequence: userSequence + 1,
       evidence,
       evidenceObservation: args.evidenceObservation,

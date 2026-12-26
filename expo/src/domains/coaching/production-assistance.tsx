@@ -2,7 +2,7 @@ import { useAction } from 'convex/react';
 import { AlertCircle, ArrowLeft, Check, ChevronRight, CornerDownRight, Lightbulb, ScanText, type LucideIcon } from 'lucide-react-native';
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
-import Animated, { FadeIn, FadeOut, useAnimatedStyle, useReducedMotion, useSharedValue, withSequence, withTiming } from 'react-native-reanimated';
+import Animated, { FadeIn, FadeInDown, FadeOut, useAnimatedStyle, useReducedMotion, useSharedValue, withSequence, withTiming } from 'react-native-reanimated';
 import { api } from '@backend/_generated/api';
 import type { Id } from '@backend/_generated/dataModel';
 import { Button, Field, IconButton, Label, useColors } from '@/components/ui';
@@ -399,7 +399,7 @@ export function ProductionAssistance({
       {leadingActions}
       {!checkOnly && showHelpActions && button('next_step', nextLabel, NextIcon, !value.trim())}
       {checkButton}
-    </ChipRail> : <View style={[styles.rail, wide && styles.railWide, template && styles.railTemplate, { borderColor: colors.border + '8c' }]}>
+    </ChipRail> : hideDisplayFace && checkOnly && !leadingActions && !value.trim() ? null : <View style={[styles.rail, wide && styles.railWide, template && styles.railTemplate, { borderColor: colors.border + '8c' }]}>
       {faceOverride ?? (checkOnly ? (hideDisplayFace ? null : <View style={styles.face}>{face}</View>)
         : <Pressable accessibilityRole="button" accessibilityLabel={template ? `Help me say it. ${template.instruction}` : 'Help me say it'}
           accessibilityState={{ expanded: open === 'express_meaning' && !waiting, disabled: disabled || !!waiting }} disabled={disabled || waiting}
@@ -428,7 +428,7 @@ export function ProductionAssistance({
 }
 
 const timing = motionTiming('ui');
-const panelEnter = FadeIn.duration(timing.duration).easing(timing.easing);
+const panelEnter = (Platform.OS === 'web' ? FadeIn : FadeInDown).duration(timing.duration).easing(timing.easing);
 const panelExit = FadeOut.duration(motionTiming('fast').duration);
 const styles = StyleSheet.create({
   sceneRail: { flexDirection: 'row', alignItems: 'center', minHeight: 46, paddingVertical: 2 },

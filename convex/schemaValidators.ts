@@ -1173,12 +1173,15 @@ export const guidedLearningSessionValidator = v.object({
   )),
 });
 
+export const translatedLinesValidator = v.array(v.object({ text: v.string(), translation: v.string() }));
+
 export const guidedLearningMessageValidator = v.object({
   _id: v.id("guidedLearningMessages"),
   _creationTime: v.number(),
   guidedLearningSessionId: v.id("guidedLearningSessions"),
   role: guidedLearningMessageRoleValidator,
   content: v.string(),
+  lines: v.optional(translatedLinesValidator),
   sequence: v.number(),
   clientTurnId: v.optional(v.string()),
   substantiveAttempt: v.optional(v.boolean()),

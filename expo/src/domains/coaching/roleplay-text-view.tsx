@@ -1,14 +1,11 @@
-import { useAction } from 'convex/react';
-import { Languages, Square, Volume2 } from 'lucide-react-native';
-import { useEffect, useEffectEvent, useState } from 'react';
+import { Square, Volume2 } from 'lucide-react-native';
+import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { api } from '@backend/_generated/api';
 import type { Doc } from '@backend/_generated/dataModel';
 import { IconButton, Label, useColors } from '@/components/ui';
 import type { LanguageCode } from '@shared/learning-profile/languages';
-import { TurnBubble } from './coach-message';
+import { TranslateButton, TurnBubble, useReplyTranslation } from './coach-message';
 import { useRoleplayAudio } from './roleplay-call-view';
-import { useStructuredOperation } from './structured-session-state';
 import { RoleplayGoals, type RoleplayChannelProps } from './structured-ui';
 
 export function RoleplayTextMessages({ session, messages, language, alwaysTranslate, translateRequest, onTranslate, onReplay }: {
@@ -58,40 +55,16 @@ function TextMessage({ message, always, request, onTranslate, isPlaying, onRepla
   isPlaying: boolean;
   onReplay?: () => void;
 }) {
-  const translate = useAction(api.platform.ai.interface.translateCoachText);
-  const operation = useStructuredOperation();
-  const [translation, setTranslation] = useState(message.translation);
-  const [open, setOpen] = useState(false);
-  const mine = message.role === 'user';
-
-  function toggleTranslation(show = !open) {
-    if (!show) { setOpen(false); return; }
-    void operation.run(async () => {
-      setTranslation(translation || await translate({ text: message.content }));
-      setOpen(true);
-      onTranslate();
-    }, 'Couldn’t translate this message.');
-  }
-
-  const showTranslation = useEffectEvent(() => { if (!mine && !open) toggleTranslation(true); });
-  useEffect(() => { if (always || request) showTranslation(); }, [always, request]);
-
-  if (mine) return <TurnBubble mine content={message.content} />;
-  return <TurnBubble hideAvatar content={message.content}>
-    {open && <Label variant="muted">{translation}</Label>}
-    <StructuredErrorLine message={operation.error} />
+  const translation = useReplyTranslation(message.content, message.translation ? [{ text: message.content, translation: message.translation }] : undefined,
+    onTranslate, { always, request });
+  if (message.role === 'user') return <TurnBubble mine content={message.content} />;
+  return <TurnBubble hideAvatar content={message.content} body={translation.body()}>
     <View style={textStyles.bubbleActions}>
       {onReplay && <IconButton icon={isPlaying ? Square : Volume2} label={isPlaying ? 'Stop audio' : 'Listen to message'}
         size={16} selected={isPlaying} onPress={onReplay} />}
-      <IconButton icon={Languages} label={operation.busy ? 'Translating…' : open ? 'Hide translation' : 'Translate message'}
-        size={16} selected={open} disabled={operation.busy} onPress={() => toggleTranslation()} />
+      <TranslateButton state={translation} />
     </View>
   </TurnBubble>;
-}
-
-function StructuredErrorLine({ message }: { message: string | null }) {
-  const colors = useColors();
-  return message ? <Label color={colors.danger} accessibilityLiveRegion="polite">{message}</Label> : null;
 }
 
 const textStyles = StyleSheet.create({

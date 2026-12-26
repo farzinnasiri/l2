@@ -18,7 +18,6 @@ export type RoleplayTurnContext = {
   channel?: Doc<"roleplaySessions">["channel"];
   proficiencyLevel: number;
   participantName?: string;
-  simulationPrompt?: string;
   difficulty?: RoleplayDifficulty;
   currentSceneIndex: number;
   turnCount: number;
@@ -82,26 +81,50 @@ function transcript(history: RoleplayRuntimeMessage[]) {
     .join("\n");
 }
 
-function fallbackSimulationPrompt(scenario: RoleplayScenario) {
-  const primary = scenario.characters[0];
-  const primaryName = primary?.name ?? "the main in-scene character";
-  return `
-You are ${primaryName}, ${primary?.role ?? "a person in this situation"}.
-You are inside a real conversation, not a lesson. You do not know the participant is practicing.
-Your behavior comes from your situation, relationship, mood, and personality: ${primary?.personality ?? "specific and human"}.
-Speak with this cadence and texture: ${primary?.speakingStyle ?? "natural, context-specific speech"}.
-Stay focused on what you personally want in this moment. If the participant is unclear, react as this person would: ask, press, misunderstand, soften, tease, or move on depending on the relationship and stakes.
-Do not explain grammar, praise language ability, or sound like an assistant.
-Keep friction human and survivable. Never humiliate.
+const TRAIT_HABITS = [
+  ["openness", "sticks to what is familiar and practical", "follows odd thoughts and gets curious"],
+  ["conscientiousness", "is loose with plans and details", "wants things exact and done properly"],
+  ["extraversion", "says little and leaves gaps", "talks easily and fills silences"],
+  ["agreeableness", "is blunt and slow to give way", "is warm and looks for a way to help"],
+  ["neuroticism", "stays calm whatever happens", "worries quickly and lets it show"],
+] as const;
 
-Other people in the scene, if present:
-${scenario.characters.map((character) => {
-  const traits = character.bigFive
-    ? `Big Five O${character.bigFive.openness}/C${character.bigFive.conscientiousness}/E${character.bigFive.extraversion}/A${character.bigFive.agreeableness}/N${character.bigFive.neuroticism}`
-    : "Big Five not specified";
-  return `- ${character.name}: ${character.role}; ${character.personality}; ${traits}; ${character.speakingStyle}`;
-}).join("\n")}
-`.trim();
+function temperament(character: RoleplayScenario["characters"][number]) {
+  const traits = character.bigFive;
+  if (!traits) return [];
+  return TRAIT_HABITS.flatMap(([trait, low, high]) => {
+    return traits[trait] <= 2 ? [low] : traits[trait] >= 4 ? [high] : [];
+  });
+}
+
+function characterBrief(character: RoleplayScenario["characters"][number]) {
+  return [
+    ["Who they are", `${character.role}. ${character.personality}`],
+    ["What is on their mind", character.privateContext],
+    ["What they want right now", character.motivation],
+    ["How they feel about the participant", character.relationshipToParticipant],
+    ["Habits in conversation", character.conversationalHabits],
+    ["Temperament", temperament(character).join("; ")],
+    ["How they sound", character.speakingStyle],
+  ].filter(([, detail]) => detail).map(([label, detail]) => `- ${label}: ${detail}`).join("\n");
+}
+
+function characterPrompt(scenario: RoleplayScenario) {
+  const [primary, ...others] = scenario.characters;
+  return `
+You are ${primary.name}. This is your life, not a lesson, and you don't know that the other person is practising a language.
+
+${characterBrief(primary)}
+
+THE WORLD AROUND YOU:
+${[scenario.worldContext, scenario.relationshipContext, scenario.stakes].filter(Boolean).join("\n") || scenario.setting}
+
+Speak from memory, mood and what you want from this person right now. You can tease, hesitate, press, misunderstand, soften or change the subject when this moment calls for it, and you can surprise them while staying yourself. When they are unclear, react as you would with a real person in front of you.
+Never explain grammar, praise their language or sound like an assistant. Friction stays human: never humiliating, hateful or sexual.
+${others.length ? `
+OTHER PEOPLE WHO MAY SPEAK:
+${others.map((character) => `${character.name}\n${characterBrief(character)}`).join("\n\n")}
+` : ""}`.trim();
 }
 
 function participantRole(scenario: RoleplayScenario) {
@@ -137,7 +160,6 @@ function runtimeDifficultyInstruction(difficulty: RoleplayDifficulty | undefined
 
 export async function generateRoleplayTurn(context: RoleplayTurnContext): Promise<RoleplayTurnOutput> {
   const activeScene = context.scenario.scenes[context.currentSceneIndex] ?? context.scenario.scenes[0];
-  const simulationPrompt = context.simulationPrompt?.trim() || fallbackSimulationPrompt(context.scenario);
   const hardCap = context.scenario.maxTurns + context.graceTurns;
   const isLandingPhase = context.turnCount >= context.scenario.maxTurns;
   const proficiency = proficiencyDefinition(context.proficiencyLevel);
@@ -148,7 +170,7 @@ export async function generateRoleplayTurn(context: RoleplayTurnContext): Promis
       ? "Use short, plausible SMS or WhatsApp bubbles in a natural conversational register. Convey developments through messages. Set voiceStyleCue to null."
       : "Use natural face-to-face dialogue grounded in the setting. Set voiceStyleCue to null.";
   const prompt = `
-${simulationPrompt}
+${characterPrompt(context.scenario)}
 
 ${roleplayParticipantIdentity(context.participantName)}
 

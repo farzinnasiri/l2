@@ -1,15 +1,39 @@
-import { Children, createContext, memo, useContext } from 'react';
-import { Linking, Platform, ScrollView, StyleSheet, Text, View, type StyleProp, type TextStyle } from 'react-native';
+import { Children, createContext, Fragment, memo, useContext } from 'react';
+import { Keyboard, Linking, Platform, ScrollView, StyleSheet, Text, View, type StyleProp, type TextStyle } from 'react-native';
 import ReactMarkdown, { type Components } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { useColors } from '@/components/ui';
+import { readingWords } from '@/domains/reading/reader-model';
 
 const MarkdownText = createContext<{ compact: boolean; selectable?: boolean; textStyle?: StyleProp<TextStyle> }>({ compact: false });
+
+/** What a touched word does. Without `tap`, only holding it opens the look-up. */
+export const WordTouch = createContext<{ open: (word: string) => void; tap: boolean } | null>(null);
+
+export function Words({ children }: { children: React.ReactNode }) {
+  const touch = useContext(WordTouch);
+  if (!touch) return children;
+  return Children.map(children, child => {
+    if (typeof child !== 'string') return child;
+    const words = readingWords(child);
+    return <>
+      {words.map(({ start, end }, index) => {
+        const word = child.slice(start, end);
+        const open = () => touch.open(word);
+        return <Fragment key={start}>
+          {child.slice(index ? words[index - 1].end : 0, start)}
+          <Text suppressHighlighting onPress={touch.tap ? open : Keyboard.dismiss} onLongPress={open}>{word}</Text>
+        </Fragment>;
+      })}
+      {child.slice(words.at(-1)?.end ?? 0)}
+    </>;
+  });
+}
 
 function Paragraph({ children, style }: Pick<React.ComponentProps<typeof Text>, 'children' | 'style'>) {
   const colors = useColors();
   const { compact, selectable, textStyle } = useContext(MarkdownText);
-  return <Text selectable={selectable ?? Platform.OS === 'web'} style={[styles.text, compact && styles.compact, { color: colors.text }, textStyle, style]}>{children}</Text>;
+  return <Text selectable={selectable ?? Platform.OS === 'web'} style={[styles.text, compact && styles.compact, { color: colors.text }, textStyle, style]}><Words>{children}</Words></Text>;
 }
 
 function List({ children, start }: { children: React.ReactNode; start?: number }) {
@@ -30,8 +54,8 @@ const components: Components = {
   h4: ({ children }) => <Paragraph style={styles.strong}>{children}</Paragraph>,
   h5: ({ children }) => <Paragraph style={styles.strong}>{children}</Paragraph>,
   h6: ({ children }) => <Paragraph style={styles.strong}>{children}</Paragraph>,
-  strong: ({ children }) => <Text style={styles.strong}>{children}</Text>,
-  em: ({ children }) => <Text style={styles.emphasis}>{children}</Text>,
+  strong: ({ children }) => <Text style={styles.strong}><Words>{children}</Words></Text>,
+  em: ({ children }) => <Text style={styles.emphasis}><Words>{children}</Words></Text>,
   del: ({ children }) => <Text style={styles.strike}>{children}</Text>,
   code: ({ children }) => <Text style={styles.code}>{children}</Text>,
   pre: ({ children }) => <ScrollView horizontal style={styles.codeBlock}><Paragraph>{children}</Paragraph></ScrollView>,

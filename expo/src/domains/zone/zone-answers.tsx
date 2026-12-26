@@ -58,7 +58,7 @@ export function ZoneTray({ session, turn, language, onAnswered }: {
         {reply && turn.say === 'fill'
           ? reply.choices.map((word, index) => <ReplyTile key={word} text={word} language={language} disabled={!live}
             shortcut={shortcuts ? index + 1 : undefined} onPress={() => onAnswered(session.fill(word), false)} />)
-          : turn.replies.map((option, index) => <ReplyTile key={option.key} disabled={!live} language={language}
+          : turn.replies.map((option, index) => <ReplyTile key={option.key} disabled={!live} chosen={!live && reply?.key === option.key} language={language}
             text={spoken ? option.text : option.meaning} translation={spoken ? option.meaning : undefined}
             shortcut={shortcuts ? index + 1 : undefined} onPress={() => onAnswered(session.pick(option), spoken)} />)}
       </Animated.View>}
@@ -72,12 +72,13 @@ export function ZoneTray({ session, turn, language, onAnswered }: {
   </Animated.View>;
 }
 
-function ReplyTile({ text, translation, language, disabled, shortcut, onPress }: {
-  text: string; translation?: string; language: LanguageCode; disabled: boolean; shortcut?: number; onPress: () => void;
+function ReplyTile({ text, translation, language, disabled, chosen, shortcut, onPress }: {
+  text: string; translation?: string; language: LanguageCode; disabled: boolean; chosen?: boolean; shortcut?: number; onPress: () => void;
 }) {
   const colors = useColors();
   const [open, setOpen] = useState(false);
-  return <View style={[styles.tile, { backgroundColor: colors.card, borderColor: colors.border, opacity: disabled ? 0.5 : 1 }]}>
+  return <View style={[styles.tile, { backgroundColor: chosen ? colors.accentSoft : colors.card, borderColor: chosen ? colors.accent : colors.border,
+    opacity: disabled && !chosen ? 0.4 : 1 }]}>
     <Pressable accessibilityRole="button" accessibilityLabel={text} accessibilityLanguage={translation ? language : undefined}
       accessibilityState={{ disabled }} disabled={disabled} onPress={onPress}
       style={({ pressed }) => [styles.choice, { opacity: pressed ? 0.6 : 1 }]}>

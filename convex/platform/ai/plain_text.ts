@@ -25,3 +25,17 @@ export function withoutEchoedQuotes(translation: string, source: string) {
   if (!pair || quotedBy(source.trim())) return text;
   return text.slice(pair[0].length, -pair[1].length).trim();
 }
+
+const sentences = (line: string) => line.match(/.+?(?:[.!?…]+["»”’)*_]*(?=\s+["«“‘(*_]*[\p{Lu}\d¿¡])|$)/gu)?.map(part => part.trim()).filter(Boolean) ?? [line];
+
+const endsInAnAbbreviation = /(?:^|\s)(?:\d+[.)]|[-*•]|(?:\p{Lu}|Dr|Dra|Mr|Mrs|Ms|Mme|Sr|Sra|Hr|Fr|[Ss]igg?|[Ss]ig\.ra|[Dd]ott|[Pp]rof|[Aa]vv|[Ii]ng|es|vs|z\.B)\.)$/u;
+
+const closesItsBold = (part: string) => (part.match(/\*\*/g)?.length ?? 0) % 2 === 0;
+
+export function sentenceLines(text: string) {
+  return text.split("\n").map(line => line.trim()).filter(Boolean).flatMap(line => sentences(line).reduce<string[]>((kept, part) => {
+    const previous = kept.at(-1);
+    if (previous && (endsInAnAbbreviation.test(previous) || !closesItsBold(previous))) return [...kept.slice(0, -1), `${previous} ${part}`];
+    return [...kept, part];
+  }, []));
+}

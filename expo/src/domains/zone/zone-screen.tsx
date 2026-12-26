@@ -91,7 +91,7 @@ function Zone({ learningProfileId, language }: { learningProfileId: Id<'learning
   </View>;
 }
 
-function Sky({ session: { face, doing, view }, slot, height }: { session: ZoneSession; slot: DaySlot; height: number }) {
+function Sky({ session: { face, doing, view, failed }, slot, height }: { session: ZoneSession; slot: DaySlot; height: number }) {
   const colors = useColors();
   const [width, setWidth] = useState(0);
   const fade = useId().replace(/[^a-z0-9]/gi, '');
@@ -106,14 +106,16 @@ function Sky({ session: { face, doing, view }, slot, height }: { session: ZoneSe
       <Defs>
         <LinearGradient id={`${fade}into`} x1="0" y1="0" x2="0" y2="1">
           <Stop offset="0" stopColor={page} stopOpacity={0} />
-          <Stop offset="0.5" stopColor={page} stopOpacity={0.35} />
+          <Stop offset="0.4" stopColor={page} stopOpacity={0.22} />
+          <Stop offset="0.7" stopColor={page} stopOpacity={0.66} />
+          <Stop offset="0.9" stopColor={page} stopOpacity={0.96} />
           <Stop offset="1" stopColor={page} stopOpacity={1} />
         </LinearGradient>
       </Defs>
-      <Rect x="0" y={height * 0.6} width="100%" height={height * 0.4} fill={`url(#${fade}into)`} />
+      <Rect x="0" y={height * 0.5} width="100%" height={height * 0.5} fill={`url(#${fade}into)`} />
     </Svg>
     <View style={[styles.faceBox, { top: height - FACE_ROOM + (FACE_ROOM - FACE) / 2 - 6 }]}>
-      <L2Face size={FACE} expression={face} doing={doing} battery={battery} />
+      <L2Face size={FACE} expression={face} doing={view ? doing : failed ? undefined : 'thinking'} battery={battery} />
     </View>
   </View>;
 }

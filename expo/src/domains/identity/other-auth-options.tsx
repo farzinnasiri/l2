@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { Button, Label, useColors } from '@/components/ui';
 import { clearNativeSsoDestination, rememberNativeSsoDestination } from './native-sso-destination';
 
-export function OtherAuthOptions({ signup, destination }: { signup: boolean; destination: string }) {
+export function OtherAuthOptions({ signup, destination, disabled }: { signup: boolean; destination: string; disabled?: boolean }) {
   const colors = useColors();
   const { startHostedAuth } = useHostedAuth();
   const [busy, setBusy] = useState(false);
@@ -21,7 +21,7 @@ export function OtherAuthOptions({ signup, destination }: { signup: boolean; des
   }
 
   return <>
-    <Button label={busy ? 'Opening…' : 'Other account options'} variant="ghost" disabled={busy} onPress={() => void open()} />
+    <Button label={busy ? 'Opening…' : 'Other account options'} variant="ghost" disabled={busy || disabled} onPress={() => void open()} />
     {error && <Label variant="caption" color={colors.danger}>Could not finish account verification. Please try again.</Label>}
   </>;
 }

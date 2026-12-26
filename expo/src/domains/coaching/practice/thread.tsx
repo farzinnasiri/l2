@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 import { Button, Card, Label } from '@/components/ui';
 import type { LanguageCode } from '@shared/learning-profile/languages';
-import { MessageBubble, PhoneBubble, TurnBubble } from '../coach-message';
+import { MessageBubble, PhoneBubble, TurnBubble, useReplyTranslation } from '../coach-message';
 import { StructuredError, StructuredMessage, ThreadRow, styles as sessionStyles } from '../structured-ui';
 import type { useStructuredTurn } from '../structured-session-state';
 import type { CoachMessage } from '../use-coach-conversation';
@@ -19,6 +19,10 @@ export function TurnFailure({ turn }: { turn: Pick<Turn, 'error' | 'retry' | 'ed
   </Card>;
 }
 
+function LearnerBubble({ content }: { content: string }) {
+  return <PhoneBubble mine message={{ content }} translation={useReplyTranslation(content)} />;
+}
+
 export function PracticeTurns({ messages, rowIds, turn, onEdit, latestReplyId, language, translation, replyAction }: {
   messages: readonly CoachMessage[];
   rowIds: string[];
@@ -32,22 +36,19 @@ export function PracticeTurns({ messages, rowIds, turn, onEdit, latestReplyId, l
   const native = Platform.OS !== 'web';
   const { pending } = turn;
   const pendingSaved = messages.some(message => message.role === 'user' && message.clientTurnId === pending?.clientTurnId);
-  const speaker = native && <View style={styles.speaker}><Label variant="caption">L2</Label></View>;
   return <>
     {messages.map((message, index) => message.role !== 'assistant'
       ? <ThreadRow key={rowIds[index]} id={rowIds[index]}>
-        {native && message.role === 'user' ? <PhoneBubble mine message={message} /> : <MessageBubble message={message} />}
+        {native && message.role === 'user' ? <LearnerBubble content={message.content} /> : <MessageBubble message={message} />}
       </ThreadRow>
       : <ThreadRow key={rowIds[index]} id={rowIds[index]} style={styles.reply}>
-        {speaker}
-        <MessageBubble message={message} language={language} translationRequest={latestReplyId === message._id ? translation : undefined}
+        <MessageBubble message={message} ask={latestReplyId === message._id && !pending} language={language} translationRequest={latestReplyId === message._id ? translation : undefined}
           replyAction={latestReplyId === message._id ? replyAction : undefined} />
       </ThreadRow>)}
     {pending && !pendingSaved && <ThreadRow key={`${pending.clientTurnId}:user`} id={`${pending.clientTurnId}:user`}>
-      {native ? <PhoneBubble mine message={pending} /> : <StructuredMessage mine content={pending.content} />}
+      {native ? <LearnerBubble content={pending.content} /> : <StructuredMessage mine content={pending.content} />}
     </ThreadRow>}
     {pending && <ThreadRow key={`${pending.clientTurnId}:assistant`} id={`${pending.clientTurnId}:assistant`} pending style={styles.reply}>
-      {turn.sending && speaker}
       {turn.sending ? <TurnBubble thinking /> : <TurnFailure turn={{ ...turn, edit: onEdit ?? turn.edit }} />}
     </ThreadRow>}
   </>;
@@ -71,8 +72,8 @@ export function FinishWarning({ message, busy, onFinish, onKeepGoing }: {
 
 export const practiceStyles = StyleSheet.create({
   reply: { gap: 5 },
+  opening: { flex: 1 },
   why: { minHeight: 36, paddingHorizontal: 8, paddingVertical: 4 },
-  speaker: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   leaving: { marginBottom: 8, gap: 8 },
   leavingAction: { minHeight: 36, paddingVertical: 6, paddingHorizontal: 12, borderRadius: 18 },
   next: { minHeight: 36, paddingVertical: 5, borderRadius: 12 },

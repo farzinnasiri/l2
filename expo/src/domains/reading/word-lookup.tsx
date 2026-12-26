@@ -1,5 +1,5 @@
 import { useAction, useMutation } from 'convex/react';
-import { Bookmark, BookmarkCheck } from 'lucide-react-native';
+import { Bookmark, BookmarkCheck, MessageCircle } from 'lucide-react-native';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, { FadeIn, useReducedMotion } from 'react-native-reanimated';
@@ -9,21 +9,21 @@ import type { LanguageCode } from '@shared/learning-profile/languages';
 import type { ContextAwareMeaning } from '@shared/reading/model';
 import { readingMarkdownToPlainText } from '@shared/reading/markdown';
 import { Sheet } from '@/components/sheet';
-import { Label, useColors } from '@/components/ui';
-import { readingWords } from '@/domains/reading/reader-model';
+import { Button, Label, useColors } from '@/components/ui';
 import { PronunciationButton } from '@/domains/vocabulary/pronunciation-button';
 import { useInteractionSound } from '@/platform/audio/interaction-sound';
 import { readableSelection } from '@/platform/browser/text-selection';
 import { haptic } from '@/platform/haptics';
 import { nextSelection } from './lookup-selection';
+import { readingWords } from './reader-model';
 
 export type LookupSource = { context: string; readingLabSessionId?: Id<'readingLabPieces'> };
 
 const appear = FadeIn.duration(180);
 
-export function WordLookup({ text, open, learningProfileId, language, source, onClose, onClosed }: {
-  text: string; open: boolean; learningProfileId: Id<'learningProfiles'>; language: LanguageCode;
-  source: (selected: string) => LookupSource; onClose: () => void; onClosed: () => void;
+export function WordLookup({ text, word, wordIndex, open, learningProfileId, language, source, onDiscuss, onClose, onClosed }: {
+  text: string; word?: string; wordIndex?: number; open: boolean; learningProfileId: Id<'learningProfiles'>; language: LanguageCode;
+  source: (selected: string) => LookupSource; onDiscuss?: (selected: string) => void; onClose: () => void; onClosed: () => void;
 }) {
   const colors = useColors();
   const reduced = useReducedMotion();
@@ -34,7 +34,10 @@ export function WordLookup({ text, open, learningProfileId, language, source, on
   const saveLabTerm = useMutation(api.domains.reading.gloss_interface.saveTerm);
   const plain = readingMarkdownToPlainText(text);
   const words = readingWords(plain);
-  const [range, setRange] = useState<{ first: number; last: number } | null>(null);
+  const [range, setRange] = useState(() => {
+    const touched = wordIndex ?? words.findIndex(({ start, end }) => plain.slice(start, end) === word);
+    return touched < 0 ? null : { first: touched, last: touched };
+  });
   const [meanings, setMeanings] = useState<Record<string, ContextAwareMeaning>>({});
   const [failed, setFailed] = useState<string | null>(null);
   const [saved, setSaved] = useState<Record<string, 'saving' | 'saved'>>({});
@@ -58,7 +61,7 @@ export function WordLookup({ text, open, learningProfileId, language, source, on
         : lookup({ term: wanted, contextSentence: context });
       request.then(result => setMeanings(current => ({ ...current, [wanted]: result })))
         .catch(() => { asked.current.delete(wanted); setFailed(wanted); });
-    }, 220);
+    }, asked.current.size ? 220 : 0);
     return () => clearTimeout(timer);
   }, [attempt, lookup, quickGloss, selected]);
 
@@ -90,20 +93,6 @@ export function WordLookup({ text, open, learningProfileId, language, source, on
   const saving = saved[selected] === 'saving';
   const done = saved[selected] === 'saved';
   return <Sheet open={open} title="Look up" variant="adaptive" onClose={onClose} onClosed={onClosed} sound={false}>
-    <Label variant="muted">{range ? 'Tap another word to look up the phrase between them.' : 'Tap a word to see what it means here.'}</Label>
-    <Text style={[styles.text, { color: colors.text }]}>
-      {words.map(({ start, end }, index) => {
-        const chosen = !!range && index >= range.first && index <= range.last;
-        return <Text key={start}>
-          {plain.slice(index === 0 ? 0 : words[index - 1].end, start)}
-          <Text accessibilityRole="button" accessibilityState={{ selected: chosen }} onPress={() => tap(index)}
-            suppressHighlighting style={chosen ? { backgroundColor: colors.accentSoft, color: colors.accent } : undefined}>
-            {plain.slice(start, end)}
-          </Text>
-        </Text>;
-      })}
-      {plain.slice(words.at(-1)?.end ?? 0)}
-    </Text>
     {!!selected && <Animated.View key={selected} entering={reduced ? undefined : appear}
       style={[styles.panel, { backgroundColor: colors.mutedSurface }]} accessibilityLiveRegion="polite">
       <View style={styles.panelHead}>
@@ -120,8 +109,9 @@ export function WordLookup({ text, open, learningProfileId, language, source, on
         <Label variant="title" style={styles.translation}>{meaning.translation}</Label>
         {!!meaning.grammaticalContext && <Label variant="muted">{meaning.grammaticalContext}</Label>}
         {!!meaning.examples[0] && <Label variant="caption" style={styles.example}>
-          “{meaning.examples[0].text}”{meaning.examples[0].translation ? `  ${meaning.examples[0].translation}` : ''}
+          “{meaning.examples[0].text}”
         </Label>}
+        {!!meaning.examples[0]?.translation && <Label variant="caption">{meaning.examples[0].translation}</Label>}
       </> : failed === selected
         ? <Pressable accessibilityRole="button" onPress={() => { setFailed(null); setAttempt(count => count + 1); }}>
           <Label color={colors.danger}>Couldn’t look this up. Tap to try again.</Label>
@@ -129,12 +119,27 @@ export function WordLookup({ text, open, learningProfileId, language, source, on
         : <View style={styles.loading}><ActivityIndicator size="small" color={colors.muted} /><Label variant="muted">Looking it up…</Label></View>}
       {!!saveError && <Label color={colors.danger}>{saveError}</Label>}
     </Animated.View>}
+    <Text style={[styles.text, { color: colors.text }]}>
+      {words.map(({ start, end }, index) => {
+        const chosen = !!range && index >= range.first && index <= range.last;
+        return <Text key={start}>
+          {plain.slice(index === 0 ? 0 : words[index - 1].end, start)}
+          <Text accessibilityRole="button" accessibilityState={{ selected: chosen }} onPress={() => tap(index)}
+            suppressHighlighting style={chosen ? { backgroundColor: colors.accentSoft, color: colors.accent } : undefined}>
+            {plain.slice(start, end)}
+          </Text>
+        </Text>;
+      })}
+      {plain.slice(words.at(-1)?.end ?? 0)}
+    </Text>
+    <Label variant="caption">{range ? 'Tap another word to take in the whole phrase.' : 'Tap a word to see what it means here.'}</Label>
+    {onDiscuss && !!selected && <Button label="Ask L2 about this" icon={MessageCircle} variant="secondary" onPress={() => onDiscuss(selected)} />}
   </Sheet>;
 }
 
 const styles = StyleSheet.create({
   text: { fontFamily: 'Inter-Regular', fontSize: 19, lineHeight: 30 },
-  panel: { borderRadius: 18, padding: 14, gap: 6 },
+  panel: { borderRadius: 18, padding: 14, gap: 6, minHeight: 176 },
   panelHead: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   term: { flex: 1 },
   save: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },

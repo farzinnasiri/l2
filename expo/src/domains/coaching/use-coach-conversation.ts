@@ -1,4 +1,5 @@
 import { useInteractionSound } from '@/platform/audio/interaction-sound';
+import type { TranslatedLine } from '@shared/coaching/reply_lines';
 import { useAction, useMutation, useQuery } from 'convex/react';
 import type { FunctionArgs, FunctionReturnType } from 'convex/server';
 import { useEffect, useRef, useState } from 'react';
@@ -19,6 +20,7 @@ type SavedCoachMessage = FunctionReturnType<typeof coach.listTurns>[number];
 export type CoachMessage = Omit<SavedCoachMessage, 'images' | 'planChange'> & {
   images?: { id: string; url: string; fileName: string; width: number; height: number }[];
   planChange?: SavedCoachMessage['planChange'];
+  lines?: TranslatedLine[];
 };
 export type CoachSession = NonNullable<FunctionReturnType<typeof coach.get>>;
 

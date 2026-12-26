@@ -15,6 +15,7 @@ import { breakpoints } from "@/theme/tokens";
 import { readingWords } from "./reader-model";
 import { paragraphSentences } from "./reading-position";
 import { ReadingGloss, type ReadingWord } from "./reading-gloss";
+import { WordLookup } from "./word-lookup";
 
 type Selection = { text: string; context: string };
 type SelectedWord = ReadingWord & { index: number; end?: { index: number; wordIndex: number } };
@@ -26,6 +27,7 @@ const timing = motionTiming("fast");
 const fadeIn = FadeIn.duration(timing.duration).easing(timing.easing);
 const fadeOut = FadeOut.duration(timing.duration).easing(timing.easing);
 const followUpPressMs = 650;
+const phone = Platform.OS !== "web";
 
 export function ReadingText({ paragraphs, sentence, learningProfileId, readingLabSessionId,
   startIndex, activeIndex, translated, variant, onDiscuss, onPlay, onFollow, onSelect, onGlossChange }: {
@@ -68,10 +70,14 @@ export function ReadingText({ paragraphs, sentence, learningProfileId, readingLa
   const blocks = (sentence
     ? [{ sentences: [sentence], translation: sentence.translation }]
     : paragraphs.map((paragraph) => ({ translation: paragraph.translation, sentences: paragraphSentences(paragraph) })))
+    .flatMap((block) => article && translated && block.sentences.every(({ translation }) => translation)
+      ? block.sentences.map((line, position) => ({ translation: line.translation, sentences: [line], opensParagraph: position === 0 }))
+      : [{ ...block, opensParagraph: true }])
     .map((block) => ({
-      translation: block.translation,
+      ...block,
       sentences: block.sentences.map(({ text }) => ({ text: text.trim(), index: nextIndex++ })),
     }));
+  const lineByLine = blocks.some(({ opensParagraph }) => !opensParagraph);
 
   const locateSentence = useEffectEvent((index: number, action: "follow" | "gutter") => {
     const block = blocks.find(({ sentences }) => sentences.some((sentence) => sentence.index === index));
@@ -195,11 +201,11 @@ export function ReadingText({ paragraphs, sentence, learningProfileId, readingLa
     if (Platform.OS === "web" && !window.getSelection()?.isCollapsed) return;
     const now = event.timeStamp;
     const tappedAgain = firstTap.current?.index === index && now - firstTap.current.time <= followUpPressMs;
-    setGutterIndex(index);
     firstTap.current = { index, time: now };
     const pointer = event.nativeEvent as typeof event.nativeEvent & { pointerType?: string };
     const mouse = Platform.OS === "web" && (pointer.pointerType === "mouse"
       || (!pointer.pointerType && window.matchMedia("(pointer: fine)").matches));
+    if (mouse) setGutterIndex(index);
     if (compactReaderWeb && mouse && onPlay && event.nativeEvent.touches?.length !== 1) {
       clearTimeout(pendingMousePlay.current);
       if (tappedAgain) {
@@ -213,10 +219,10 @@ export function ReadingText({ paragraphs, sentence, learningProfileId, readingLa
       }, followUpPressMs);
       return;
     }
-    if (onPlay && (tappedAgain || (mouse && event.nativeEvent.touches?.length !== 1))) {
+    if (onPlay && mouse && event.nativeEvent.touches?.length !== 1) {
       firstTap.current = null;
       onPlay(index);
-    } else if (!onPlay) {
+    } else {
       const target = event.currentTarget;
       const anchor = Platform.OS === "web" && target instanceof HTMLElement
         ? wordAnchor(target.getBoundingClientRect()) : undefined;
@@ -225,7 +231,7 @@ export function ReadingText({ paragraphs, sentence, learningProfileId, readingLa
   }
 
   return (
-    <View style={[styles.body, article && styles.article, compactLabArticle && styles.labGutter]}>
+    <View style={[styles.body, article && styles.article, lineByLine && styles.lineByLine]}>
       {blocks.map((block) => {
         const gutter = block.sentences.find(({ index }) => index === gutterIndex)
           ?? block.sentences.find(({ index }) => index === activeIndex) ?? block.sentences[0];
@@ -237,9 +243,9 @@ export function ReadingText({ paragraphs, sentence, learningProfileId, readingLa
               if (node) blockRefs.current.set(firstIndex, node);
               else blockRefs.current.delete(firstIndex);
             }} key={firstIndex}
-            style={styles.block} collapsable={false}
+            style={[styles.block, lineByLine && block.opensParagraph && firstIndex !== startIndex && styles.nextParagraph]} collapsable={false}
             onPointerLeave={() => setGutterIndex(undefined)}>
-            {gutter && onPlay && (
+            {gutter && onPlay && !compactLabArticle && Platform.OS === "web" && (
               <Pressable pointerEvents={gutterVisible ? "auto" : "none"} accessibilityRole="button" accessibilityLabel={`Play from sentence ${gutter.index + 1}`}
                 onPress={() => onPlay(gutter.index)} onHoverIn={() => setGutterIndex(gutter.index)}
                 onKeyDown={(event) => {
@@ -282,7 +288,7 @@ export function ReadingText({ paragraphs, sentence, learningProfileId, readingLa
                         <Text key={start}>
                           {text.slice(wordIndex ? words[wordIndex - 1].end : 0, start)}
                           <Text onPress={(event) => sentencePress(event, text, index, wordIndex)}
-                            onLongPress={Platform.OS === "web" ? undefined : () => select({ sentence: text, wordIndex, index })}
+                            onLongPress={Platform.OS === "web" || !onPlay ? undefined : () => onPlay(index)}
                             style={accented ? { backgroundColor: colors.accentSoft, color: colors.onAccentSoft } : undefined}>
                             {text.slice(start, end)}
                           </Text>
@@ -296,7 +302,7 @@ export function ReadingText({ paragraphs, sentence, learningProfileId, readingLa
             </Text>
             {translated && !!block.translation && (
               <Animated.View entering={fadeIn} exiting={fadeOut}
-                style={[article ? styles.articleTranslation : styles.cardTranslation, { borderColor: article ? colors.accentSoft : colors.border }]}>
+                style={[lineByLine ? styles.lineTranslation : article ? styles.articleTranslation : styles.cardTranslation, { borderColor: article ? colors.accentSoft : colors.border }]}>
                 <Text accessibilityLanguage="en" {...Platform.OS === "web" && { lang: "en" }} style={[styles.translation, !article && styles.italic,
                   singleSentence && styles.centerTranslation, { color: colors.muted }]}>
                   {readingMarkdownToPlainText(block.translation)}
@@ -306,7 +312,14 @@ export function ReadingText({ paragraphs, sentence, learningProfileId, readingLa
           </View>
         );
       })}
-      {selected && (
+      {selected && phone && <WordLookup key={glossKey} open={glossOpen} text={selected.sentence} wordIndex={selected.wordIndex}
+        learningProfileId={learningProfileId} language={profile?.learningLanguage ?? "it"}
+        source={() => ({ context: selected.sentence, readingLabSessionId })} onClose={closeGloss} onClosed={settleGloss}
+        onDiscuss={onDiscuss && ((text) => {
+          afterGloss.current = () => onDiscuss({ text, context: selected.sentence });
+          closeGloss();
+        })} />}
+      {selected && !phone && (
         <ReadingGloss key={glossKey} open={glossOpen} word={selected} learningProfileId={learningProfileId}
           readingLabSessionId={readingLabSessionId} onClose={closeGloss} onClosed={settleGloss}
           onResize={!selected.end && !selected.exact ? (length) => setSelected({ ...selected, length }) : undefined}
@@ -322,7 +335,8 @@ export function ReadingText({ paragraphs, sentence, learningProfileId, readingLa
 const styles = StyleSheet.create({
   body: { width: "100%", alignSelf: "center", gap: 12 },
   article: { gap: 28 },
-  labGutter: { paddingLeft: 32 },
+  lineByLine: { gap: 14 },
+  nextParagraph: { marginTop: 14 },
   labSource: { lineHeight: 32.76 },
   labSourceCompact: { fontSize: 16.8, lineHeight: 30.58 },
   block: { position: "relative" },
@@ -330,6 +344,7 @@ const styles = StyleSheet.create({
   sentence: { fontFamily: "Inter-SemiBold", fontSize: 24, lineHeight: 36, textAlign: "center" },
   gutter: { position: "absolute", top: -12, left: -24, zIndex: 2, width: 40, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center" },
   cardGutter: { left: -40 },
+  lineTranslation: { marginTop: 4 },
   articleTranslation: { marginTop: 24, paddingLeft: 14, borderLeftWidth: 2 },
   cardTranslation: { marginTop: 24, paddingTop: 20, borderTopWidth: 1, borderStyle: "dashed" },
   translation: { fontFamily: "Inter-Regular", fontSize: 15, lineHeight: 24 },

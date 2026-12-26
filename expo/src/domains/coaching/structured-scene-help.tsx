@@ -56,6 +56,7 @@ export function useSceneHelp({ scene, replyId, draft, disabled, tools, onSupport
       controls.show('structure');
       return true;
     },
+    reference: ['words'],
     onShow: (_tool, controls) => {
       if (!lesson && sceneId) void controls.run(_tool, { kind: 'lesson' }, () => ask({ sceneDescriptionSessionId: sceneId, request: { kind: 'lesson' } }));
     },

@@ -14,7 +14,6 @@ import {
   roleplayPressureValidator,
 } from "../../schemaValidators";
 import { generateRoleplayScenario } from "./prompts/scenario.prompt";
-import { compileRoleplaySimulationPrompt } from "./prompts/character.prompt";
 import { generateRoleplayTurn } from "./prompts/turn.prompt";
 import {
   generateRoleplayCoachReply,
@@ -187,7 +186,7 @@ const generateScenario = action({
         briefGoals: activePending.briefGoals,
         retryContext,
       };
-      const { scenario, prompt, briefGoals } = await withL2AiTrace(ctx, {
+      const { briefGoals, ...scenario } = await withL2AiTrace(ctx, {
         actorId: String(profile._id),
         feature: "roleplay_setup",
         sessionId: String(activePending._id),
@@ -197,9 +196,7 @@ const generateScenario = action({
         },
       }, async (trace) => {
         event.set("ai.trace_id", trace.traceId);
-        const { briefGoals, ...scenario } = await generateRoleplayScenario(profile, generationInput);
-        const prompt = await compileRoleplaySimulationPrompt(profile, scenario, generationInput);
-        return { scenario, prompt, briefGoals };
+        return await generateRoleplayScenario(profile, generationInput);
       });
 
       if (activePending.channel === "call") {
@@ -222,7 +219,6 @@ const generateScenario = action({
       const completed = await ctx.runMutation(internal.domains.roleplay.interface.completeScenario, {
         id: activePending._id as Id<"roleplaySessions">,
         scenario,
-        prompt,
         briefGoals,
         greetingAudioStorageId,
         greetingAudioVoice: greetingAudioStorageId ? ROLEPLAY_GREETING_VOICE : undefined,
@@ -302,9 +298,6 @@ const sendRoleplayTurn = action({
     const historyDocs = await ctx.runQuery(api.domains.roleplay.interface.listMessages, {
       roleplaySessionId: args.roleplaySessionId,
     }) as Doc<"roleplayMessages">[];
-    const simulationPromptDoc = await ctx.runQuery(internal.domains.roleplay.interface.getSimulationPrompt, {
-      roleplaySessionId: args.roleplaySessionId,
-    }) as Doc<"roleplaySimulationPrompts"> | null;
     const coachMessages = await ctx.runQuery(api.domains.roleplay.interface.listCoachMessages, {
       roleplaySessionId: args.roleplaySessionId,
     }) as Doc<"roleplayCoachMessages">[];
@@ -349,7 +342,6 @@ const sendRoleplayTurn = action({
           channel: session.channel,
           proficiencyLevel: profile.proficiencyLevel,
           participantName: profile.displayName,
-          simulationPrompt: simulationPromptDoc?.simulationPrompt,
           difficulty: session.request.difficulty,
           currentSceneIndex: session.currentSceneIndex,
           turnCount: session.turnCount,

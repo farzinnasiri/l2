@@ -22,8 +22,7 @@ const NEWS_REGION_BY_LANGUAGE = { it: "Italy", de: "Germany", es: "Spain", fr: "
 
 type GenerateReadingLabResult = Doc<"readingLabPieces"> | null;
 
-function storedScenario(scenario: ReadingLabScenarioMeta | undefined) {
-  if (!scenario) return undefined;
+function storedScenario(scenario: ReadingLabScenarioMeta) {
   const { interestAreaId, ...rest } = scenario;
   return { ...rest, domainId: interestAreaId };
 }
@@ -61,7 +60,6 @@ const generate = action({
       .set("request.length", args.length)
       .startTiming("total");
     let pendingSession: Doc<"readingLabPieces"> | null = null;
-    let orientationAttemptCount = 0;
     try {
       const topic = isNews
         ? boundedText(args.topic?.trim() || "Top stories", "Topic", 100)
@@ -135,16 +133,12 @@ const generate = action({
         return await generateReadingLabContent(
           profile,
           { ...storedInput, interestAreaId: domainId, newsEvidence },
-          async (status, scenario) => {
+          async (scenario) => {
             await ctx.runMutation(internal.domains.reading.lab_interface.updateProgress, {
               id: activeSession._id as Id<"readingLabPieces">,
-              status,
+              status: "drafting",
               scenario: storedScenario(scenario),
             });
-          },
-          (count) => {
-            orientationAttemptCount = count;
-            event.set("reading.orientation_attempt_count", count);
           },
         );
       });
@@ -152,12 +146,11 @@ const generate = action({
       const completed = await ctx.runMutation(internal.domains.reading.lab_interface.complete, {
         id: activeSession._id as Id<"readingLabPieces">,
         title: generated.title,
-        topic: generated.topic,
-        hook: generated.hook,
+        topic,
+        hook: generated.orientation?.english,
         paragraphs: generated.paragraphs,
         orientation: generated.orientation,
-        coachPrompt: generated.coachPrompt,
-        scenario: storedScenario(generated.scenario)!,
+        scenario: storedScenario(generated.scenario),
         coachAccessClaimId: reservation.claimId,
         newsSources: newsEvidence?.sources,
         newsAsOfDate: newsEvidence?.asOfDate,
@@ -165,9 +158,8 @@ const generate = action({
       event
         .endTiming("total")
         .set("reading.id", String(activeSession._id))
-        .set("reading.markdown_reconciliation_count", generated.markdownReconciliationCount)
-        .set("reading.orientation_fallback_used", generated.orientationFallbackUsed)
-        .set("reading.orientation_attempt_count", generated.orientationAttemptCount)
+        .set("reading.revised", generated.revised)
+        .set("reading.level_issue_count", generated.levelIssues.length)
         .success();
       await ctx.runMutation(internal.domains.coach_access.interface.consume, { claimId: reservation.claimId });
       await scheduleWideEvent(ctx, event);
@@ -182,7 +174,6 @@ const generate = action({
         });
       }
       event.endTiming("total").failure(error instanceof Error ? error : "Unknown error");
-      event.set("reading.orientation_attempt_count", orientationAttemptCount);
       await ctx.runMutation(internal.domains.coach_access.interface.release, { claimId: reservation.claimId });
       await scheduleWideEvent(ctx, event);
       throw error;

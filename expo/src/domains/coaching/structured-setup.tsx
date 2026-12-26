@@ -1,6 +1,6 @@
 import { useAction, useMutation, useQuery } from 'convex/react';
-import { BookOpen, CalendarClock, CircleHelp, Handshake, History, ListTree, MessageCircleMore, MessageSquareText, MessagesSquare, Phone, RefreshCcw, Scale, ScanEye, SlidersHorizontal, Target, Users, type LucideIcon } from 'lucide-react-native';
-import { useEffect, useRef, useState } from 'react';
+import { BookOpen, CalendarClock, CircleHelp, Handshake, History, ListTree, MapPin, MessageCircleMore, MessageSquareText, MessagesSquare, Phone, RefreshCcw, Scale, ScanEye, SlidersHorizontal, Target, Users, type LucideIcon } from 'lucide-react-native';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { Platform, View } from 'react-native';
 import { api } from '@backend/_generated/api';
 import type { Id } from '@backend/_generated/dataModel';
@@ -44,6 +44,17 @@ function useLaunch({ profile, onOpen, mode, availability }: SetupProps) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const allowed = startAllowed(mode, availability);
+  const [starting, setStarting] = useState<{ coachSessionId: Id<'coachSessions'>; clientRequestId: string } | null>(null);
+  const created = useQuery(api.domains.coaching.interface.sessionForRequest, starting ?? 'skip');
+  const opened = useRef(false);
+
+  function open(id: Id<'coachSessions'>) {
+    if (!mounted.current || opened.current) return;
+    opened.current = true;
+    onOpen(id);
+  }
+  const openAsSoonAsItExists = useEffectEvent(open);
+  useEffect(() => { if (created) openAsSoonAsItExists(created); }, [created]);
 
   async function run(work: () => Promise<void>, fallback: string) {
     if (flight.current) return;
@@ -66,8 +77,8 @@ function useLaunch({ profile, onOpen, mode, availability }: SetupProps) {
       if (pending.current?.key !== key) pending.current = { key, requestId: newClientTurnId() };
       const clientRequestId = pending.current.requestId;
       const id = await ensureParent();
-      const openedId = await runWithOneTransientRetry(() => start(id, clientRequestId));
-      if (mounted.current) onOpen(openedId);
+      setStarting({ coachSessionId: id, clientRequestId });
+      open(await runWithOneTransientRetry(() => start(id, clientRequestId)));
     }, 'Couldn’t start this session. Your choices are still here.');
   }
 
@@ -97,7 +108,7 @@ const channelOptions = [
   { id: 'text_messages', label: 'Practice Text' },
   { id: 'call', label: 'Practice Call' },
 ] as const;
-const channelIcons: Record<RoleplayChannel, LucideIcon> = { in_person: Users, text_messages: MessageSquareText, call: Phone };
+const channelIcons: Record<RoleplayChannel, LucideIcon> = { in_person: MapPin, text_messages: MessageSquareText, call: Phone };
 
 type RoleplayMoment = { kind: 'scene'; bucket: (typeof roleplaySituations)[number]; scene: (typeof roleplaySituations)[number]['scenes'][number] }
   | { kind: 'custom'; text: string }
@@ -118,7 +129,6 @@ function RoleplaySetup(props: SetupProps) {
   }) | undefined = launch?.kind === 'roleplay' ? launch : undefined;
   const setup = useLaunch(props);
   const generate = useAction(api.domains.roleplay.actions_interface.generateScenario);
-  const start = useMutation(api.domains.roleplay.interface.start);
   const handoffTarget = props.preset?.kind === 'roleplay' && props.preset.editableSkill ? props.preset.learningFocus : undefined;
   const prescribed = Boolean(preset && !handoffTarget);
   const [moment, setMoment] = useState<RoleplayMoment>(() => handoffTarget ? { kind: 'skill', target: handoffTarget }
@@ -161,7 +171,6 @@ function RoleplaySetup(props: SetupProps) {
     void setup.launch(JSON.stringify(request), async (coachSessionId, clientRequestId) => {
       const created = await generate({ ...request, coachSessionId, clientRequestId });
       if (!created?.coachSessionId || !['ready', 'active', 'completed'].includes(created.status)) throw new Error('Roleplay is unavailable.');
-      if (created.status === 'ready' && channel !== 'call') await start({ roleplaySessionId: created._id });
       return created.coachSessionId;
     });
   }
@@ -177,7 +186,7 @@ function RoleplaySetup(props: SetupProps) {
       {channel === 'in_person' && <ProposalSetting label="People" icon={Users} options={castOptions} value={cast} disabled={setup.busy} onChange={setCast} />}
     </>}
     error={setup.error}
-    primary={{ label: setup.busy ? 'Building your moment…' : setup.error ? 'Try again' : startLabel, disabled: setup.busy || !setup.allowed, onPress: launchRoleplay }}
+    primary={{ label: setup.busy ? 'Opening…' : setup.error ? 'Try again' : startLabel, disabled: setup.busy || !setup.allowed, onPress: launchRoleplay }}
     surprise={prescribed ? undefined : { disabled: setup.busy, onPress: () => pick(randomMoment(moment)) }}
     choose={prescribed ? undefined : { disabled: setup.busy, onPress: () => setChoosing(true) }}>
     <ProposalChooser open={choosing} title="Choose your moment" inputLabel="Your own situation" placeholder="Write your own situation…"
@@ -298,10 +307,9 @@ function GuidedSetup(props: SetupProps) {
   const Icon = essentials ? BookOpen : family ? communicationIcons[family.icon] ?? Target : Target;
 
   return <PracticeProposal stage="guided-proposal" art={<ProposalArt icon={Icon} />}
+    eyebrow={essentials ? `${LANGUAGES[language].label} essentials` : family?.label}
     title={request?.target.label ?? 'Learn with L2'} description={request?.target.outcome}
     settings={<>
-      <ProposalSetting label="Area" icon={essentials ? BookOpen : Target} fixed value="kind"
-        options={[{ id: 'kind', label: essentials ? `${LANGUAGES[language].label} essentials` : family?.label ?? 'A skill you need' }]} onChange={() => {}} />
       {chapter && !prescribed ? <ProposalSetting label="Session" icon={ListTree} options={sessionOptions} value={lesson ? 'lesson' : selectedSlot ?? 'lesson'}
         disabled={setup.busy} onChange={id => pick({ kind: 'chapter', chapterId: chapter.id, slot: id })} />
         : essentials && <ProposalSetting label="Session" icon={ListTree} fixed value={mode} options={[{ id: mode, label: mode === 'lesson' ? 'Lesson' : 'Practice' }]} onChange={() => {}} />}
@@ -309,7 +317,7 @@ function GuidedSetup(props: SetupProps) {
         value={request?.difficulty ?? difficulty} fixed={prescribed} disabled={setup.busy} onChange={setDifficulty} />}
     </>}
     error={setup.error}
-    primary={{ label: setup.busy && !choosing ? 'Starting…' : setup.error ? 'Try again' : mode === 'lesson' ? 'Start lesson' : 'Start practice',
+    primary={{ label: setup.busy && !choosing ? 'Opening…' : setup.error ? 'Try again' : mode === 'lesson' ? 'Start lesson' : 'Start practice',
       disabled: !request || !setup.allowed || setup.busy, onPress: startLearning }}
     surprise={prescribed ? undefined : { disabled: setup.busy, onPress: () => pick(randomSkill(choice)) }}
     choose={prescribed ? undefined : { disabled: setup.busy && !choosing, onPress: openChooser }}>

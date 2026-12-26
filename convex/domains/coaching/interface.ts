@@ -1,4 +1,4 @@
-import type { Id } from "../../_generated/dataModel";
+import type { Doc, Id } from "../../_generated/dataModel";
 import { examVerdictValidator, recordExamVerdict } from "../learning_plan/challenge_exam";
 import { proficiencyBand } from "../../../shared/learning-profile/proficiency";
 import { savedPhrasePackTerms, savePhrasePackTerms } from "../vocabulary/interface";
@@ -253,6 +253,82 @@ async function planChangeFor(ctx: QueryCtx, planChangeId: Id<"planChanges">) {
   return change ? await planChangeView(ctx, change) : undefined;
 }
 
+const sessionForRequest = query({
+  args: { coachSessionId: v.id("coachSessions"), clientRequestId: v.string() },
+  returns: v.union(v.id("coachSessions"), v.null()),
+  handler: async (ctx, args) => {
+    const { generalConversation } = await requireOwnedCoachSession(ctx, args.coachSessionId);
+    if (!generalConversation) return null;
+    const [guidedLearning, roleplay] = await Promise.all([
+      ctx.db.query("guidedLearningSessions").withIndex("by_chatSessionId_and_clientRequestId", (q) => q
+        .eq("chatSessionId", generalConversation._id).eq("clientRequestId", args.clientRequestId)).unique(),
+      ctx.db.query("roleplaySessions").withIndex("by_chatSessionId_and_clientRequestId", (q) => q
+        .eq("chatSessionId", generalConversation._id).eq("clientRequestId", args.clientRequestId)).unique(),
+    ]);
+    return (guidedLearning ?? roleplay)?.coachSessionId ?? null;
+  },
+});
+
+const CARRY_ON_WINDOW_MS = 3 * 24 * 60 * 60_000;
+const CARRY_ON_LOOKBACK = 24;
+const PREPARING_LIMIT_MS = 10 * 60_000;
+
+const carryOnItemValidator = v.object({
+  coachSessionId: v.id("coachSessions"),
+  kind: v.union(v.literal("reading_lab"), v.literal("guided_learning"), v.literal("roleplay"), v.literal("scene_description")),
+  title: v.string(),
+  state: v.union(v.literal("preparing"), v.literal("ready"), v.literal("underway"), v.literal("failed")),
+});
+
+function preparingOrFailed(updatedAt: number, now: number) {
+  return now - updatedAt < PREPARING_LIMIT_MS ? "preparing" as const : "failed" as const;
+}
+
+async function unfinishedPractice(ctx: QueryCtx, session: Doc<"coachSessions">, now: number): Promise<Infer<typeof carryOnItemValidator> | null> {
+  const coachSessionId = session._id;
+  if (session.guidedLearningSessionId) {
+    const lesson = await ctx.db.get(session.guidedLearningSessionId);
+    if (!lesson || !["starting", "active", "paused", "failed"].includes(lesson.status)) return null;
+    return { coachSessionId, kind: "guided_learning", title: lesson.request.target.label,
+      state: lesson.status === "starting" ? preparingOrFailed(lesson.updatedAt, now) : lesson.status === "failed" ? "failed"
+        : lesson.turnCount ? "underway" : "ready" };
+  }
+  if (session.roleplaySessionId) {
+    const roleplay = await ctx.db.get(session.roleplaySessionId);
+    if (!roleplay || roleplay.status === "completed") return null;
+    return { coachSessionId, kind: "roleplay", title: roleplay.scenario?.title ?? roleplay.request.learningFocus?.label ?? "Your roleplay",
+      state: roleplay.status === "draft" ? preparingOrFailed(roleplay.updatedAt, now) : roleplay.status === "failed" ? "failed"
+        : roleplay.turnCount ? "underway" : "ready" };
+  }
+  if (session.sceneDescriptionSessionId) {
+    const scene = await ctx.db.get(session.sceneDescriptionSessionId);
+    if (!scene || scene.status === "completed") return null;
+    return { coachSessionId, kind: "scene_description", title: scene.plan?.title ?? scene.request.title ?? scene.request.topic ?? "Your scene",
+      state: scene.status === "failed" ? "failed" : scene.status !== "ready" ? preparingOrFailed(scene.updatedAt, now)
+        : scene.turnCount ? "underway" : "ready" };
+  }
+  if (!session.generalConversationId) return null;
+  const reading = await latestReadingForConversation(ctx, session.generalConversationId);
+  if (!reading || reading.consumedAt) return null;
+  return { coachSessionId, kind: "reading_lab", title: reading.title ?? reading.topic ?? reading.request.topic ?? "Today’s news",
+    state: reading.status === "ready" ? "ready" : reading.status === "failed" ? "failed" : preparingOrFailed(reading.updatedAt, now) };
+}
+
+const carryOn = query({
+  args: { learningProfileId: v.id("learningProfiles") },
+  returns: v.array(carryOnItemValidator),
+  handler: async (ctx, args) => {
+    const { learningProfile } = await requireCompletedLearningProfile(ctx, args.learningProfileId);
+    const now = Date.now();
+    const recent = await ctx.db.query("coachSessions")
+      .withIndex("by_learningProfileId_and_historyVisible_and_updatedAt", (q) => q
+        .eq("learningProfileId", learningProfile._id).eq("historyVisible", true).gt("updatedAt", now - CARRY_ON_WINDOW_MS))
+      .order("desc").take(CARRY_ON_LOOKBACK);
+    const items = await Promise.all(recent.map((session) => unfinishedPractice(ctx, session, now)));
+    return items.filter((item) => item !== null).slice(0, 3);
+  },
+});
+
 const HISTORY_OPENING_CHARACTERS = 90;
 
 async function learnerOpening(ctx: QueryCtx, generalConversationId: Id<"chatSessions">) {
@@ -293,7 +369,9 @@ const listHistory = query({
           coachSession.speakingSessionId ? ctx.db.get(coachSession.speakingSessionId) : null,
         ]);
         const view = coachSessionView(coachSession, generalConversation, reading);
-        if (!view) return null;
+        const unanswered = generalConversation && coachSession.mode === "general" && !generalConversation.turnCount
+          && !reading && !generalConversation.conversationFocus;
+        if (!view || unanswered) return null;
         return {
           coachSession: view,
           conversationFocusPreview: generalConversation
@@ -305,7 +383,8 @@ const listHistory = query({
           readingLabSession: reading ? {
             _id: reading._id,
             title: reading.title,
-            topic: reading.topic,
+            topic: reading.topic ?? reading.request.topic,
+            status: reading.status,
             format: reading.request.format,
             estimatedReadTime: reading.estimatedReadTime,
             createdAt: reading.createdAt,
@@ -313,6 +392,7 @@ const listHistory = query({
           roleplaySession: roleplay ? {
             _id: roleplay._id,
             title: roleplay.scenario?.title,
+            status: roleplay.status,
             setting: roleplay.scenario?.setting,
             createdAt: roleplay.createdAt,
           } : null,
@@ -690,6 +770,8 @@ export {
   dismissFocusedOpening,
   listTurns,
   listHistory,
+  sessionForRequest,
+  carryOn,
   removeFromHistory,
   complete,
   getGeneralConversationId,

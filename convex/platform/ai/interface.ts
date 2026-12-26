@@ -1,9 +1,11 @@
 "use node";
 
 import { v } from "convex/values";
+import { z } from "zod";
 import { action } from "../../_generated/server";
 import {
   generateMeaningSuggestions,
+  structuredOutput,
   getContextAwareMeaning,
   textOutput,
   translateText,
@@ -12,7 +14,8 @@ import {
 import { generateSpeechAudio } from "./speech";
 import { Speed } from "../audio/model";
 import { boundedText, requireAiAccess } from "./access";
-import { withoutEchoedQuotes } from "./plain_text";
+import { sentenceLines, withoutEchoedQuotes } from "./plain_text";
+import { translatedLinesValidator } from "../../schemaValidators";
 import { createConvexWideEvent, scheduleWideEvent } from "../observability/wide_events";
 import { withL2AiTrace } from "../observability/ai_telemetry";
 import { LANGUAGES } from "../../../shared/learning-profile/languages";
@@ -101,6 +104,28 @@ Text: "${text}"
   },
 });
 
+const translateLines = action({
+  args: { text: v.string() },
+  returns: translatedLinesValidator,
+  handler: async (ctx, args) => {
+    const profile = await requireAiAccess(ctx, "translation", 200);
+    const lines = sentenceLines(boundedText(args.text, "Text", 4000));
+    const language = LANGUAGES[profile.learningLanguage].label;
+    const { translations } = await withL2AiTrace(ctx, {
+      actorId: String(profile._id),
+      feature: "chat_translation",
+    }, async () => await structuredOutput(
+      z.object({ translations: z.array(z.string()).length(lines.length) }),
+      `Translate each numbered line of one message. Lines in English go into natural ${language}; every other line goes into natural English.
+Read the message as a whole, but return exactly one translation for each line, in order, without its number. Keep **bold** on the matching words.
+
+${lines.map((line, index) => `${index + 1}. ${line}`).join("\n")}`,
+      { name: "translate_chat_lines", model: "translation", temperature: 0.2, accessPlanKey: profile.accessPlanKey },
+    ));
+    return lines.map((text, index) => ({ text, translation: translations[index]!.trim() }));
+  },
+});
+
 const transcribe = action({
   args: {
     base64Audio: v.string(),
@@ -154,6 +179,7 @@ export {
   generateMeanings,
   getTermMeaning,
   translateCoachText,
+  translateLines,
   transcribe,
   generateSpeech,
 };

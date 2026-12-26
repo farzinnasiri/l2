@@ -85,6 +85,7 @@ import {
   guidedLearningEvidenceValidator,
   guidedLearningMemoryEvidenceValidator,
   guidedLearningMessageRoleValidator,
+  translatedLinesValidator,
   guidedLearningRequirementAssessmentValidator,
   guidedLearningTaskValidator,
   guidedLearningAssistanceValidator,
@@ -1165,6 +1166,7 @@ export default defineSchema({
     guidedLearningSessionId: v.id("guidedLearningSessions"),
     role: guidedLearningMessageRoleValidator,
     content: v.string(),
+    lines: v.optional(translatedLinesValidator),
     sequence: v.number(),
     clientTurnId: v.optional(v.string()),
     substantiveAttempt: v.optional(v.boolean()),
@@ -1472,16 +1474,6 @@ export default defineSchema({
       "chatSessionId",
       "clientRequestId",
     ]),
-
-  roleplaySimulationPrompts: defineTable({
-    roleplaySessionId: v.id("roleplaySessions"),
-    model: v.string(),
-    promptCompilerInput: v.optional(v.string()),
-    directorSeedPrompt: v.optional(v.string()),
-    simulationPrompt: v.string(),
-    createdAt: v.number(),
-    updatedAt: v.number(),
-  }).index("by_roleplaySessionId", ["roleplaySessionId"]),
 
   roleplayMessages: defineTable({
     roleplaySessionId: v.id("roleplaySessions"),

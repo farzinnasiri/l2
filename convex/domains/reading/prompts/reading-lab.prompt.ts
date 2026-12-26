@@ -81,102 +81,56 @@ ${vocabularySeedSection(context.vocabularySeeds)}
 `.trim();
 }
 
-export function buildReadingLabPlanPrompt(input: {
+export const READING_TRANSLATION_MARK = " || ";
+
+export function buildReadingLabPrompt(input: {
   context: ReadingRequestContext;
   direction: EditorialDirection;
   nonce: string;
+  revision?: { text: string; issues: string[] };
 }) {
+  const { context, direction, revision } = input;
+  const { min, max } = context.policy.targetSentenceWords;
   return `
-You are planning a Reading Lab text for an adult language learner. Plan in ${input.context.language}, but obey the learner language policy while deciding what the piece can realistically express.
+You are a gifted ${context.language} writer. Write one Reading Lab piece for an adult language learner. The learner reads it while you write, so the first version has to be the good one: settle the idea, the turn it takes and its last line before you begin.
 
-${sharedRequest(input.context)}
+${sharedRequest(context)}
+- Most sentences have ${min} to ${max} words. No sentence has more than ${context.policy.hardMaxSentenceWords}.
 
 EDITORIAL DIRECTION:
-- Angle: ${input.direction.angle}
-- Take: ${input.direction.take}
-- Tone: ${input.direction.tone}
-- Narrator: ${input.direction.narrator}
-- Content form: ${input.direction.contentForm}
+- Angle: ${direction.angle}
+- Take: ${direction.take}
+- Tone: ${direction.tone}
+- Narrator: ${direction.narrator}
+- Content form: ${direction.contentForm}
 
 VARIATION KEY:
 ${input.nonce}
 
-Return exactly three genuinely different editorial plans. Each plan must be one paragraph.
+HOW TO WRITE IT:
+- Pick one specific situation, person, place or object. Never explain the topic from above or open with a general statement about it.
+- For level 1 or 2, build it from concrete people, actions, objects, places and choices. A beginner essay is a concrete reflection, not an abstract argument.
+- The language policy is a ceiling. Keep the adult quality in the situation, the observations and the choices, never in harder grammar.
+- Every sentence follows from the one before it. Keep who is who, what happened when, and what caused what easy to follow.
+- Keep one ${context.format} structure from beginning to end. End on a real last line, not a summary or a moral.
+- For dialogue, put quoted speech inside prose paragraphs. Never use transcript labels.
+${revision ? `
+YOUR EARLIER VERSION:
+${revision.text}
 
-For level 1 or 2, plans must be driven by concrete people, actions, objects, places, and choices. A beginner essay is a concrete reflection, not an abstract argument. For every level, choose an interesting adult situation whose linguistic execution can remain inside the learner policy.
+FIX THESE PROBLEMS AND KEEP THE REST:
+${revision.issues.map((issue) => `- ${issue}`).join("\n")}
+` : ""}
+OUTPUT FORMAT, plain text, exactly this shape:
+TITLE: a short, specific ${context.language} title
+BEFORE: one or two ${context.language} sentences that give a reason to read, inside the same language policy, without revealing the end${READING_TRANSLATION_MARK}the same in English
 
-Do not write the reading yet.
-`.trim();
-}
+first ${context.language} sentence${READING_TRANSLATION_MARK}its natural English translation
+second ${context.language} sentence${READING_TRANSLATION_MARK}its natural English translation
 
-export function buildReadingLabDraftPrompt(input: {
-  context: ReadingRequestContext;
-  plan: string;
-  nonce: string;
-}) {
-  return `
-You are writing the first Reading Lab draft in ${input.context.language}.
-
-${sharedRequest(input.context)}
-
-SELECTED PLAN:
-${input.plan}
-
-VARIATION KEY:
-${input.nonce}
-
-Write natural, connected ${input.context.format} prose that strictly follows the learner language policy.
-
-Rules:
-- The language policy is a ceiling, not a suggestion. Do not introduce advanced grammar to make the prose feel more adult or literary.
-- Keep the adult quality in the situation, observations, and choices.
-- At level 1 or 2, every sentence must carry one clear idea. Do not chain separate ideas with coordination merely to stay under the word limit.
-- Preserve a single text structure from beginning to end.
-- Do not use transcript labels or include English translations.
-- Return only the requested structured fields.
-`.trim();
-}
-
-export function readingLabArtifactInstructions(learningLanguage: string) {
-  return `
-MARKDOWN:
-- Each paragraph has a markdown field containing the reader-visible ${learningLanguage} source.
-- Markdown is available, not required. Plain prose is completely valid.
-- Use standard Markdown only when it naturally improves the genre: paragraphs, line breaks, headings, lists, blockquotes, bold, italics, links, or thematic breaks.
-- Never add formatting merely to demonstrate support. Do not use raw HTML.
-- Sentence text is plain ${learningLanguage} without Markdown markers and must reconstruct the visible meaning of its paragraph in reading order.
-`.trim();
-}
-
-export function buildReadingLabFinalPrompt(input: {
-  context: ReadingRequestContext;
-  plan: string;
-  draft: unknown;
-}) {
-  return `
-You are the final Reading Lab editor. First review the draft silently, then rewrite it into a reader-ready artifact.
-
-${sharedRequest(input.context)}
-
-PLAN:
-${input.plan}
-
-DRAFT:
-${JSON.stringify(input.draft, null, 2)}
-
-${readingLabArtifactInstructions(input.context.language)}
-
-Non-negotiable rules:
-- Before rewriting, identify every place where vocabulary, grammar, sentence structure, abstraction, or discourse exceeds the learner policy, then correct it in the returned artifact.
-- Recheck the requested format, adult dignity, natural use of saved Terms, paragraph coherence, participant references, and temporal logic.
-- Do not preserve sophisticated prose merely because it is natural for a native speaker. Comprehensibility comes first.
-- The final source remains inside the learner language policy. Never preserve an elegant sentence that exceeds it.
-- Preserve one ${input.context.format} structure throughout.
-- Main text is ${input.context.language}; paragraph and sentence translations are English.
-- Sentence objects reconstruct the plain visible text of paragraph markdown in order.
-- For dialogue, use quoted speech inside prose paragraphs and never transcript labels.
-- coachPrompt is one short, level-appropriate instruction shown after the reading.
-- Return only the requested structured fields.
+- One sentence on each line, always followed by "${READING_TRANSLATION_MARK.trim()}" and its English.
+- One empty line between paragraphs, and only there.
+- No Markdown, no numbering, nothing before TITLE and nothing after the last sentence.
 `.trim();
 }
 
@@ -203,66 +157,5 @@ Natural native prose is not automatically level-appropriate. For levels 1 and 2,
 - If a concern is optional copy-editing rather than a material learner problem, set both pass fields to true and return no violations.
 
 Provide a concise repair brief for actual violations. Do not rewrite the artifact.
-`.trim();
-}
-
-export function buildReadingLabRepairPrompt(input: {
-  context: ReadingRequestContext;
-  artifact: unknown;
-  issues: string[];
-}) {
-  return `
-You are repairing a Reading Lab artifact that failed its proficiency and quality gates. Return a corrected artifact without explaining your work.
-
-${sharedRequest(input.context)}
-
-ISSUES THAT MUST BE FIXED:
-${input.issues.map((issue) => `- ${issue}`).join("\n")}
-
-CURRENT ARTIFACT:
-${JSON.stringify(input.artifact, null, 2)}
-
-${readingLabArtifactInstructions(input.context.language)}
-
-Non-negotiable rules:
-- Rewrite every violating sentence; do not merely shorten one clause while retaining advanced grammar or vocabulary.
-- Independently recheck the entire source text against the learner language policy. Fix violations even if the issue list did not name them individually.
-- Keep the adult subject and requested format, but simplify how ideas are expressed.
-- Preserve one structure throughout.
-- Main text is ${input.context.language}; paragraph and sentence translations are English.
-- Sentence objects reconstruct the plain visible text of paragraph markdown in order.
-- Return only the requested structured fields.
-`.trim();
-}
-
-export function buildReadingLabOrientationPrompt(input: {
-  learningLanguage: string;
-  policy: ReadingLevelPolicy;
-  title: string;
-  reading: string;
-}) {
-  return `
-You are preparing a learner to read a finished Reading Lab piece.
-
-TITLE:
-${input.title}
-
-READING:
-${input.reading}
-
-${readingLabOrientationInstructions(input.learningLanguage, input.policy)}
-
-Return only the requested structured fields.
-`.trim();
-}
-
-export function readingLabOrientationInstructions(learningLanguage: string, policy: ReadingLevelPolicy) {
-  return `
-Create a short before-you-read orientation for a ${policy.label} learner reading in ${learningLanguage}.
-
-- targetLanguage: one or two clear sentences in ${learningLanguage}, following the same learner language policy, that introduce the topic or central question.
-- english: one or two concise English sentences that make the orientation accessible.
-- Do not summarize the conclusion, explain vocabulary, teach grammar, or list details.
-- Preserve the reason to read. Keep both fields substantially shorter than the reading.
 `.trim();
 }

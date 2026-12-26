@@ -261,7 +261,8 @@ export function TodayActivities({ learningProfileId, overview, presentation = 'i
     {preparationFailed && shouldEnsure ? <View style={styles.section}>
       <Label color={p.danger} accessibilityLiveRegion="polite">Could not prepare today’s activities.</Label>
       <Button label="Try again" variant="secondary" onPress={retryPreparation} />
-    </View> : shouldEnsure ? <Label variant="muted" accessibilityLiveRegion="polite">Preparing today’s activities…</Label> : null}
+    </View> : shouldEnsure ? Platform.OS === 'web' ? <Label variant="muted" accessibilityLiveRegion="polite">Preparing today’s activities…</Label>
+      : <TodayPlaceholder /> : null}
     {plan && !shouldEnsure && <>
       {lead && <NextActivityCard activity={lead} quiet={quietLead} compact={presentation === 'island'} disabled={!!busyId} onStart={() => open(lead)}
         swap={lead.swappable && !plan.swapUsed ? () => void act(lead.id, () => swapActivity({ learningProfileId, activityId: lead.id })) : undefined}
@@ -297,6 +298,22 @@ export function TodayActivities({ learningProfileId, overview, presentation = 'i
           onPress={() => setShowAllCompleted(value => !value)} />}
       </View>}
     </>}
+  </View>;
+}
+
+export function TodayPlaceholder() {
+  const { mutedSurface: backgroundColor } = useColors();
+  return <View accessible accessibilityRole="progressbar" accessibilityLabel="Getting today ready" style={styles.group}>
+    <View style={[styles.waitingCard, { backgroundColor }]} />
+    <View>
+      {[0, 1, 2].map(row => <View key={row} style={styles.row}>
+        <View style={[styles.waitingRing, { backgroundColor }]} />
+        <View style={styles.waitingCopy}>
+          <View style={[styles.waitingLine, { backgroundColor, width: row === 1 ? '48%' : '62%' }]} />
+          <View style={[styles.waitingLine, { backgroundColor, width: '34%' }]} />
+        </View>
+      </View>)}
+    </View>
   </View>;
 }
 
@@ -370,6 +387,10 @@ function groupCompleted(items: DayPlan['alsoCompleted']) {
 
 const styles = StyleSheet.create({
   group: { gap: space.lg },
+  waitingCard: { height: 92, borderRadius: radius.sheet },
+  waitingRing: { width: 32, height: 32, borderRadius: 16 },
+  waitingCopy: { flex: 1, gap: 8 },
+  waitingLine: { height: 11, borderRadius: 6 },
   section: { gap: space.xs },
   sectionHead: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', paddingHorizontal: 2 },
   sectionLabel: { fontFamily: 'Inter-SemiBold', fontSize: 13, lineHeight: 18 },

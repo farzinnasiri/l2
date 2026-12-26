@@ -170,36 +170,6 @@ export const ADAPTIVE_COPY = {
     },
   },
 
-  "practice.readingMadeForYou": {
-    en: "Read something made for you",
-    minLevel: 2,
-    translations: {
-      it: "Leggi un testo su misura",
-      de: "Lies einen Text nur für dich",
-      es: "Lee algo a tu medida",
-      fr: "Lis un texte sur mesure",
-    },
-  },
-  "practice.actOutScene": {
-    en: "Act out a scene",
-    minLevel: 3,
-    translations: {
-      it: "Metti in scena una situazione",
-      de: "Spiel eine Szene",
-      es: "Representa una escena",
-      fr: "Joue une scène",
-    },
-  },
-  "practice.buildSkill": {
-    en: "Build one useful skill",
-    minLevel: 3,
-    translations: {
-      it: "Costruisci un'abilità utile",
-      de: "Baue eine nützliche Fähigkeit auf",
-      es: "Desarrolla una habilidad útil",
-      fr: "Développe une compétence utile",
-    },
-  },
   "practice.useWords": {
     en: "Use your words",
     minLevel: 2,

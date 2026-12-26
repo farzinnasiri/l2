@@ -13,14 +13,17 @@ import { useL2 } from '@/shell/l2-provider';
 import { formatLockInDate, LOCK_IN_EXTENSION_DAYS } from '@shared/challenges/lock_in';
 import { LANGUAGES } from '@shared/learning-profile/languages';
 import { CHALLENGE_CATEGORIES, type ChallengeCategory } from '@shared/challenges/model';
+import { MODE_IDENTITY, modeColors, type ModeIdentity } from '@/theme/modes';
 import { MakeChallenge } from './make-challenge';
+import { PracticeRow, PracticeRows } from './practice-rows';
 
 const challengesApi = api.domains.learning_plan.challenges_interface;
 const PREVIEW = 4;
 type Challenge = FunctionReturnType<typeof challengesApi.listChallenges>[number];
 
-export function ChallengeList({ learningProfileId, limit, onSeeAll, onDone }: {
-  learningProfileId: Id<'learningProfiles'>; limit?: number; onSeeAll?: () => void; onDone?: () => void;
+export function ChallengeList({ learningProfileId, limit, rows, looking, onLook, onSeeAll, onDone }: {
+  learningProfileId: Id<'learningProfiles'>; limit?: number; rows?: boolean; looking?: string;
+  onLook?: (challengeKey?: string) => void; onSeeAll?: () => void; onDone?: () => void;
 }) {
   const colors = useColors();
   const { profile } = useL2();
@@ -40,6 +43,12 @@ export function ChallengeList({ learningProfileId, limit, onSeeAll, onDone }: {
   const filtered = category ? ordered.filter(challenge => challenge.category === category || challenge.status === 'active') : ordered;
   const preview = limit ?? (category || expanded ? undefined : PREVIEW);
   const shown = preview ? filtered.slice(0, preview) : filtered;
+  const lookingAt = catalog.find(challenge => challenge.challengeKey === looking);
+  if (lookingAt) return <>
+    <ChallengeCard challenge={lookingAt} lockedIn={lockedIn} opened learningProfileId={learningProfileId} style={styles.opened}
+      onDone={onDone} onBack={() => onLook?.()} />
+    <Button label="See all challenges" variant="ghost" onPress={() => onLook?.()} />
+  </>;
   return <>
     {!catalog.length && <Label variant="muted">No ready-made challenges for {language} yet. Make one with L2.</Label>}
     {!limit && categories.length > 1 && <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.filterScroll} contentContainerStyle={styles.filters}
@@ -48,7 +57,16 @@ export function ChallengeList({ learningProfileId, limit, onSeeAll, onDone }: {
       {categories.map(key => <FilterChip key={key} label={CHALLENGE_CATEGORIES[key]} selected={category === key}
         onPress={() => setCategory(current => current === key ? undefined : key)} />)}
     </ScrollView>}
-    {shown.map(challenge => <ChallengeCard key={challenge.challengeKey} challenge={challenge} lockedIn={lockedIn}
+    {rows ? shown.length > 0 && <PracticeRows>{shown.map((challenge, index) => {
+      const mode = modeColors(CATEGORY_IDENTITY[challenge.category], colors.dark);
+      const state = challenge.status === 'active' ? `On now · ${challenge.metCount} of ${challenge.stepCount} steps`
+        : challenge.status === 'completed' ? 'Completed' : `${CHALLENGE_CATEGORIES[challenge.category]} · ${challenge.dailyMinutes} min a day`;
+      return <PracticeRow key={challenge.challengeKey} first={index === 0} mode={mode} title={challenge.title} detail={state}
+        progress={challenge.status === 'active' ? challenge.metCount / challenge.stepCount : undefined}
+        token={<View style={styles.days}><Label color={mode.ink} style={styles.dayCount}>{challenge.days}</Label>
+          <Label color={mode.ink} style={styles.dayWord}>days</Label></View>}
+        onPress={() => onLook?.(challenge.challengeKey)} />;
+    })}</PracticeRows> : shown.map(challenge => <ChallengeCard key={challenge.challengeKey} challenge={challenge} lockedIn={lockedIn}
       learningProfileId={learningProfileId} style={cardStyle} onDone={onDone} />)}
     {!limit && preview && filtered.length > preview && <Pressable accessibilityRole="button" onPress={() => setExpanded(true)}
       style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [styles.seeAll, {
@@ -57,7 +75,7 @@ export function ChallengeList({ learningProfileId, limit, onSeeAll, onDone }: {
       <Label style={styles.seeAllLabel}>Show all {filtered.length} challenges</Label>
       <ChevronDown size={16} color={colors.muted} />
     </Pressable>}
-    {limit ? catalog.length > limit && onSeeAll && <Pressable accessibilityRole="button" onPress={onSeeAll}
+    {limit ? !rows && catalog.length > limit && onSeeAll && <Pressable accessibilityRole="button" onPress={onSeeAll}
       style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [styles.seeAll, {
         borderColor: colors.border, backgroundColor: pressed || hovered ? colors.mutedSurface : 'transparent',
       }]}>
@@ -67,8 +85,31 @@ export function ChallengeList({ learningProfileId, limit, onSeeAll, onDone }: {
   </>;
 }
 
-function ChallengeCard({ challenge, lockedIn, learningProfileId, style, onDone }: {
+const CATEGORY_IDENTITY: Record<ChallengeCategory, ModeIdentity> = {
+  roleplay: MODE_IDENTITY.roleplay, grammar: MODE_IDENTITY.guided_learning, describe: MODE_IDENTITY.scene_description,
+  speaking: MODE_IDENTITY.zone, words: MODE_IDENTITY.life, reading: MODE_IDENTITY.reading_lab,
+};
+
+function ChallengePath({ challenge }: { challenge: Challenge }) {
+  const colors = useColors();
+  const mode = modeColors(CATEGORY_IDENTITY[challenge.category], colors.dark);
+  return <View accessible accessibilityLabel={`${challenge.days} days, about ${challenge.dailyMinutes} minutes a day, then ${
+    challenge.endsWithExam ? 'an exam with L2' : 'a final test'}`} style={[styles.path, { backgroundColor: mode.surface }]}>
+    <View style={styles.pathDays}>
+      {Array.from({ length: challenge.days }, (_, index) => <View key={index} style={[styles.pathDay, { backgroundColor: mode.ink + '47' }]} />)}
+      <View style={[styles.pathEnd, { backgroundColor: mode.ink }]}><Flag size={15} color={mode.onInk} /></View>
+    </View>
+    <View style={styles.pathWords}>
+      <Label color={mode.ink} style={styles.strong}>{challenge.days} days · {challenge.dailyMinutes} min a day</Label>
+      <Label variant="caption" color={mode.ink}>{challenge.endsWithExam ? 'Exam with L2' : 'Final test'}</Label>
+    </View>
+  </View>;
+}
+
+function ChallengeCard({ challenge, lockedIn, opened, learningProfileId, style, onDone, onBack }: {
   challenge: Challenge;
+  opened?: boolean;
+  onBack?: () => void;
   lockedIn: boolean;
   learningProfileId: Id<'learningProfiles'>;
   style: StyleProp<ViewStyle>;
@@ -78,7 +119,7 @@ function ChallengeCard({ challenge, lockedIn, learningProfileId, style, onDone }
   const play = useInteractionSound();
   const start = useMutation(challengesApi.start);
   const remove = useMutation(challengesApi.removeCustom);
-  const [confirming, setConfirming] = useState<'start' | 'remove'>();
+  const [confirming, setConfirming] = useState<'start' | 'remove' | undefined>(opened ? 'start' : undefined);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const pending = useRef(false);
@@ -134,11 +175,11 @@ function ChallengeCard({ challenge, lockedIn, learningProfileId, style, onDone }
       <Label variant="heading" style={styles.title}>{challenge.title}</Label>
       <Label variant="muted">{challenge.outcome}</Label>
     </View>
-    <View style={styles.facts}>
+    {opened ? <ChallengePath challenge={challenge} /> : <View style={styles.facts}>
       <Fact Icon={CalendarDays} label={`${challenge.days} days`} />
       <Fact Icon={Clock3} label={`about ${challenge.dailyMinutes} min a day`} />
       <Fact Icon={Flag} label={challenge.endsWithExam ? 'exam with L2' : 'final test'} />
-    </View>
+    </View>}
     {challenge.finale && (active || confirming) && <Label variant="caption">For real: {challenge.finale}</Label>}
     {result && !active && confirming && <Label variant="caption" color={challenge.status === 'completed' ? colors.success : colors.muted}>{result}</Label>}
     {error ? <Label color={colors.danger} accessibilityLiveRegion="polite">{error}</Label> : null}
@@ -165,7 +206,8 @@ function ChallengeCard({ challenge, lockedIn, learningProfileId, style, onDone }
       </Label>
       <View style={styles.footer}>
         <Button label={busy ? 'Starting…' : 'Start'} disabled={busy} onPress={() => { void lockIn(); }} />
-        <Button label="Not now" variant="ghost" disabled={busy} onPress={() => setConfirming(undefined)} />
+        <Button label="Not now" variant="ghost" disabled={busy} onPress={() => opened ? onBack?.() : setConfirming(undefined)} />
+        {opened && challenge.custom && <Button label="Remove" variant="ghost" disabled={busy} onPress={() => setConfirming('remove')} />}
       </View>
     </View> : <View style={styles.footer}>
       <View style={styles.footerText}>
@@ -215,6 +257,15 @@ const styles = StyleSheet.create({
   footer: { flexDirection: 'row', alignItems: 'center', gap: 10, flexWrap: 'wrap' },
   footerText: { flexGrow: 1, flexShrink: 1, flexBasis: 220 },
   strong: { fontFamily: 'Inter-SemiBold' },
+  opened: { borderWidth: 0, backgroundColor: 'transparent', padding: 0, gap: 16 },
+  days: { alignItems: 'center' },
+  dayCount: { fontFamily: 'Inter-Bold', fontSize: 20, lineHeight: 22, letterSpacing: -.5 },
+  dayWord: { fontFamily: 'Inter-SemiBold', fontSize: 10, lineHeight: 12 },
+  path: { gap: 12, padding: 16, borderRadius: 18 },
+  pathDays: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  pathDay: { flex: 1, height: 8, borderRadius: 4 },
+  pathEnd: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
+  pathWords: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   confirm: { gap: 8, padding: 14, borderRadius: 14 },
   pill: { borderRadius: 999, minHeight: 36, paddingHorizontal: 14, paddingVertical: 6 },
   filterScroll: { marginHorizontal: -16 },

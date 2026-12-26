@@ -35,6 +35,8 @@ import { PracticeDock } from './practice/dock';
 import { PRACTICE_SUPPORT, usePracticeHelp } from './practice/help';
 import { usePracticeService } from './practice/service';
 import { PracticeHeader } from './practice/header';
+import { PracticePreparing } from './practice/proposal';
+import { roleplaySituations } from './structured-roleplay-situations';
 import { FinishWarning, PracticeTurns, TurnFailure, WhyButton, practiceStyles, practiceThreadPlacement } from './practice/thread';
 import { SCENE_REPLY_TARGETS, SceneCreation } from './scene-creation';
 import { PracticePointRow } from './practice/points';
@@ -166,6 +168,7 @@ function RoleplaySession({ id, session, availability, underOverlayHeader, onRest
       if (id === 'repair') { help.close(); sendReply(roleplayRepair[language].text, true); return true; }
     },
     extra: () => data ? { title: 'The brief', body: <RoleplayBrief session={data} /> } : null,
+    reference: ['brief'],
   });
   const pace = useStructuredRoleplayPace(active && paceTarget ? prompt?._id : undefined, turn.sending || roleplayHelp.busy || help.busy);
   useEffect(() => { capturePace.current = pace.capture; }, [pace.capture]);
@@ -215,11 +218,16 @@ function RoleplaySession({ id, session, availability, underOverlayHeader, onRest
     pressure: request.pressure, difficulty: request.difficulty ?? 'adaptive', castMode: request.castMode,
     channel: data.channel, exerciseRef: data.exerciseRef,
   };
-  if (status === 'failed' || status === 'draft') return <StructuredPage>
-    <Label variant="heading">{status === 'failed' ? 'The scenario needs another try' : 'The scenario is still being prepared'}</Label>
-    <Button label="Set up another roleplay" disabled={!startAllowed('roleplay', availability)} onPress={() => onRestart('roleplay', setupPreset)} />
-    <Button label="Back to Chat" variant="ghost" onPress={onHome} />
-  </StructuredPage>;
+  if (status === 'failed' || status === 'draft') {
+    const known = roleplaySituations.flatMap(bucket => bucket.scenes).find(scene => scene.seed === request.situation);
+    const title = known?.title ?? request.learningFocus?.label ?? 'Your roleplay';
+    return <View style={practiceStyles.opening}>
+      {data.channel !== 'call' && <PracticeHeader title={title} detail="Roleplay" onHome={onHome} onHistory={onHistory} />}
+      <PracticePreparing eyebrow="L2 is setting the scene" title={title} body="Ready in about ten seconds. You can leave: it stays in your history."
+        failure={status === 'failed' ? 'L2 couldn’t set up this scene. Your choices are saved.' : null}
+        onRetry={startAllowed('roleplay', availability) ? () => onRestart('roleplay', setupPreset) : undefined} />
+    </View>;
+  }
 
   function begin() {
     void operation.run(() => start({ roleplaySessionId: id }), 'Couldn’t begin the roleplay. Try again.');
@@ -248,7 +256,6 @@ function RoleplaySession({ id, session, availability, underOverlayHeader, onRest
           if (next?.status === 'failed') retryRequestId.current = null;
           throw new Error('Couldn’t create the retry.');
         }
-        if (next.status === 'ready' && data.channel !== 'call') await start({ roleplaySessionId: next._id });
         onOpen(next.coachSessionId);
       }, 'Couldn’t start the retry. Try again.')} />;
   const reviewActionsRow = <>

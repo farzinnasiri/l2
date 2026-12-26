@@ -62,6 +62,7 @@ async function activeSession(request: GuidedLearningRequest = customRequest) {
   const session = await primary.learner.mutation(internal.domains.guided_learning.interface.activate, {
     sessionId: created.session!._id,
     message: "Che ore sono?",
+    lines: [{ text: "Che ore sono?", translation: "What time is it?" }],
     phase: "check",
     support: "medium",
     challengeLevel: 2,

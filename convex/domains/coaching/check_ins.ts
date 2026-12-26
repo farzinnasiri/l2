@@ -191,7 +191,6 @@ export async function deliverCheckIn(ctx: MutationCtx, input: { runId: string; t
     sequence: 0,
     createdAt: input.now,
   });
-  await ctx.db.patch(coachSessionId, { historyVisible: true, updatedAt: input.now });
   await finishRun(ctx, {
     runId: input.runId,
     status: "done",

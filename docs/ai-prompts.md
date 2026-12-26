@@ -76,8 +76,7 @@ Scene Description prompt operations are owned by `convex/domains/scene_descripti
 Roleplay prompt operations are in `convex/domains/roleplay/prompts/`:
 
 - `scenario.prompt.ts` - scenario generation
-- `character.prompt.ts` - reusable character identity compilation
-- `turn.prompt.ts` - live in-scene turns
+- `turn.prompt.ts` - live in-scene turns. The character is built in code from the scenario, so opening a roleplay takes one model call
 - `coach.prompt.ts` - out-of-scene coaching
 - `review.prompt.ts` - completed-session review, including up to four `practised` language points marked independent, helped or open
 - `suggestion.prompt.ts` - situation suggestions
@@ -100,7 +99,7 @@ The rules of the session itself (what the learner is asked to do, when English s
 - `convex/domains/guided_learning/prompts/session-review.prompt.ts` - independent lesson-readiness and scored-practice review; it does not inherit the live L2 persona
 - `convex/domains/guided_learning/prompts/lesson-notes.prompt.ts` - economical background lesson-log writer; it does not inherit the live L2 persona
 - `convex/domains/guided_learning/prompts/review.prompt.ts` - legacy target-memory review for sessions created before the chapter and communication-skill catalogue
-- `convex/platform/ai/guided_learning.ts` - structured live-turn schema, prompt assembly, and authoritative serialized session context
+- `convex/platform/ai/guided_learning.ts` - structured live-turn schema, prompt assembly, and authoritative serialized session context. Every line comes back with its English, so showing a translation never needs a second call
 
 Model routing remains in `convex/domains/access/ai_model_policy.ts`. Chapter progress, practice pass state, and lesson notes are persisted by the guided-learning domain.
 
@@ -122,9 +121,9 @@ Model routing remains in `convex/domains/access/ai_model_policy.ts`. Chapter pro
 
 ## Reading
 
-- `convex/domains/reading/prompts/reading-lab.prompt.ts` owns every human-editable Reading Lab generation prompt: planning, drafting, review, finalization, proficiency audit, repair, optional natural Markdown, and the separately generated before-you-read orientation.
-- `convex/domains/reading/reading_level_policy.ts` owns the shared proficiency contract and deterministic sentence-shape checks used by those stages.
-- `convex/platform/ai/reading_lab.ts` owns schemas and orchestration for the multi-stage generation pipeline. Model routing remains in `convex/domains/access/ai_model_policy.ts`.
+- `convex/domains/reading/prompts/reading-lab.prompt.ts` owns the one writing prompt (title, before-you-read lines, and one sentence per line with its English) and the fact audit used only for news.
+- `convex/domains/reading/reading_level_policy.ts` owns the shared proficiency contract and the deterministic sentence-shape checks.
+- `convex/platform/ai/reading_lab.ts` parses the written lines, checks them in code, and asks for one rewrite when a check fails. Model routing remains in `convex/domains/access/ai_model_policy.ts`.
 
 Other reading prompt operations currently live in the following platform files
 and should move into `convex/domains/reading/prompts/` when each operation is

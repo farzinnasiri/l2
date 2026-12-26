@@ -52,7 +52,7 @@ import { ChatStart } from './chat-start';
 import { ConversationFocus, FocusedReading } from './conversation-focus';
 
 type Profile = NonNullable<ReturnType<typeof useL2>['profile']>;
-type WorkspaceView = 'card_setup' | 'chat_start' | 'home' | 'activity' | 'setup' | 'structured' | 'unavailable' | 'opening_reading' | 'reading_setup' | 'conversation';
+type WorkspaceView = 'opening' | 'card_setup' | 'chat_start' | 'home' | 'activity' | 'setup' | 'structured' | 'unavailable' | 'opening_reading' | 'reading_setup' | 'conversation';
 const CLEARED_HOME_PARAMS = Object.fromEntries(['coachSessionId', 'sessionId', 'readingLab', 'readingFocus', 'mode', 'activity',
   'chatDraft', 'chatSend', 'compose', 'fromHome'].map(key => [key, undefined]));
 
@@ -185,7 +185,6 @@ function ProfileWorkspace({ profile, name }: { profile: Profile; name?: string }
   const loadedArticle = article?.status === 'ready' ? article : null;
   const readingFinish = useReadingLabFinish(loadedArticle, () => scroller.current?.scrollToEnd({ animated: true }));
   const readingFocused = Boolean(loadedArticle && params.readingFocus === '1');
-  const readingOrientationPending = Boolean(loadedArticle?.orientation && !loadedArticle.startedReadingAt);
   const currentDiscussion = readingDiscussion?.id === loadedArticle?._id ? readingDiscussion : null;
   const readingDiscussionOpen = currentDiscussion?.open ?? Boolean(pending);
   const readingPassage = currentDiscussion?.passage;
@@ -503,11 +502,12 @@ function ProfileWorkspace({ profile, name }: { profile: Profile; name?: string }
   const focusActions = activeFocus?.kind === 'terms' ? (activeFocus.terms.length === 1
     ? [{ id: 'term_nuance', label: 'Explain the nuance' }, { id: 'term_use', label: 'Use it naturally' }] as const
     : [{ id: 'terms_connect', label: 'Connect these terms' }, { id: 'terms_use', label: 'Use these terms' }] as const) : READING_QUICK_ACTIONS;
-  const conversationReady = !setupMode && !activityId && !cardSetup && !savedMode && session !== null && (!session || Boolean(isSupported))
+  const opening = Boolean(coachSessionId) && session === undefined && !pending && !messages.length;
+  const conversationReady = !opening && !setupMode && !activityId && !cardSetup && !savedMode && session !== null && (!session || Boolean(isSupported))
     && !loadingSavedReading && !readingSetup;
   const showConversationDock = !readingFocused && conversationReady && (!isHome || compactHome);
   const showPersistentWriter = Platform.OS === 'web' && !compactConversation
-    && (isHome || showConversationDock && !readingOrientationPending);
+    && (isHome || showConversationDock);
   const { writer, portal } = usePersistentComposer(showPersistentWriter, isHome, composer);
   const turnRows = <CoachTurns messages={messages} pending={pending} language={effectiveLanguage}
     onCardLaunch={launchCard} onCardPrompt={draftInChat}
@@ -538,6 +538,7 @@ function ProfileWorkspace({ profile, name }: { profile: Profile; name?: string }
     : setupMode ? 'setup'
     : savedMode && session ? 'structured'
     : session === null || (session && !isSupported) ? 'unavailable'
+    : opening && !setupMode ? 'opening'
     : loadingSavedReading ? 'opening_reading'
     : readingSetup ? 'reading_setup'
     : 'conversation';
@@ -548,7 +549,7 @@ function ProfileWorkspace({ profile, name }: { profile: Profile; name?: string }
       <View ref={faceFlight.root} style={styles.fill}>
       {isHome ? <CoachHomeBackdrop language={profile.learningLanguage} /> : !sessionFillsWidth && <LanguageGlyphs />}
       {!readingFocused && !practiceOwnsHeader && <View style={overlayHeader && styles.overlayHeader}><CoachHomeHeader onBack={path === '/chat' ? () => goBack('/home') : undefined} data={data} historyTrigger={historyTrigger}
-        faceRef={faceFlight.header} faceHidden={chatStartShown || faceFlight.flying}
+        faceRef={faceFlight.header} faceHidden={chatStartShown || faceFlight.flying || Platform.OS !== 'web' && Boolean(setupMode || readingSetup || cardSetup || activityId)}
         chatFace={{ replying: Boolean(pending && !pending.failure), lastReply: messages.findLast(message => message.role === 'assistant') }}
         newConversation={newConversation}
         onUtilityOpen={() => setHistoryOpen(false)}
@@ -611,6 +612,7 @@ function ProfileWorkspace({ profile, name }: { profile: Profile; name?: string }
           <Button label="Back to Home" onPress={() => selectSession('')} />
         </View>
       )}
+      {view === 'opening' && <Waiting label="One second…" />}
       {view === 'opening_reading' && (
         <Waiting label="Opening your reading…" />
       )}
@@ -633,7 +635,7 @@ function ProfileWorkspace({ profile, name }: { profile: Profile; name?: string }
               webConversation && (compactConversation ? conversationLayout.phoneHeaderClearance : conversationLayout.desktopHeaderClearance)]}>
             <View style={[styles.column, styles.thread, !loadedArticle && styles.threadEnd, loadedArticle && !compactConversation && styles.readingThreadWide,
               webConversation && conversationLayout.transcript, webConversation && !compactConversation && conversationLayout.desktopTranscript]}>
-              {loadedArticle && <ReadingLabArticle article={loadedArticle} finishing={readingFinish} orientationInDock onExit={() => selectSession('')}
+              {loadedArticle && <ReadingLabArticle article={loadedArticle} finishing={readingFinish} inWorkspace onExit={() => selectSession('')}
                 onFocusChange={next => router.setParams({ readingFocus: next ? '1' : undefined })} onDiscuss={passage => {
                 if (readingFocused) router.setParams({ readingFocus: undefined });
                 if (!readingDiscussionOpen) play('overlay.expand');
@@ -679,12 +681,12 @@ function ProfileWorkspace({ profile, name }: { profile: Profile; name?: string }
           style={Platform.OS === 'web' && (productionEnabled || loadedArticle) ? [conversationLayout.productionSurface, {
           backgroundColor: colors.background, borderColor: colors.accent + '33',
         }] : undefined}>
-          {loadedArticle && <ReadingLabDiscussion articleId={loadedArticle._id} article={loadedArticle} open={readingDiscussionOpen}
+          {loadedArticle && <ReadingLabDiscussion articleId={loadedArticle._id} open={readingDiscussionOpen}
             onToggle={() => setReadingDiscussion({ id: loadedArticle._id, open: !readingDiscussionOpen, passage: readingPassage })}
             passage={readingPassage} onClearPassage={() => setReadingDiscussion({ id: loadedArticle._id, open: true })}
             disabled={!canSend || dictating} messages={messages} hasMessages={messages.length > 0 || !!pending}
             onQuickAction={content => send({ content })}>{turnRows}</ReadingLabDiscussion>}
-          {productionEnabled && !readingOrientationPending && <ProductionAssistance profileId={learningProfileId} surface={isReadingLab ? 'reading_lab' : 'general_chat'}
+          {productionEnabled && <ProductionAssistance profileId={learningProfileId} surface={isReadingLab ? 'reading_lab' : 'general_chat'}
             contextKey={coachSessionId ?? undefined}
             targetLabel={loadedArticle?.title}
             context={[
@@ -695,7 +697,7 @@ function ProfileWorkspace({ profile, name }: { profile: Profile; name?: string }
             value={draft} change={setDraft} disabled={!canSend || attachments.busy || dictating} waiting={busy} composerDictating={dictating}
             template={template} onTemplateChange={setTemplate} hideDisplayFace={isReadingLab} insert={(text, options) => composerRef.current?.insertAfterCursor(text, options) ?? false}
             replace={text => composerRef.current?.replace(text)} />}
-          {!readingOrientationPending && writer}
+          {writer}
         </View>
       </View>}
       {portal}

@@ -12,9 +12,10 @@ import { easing } from '@/theme/motion';
 import { control, radius, space, type as typography } from '@/theme/tokens';
 import { SetupHeading, SetupStage, StructuredError, StructuredInput } from '../structured-ui';
 
-export function PracticeProposal({ stage, art, title, description, loading, focus, settings, error, primary, surprise, choose, children }: {
+export function PracticeProposal({ stage, art, eyebrow, title, description, loading, focus, settings, error, primary, surprise, choose, children }: {
   stage: string;
   art?: ReactNode;
+  eyebrow?: string;
   title: string;
   description?: string;
   loading?: string;
@@ -27,32 +28,35 @@ export function PracticeProposal({ stage, art, title, description, loading, focu
   children?: ReactNode;
 }) {
   const { width, height } = useWindowDimensions();
+  const compact = width < 640;
   const colors = useColors();
   const actions = <View style={layout.actions}>
     <Button label={primary.label} sound="interaction.confirm" disabled={primary.disabled} style={layout.primary}
       onPress={() => { haptic('light'); primary.onPress(); }} />
     {(surprise || choose) && <View style={layout.choices}>
-      {surprise && <Button label="Surprise again" variant="ghost" style={layout.tool} disabled={surprise.disabled} icon={Dices}
+      {surprise && <Button label="Something else" variant={compact ? 'secondary' : 'ghost'} style={compact ? layout.choice : layout.tool} disabled={surprise.disabled} icon={Dices}
         onPress={() => { haptic('selection'); surprise.onPress(); }} />}
-      {choose && <Button label="I’ll choose" variant="ghost" style={layout.tool} disabled={choose.disabled} icon={PencilLine} onPress={choose.onPress} />}
+      {choose && <Button label="I’ll choose" variant={compact ? 'secondary' : 'ghost'} style={compact ? layout.choice : layout.tool} disabled={choose.disabled} icon={PencilLine} onPress={choose.onPress} />}
     </View>}
   </View>;
-  return <SetupStage stage={stage} actions={width < 640 ? actions : undefined}>
+  return <SetupStage stage={stage} actions={compact ? actions : undefined}>
     {loading ? <View style={layout.loading}>
       <L2Face size={72} doing="thinking" />
       <Label variant="muted">{loading}</Label>
-    </View> : <View style={layout.brief}>
+    </View> : <View style={[layout.brief, compact && layout.hero]}>
       {!!art && <View aria-hidden style={[layout.art, height < 720 && layout.artCompact]}>{art}</View>}
-      <SetupHeading>{title}</SetupHeading>
-      {!!description && <Label variant="muted" style={layout.description} accessibilityLiveRegion="polite">{description}</Label>}
+      {!!eyebrow && <Label variant="caption" color={colors.accent} style={layout.eyebrow}>{eyebrow}</Label>}
+      <SetupHeading centered={compact}>{title}</SetupHeading>
+      {!!description && <Label variant="muted" style={[layout.description, compact && layout.centered]} accessibilityLiveRegion="polite">{description}</Label>}
     </View>}
     {!!focus && <View style={layout.row}>
       <Label style={layout.grow}>To practise · {focus.label}</Label>
       {focus.onRemove && <Button label="Remove" variant="ghost" onPress={focus.onRemove} />}
     </View>}
-    <View style={[layout.settings, { borderBottomColor: colors.border }]}>{settings}</View>
+    <View style={compact ? [layout.settingsCard, { backgroundColor: colors.card, borderColor: colors.border }]
+      : [layout.settings, { borderBottomColor: colors.border }]}><View style={compact && layout.settingsRows}>{settings}</View></View>
     <StructuredError message={error ?? null} />
-    {width >= 640 && actions}
+    {!compact && actions}
     {children}
   </SetupStage>;
 }
@@ -67,8 +71,12 @@ export function difficultyChoices(level: number | null | undefined) {
 
 export function ProposalArt({ icon: Icon }: { icon: LucideIcon }) {
   const colors = useColors();
-  const { height } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
   const size = height < 720 ? 84 : 112;
+  if (width < 640) return <View style={{ width: size, height: size }}>
+    <L2Face size={size} expression="happy" />
+    <View style={[layout.badge, { backgroundColor: colors.accent, borderColor: colors.background }]}><Icon size={18} color={colors.onAccent} strokeWidth={2.2} /></View>
+  </View>;
   return <View style={[layout.mark, { width: size, height: size, borderRadius: size / 2, backgroundColor: colors.accentSoft }]}>
     <Icon size={size * 0.42} color={colors.accent} strokeWidth={1.6} />
   </View>;
@@ -95,6 +103,23 @@ export function ProposalSetting<T extends string>({ icon: Icon, label, options, 
         onChange(match.id);
       }
     }}>{row}</ActionMenu>;
+}
+
+export function PracticePreparing({ eyebrow, title, body, failure, onRetry, onChange }: {
+  eyebrow: string; title: string; body?: string; failure?: string | null; onRetry?: () => void; onChange?: () => void;
+}) {
+  const colors = useColors();
+  return <View style={layout.preparing} accessibilityRole={failure ? undefined : 'progressbar'} accessibilityLabel={failure ? undefined : `${eyebrow}. ${title}`}
+    accessibilityLiveRegion="polite">
+    <L2Face size={112} expression="happy" doing={failure ? undefined : 'thinking'} />
+    <Label variant="caption" color={failure ? colors.danger : colors.accent} style={layout.eyebrow}>{failure ? 'That didn’t work' : eyebrow}</Label>
+    <SetupHeading centered>{title}</SetupHeading>
+    <Label variant="muted" style={[layout.description, layout.centered]}>{failure ?? body}</Label>
+    {failure && <View style={layout.failed}>
+      {onRetry && <Button label="Try again" style={layout.primary} onPress={onRetry} />}
+      {onChange && <Button label="Change it" variant="secondary" onPress={onChange} />}
+    </View>}
+  </View>;
 }
 
 export type ProposalChoice = { id: string; label: string; detail?: string; selected?: boolean; disabled?: boolean; onPress: () => void };
@@ -226,6 +251,15 @@ const layout = StyleSheet.create({
   pulse: { width: '33.33%', height: 5, borderRadius: radius.pill },
   loading: { minHeight: 200, gap: space.sm, alignItems: 'center', justifyContent: 'center' },
   brief: { gap: space.sm, paddingBottom: space.md },
+  hero: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: space.lg },
+  centered: { textAlign: 'center', maxWidth: 420 },
+  eyebrow: { fontFamily: 'Inter-SemiBold' },
+  badge: { position: 'absolute', right: -6, bottom: -4, width: 38, height: 38, borderRadius: 19, borderWidth: 3, alignItems: 'center', justifyContent: 'center' },
+  preparing: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: space.sm, paddingHorizontal: space.xl, paddingBottom: space.xxl },
+  failed: { alignSelf: 'stretch', gap: space.sm, paddingTop: space.lg },
+  settingsCard: { borderRadius: radius.xl, borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: space.md, overflow: 'hidden', marginBottom: space.xs },
+  settingsRows: { marginTop: -StyleSheet.hairlineWidth },
+  choice: { flex: 1, minHeight: 46, paddingHorizontal: space.sm },
   art: { alignItems: 'center', paddingVertical: space.md },
   artCompact: { paddingVertical: space.xs },
   mark: { alignItems: 'center', justifyContent: 'center' },
@@ -242,7 +276,7 @@ const layout = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: control.min },
   primary: { borderRadius: radius.pill, minHeight: 50 },
   actions: { gap: space.sm },
-  choices: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', flexWrap: 'wrap' },
+  choices: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', flexWrap: 'wrap', gap: space.sm },
   tool: { minHeight: control.min, paddingHorizontal: space.md },
   input: { minHeight: 76, textAlignVertical: 'top' },
 });

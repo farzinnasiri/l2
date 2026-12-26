@@ -11,7 +11,10 @@ import { Sheet } from '@/components/sheet';
 import { Label, Waiting, useColors } from '@/components/ui';
 import { L2Face } from '@/platform/sensory/l2-face/l2-face';
 import { useSpeaking } from '@/platform/sensory/l2-face/use-speaking';
-import { SceneReturn } from '@/domains/coaching/scene-return';
+import { CarryOn } from '@/domains/coaching/carry-on';
+import { TabBarFade } from '@/components/tab-screen';
+import { enter } from '@/theme/motion';
+import Animated from 'react-native-reanimated';
 import { CoachHistory } from '@/domains/coaching/coach-history';
 import { selectHomeCompanionExpression, selectHomeGreeting } from '@/domains/coaching/chat-home-model';
 import { fillGreetingPlaceholders, resolveChatHomeGreeting } from '@/domains/coaching/chat-home-greeting-copy';
@@ -23,7 +26,7 @@ import { radius, space } from '@/theme/tokens';
 import { LANGUAGES } from '@shared/learning-profile/languages';
 import { proficiencyBand } from '@shared/learning-profile/proficiency';
 import { ExposureForm } from './exposure-form';
-import { TodayActivities } from './today-activities';
+import { TodayActivities, TodayPlaceholder } from './today-activities';
 import { useZoneInvitation } from '@/domains/zone/use-zone-invitation';
 import { ZoneButton } from '@/domains/zone/zone-button';
 
@@ -72,7 +75,7 @@ function Today({ learningProfileId }: { learningProfileId: Id<'learningProfiles'
     daysSinceActivity: data.daysSinceActivity, localDateKey: data.localDate, localDay: now.getDay(), localHour: now.getHours(),
   }) : null;
   const phrase = greeting && profile ? resolveChatHomeGreeting(greeting.copyId, profile.learningLanguage, profile.proficiencyLevel ?? 1) : null;
-  const line = checkIn?.text ?? (phrase ? fillGreetingPlaceholders(phrase.text, {
+  const line = checkIn === undefined ? undefined : checkIn?.text ?? (phrase ? fillGreetingPlaceholders(phrase.text, {
     lang: phrase.languageTag ? language.nativeLabel : language.label, name: firstName,
   }) : undefined);
   const speaking = useSpeaking(line);
@@ -110,13 +113,13 @@ function Today({ learningProfileId }: { learningProfileId: Id<'learningProfiles'
           </View>
         </View>
         <ScenePager width={width} pages={[
-          <Pressable key="l2" accessibilityRole="button" accessibilityLabel={`L2 says: ${line ?? ''}. Reply`} onPress={reply}
+          <Pressable key="l2" accessibilityRole="button" accessibilityLabel={line ? `L2 says: ${line}. Reply` : 'Message L2'} onPress={reply}
             style={styles.say}>
-            <L2Face size={52} expression={expression} doing={speaking ? 'speaking' : undefined} />
-            <View style={[styles.bubble, { backgroundColor: p.card }]}>
+            <L2Face size={52} expression={expression} doing={speaking ? 'speaking' : line ? undefined : 'thinking'} />
+            {line && <Animated.View entering={enter.fade} style={[styles.bubble, { backgroundColor: p.card }]}>
               <View style={[styles.tail, { backgroundColor: p.card }]} />
               <Label style={styles.line} numberOfLines={4} accessibilityLanguage={checkIn ? profile?.learningLanguage : undefined}>
-                {line ?? ' '}
+                {line}
               </Label>
               <View style={styles.acts}>
                 <View style={[styles.reply, { backgroundColor: p.accent }]}>
@@ -126,20 +129,21 @@ function Today({ learningProfileId }: { learningProfileId: Id<'learningProfiles'
                   {fillGreetingPlaceholders(phrase.english, { lang: language.label, name: firstName })}
                 </Label>}
               </View>
-            </View>
+            </Animated.View>}
           </Pressable>,
           data ? <WeekCard key="week" overview={data.learningPlan} onOpen={() => { haptic('light'); router.push('/progress'); }} />
             : <View key="week" />,
-        ]} dotColor={ink} />
+        ]} />
       </View>
       <View style={[styles.panel, { backgroundColor: p.background }]}>
         <ZoneButton invitation={zone} battery={data?.learningPlan.languageBattery ?? null} />
-        <SceneReturn learningProfileId={learningProfileId} onOpen={coachSessionId => router.push({ pathname: '/chat', params: { coachSessionId, fromHome: '1' } })} />
+        <CarryOn learningProfileId={learningProfileId} limit={1} />
         {data ? <TodayActivities learningProfileId={learningProfileId} overview={data.learningPlan} quietLead={zone !== null}
           onAddTime={() => setLogging(true)} />
-          : <Label variant="muted">Loading today…</Label>}
+          : <TodayPlaceholder />}
       </View>
     </ScrollView>
+    <TabBarFade />
     <CoachHistory open={historyOpen} learningProfileId={learningProfileId} onClose={() => setHistoryOpen(false)}
       onOpen={coachSessionId => {
         setHistoryOpen(false);
@@ -155,7 +159,8 @@ function Today({ learningProfileId }: { learningProfileId: Id<'learningProfiles'
   </View>;
 }
 
-function ScenePager({ width, pages, dotColor }: { width: number; pages: React.ReactNode[]; dotColor: string }) {
+function ScenePager({ width, pages }: { width: number; pages: React.ReactNode[] }) {
+  const colors = useColors();
   const [page, setPage] = useState(0);
   return <View style={styles.pager}>
     <ScrollView horizontal pagingEnabled showsHorizontalScrollIndicator={false} decelerationRate="fast"
@@ -165,9 +170,9 @@ function ScenePager({ width, pages, dotColor }: { width: number; pages: React.Re
       }}>
       {pages.map((child, index) => <View key={index} style={{ width, paddingHorizontal: space.lg }}>{child}</View>)}
     </ScrollView>
-    <View style={styles.dots} accessibilityLabel={`Page ${page + 1} of ${pages.length}`}>
+    <View style={[styles.dots, { backgroundColor: colors.card + 'd9' }]} accessibilityLabel={`Page ${page + 1} of ${pages.length}`}>
       {pages.map((_, index) => <View key={index} style={[styles.dot, {
-        width: index === page ? 18 : 7, backgroundColor: dotColor, opacity: index === page ? 1 : .32,
+        width: index === page ? 16 : 6, backgroundColor: colors.text, opacity: index === page ? 1 : .32,
       }]} />)}
     </View>
   </View>;
@@ -226,8 +231,8 @@ const styles = StyleSheet.create({
   acts: { flexDirection: 'row', alignItems: 'center', gap: space.md, marginTop: space.md },
   reply: { minHeight: 34, paddingHorizontal: 16, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
   replyLabel: { fontFamily: 'Inter-SemiBold', fontSize: 15, lineHeight: 20 },
-  dots: { flexDirection: 'row', justifyContent: 'center', gap: 7, marginTop: space.md },
-  dot: { height: 7, borderRadius: 4 },
+  dots: { flexDirection: 'row', alignSelf: 'center', gap: 6, marginTop: space.sm + 2, paddingHorizontal: 9, paddingVertical: 6, borderRadius: radius.pill },
+  dot: { height: 6, borderRadius: 3 },
   panel: { marginTop: -28, borderTopLeftRadius: 28, borderTopRightRadius: 28, paddingHorizontal: space.lg, paddingTop: space.lg, gap: space.md,
     boxShadow: '0 -12px 28px -20px #10304e8c' },
   week: { flex: 0, gap: space.xs },

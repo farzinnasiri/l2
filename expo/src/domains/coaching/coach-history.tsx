@@ -1,5 +1,5 @@
 import { useMutation, usePaginatedQuery } from 'convex/react';
-import { useState, type ComponentRef, type ReactNode, type RefObject } from 'react';
+import { useEffect, useEffectEvent, useState, type ComponentRef, type ReactNode, type RefObject } from 'react';
 import { AudioLines, BookOpen, Bookmark, Image, MessageCircle, MessagesSquare, Target, Trash2 } from 'lucide-react-native';
 import { ActivityIndicator, Platform, Pressable, StyleSheet, View } from 'react-native';
 import Swipeable from 'react-native-gesture-handler/ReanimatedSwipeable';
@@ -50,6 +50,10 @@ export function CoachHistory({ open, learningProfileId, onClose, onOpen, onRemov
       return next;
     }));
   }
+  const loadMoreWhenAPageComesBackShort = useEffectEvent(() => loadMore(PAGE_SIZE));
+  useEffect(() => {
+    if (open && status === 'CanLoadMore' && sessions.length < PAGE_SIZE) loadMoreWhenAPageComesBackShort();
+  }, [open, status, sessions.length]);
   const content = <>
     {status === 'LoadingFirstPage' ? <ActivityIndicator color={colors.accent} />
       : !sessions.length && status === 'Exhausted' ? <View style={styles.empty}>
@@ -62,35 +66,45 @@ export function CoachHistory({ open, learningProfileId, onClose, onOpen, onRemov
       const available = coachSession.mode === 'general' || coachSession.mode === 'reading_lab' || Boolean(mode);
       const focused = focus;
       const focusLanguage = focused && focused.language !== profile?.learningLanguage ? LANGUAGES[focused.language].label : null;
-      const title = reading || coachSession.mode === 'reading_lab' ? 'Reading Lab'
-        : mode ? structuredTitles[mode] : focused?.kind === 'reading' ? 'General Conversation · Reading'
+      const kind = reading || coachSession.mode === 'reading_lab' ? 'Reading Lab'
+        : mode ? structuredTitles[mode] : focused?.kind === 'reading' ? 'Conversation · Reading'
           : focused?.kind === 'terms' ? 'Conversation · Your words' : 'Conversation';
-      let detail: string;
+      let name: string | null | undefined;
+      let state: string | null = null;
       if (reading) {
-        const minutes = reading.estimatedReadTime ? Math.max(1, Math.round(reading.estimatedReadTime / 60)) : null;
-        detail = [reading.format, reading.topic || reading.title, minutes && `${minutes} min read`].filter(Boolean).join(' · ');
+        name = reading.title ?? reading.topic ?? 'Today’s news';
+        state = reading.status === 'failed' ? 'Try again' : reading.status !== 'ready' ? 'L2 is writing it…'
+          : reading.estimatedReadTime ? `${Math.max(1, Math.round(reading.estimatedReadTime / 60))} min read` : null;
       } else if (item.roleplaySession) {
-        detail = [item.roleplaySession.title, item.roleplaySession.setting].filter(Boolean).join(' · ');
+        const { status, title: scene, setting } = item.roleplaySession;
+        name = scene ?? 'Your roleplay';
+        state = status === 'failed' ? 'Try again' : status === 'draft' ? 'L2 is setting the scene…' : setting ?? null;
       } else if (item.guidedLearningSession) {
-        detail = [item.guidedLearningSession.targetLabel, item.guidedLearningSession.difficulty].filter(Boolean).join(' · ');
+        const { status, targetLabel } = item.guidedLearningSession;
+        name = targetLabel;
+        state = status === 'failed' ? 'Try again' : status === 'starting' ? 'L2 is getting it ready…'
+          : status === 'active' || status === 'paused' ? 'Carry on' : 'Finished';
       } else if (item.sceneDescriptionSession) {
-        const { status, title: sceneTitle, difficulty, complexity } = item.sceneDescriptionSession;
-        const state = status === 'failed' ? 'Try again' : status === 'ready' || status === 'completed' ? null : 'Creating picture…';
-        detail = [state, sceneTitle, !state && difficulty, !state && complexity].filter(Boolean).join(' · ');
+        const { status, title: scene } = item.sceneDescriptionSession;
+        name = scene;
+        state = status === 'failed' ? 'Try again' : status === 'ready' ? 'Ready' : status === 'completed' ? 'Finished' : 'L2 is drawing it…';
       } else if (item.speakingSession) {
         const { finalUsageSeconds: seconds, source, mode: speakingMode } = item.speakingSession;
-        const duration = source === 'external' ? 'Imported' : seconds === undefined ? 'Usage pending'
+        name = speakingMode === 'planned_practice' ? 'Speaking practice' : 'Open conversation';
+        state = source === 'external' ? 'Imported' : seconds === undefined ? null
           : `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
-        detail = [speakingMode === 'planned_practice' ? 'Speaking practice' : 'Open conversation', duration].join(' · ');
       } else if (focused?.kind === 'reading') {
-        detail = [focused.title, focusLanguage].filter(Boolean).join(' · ');
+        name = focused.title;
+        state = focusLanguage;
       } else if (focused?.kind === 'terms') {
         const labels = focused.labels.length ? focused.labels : focused.terms.map(term => term.term);
-        const terms = labels.slice(0, 3).join(' · ') + (labels.length > 3 ? ` +${labels.length - 3}` : '');
-        detail = [terms, focusLanguage].filter(Boolean).join(' · ');
+        name = labels.slice(0, 3).join(' · ') + (labels.length > 3 ? ` +${labels.length - 3}` : '');
+        state = focusLanguage;
       } else {
-        detail = item.learnerOpening ?? `${coachSession.turnCount} ${coachSession.turnCount === 1 ? 'turn' : 'turns'}`;
+        name = item.learnerOpening;
       }
+      const title = name || kind;
+      const detail = [name ? kind : null, state].filter(Boolean).join(' · ') || `${coachSession.turnCount} ${coachSession.turnCount === 1 ? 'turn' : 'turns'}`;
       const Icon = mode === 'roleplay' ? MessagesSquare : mode === 'guided_learning' ? Target
         : mode === 'scene_description' ? Image : mode === 'speaking' ? AudioLines
           : reading || focused?.kind === 'reading' ? BookOpen : focused?.kind === 'terms' ? Bookmark : MessageCircle;

@@ -80,16 +80,17 @@ describe("coach sessions", () => {
       request: { format: "article", topic: "La citta", topicSource: "custom", length: "short", difficulty: "adaptive", language: "Italian" },
     });
     expect(lab.session?.coachSessionId).toBe(general.id);
+    const history = () => learner.query(api.domains.coaching.interface.listHistory, { learningProfileId, paginationOpts: { numItems: 10, cursor: null } });
+    expect((await history()).page).toMatchObject([{ readingLabSession: { _id: lab.session!._id, topic: "La citta", status: "queued" } }]);
     await expect(learner.mutation(internal.domains.coaching.interface.appendTurn, {
       coachSessionId: general.id, clientTurnId: "t2", expectedTurnCount: 1, learnerContent: "Seconda", coachContent: "Risposta 2",
     })).resolves.toMatchObject({ turnCount: 2 });
     await learner.mutation(internal.domains.reading.lab_interface.complete, {
       id: lab.session!._id, title: "Una lettura", topic: "La citta", hook: "Hook",
       paragraphs: [{ text: "La citta cambia.", markdown: "La citta cambia.", translation: "Changes.", sentences: [{ text: "La citta cambia.", translation: "Changes.", index: 0 }], index: 0 }],
-      orientation: { targetLanguage: "Leggi.", english: "Read." }, coachPrompt: "Discuss.",
+      orientation: { targetLanguage: "Leggi.", english: "Read." },
       scenario: { topic: "La citta", domainId: "cities", isExploration: false, angle: "change", take: "Evolve", tone: "curious", targetWordCount: 80, targetLevel: 3, entropyNonce: "test" },
     });
-    const history = () => learner.query(api.domains.coaching.interface.listHistory, { learningProfileId, paginationOpts: { numItems: 10, cursor: null } });
     expect((await history()).page).toMatchObject([{ coachSession: { id: general.id, turnCount: 2 }, readingLabSession: { _id: lab.session!._id } }]);
     await learner.mutation(api.domains.coaching.interface.removeFromHistory, { coachSessionId: general.id });
     expect((await history()).page).toHaveLength(0);

@@ -1,6 +1,7 @@
 import { ConvexError, v } from "convex/values";
 import { paginationOptsValidator } from "convex/server";
 import { internalMutation, internalQuery, mutation, query } from "../../_generated/server";
+import { internal } from "../../_generated/api";
 import type { MutationCtx } from "../../_generated/server";
 import type { Doc } from "../../_generated/dataModel";
 import {
@@ -22,11 +23,11 @@ import { coachSessionForGeneralConversation } from "../coaching/sessions";
 import {
   readingLabWordStats,
   requireOwnedReadingLabSession,
-  latestReadingForConversation,
 } from "./lab_session";
 import { learnerTimeZone } from "../learning_profile/clock";
 
 const NEWS_DAILY_LIMIT = 3;
+const WRITING_LIMIT_MS = 4 * 60_000;
 const LAB_STATUSES = ["queued", "planning", "drafting", "reviewing", "structuring", "ready", "failed"] as const;
 
 function readingLabNewsTimeZone(timeZone: string) {
@@ -100,11 +101,7 @@ async function bindCanonicalCoachSession(
     if (required) throw new ConvexError("Coach session not found");
     return null;
   }
-  const latestReading = await latestReadingForConversation(ctx, reading.sessionId);
-  await ctx.db.patch(canonical._id, {
-    historyVisible: latestReading?.status === "ready" ? true : canonical.historyVisible,
-    updatedAt: now,
-  });
+  await ctx.db.patch(canonical._id, { historyVisible: true, updatedAt: now });
   if (reading.coachSessionId !== canonical._id) {
     await ctx.db.patch(reading._id, { coachSessionId: canonical._id });
     if (reading.coachSessionId) {
@@ -199,6 +196,7 @@ const createPending = internalMutation({
           completedAt: null,
           updatedAt: now,
         });
+        await ctx.scheduler.runAfter(WRITING_LIMIT_MS, internal.domains.reading.lab_interface.failWhenSilent, { id: existing._id });
         return { session: await ctx.db.get(existing._id), created: true };
       }
       return { session: await ctx.db.get(existing._id), created: false };
@@ -245,6 +243,7 @@ const createPending = internalMutation({
       accessLeaseExpiresAt: args.accessLeaseExpiresAt,
       updatedAt: now,
     });
+    await ctx.scheduler.runAfter(WRITING_LIMIT_MS, internal.domains.reading.lab_interface.failWhenSilent, { id });
     return { session: await ctx.db.get(id), created: true, newsLocalMidnight };
   },
 });
@@ -360,10 +359,9 @@ const complete = internalMutation({
     id: v.id("readingLabPieces"),
     title: v.string(),
     topic: v.string(),
-    hook: v.string(),
+    hook: v.optional(v.string()),
     paragraphs: v.array(readingParagraphValidator),
-    orientation: readingLabOrientationValidator,
-    coachPrompt: v.string(),
+    orientation: v.optional(readingLabOrientationValidator),
     scenario: readingLabScenarioValidator,
     coachAccessClaimId: v.optional(v.id("coachAccessClaims")),
     newsSources: v.optional(v.array(readingLabNewsSourceValidator)),
@@ -388,7 +386,6 @@ const complete = internalMutation({
       hook: args.hook,
       paragraphs: args.paragraphs,
       orientation: args.orientation,
-      coachPrompt: args.coachPrompt,
       newsSources: args.newsSources,
       newsAsOfDate: args.newsAsOfDate,
       scenario: args.scenario,
@@ -397,13 +394,7 @@ const complete = internalMutation({
       completedAt: now,
       updatedAt: now,
     });
-    const historySession = await bindCanonicalCoachSession(ctx, session, now, false);
-    if (historySession) {
-      await ctx.db.patch(historySession._id, {
-        historyVisible: true,
-        updatedAt: now,
-      });
-    }
+    await bindCanonicalCoachSession(ctx, session, now, false);
     await ctx.db.patch(session.sessionId, { updatedAt: now });
     await markCoachResultPersisted(ctx, args.coachAccessClaimId, {
       learningProfileId: session.learningProfileId,
@@ -431,7 +422,20 @@ const fail = internalMutation({
   },
 });
 
+const failWhenSilent = internalMutation({
+  args: { id: v.id("readingLabPieces") },
+  returns: v.null(),
+  handler: async (ctx, { id }) => {
+    const reading = await ctx.db.get(id);
+    const now = Date.now();
+    if (!reading || reading.status === "ready" || reading.status === "failed" || now - reading.updatedAt < WRITING_LIMIT_MS / 2) return null;
+    await ctx.db.patch(id, { status: "failed", error: "Reading generation stopped before it finished.", updatedAt: now });
+    return null;
+  },
+});
+
 export {
+  failWhenSilent,
   getForConversation,
   getSession,
   listReadySessions,

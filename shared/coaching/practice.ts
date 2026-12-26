@@ -29,6 +29,10 @@ export type PracticePreferences = {
 
 export const DEFAULT_PRACTICE_PREFERENCES: PracticePreferences = { hint: "clue", feedback: "each", alwaysTranslate: false };
 
+export function lessonPreferencesForLevel(proficiencyLevel: number | undefined): PracticePreferences {
+  return { ...DEFAULT_PRACTICE_PREFERENCES, alwaysTranslate: (proficiencyLevel ?? 1) <= 1 };
+}
+
 export type PracticePointStatus = "open" | "helped" | "independent";
 export type PracticePoint = { label: string; status: PracticePointStatus; example?: string };
 

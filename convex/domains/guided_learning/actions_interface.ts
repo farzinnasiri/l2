@@ -211,6 +211,7 @@ const start = action({
       const active = await ctx.runMutation(internal.domains.guided_learning.interface.activate, {
         sessionId: activePending._id,
         message: opening.message,
+        lines: opening.lines,
         phase: opening.phase,
         support: opening.support,
         challengeLevel: opening.challengeLevel,
@@ -338,6 +339,7 @@ const sendTurn = action({
         expectedTurnCount: args.expectedTurnCount,
         userContent: content,
         assistantContent: turn.message,
+        lines: turn.lines,
         phase: turn.phase,
         support: turn.support,
         challengeLevel: turn.challengeLevel,

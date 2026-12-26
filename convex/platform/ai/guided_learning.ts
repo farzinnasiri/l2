@@ -25,8 +25,10 @@ import type {
   GuidedLearningTurn,
 } from "../../../shared/guided-learning/model";
 
+const replyLineSchema = z.object({ text: z.string().trim().min(1), english: z.string().trim() });
+
 export const guidedLearningTurnSchema = z.object({
-  message: z.string().min(1),
+  lines: z.array(replyLineSchema).min(1).max(8),
   phase: z.enum(["check", "show", "try", "use", "takeaway"]),
   support: z.enum(["high", "medium", "low"]),
   challengeLevel: z.number().int().min(1).max(5),
@@ -54,7 +56,7 @@ export const guidedLearningTurnSchema = z.object({
   completionProposal: z.enum(["continue", "completion_check", "pause", "end_incomplete"]),
 });
 
-export const GUIDED_LEARNING_TEACHING_PROMPT_VERSION = "2026-09-20.1";
+export const GUIDED_LEARNING_TEACHING_PROMPT_VERSION = "2026-12-26.1";
 
 export type GuidedLearningRuntimeMessage = {
   id?: string;
@@ -177,6 +179,7 @@ export function buildGuidedLearningPrompt(context: GuidedLearningRuntimeContext)
         task: message.nextTask ?? null,
       })),
       responseContract: {
+        lines: "What the learner reads, one short line each. text is the line; english is its natural English when text is in the learning language, and an empty string when text is already English.",
         assessments: "Assess only the latest learner reply, once per relevant requirement.",
         nextTask: "Describe the task introduced by this assistant message, or null when closing.",
         completionProposal: "Use completion_check only when the selected mode's evidence gates are met.",
@@ -235,7 +238,7 @@ WHAT THE LEARNER SEES
 - Keep examples in the language they are learning prominent and speakable. Use English only as allowed by the proficiency guidance you received for this learner.
 - Keep the visible message proportionate. Most turns should be compact; use additional space only when a carefully chosen explanation is the best teaching move.
 - Do not show the learner the private session fields, evidence labels, turn counts, or structured-output instructions below.
-- Do not use Markdown headings, tables, or JSON in the visible message.
+- Put one idea on each of the lines, with its English in the english field when the line is in the learning language. Do not use Markdown headings, tables, or JSON.
 
 PRIVATE SESSION CONTROL INFORMATION
 Use these fields to choose the next move and fill the structured response. They describe where the app believes the session is; they are not language to repeat to the learner.
@@ -303,5 +306,9 @@ export async function generateGuidedLearningTurn(
       throw new Error("The guided-learning response continued without a next task.");
     }
   }
-  return turn;
+  return {
+    ...turn,
+    message: turn.lines.map((line) => line.text).join("\n\n"),
+    lines: turn.lines.map((line) => ({ text: line.text, translation: line.english })),
+  };
 }

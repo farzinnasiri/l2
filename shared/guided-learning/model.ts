@@ -1,3 +1,4 @@
+import type { TranslatedLine } from "../coaching/reply_lines";
 import type { LearningTarget } from "./learning_target";
 import type {
   GuidedLearningCompletionProposal,
@@ -27,6 +28,7 @@ export type GuidedLearningRequest = {
 
 export type GuidedLearningTurn = {
   message: string;
+  lines: TranslatedLine[];
   phase: GuidedLearningPhase;
   support: GuidedLearningSupport;
   challengeLevel: number;

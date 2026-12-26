@@ -5,7 +5,7 @@ import { useEffect, useEffectEvent, useMemo, useRef, useState, type ComponentRef
 import { Linking, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { api } from '@backend/_generated/api';
 import type { Doc, Id } from '@backend/_generated/dataModel';
-import { Bookmark, BookOpen, Check, ChevronRight, Clock3, Compass, ExternalLink, Globe, Languages, Maximize2, Minimize2, MessageCircle, Newspaper, PenLine, RotateCcw, SlidersHorizontal, X } from 'lucide-react-native';
+import { Bookmark, BookOpen, Check, ChevronRight, Clock3, ExternalLink, Globe, Languages, Maximize2, Minimize2, MessageCircle, Newspaper, PenLine, RotateCcw, SlidersHorizontal, X } from 'lucide-react-native';
 import Animated, { FadeIn, FadeOut, ReduceMotion } from 'react-native-reanimated';
 import { Button, Card, IconButton, Label, useColors } from '@/components/ui';
 import { runWithOneTransientRetry } from '@/domains/coaching/transient-action-retry';
@@ -26,7 +26,7 @@ import { ReadingReflection, readingEstimateLabel } from '@/domains/reading/readi
 import { L2Face } from '@/platform/sensory/l2-face/l2-face';
 import { LatestCoachTurn, useCoachTranscript } from './coach-transcript';
 import { useStructuredOperation } from './structured-session-state';
-import { difficultyChoices, PracticeCreation, PracticeProposal, ProposalArt, ProposalChooser, ProposalSetting, proposalStyles } from './practice/proposal';
+import { difficultyChoices, PracticePreparing, PracticeProposal, ProposalArt, ProposalChooser, ProposalSetting, proposalStyles } from './practice/proposal';
 import { StructuredError } from './structured-ui';
 import { PracticeHeader } from './practice/header';
 import { PracticeResult } from './structured-results';
@@ -37,14 +37,6 @@ type ReadingRequest = FunctionArgs<typeof generateReading>;
 const FORMATS = [['essay', 'Essay', 'Reflective argument'], ['article', 'Article', 'Explainer'], ['dialogue', 'Dialogue', 'Conversation'], ['letter', 'Letter', 'Personal note']] as const;
 const LENGTHS = [['short', 'Short', '2 min read'], ['medium', 'Medium', '4 min read'], ['long', 'Long', '7 min read']] as const;
 const NEWS_REGIONS = { it: 'Italy', de: 'Germany', es: 'Spain', fr: 'France' } as const;
-
-const generationSteps = [
-  ['queued', 'Checking profile'],
-  ['planning', 'Shaping idea'],
-  ['drafting', 'Writing draft'],
-  ['reviewing', 'Reviewing'],
-  ['structuring', 'Preparing reader'],
-] as const;
 
 type Topic = { label: string; source: ReadingRequest['topicSource']; area?: string };
 
@@ -177,23 +169,16 @@ export function ReadingLabSetup({ learningProfileId, session, article, allowed, 
   const art = <ProposalArt icon={isNews ? Newspaper : BookOpen} />;
   const topicLabel = topic?.label.trim() ?? '';
   const title = isNews ? `Today’s news · ${newsRegion}` : topicLabel ? topicLabel[0].toLocaleUpperCase() + topicLabel.slice(1) : 'Your reading';
-  const formatLabel = FORMATS.find(item => item[0] === effectiveFormat)?.[1].toLowerCase() ?? 'reading';
   const description = isNews ? newsFocus.trim() ? `The day’s stories about ${newsFocus.trim()}, written for your level.` : 'The day’s main stories, written for your level.'
-    : `${/^[aeiou]/.test(formatLabel) ? 'An' : 'A'} ${formatLabel} about ${topic?.label.trim() || 'your topic'}, written for your level.`;
-  const lengthOption = LENGTHS.find(item => item[0] === length);
+    : undefined;
   const support = difficultyChoices(profile?.proficiencyLevel);
 
   if (stage === 'generating') {
-    const current = Math.max(0, generationSteps.findIndex(([status]) => status === generation?.status));
-    return <PracticeCreation stage="reading-progress" art={art} title={title} description={description}
-      detail={`${support.find(item => item.id === difficulty)?.label} · ${lengthOption?.[2]}`}
-      failure={reportedFailure ? { heading: 'We couldn’t write the reading.', body: reportedFailure } : undefined}
-      stages={generationSteps.map(([, label], index) => ({ label, state: index < current ? 'done' : index === current ? 'current' : 'next' }))}
-      status={generationSteps[current][1]}
-      actions={reportedFailure ? <>
-        <Button label="Try again" disabled={!allowed} style={proposalStyles.primary} onPress={() => void start()} />
-        <Button label="Change it" variant="secondary" onPress={() => { setFailure(null); setStage('proposal'); }} />
-      </> : null} />;
+    return <PracticePreparing eyebrow="L2 is writing" title={title}
+      body={isNews ? 'L2 checks today’s sources first, so news takes up to a minute. You can leave: it stays in your history.'
+        : 'Ready in about ten seconds. You can leave: it stays in your history.'}
+      failure={reportedFailure} onRetry={allowed ? () => void start() : undefined}
+      onChange={() => { setFailure(null); setStage('proposal'); }} />;
   }
 
   return <PracticeProposal stage="reading-proposal" art={art} title={title} description={description}
@@ -313,18 +298,17 @@ export function useReadingLabFinish(article: Doc<'readingLabPieces'> | null, onR
 export function ReadingLabHeader({ article, finishing, onHome, onHistory }: {
   article: Doc<'readingLabPieces'>; finishing: ReadingLabFinishing; onHome: () => void; onHistory?: () => void;
 }) {
-  const started = Boolean(article.startedReadingAt);
   const minutes = LENGTHS.find(item => item[0] === article.request.length)?.[2];
-  const detail = article.consumedAt ? 'Reading review' : !started && article.orientation ? 'Before you read' : minutes ? `Reading · ${minutes}` : 'Reading';
+  const detail = article.consumedAt ? 'Reading review' : minutes ? `Reading · ${minutes}` : 'Reading';
   return <PracticeHeader title={article.title || article.topic || 'Reading Lab'} detail={detail} onHome={onHome} onHistory={onHistory}
-    finish={started && !article.consumedAt ? { label: 'Finish reading', disabled: finishing.working, busy: finishing.working, onPress: finishing.finish } : undefined} />;
+    finish={!article.consumedAt ? { label: 'Finish reading', disabled: finishing.working, busy: finishing.working, onPress: finishing.finish } : undefined} />;
 }
 
-export function ReadingLabArticle({ article, finishing, onDiscuss, onExit, onFocusChange, onGlossChange, onFollow, orientationInDock }: {
+export function ReadingLabArticle({ article, finishing, onDiscuss, onExit, onFocusChange, onGlossChange, onFollow, inWorkspace }: {
   article: Doc<'readingLabPieces'>;
   finishing: ReadingLabFinishing;
   onDiscuss?: (passage?: ReadingLabPassage) => void;
-  orientationInDock?: boolean;
+  inWorkspace?: boolean;
   onExit?: () => void;
   onFocusChange?: (focused: boolean) => void;
   onGlossChange?: (open: boolean) => void;
@@ -334,16 +318,10 @@ export function ReadingLabArticle({ article, finishing, onDiscuss, onExit, onFoc
   const wide = useWindowDimensions().width >= 640;
   const play = useInteractionSound();
   const { profile } = useL2();
-  const startReading = useMutation(api.domains.reading.lab_interface.startReading);
   const savedTerms = useQuery(api.domains.reading.gloss_interface.listSavedTermIds, article.consumedAt ? { readingLabSessionId: article._id } : 'skip');
-  const flight = useRef(false);
-  const [working, setWorking] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const [translationChoice, setTranslations] = useState<boolean | null>(null);
   const translations = translationChoice ?? finishing.supportNeeded;
-  const [orientationOpen, setOrientationOpen] = useState(false);
   const [focused, setFocused] = useState(false);
-  const started = Boolean(article.startedReadingAt);
   const paragraphs = useMemo(() => article.paragraphs ?? [], [article.paragraphs]);
   const sentences = useMemo(() => paragraphs.flatMap(paragraphSentences), [paragraphs]);
   const [position, setPosition] = useState(0);
@@ -351,24 +329,6 @@ export function ReadingLabArticle({ article, finishing, onDiscuss, onExit, onFoc
   const title = article.title || article.topic || 'Reading Lab';
   const canListen = sentences.length > 0;
   const orientation = article.orientation;
-  const showOrientation = orientation && (!started || orientationOpen);
-
-  async function update(work: () => Promise<unknown>, failure: string) {
-    if (flight.current) return;
-    flight.current = true;
-    setWorking(true);
-    setError(null);
-    try { await work(); }
-    catch { setError(failure); play('notification.warning'); }
-    finally { flight.current = false; setWorking(false); }
-  }
-
-  function begin() {
-    void update(async () => {
-      await startReading({ id: article._id });
-      play('overlay.open');
-    }, 'Couldn’t open the reading.');
-  }
 
   const { reflectionOpen, supportNeeded } = finishing;
   const stopNarration = useEffectEvent(() => narration.stop());
@@ -382,22 +342,8 @@ export function ReadingLabArticle({ article, finishing, onDiscuss, onExit, onFoc
     onFocusChange?.(next);
   }
 
-  function toggleOrientation() {
-    if (!orientationOpen) captureReadingLabInteraction(article._id, 'orientation_open');
-    play(orientationOpen ? 'overlay.collapse' : 'overlay.expand');
-    setOrientationOpen(!orientationOpen);
-  }
-
   return <View style={styles.reading}>
-    {orientation && !started ? <Card style={styles.readerIntro}>
-      <BookOpen color={colors.accent} size={24} />
-      <Label variant="title" style={styles.introTitle}>{title}</Label>
-      <ReadingLabLibraryControls article={article} />
-      <Label variant="muted" style={styles.introTitle}>{orientationInDock ? 'Read L2’s short note below, then start reading.'
-        : 'Start with L2’s short orientation. The reading will open when you are ready.'}</Label>
-      {!orientationInDock && <Button label={working ? 'Opening…' : 'Start reading'} disabled={working} onPress={begin} />}
-      <StructuredError message={error} />
-    </Card> : <Card style={styles.article}>
+    <Card style={styles.article}>
       <View style={[styles.readerHeader, { borderColor: colors.border }]}>
         {wide && <View style={styles.readerTitle}>
           <BookOpen color={colors.accent} size={16} />
@@ -412,11 +358,16 @@ export function ReadingLabArticle({ article, finishing, onDiscuss, onExit, onFoc
         </View>
       </View>
       <View style={[styles.articleContent, wide && styles.articleContentWide,
-        orientationInDock && !focused && (wide ? styles.workspaceArticleWide : styles.workspaceArticle)]}>
+        inWorkspace && !focused && (wide ? styles.workspaceArticleWide : styles.workspaceArticle)]}>
         <View style={styles.articleHeading}>
           <Label variant="title" style={[styles.articleTitle, wide && styles.articleTitleWide]}>{title}</Label>
           <ReadingLabLibraryControls article={article} />
         </View>
+        {orientation && !article.consumedAt && <View style={[styles.beforeReading, { backgroundColor: colors.accentSoft }]}>
+          <Label variant="caption" color={colors.accent} style={styles.discussionCue}>Before you read</Label>
+          <Label>{orientation.targetLanguage}</Label>
+          <Label variant="muted">{orientation.english}</Label>
+        </View>}
         <ReadingText paragraphs={paragraphs} readingLabSessionId={article._id} learningProfileId={article.learningProfileId}
           startIndex={0} activeIndex={narration.playback?.cursor.index} translated={translations} variant="article"
           onPlay={canListen ? narration.playFrom : undefined} onFollow={onFollow} onSelect={narration.stop} onGlossChange={onGlossChange}
@@ -424,7 +375,6 @@ export function ReadingLabArticle({ article, finishing, onDiscuss, onExit, onFoc
             captureReadingLabInteraction(article._id, 'ask_l2');
             onDiscuss(passage);
           })} />
-        {!reflectionOpen && <StructuredError message={error} />}
         {!article.consumedAt ? <View style={[styles.completion, { borderColor: colors.border }]}>
           <Button label={finishing.working ? 'Saving…' : 'Finish reading'} icon={Check} style={styles.markRead}
             disabled={finishing.working} onPress={finishing.finish} />
@@ -446,25 +396,15 @@ export function ReadingLabArticle({ article, finishing, onDiscuss, onExit, onFoc
             </View>} />
         </View>}
       </View>
-    </Card>}
-    {!focused && !orientationInDock && <View style={styles.choices}>
-      {orientation && started && <Button label={orientationOpen ? 'Hide orientation' : 'Before you read'} selected={orientationOpen}
-        variant="ghost" onPress={toggleOrientation} />}
-      {onDiscuss && (started || !orientation) && <Button label="Discuss with L2" variant="ghost" onPress={() => {
+    </Card>
+    {!focused && !inWorkspace && <View style={styles.choices}>
+      {onDiscuss && <Button label="Discuss with L2" variant="ghost" onPress={() => {
         narration.stop(); onDiscuss();
       }} />}
       {!onExit && <Button label="Open in reader" variant="ghost" onPress={() => router.push({
         pathname: '/reading/[id]', params: { id: article._id, kind: 'lab' },
       })} />}
     </View>}
-    {!orientationInDock && showOrientation && !focused && <Card style={styles.choiceGroup}>
-      <View style={styles.readerTitle}>
-        <BookOpen color={colors.accent} size={20} />
-        <Label variant="heading">Before you read</Label>
-      </View>
-      <Label>{orientation.targetLanguage}</Label>
-      <Label variant="muted">{orientation.english}</Label>
-    </Card>}
   </View>;
 }
 
@@ -501,9 +441,8 @@ function ReadingLabLibraryControls({ article }: { article: Doc<'readingLabPieces
 }
 
 export function ReadingLabDiscussion({ articleId, open, onToggle, onQuickAction, passage, onClearPassage, disabled,
-  messages, hasMessages, children, article }: {
+  messages, hasMessages, children }: {
   articleId: Id<'readingLabPieces'>;
-  article?: Doc<'readingLabPieces'>;
   open: boolean;
   onToggle: () => void;
   onQuickAction: (prompt: 'Explain this' | 'Say it more simply' | 'What happened here?') => void;
@@ -515,56 +454,16 @@ export function ReadingLabDiscussion({ articleId, open, onToggle, onQuickAction,
   children: ReactNode;
 }) {
   const colors = useColors();
-  const play = useInteractionSound();
   const { height, width } = useWindowDimensions();
   const compact = width < 640;
   const [cueEngaged, setCueEngaged] = useState(false);
   const scroller = useRef<ComponentRef<typeof ScrollView>>(null);
   const { follow, away, unread, scrollProps } = useCoachTranscript(scroller, messages, open, articleId);
 
-  const orientation = article?.orientation;
-  const needsOrientation = Boolean(orientation && !article?.startedReadingAt);
-  const [orientationOpen, setOrientationOpen] = useState(false);
-  const [starting, setStarting] = useState(false);
-  const [startError, setStartError] = useState<string | null>(null);
-  const startFlight = useRef(false);
-  const startReading = useMutation(api.domains.reading.lab_interface.startReading);
-  const showOrientation = Boolean(orientation && (needsOrientation || orientationOpen));
   const cue = open ? 'Close discussion' : hasMessages ? 'Continue with L2' : 'Ask L2 about this reading';
 
-  useEffect(() => {
-    if (needsOrientation) captureReadingLabInteraction(articleId, 'orientation_open');
-  }, [articleId, needsOrientation]);
-
-  async function beginReading() {
-    if (startFlight.current) return;
-    startFlight.current = true;
-    setStarting(true);
-    setStartError(null);
-    try {
-      await startReading({ id: articleId });
-      setOrientationOpen(false);
-      play('navigation.forward');
-    } catch {
-      setStartError('Couldn’t open the reading.');
-      play('notification.warning');
-    } finally {
-      startFlight.current = false;
-      setStarting(false);
-    }
-  }
-
   return <View style={styles.choiceGroup}>
-    {showOrientation && orientation && <ScrollView nestedScrollEnabled keyboardShouldPersistTaps="handled"
-      style={[styles.orientationPanel, { maxHeight: Math.min(280, height * 0.45), borderColor: colors.border, backgroundColor: colors.background }]}
-      contentContainerStyle={styles.choiceGroup}>
-      <View style={styles.readerTitle}><BookOpen size={16} color={colors.accent} /><Label variant="heading">Before you read</Label></View>
-      <Label>{orientation.targetLanguage}</Label>
-      <Label variant="muted">{orientation.english}</Label>
-      {needsOrientation && <Button label={starting ? 'Opening…' : 'Start reading'} disabled={starting} onPress={() => void beginReading()} />}
-      <StructuredError message={startError} />
-    </ScrollView>}
-    {open && !showOrientation && <Animated.View entering={discussionIn} exiting={discussionOut} style={[styles.discussion, {
+    {open && <Animated.View entering={discussionIn} exiting={discussionOut} style={[styles.discussion, {
       height: Math.max(144, Math.min(height * 0.4, 320)), borderColor: colors.border, backgroundColor: colors.background,
     }]}>
       {passage && <View style={styles.readerTitle}>
@@ -593,51 +492,34 @@ export function ReadingLabDiscussion({ articleId, open, onToggle, onQuickAction,
       </View>
     </Animated.View>}
     <View style={[styles.discussionRail, compact && styles.discussionRailCompact, { borderBottomColor: colors.border + '8c' }]}>
-      <Pressable accessibilityRole="button" accessibilityLabel={cue} aria-expanded={open && !showOrientation}
-        disabled={needsOrientation} style={styles.readerTitle} onHoverIn={() => setCueEngaged(true)} onHoverOut={() => setCueEngaged(false)}
+      <Pressable accessibilityRole="button" accessibilityLabel={cue} aria-expanded={open}
+        style={styles.readerTitle} onHoverIn={() => setCueEngaged(true)} onHoverOut={() => setCueEngaged(false)}
         onFocus={() => setCueEngaged(true)} onBlur={() => setCueEngaged(false)} onPress={() => {
-          setOrientationOpen(false);
-          if (open && showOrientation) return;
           if (!open) follow();
           onToggle();
         }}>
         <View style={[styles.discussionFace, { borderColor: colors.accent + '40' }]}>
           <L2Face size={36} expression="happy" />
         </View>
-        {(open || cueEngaged) && <View style={[styles.discussionPill, { borderColor: colors.accent + '33' }]}>
+        {(open || compact || cueEngaged) && <View style={[styles.discussionPill, { borderColor: colors.accent + '33' }]}>
           <Label style={styles.discussionCue}>{cue}</Label><ChevronRight size={14} color={colors.accent} />
         </View>}
       </Pressable>
-      {orientation && <Pressable accessibilityRole="button" aria-expanded={showOrientation} disabled={needsOrientation}
-        style={[styles.discussionPill, compact && styles.orientationCompact, {
-          borderColor: showOrientation ? colors.accent + '66' : colors.border,
-          backgroundColor: showOrientation ? colors.accentSoft : undefined,
-        }]}
-        onPress={() => {
-          if (!orientationOpen) captureReadingLabInteraction(articleId, 'orientation_open');
-          play(orientationOpen ? 'overlay.collapse' : 'overlay.expand');
-          setOrientationOpen(!orientationOpen);
-        }}>
-        <Compass size={14} color={showOrientation ? colors.accent : colors.muted} />
-        <Label variant="caption" style={[styles.discussionCue, compact && styles.orientationLabelCompact]}>Before you read</Label>
-      </Pressable>}
     </View>
   </View>;
 }
 
 const styles = StyleSheet.create({
-  orientationPanel: { flexGrow: 0, borderWidth: 1, borderRadius: 16, padding: 12 },
   setup: { gap: 16, paddingVertical: 24 },
   choiceGroup: { gap: 8 },
   choices: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'center' },
   reading: { gap: 16 },
   articleHeading: { gap: 12 },
+  beforeReading: { gap: 6, padding: 16, borderRadius: 18 },
   provenance: { gap: 2, borderTopWidth: 1, paddingTop: 10 },
   sourceLink: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 4 },
   saveReading: { alignSelf: 'flex-start' },
   article: { borderRadius: 32, padding: 0, overflow: 'hidden' },
-  readerIntro: { borderRadius: 32, minHeight: 384, padding: 24, gap: 16, alignItems: 'center', justifyContent: 'center' },
-  introTitle: { maxWidth: 448, textAlign: 'center' },
   readerHeader: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 64, borderBottomWidth: StyleSheet.hairlineWidth, paddingHorizontal: 12, paddingVertical: 8 },
   readerTitle: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   readerControls: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'flex-end', flex: 1, gap: 4 },
@@ -659,9 +541,7 @@ const styles = StyleSheet.create({
   discussionRailCompact: { flexDirection: 'column', alignItems: 'flex-start', paddingHorizontal: 12, gap: 10 },
   discussionFace: { width: 46, height: 46, borderRadius: 23, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   discussionPill: { minHeight: 36, paddingHorizontal: 10, borderWidth: 1, borderRadius: 18, flexDirection: 'row', alignItems: 'center', gap: 4 },
-  orientationCompact: { alignSelf: 'flex-end' },
   discussionCue: { fontFamily: 'Inter-SemiBold', fontSize: 12, lineHeight: 16 },
-  orientationLabelCompact: { fontSize: 11 },
   discussionScroll: { flex: 1, minHeight: 0 },
   promptRow: { flexGrow: 0, flexShrink: 0 },
 });

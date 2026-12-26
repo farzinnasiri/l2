@@ -2,6 +2,8 @@ import { ArrowLeft, CornerDownLeft, Ellipsis, Languages, X } from 'lucide-react-
 import { useEffect, useEffectEvent, useRef, useState, type ComponentRef, type ReactNode, type RefObject } from 'react';
 import { BackHandler, Keyboard, Platform, ScrollView, StyleSheet, View, useWindowDimensions, type ViewStyle } from 'react-native';
 import { ActionMenu } from '@/components/action-menu';
+import { Sheet } from '@/components/sheet';
+import { L2Face } from '@/platform/sensory/l2-face/l2-face';
 import { Button, IconButton, Label, RoundTrigger, useColors } from '@/components/ui';
 import type {
   PracticeExample, PracticeExplanation, PracticeFrame, PracticeHintDepth, PracticeSayHelp, PracticeSupport,
@@ -34,7 +36,7 @@ export type PracticeHelpControls<Extra extends string> = {
 
 export function usePracticeHelp<Extra extends string = never>({
   scope, surface, draft, disabled, tools, onSupport, hintDepth = 'clue', alwaysTranslate = false, onTranslate, translateLabel,
-  say, why, menu = [], extra, onShow, onMenu,
+  say, why, menu = [], extra, reference = [], onShow, onMenu,
 }: {
   scope: string;
   surface: ProductionAssistanceSurface;
@@ -50,10 +52,14 @@ export function usePracticeHelp<Extra extends string = never>({
   why?: { explanation?: PracticeExplanation; load: () => Promise<PracticeExplanation | null | undefined | void> };
   menu?: { id: Extra; title: string }[];
   extra?: (tool: Extra, help: PracticeHelpControls<Extra>) => { title: string; body: ReactNode } | null;
+  reference?: Extra[];
   onShow?: (tool: Extra, help: PracticeHelpControls<Extra>) => void;
   onMenu?: (id: Extra, help: PracticeHelpControls<Extra>) => boolean | void;
 }) {
   const [tool, setTool] = useState<Core | Extra | null>(null);
+  const [sheetTool, setSheetTool] = useState<Core | Extra | null>(null);
+  const inSheet = (candidate: Core | Extra | null) => Platform.OS !== 'web' && candidate !== null
+    && (candidate === 'why' || reference.includes(candidate as Extra));
   const [hint, setHint] = useState<{ draft: string; help: PracticeSayHelp }>();
   const [explained, setExplained] = useState<PracticeExplanation>();
   const [stage, setStage] = useState<HintStage>(hintDepth);
@@ -134,6 +140,7 @@ export function usePracticeHelp<Extra extends string = never>({
     }
     track('open', next);
     setTool(next);
+    if (inSheet(next)) setSheetTool(next);
     setError(null);
     if (next === 'why' && why && !explanation) {
       void run('why', 'why', why.load, result => { if (result) setExplained(result); });
@@ -181,6 +188,7 @@ export function usePracticeHelp<Extra extends string = never>({
   function startSentence(text: string) {
     if (disabled || !tools.current?.replaceWithStart(text)) return;
     used('structure');
+    if (inSheet(tool)) close();
   }
 
   function takeSentence(text: string) {
@@ -203,26 +211,33 @@ export function usePracticeHelp<Extra extends string = never>({
 
   let body: ReactNode = null;
   let title = 'Reply help';
-  if (tool === 'why' && explanation) {
+  const shown = tool ?? sheetTool;
+  if (shown === 'why' && explanation) {
     title = explanation.title;
     body = <WhyPanel explanation={explanation} alwaysTranslate={alwaysTranslate} starting={starting} />;
-  } else if (tool === 'hint' && hint) {
+  } else if (shown === 'hint' && hint) {
     const stale = draft !== hint.draft && !beginsWithWords(draft, hint.help.frame.text);
     body = <HintPanel help={hint.help} stage={stage} onStage={setStage} starting={starting}
       onRefresh={stale ? () => show('hint', true) : undefined} alwaysTranslate={alwaysTranslate}
       onExample={onExample} onUse={insert} onSentence={takeSentence} onAsk={openAsk} />;
-  } else if (tool && tool !== 'hint' && tool !== 'why' && tool !== 'ask') {
-    const own = extra?.(tool as Extra, controls);
+  } else if (shown && shown !== 'hint' && shown !== 'why' && shown !== 'ask') {
+    const own = extra?.(shown as Extra, controls);
     if (own) {
       title = own.title;
       body = own.body;
     }
   }
 
-  const panel = tool && tool !== 'ask' && <HelpSurface step={tool + stage} heading={<>
-      {tool !== 'hint' && <IconButton label="Back to hint" icon={ArrowLeft} onPress={() => show('hint')} />}
+  const content = <>
+    {body || (busy ? <Label variant="muted" accessibilityLiveRegion="polite">{shown === 'hint' ? 'Finding a hint…' : 'Getting this ready…'}</Label>
+      : shown && <Button label="Try again" variant="secondary" style={styles.more} onPress={() => show(shown, true)} />)}
+    {!body && shown === 'hint' && <Button label="How do I say…?" variant="ghost" style={styles.more} onPress={openAsk} />}
+    <StructuredError message={error} />
+  </>;
+  const panel = tool && tool !== 'ask' && !inSheet(tool) && <HelpSurface step={tool + stage} busy={busy} heading={<>
+      {tool !== 'hint' && Platform.OS === 'web' && <IconButton label="Back to hint" icon={ArrowLeft} onPress={() => show('hint')} />}
       <Label style={[styles.strong, styles.fill]} variant="muted" numberOfLines={1}>{title}</Label>
-      {onTranslate && <IconButton label={translateLabel ?? 'Translate L2’s message'} icon={Languages} onPress={onTranslate} />}
+      {onTranslate && Platform.OS === 'web' && <IconButton label={translateLabel ?? 'Translate L2’s message'} icon={Languages} onPress={onTranslate} />}
       <ActionMenu label="More help for this reply" opensUp items={[
         { id: 'ask', title: 'How do I say…?' },
         ...(why ? [{ id: 'why', title: 'Why did L2 say that?' }] : []),
@@ -236,17 +251,19 @@ export function usePracticeHelp<Extra extends string = never>({
       </ActionMenu>
       <IconButton icon={X} label="Close help" onPress={returnToDraft} />
     </>}>
-    {body || (busy ? <Label variant="muted" accessibilityLiveRegion="polite">{tool === 'hint' ? 'Finding a hint…' : 'Getting this ready…'}</Label>
-      : <Button label="Try again" variant="secondary" style={styles.more} onPress={() => show(tool, true)} />)}
-    {!body && tool === 'hint' && <Button label="How do I say…?" variant="ghost" style={styles.more} onPress={openAsk} />}
-    <StructuredError message={error} />
+    {content}
   </HelpSurface>;
 
   return {
-    activeTool: tool, busy, panel, open: tool !== null, close, openHint, openAsk, controls,
+    activeTool: tool, busy, panel, open: tool !== null && !inSheet(tool), close, openHint, openAsk, controls,
     show: (next: Extra | 'hint' | 'why') => show(next),
     toggle: (next: Extra) => { if (tool === next) close(); else show(next); },
-    privateSheet: gap && <PracticePhraseSheet say={say} gap={gap} open={tool === 'ask'} onExample={onExample}
+    privateSheet: <>
+      {sheetTool && <Sheet open={inSheet(tool)} title={title} onClose={close} onClosed={() => setSheetTool(null)} variant="adaptive"
+        heading={<View style={styles.sheetHeading}><L2Face size={36} /><Label variant="heading" style={styles.fill}>{title}</Label></View>}>
+        {content}
+      </Sheet>}
+      {gap && <PracticePhraseSheet say={say} gap={gap} open={tool === 'ask'} onExample={onExample}
       disabled={disabled || gap.draft !== draft} onClose={close} onClosed={() => {
         setGap(undefined);
         if (refocus.current) tools.current?.focus();
@@ -254,11 +271,12 @@ export function usePracticeHelp<Extra extends string = never>({
         if (draft !== gap.draft) return;
         refocus.current = true;
         insert(phrase, support, gap.selection);
-      }} />,
+      }} />}
+    </>,
   };
 }
 
-export function HelpSurface({ step, heading, children }: { step: string; heading: ReactNode; children: ReactNode }) {
+export function HelpSurface({ step, busy, heading, children }: { step: string; busy?: boolean; heading: ReactNode; children: ReactNode }) {
   const { height } = useWindowDimensions();
   const surface = useRef<ComponentRef<typeof View>>(null);
   useEffect(() => {
@@ -267,8 +285,11 @@ export function HelpSurface({ step, heading, children }: { step: string; heading
   }, [step]);
   return <View ref={surface} accessibilityRole="group" accessibilityLabel="Reply help" tabIndex={Platform.OS === 'web' ? -1 : undefined}
     style={webOutline}>
-    <View style={styles.heading}>{heading}</View>
-    <ScrollView style={{ maxHeight: Platform.OS === 'web' ? Math.min(height * 0.36, 300) : Math.min(height * 0.25, 200) }}
+    <View style={styles.heading}>
+      {Platform.OS !== 'web' && <L2Face size={36} doing={busy ? 'thinking' : undefined} />}
+      {heading}
+    </View>
+    <ScrollView style={{ maxHeight: Math.min(height * 0.36, 300) }}
       contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled" nestedScrollEnabled>{children}</ScrollView>
   </View>;
 }
@@ -389,6 +410,9 @@ const webOutline = Platform.OS === 'web' ? { outlineWidth: 0 } as ViewStyle : un
 export const helpStyles = StyleSheet.create({
   fill: { flex: 1, minWidth: 0 },
   groups: { gap: 8 },
+  sheetGroups: { gap: 20 },
+  sheetHeading: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  example: { borderRadius: 14, paddingHorizontal: 14, paddingVertical: 12, gap: 2 },
   heading: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingLeft: 12, paddingRight: 4, paddingTop: 4 },
   body: { gap: 8, paddingHorizontal: 12, paddingBottom: 10 },
   copy: { gap: 4 },
