@@ -272,8 +272,6 @@ export async function collectActivityHistory(ctx: ReadCtx, input: {
   const recentCutoff = input.now - 14 * DAY_MS;
   const recentActivityIds: string[] = [];
   const recentActivityKeys: string[] = [];
-  const recentPlan = recentPlans.find((plan) => plan.localDate !== input.localDate);
-  let previousDeepPulseCompleted = false;
   for (const plan of recentPlans) {
     const activities = await ctx.db.query("masteryMissions")
       .withIndex("by_planId_and_ordinal", (q) => q.eq("planId", plan._id))
@@ -289,14 +287,6 @@ export async function collectActivityHistory(ctx: ReadCtx, input: {
         activity.family,
         evidenceLaunchKind(activity.launch),
       )));
-    if (
-      plan._id === recentPlan?._id
-      && plan.baseCompletedAt
-      && input.now - plan.baseCompletedAt <= 2 * DAY_MS
-    ) {
-      previousDeepPulseCompleted = activities.filter((activity) =>
-        activity.cycle === 0 && activity.status === "completed").length >= 4;
-    }
   }
   recentActivityKeys.push(...recordedEvidence
     .filter((item) => item.occurredAt >= recentCutoff)
@@ -396,6 +386,5 @@ export async function collectActivityHistory(ctx: ReadCtx, input: {
       ? activeCreditDays.reduce((sum, credits) => sum + credits, 0)
         / activeCreditDays.length
       : 0,
-    previousDeepPulseCompleted,
   };
 }

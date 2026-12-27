@@ -69,7 +69,7 @@ REQUEST:
 - Format: ${context.format}
 - Topic: ${context.topic}
 - Topic source: ${context.topicSource}
-- Interest Area: ${context.domain}
+- Interest: ${context.domain}
 - Length: about ${context.targetWords} words in ${context.targetParagraphs} paragraphs
 
 ${readingLevelPrompt(context.policy, context.difficulty)}

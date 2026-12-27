@@ -35,6 +35,7 @@ export type AiTextWorkload =
   | "sceneDescriptionCoach"
   | "sceneDescriptionHelp"
   | "practiceHelp"
+  | "levelSample"
   | "sceneDescriptionReviewer"
   | "speakingDelegation"
   | "phrasePack"
@@ -106,7 +107,7 @@ const DEEPSEEK_FLASH_FASTEST = {
 
 export const STANDARD_AI_MODEL_POLICY = {
   key: "standard",
-  version: 27,
+  version: 28,
   textFallback: GEMINI_HELIUM_LOW,
   workloadFallbacks: {
     generalConversation: GEMINI_4_NEON_LOW,
@@ -148,6 +149,7 @@ export const STANDARD_AI_MODEL_POLICY = {
     sceneDescriptionCoach: DEEPSEEK_FLASH_FASTEST,
     sceneDescriptionHelp: DEEPSEEK_FLASH_FASTEST,
     practiceHelp: DEEPSEEK_FLASH_FASTEST,
+    levelSample: DEEPSEEK_FLASH_LOW,
     sceneDescriptionReviewer: DEEPSEEK_FLASH_LOW,
     speakingDelegation: DEEPSEEK_FLASH_LOW,
     phrasePack: DEEPSEEK_FLASH_LOW,

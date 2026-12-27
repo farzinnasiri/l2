@@ -20,7 +20,7 @@ import {
 import { learnerTimeZone } from "../learning_profile/clock";
 import { emitSuccess } from "../../platform/observability/wide_events";
 import { aiRefusal, flowRefusal, generalTurnFor, generalTurnRefusal } from "./admission";
-import { desiredLanguageSelfForCompletedProfile } from "../learning_profile/desired_language_self";
+import { learnerFacts } from "../learning_profile/learner";
 
 const reservationValidator = v.object({
   claimId: v.id("coachAccessClaims"),
@@ -60,16 +60,7 @@ function coachProfile(
 ) {
   return {
     ...user,
-    learningProfileId: profile._id,
-    learningLanguage: profile.language,
-    proficiencyLevel: profile.proficiency ?? 1,
-    interestAreas: profile.domains ?? [],
-    interests: profile.interests ?? [],
-    coachStyle: profile.persona ?? 1,
-    languageArchetype: profile.languageArchetype ?? null,
-    desiredLanguageSelf: desiredLanguageSelfForCompletedProfile(profile),
-    trainingRhythm: profile.trainingRhythm ?? "flow",
-    exposureChannels: profile.exposureChannels ?? ["l2_only"],
+    ...learnerFacts(profile),
     accessPlanKey,
   };
 }

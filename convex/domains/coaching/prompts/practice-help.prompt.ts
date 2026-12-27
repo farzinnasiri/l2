@@ -1,6 +1,8 @@
 import { z } from "zod";
+import { levelBandId, levelInWords, overallLevelScore, type LearnerLevel } from "../../../../shared/learning-profile/learner_level";
 import { proficiencyDefinition } from "../../../../shared/learning-profile/proficiency";
 import type { PracticeExplanation, PracticeFrame, PracticeSayHelp } from "../../../../shared/coaching/practice";
+import { grammarGuidance } from "./learner-goal.prompt";
 import { withoutMarkup } from "../../../platform/ai/plain_text";
 import { structuredOutput } from "../../../platform/ai/service";
 import type { AiTextWorkload } from "../../access/ai_model_policy";
@@ -20,9 +22,9 @@ export const practiceFrameSchema = z.object({
   hints: z.array(z.string()).describe("Two or three target-language endings that fit straight after text."),
 });
 
-export function learnerLevelPrompt(proficiencyLevel: number, language: string) {
-  const level = proficiencyDefinition(proficiencyLevel);
-  return `The learner is an adult learning ${language} at ${level.band}: ${level.desc}. Sentence guidance: ${level.sentenceLength}`;
+export function learnerLevelPrompt(level: LearnerLevel, language: string) {
+  const range = proficiencyDefinition(levelBandId(overallLevelScore(level)));
+  return `The learner is an adult learning ${language}. Their level: ${levelInWords(level)}. ${range.vocabulary} Sentence guidance: ${range.sentenceLength}`;
 }
 
 export const GRAMMAR_CARE = `Every claim has to be true. Say "usually" when there are exceptions, and never call a correct form wrong. Examples must be natural and correct, with the right gender, number, articles and contractions. A position someone is already in, such as sitting or leaning, is a state and not an action in progress (Italian "è appoggiato al muro", not "si sta appoggiando"). Explanations are in plain English, without textbook terms when a simple word will do.`;
@@ -46,7 +48,7 @@ export function tidyExample(example: { text: string; translation: string }) {
 
 /** What one practice mode tells the shared help about its situation. */
 export type PracticeHelpContext = {
-  profile: Pick<CoachProfile, "proficiencyLevel" | "accessPlanKey">;
+  profile: Pick<CoachProfile, "level" | "goal" | "proficiencyLevel" | "accessPlanKey">;
   language: string;
   /** What the learner is doing, such as "describing a picture" or "in a roleplay". */
   activity: string;
@@ -68,7 +70,8 @@ export function practiceHelpMessages(input: PracticeHelpContext, task: string) {
       role: "system" as const,
       content: `Give private help to someone ${input.activity} in ${input.language}. They see it above the text field. It isn't a chat reply${input.counterpart === "L2" ? "" : `, and ${input.counterpart} never sees it`}.
 
-${learnerLevelPrompt(input.profile.proficiencyLevel, input.language)}
+${learnerLevelPrompt(input.profile.level, input.language)}
+${grammarGuidance(input.profile.goal)}
 
 ${input.facts}
 

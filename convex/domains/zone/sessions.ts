@@ -5,7 +5,7 @@ import type { MutationCtx, QueryCtx } from "../../_generated/server";
 import { emitSuccess } from "../../platform/observability/wide_events";
 import { localMinuteAt } from "../../platform/time/local_calendar";
 import { matchPracticeAnswer } from "../../../shared/practice/answer_matching";
-import { interestById } from "../../../shared/learning-profile/interest_catalog";
+import { interestSubjects, subjectInSentence } from "../../../shared/learning-profile/interest_catalog";
 import { gradeZoneReply, zoneStep } from "../../../shared/zone/grading";
 import type { ZoneLine, ZoneOutcome, ZoneSay } from "../../../shared/zone/model";
 import { assignedAccessPlanKey } from "../access/plans";
@@ -23,6 +23,7 @@ import { closing, greeting, MORE_REPLY, STOP_REPLY, type ZoneMoment } from "./op
 import { photoPremise, readyPhoto } from "./photos";
 import type { ZoneEvent, ZoneExchange, ZoneFlow, ZoneReply, ZoneStoredMessage, ZoneVoice } from "./tables";
 import { hourOf, topicDeck } from "./topics";
+import { learnerBand } from "../learning_profile/learner";
 
 type Session = Doc<"zoneSessions">;
 type Profile = Doc<"learningProfiles">;
@@ -140,10 +141,7 @@ function itemLevel(proficiency: number, stretch: number) {
 }
 
 function interestTopics(profile: Profile) {
-  return (profile.interests ?? []).flatMap((id) => {
-    const interest = interestById(id);
-    return interest ? [interest.label.toLowerCase()] : [];
-  });
+  return interestSubjects(profile.interests ?? []).map(subjectInSentence);
 }
 
 export async function prepareSession(ctx: MutationCtx, profile: Profile, now: number): Promise<Session> {
@@ -180,7 +178,7 @@ export async function prepareSession(ctx: MutationCtx, profile: Profile, now: nu
       topic: 0, onTopic: 0, lastTeach: -9, offered: [], turnStartedAt: now,
     },
     agenda: {
-      slots: pickSlots({ items: taughtItems(profile.language), traces, maxLevel: itemLevel(profile.proficiency ?? 1, stretch), now, random: Math.random }),
+      slots: pickSlots({ items: taughtItems(profile.language), traces, maxLevel: itemLevel(learnerBand(profile), stretch), now, random: Math.random }),
       ...(photo ? { photo: { ...photo, shown: false } } : {}),
       ...(callback ? { callback } : {}),
     },

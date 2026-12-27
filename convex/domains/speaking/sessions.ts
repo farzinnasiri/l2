@@ -1,3 +1,4 @@
+import { interestSubjects } from "../../../shared/learning-profile/interest_catalog";
 import { proficiencyDefinition } from "../../../shared/learning-profile/proficiency";
 import { ConvexError } from "convex/values";
 import type { Doc, Id } from "../../_generated/dataModel";
@@ -46,6 +47,7 @@ import {
   type SpeakingVoice,
 } from "./model";
 import { learnerTimeZone } from "../learning_profile/clock";
+import { learnerBand } from "../learning_profile/learner";
 
 type ReadCtx = QueryCtx | MutationCtx;
 
@@ -112,21 +114,21 @@ export async function sessionContext(
   activity: Doc<"masteryMissions"> | null,
 ): Promise<SpeakingSessionContext> {
   const planned = activity?.launch.kind === "speaking" ? activity.launch : null;
-  const beginner = (learningProfile.proficiency ?? 1) <= 1;
+  const beginner = learnerBand(learningProfile) <= 1;
   const learningLanguage = LANGUAGE_NAMES[learningProfile.language] ?? learningProfile.language;
   return {
     learningLanguage,
     clarificationLanguage: learningProfile.language === "it"
       ? "English"
       : "a language the learner asks to use",
-    startingLevelDescription: proficiencyDefinition(learningProfile.proficiency ?? 1).desc,
+    startingLevelDescription: proficiencyDefinition(learnerBand(learningProfile)).desc,
     beginnerSupport: beginner,
     coachStyleGuidance: beginner
       ? null
       : COACH_STYLE_GUIDANCE[learningProfile.persona ?? 0] ?? null,
     mode: planned ? "planned_practice" : "open_conversation",
     topic: planned?.topic?.slice(0, 120)
-      ?? (beginner ? null : learningProfile.interests?.[0]?.slice(0, 120))
+      ?? (beginner ? null : interestSubjects(learningProfile.interests ?? [])[0])
       ?? null,
     communicationAim: planned?.communicationAim.slice(0, 240) ?? null,
     usefulChunks: [],

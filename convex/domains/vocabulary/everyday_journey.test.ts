@@ -21,7 +21,7 @@ async function insertEverydayCatalogBand(t: TestConvex, priority: 1 | 2 | 3 | 4,
 async function setupJourney(band1Count = 10) {
   const acc = await createTestAccount({
     subject: "everyday-journey", email: "journey@example.com", proficiency: 2, seedEntitlement: false,
-    profilePatch: { desiredLanguageSelf: { contexts: ["friendships"], qualities: ["warm"] }, persona: 1 },
+    profilePatch: { persona: 1 },
   });
   await insertEverydayCatalogBand(acc.t, 1, band1Count);
   return acc;

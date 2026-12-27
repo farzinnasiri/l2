@@ -1,6 +1,8 @@
-import { interestById } from "../../../shared/learning-profile/interest_catalog";
+import { interestSubjects, subjectInSentence } from "../../../shared/learning-profile/interest_catalog";
+import type { LearnerLevel } from "../../../shared/learning-profile/learner_level";
 import type { LanguageCode } from "../../../shared/learning-profile/languages";
 import { shuffleDeterministically } from "../../../shared/practice/deterministic_shuffle";
+import { learnerBand } from "../learning_profile/learner";
 
 export type HomeChatSuggestionIntent = "prepare" | "explore" | "practice";
 
@@ -111,17 +113,15 @@ function dayNumber(localDate: string) {
 }
 
 export function conversationStarters(
-  learningProfile: { _id: string; interests?: readonly string[]; language: LanguageCode; proficiency?: number },
+  learningProfile: { _id: string; interests?: readonly string[]; language: LanguageCode; level?: LearnerLevel },
   localDate: string,
 ): HomeChatSuggestion[] {
-  const startingFromZero = learningProfile.proficiency === 0;
+  const startingFromZero = learnerBand(learningProfile) === 0;
   const catalog = startingFromZero ? STARTING_FROM_ZERO_SUGGESTIONS : HOME_CHAT_SUGGESTION_CATALOG;
-  const personal = (learningProfile.interests ?? [])
-    .map(interestById)
-    .filter((interest): interest is NonNullable<typeof interest> => Boolean(interest))
-    .flatMap((interest) => (startingFromZero
+  const personal = interestSubjects(learningProfile.interests ?? [])
+    .flatMap((subject) => (startingFromZero
       ? [(topic: string) => `Teach me one useful word for talking about ${topic}.`]
-      : PERSONAL_INTEREST_TEMPLATES).map((template) => template(interest.label.toLowerCase())));
+      : PERSONAL_INTEREST_TEMPLATES).map((template) => template(subjectInSentence(subject))));
   const ofIntent = (intent: HomeChatSuggestionIntent) => catalog.filter((item) => item.intent === intent).map((item) => item.message);
   const lists: Record<HomeChatSuggestionIntent, string[]> = {
     prepare: ofIntent("prepare"),
@@ -130,7 +130,7 @@ export function conversationStarters(
   };
   const day = dayNumber(localDate);
   return (["prepare", "explore", "practice"] as const).map((intent) => {
-    const order = shuffleDeterministically(lists[intent], `${learningProfile._id}:${learningProfile.proficiency ?? "unknown"}:${intent}`);
+    const order = shuffleDeterministically(lists[intent], `${learningProfile._id}:${learnerBand(learningProfile)}:${intent}`);
     return { intent, message: order[((day % order.length) + order.length) % order.length] };
   });
 }

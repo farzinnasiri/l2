@@ -37,6 +37,7 @@ import {
 } from "./agreement";
 
 import { LEARNING_PLAN_MAX_DAY_ROWS } from "./policy";
+import { learnerBand } from "../learning_profile/learner";
 
 type DbCtx = Pick<QueryCtx, "db">;
 type RoleplayExerciseRef = Infer<typeof roleplayExerciseRefValidator>;
@@ -199,7 +200,7 @@ async function partActivity(
     const resolved = communicationTarget(step);
     const profile = await ctx.db.get(plan.learningProfileId);
     if (!resolved || !profile) return null;
-    const topicId = `${plan.language}.communication.${resolved.family.id}.${resolved.target.id}.l${learningContentLevel(profile.proficiency ?? 1)}`;
+    const topicId = `${plan.language}.communication.${resolved.family.id}.${resolved.target.id}.l${learningContentLevel(learnerBand(profile))}`;
     return {
       family: "production",
       title: `Learn: ${resolved.target.label}`,

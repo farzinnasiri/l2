@@ -2,7 +2,7 @@ import { convexTest } from "convex-test";
 import { describe, expect, it, vi } from "vitest";
 import { api, internal } from "../../_generated/api";
 import type { Id } from "../../_generated/dataModel";
-import { convexTestModules, createTestAccount } from "../../platform/testing/account.fixture";
+import { convexTestModules, createTestAccount, testGoal, testLevel } from "../../platform/testing/account.fixture";
 import { installDeterministicTestClock } from "../../platform/testing/test_clock.fixture";
 import schema from "../../schema";
 import { validateCoachPolicy } from "./policy";
@@ -62,7 +62,7 @@ describe("coach access enforcement", () => {
     })).toThrow();
     expect(() => validateCoachPolicy({
       ...SAFE_COACH_POLICY,
-      coachActivityCounts: { pulse: 1.5, flow: 1, immersion: 2 },
+      coachActivityCounts: { light: 1.5, steady: 1, deep: 2 },
     })).toThrow();
   });
 
@@ -182,7 +182,7 @@ describe("coach access enforcement", () => {
     const crossClaim = await reserveGeneralTurn("chat:wrong-profile");
     const otherCoachSessionId = await t.run(async (ctx) => {
       const now = Date.now();
-      const otherProfileId = await ctx.db.insert("learningProfiles", { userId, language: "fr", setupStatus: "completed", proficiency: 2, desiredLanguageSelf: { contexts: ["independence"], qualities: ["direct"] }, createdAt: now, updatedAt: now });
+      const otherProfileId = await ctx.db.insert("learningProfiles", { userId, language: "fr", setupStatus: "completed", level: testLevel(200), goal: testGoal(200), createdAt: now, updatedAt: now });
       const otherSessionId = await ctx.db.insert("chatSessions", { learningProfileId: otherProfileId, turnCount: 0, createdAt: now, updatedAt: now });
       const otherCoachSessionId = await ctx.db.insert("coachSessions", { learningProfileId: otherProfileId, mode: "general", origin: "chat", historyVisible: true, generalConversationId: otherSessionId, status: "active", turnCount: 0, createdAt: now, updatedAt: now });
       await ctx.db.patch(otherSessionId, { coachSessionId: otherCoachSessionId });

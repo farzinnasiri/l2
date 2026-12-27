@@ -1,15 +1,12 @@
 import { assertTimeZone } from "../../platform/time/local_calendar";
-import { v } from "convex/values";
-import { internalQuery, mutation, query } from "../../_generated/server";
-import {
-  exposureChannelValidator,
-  languageValidator,
-  desiredLanguageSelfValidator,
-  languageArchetypeValidator,
-  coachStyleValidator,
-  proficiencyLevelValidator,
-  trainingRhythmValidator,
-} from "../../schemaValidators";
+import { ConvexError, v } from "convex/values";
+import type { Doc } from "../../_generated/dataModel";
+import { internalMutation, internalQuery, mutation, query, type MutationCtx } from "../../_generated/server";
+import { learningGoal, type GoalChoice } from "../../../shared/learning-profile/goal";
+import { overallLevelScore } from "../../../shared/learning-profile/learner_level";
+import { checkedLevel, speakingWithSample } from "../../../shared/learning-profile/level_check/engine";
+import { currentLevelScore, levelMeasuredNow } from "../learning_plan/evidence";
+import { coachStyleValidator, goalChoiceValidator, languageValidator, levelCheckStartValidator } from "../../schemaValidators";
 import { getOrCreateUserId, maybeUserId } from "../identity/interface";
 import { emitSuccess } from "../../platform/observability/wide_events";
 import { validatedInterests } from "./interests";
@@ -19,10 +16,8 @@ import {
   requireOwnedLearningProfile,
 } from "./ownership";
 import { learningProfileView } from "./projection";
-import { advanceLearnerDay } from "./clock";
+import { advanceLearnerDay, learnerDay } from "./clock";
 import { selectLearningProfilePreparation } from "./preparation";
-import { validatedDesiredLanguageSelf } from "./desired_language_self";
-import { validatedLanguageArchetype } from "./language_archetype";
 
 export { requireCompletedLearningProfile, requireOwnedLearningProfile };
 
@@ -96,7 +91,6 @@ const create = mutation({
       userId,
       language: args.learningLanguage,
       setupStatus: "pending_setup",
-      commitmentCompleted: false,
       createdAt: now,
       updatedAt: now,
     });
@@ -132,126 +126,129 @@ const setActive = mutation({
   },
 });
 
+const saveLevelCheck = mutation({
+  args: {
+    learningProfileId: v.id("learningProfiles"),
+    start: v.union(v.literal("zero"), levelCheckStartValidator),
+    answers: v.array(v.object({ itemId: v.string(), choice: v.number() })),
+  },
+  handler: async (ctx, args) => {
+    const { userId, learningProfile } = await requireOwnedLearningProfile(ctx, args.learningProfileId);
+    const now = Date.now();
+    const measured = args.start === "zero"
+      ? { understanding: 0, speaking: 0 }
+      : checkedLevel(learningProfile.language, args.start, args.answers);
+    await ctx.db.patch(learningProfile._id, {
+      level: {
+        ...await levelMeasuredNow(ctx, learningProfile, measured, now),
+        source: args.start === "zero" ? "zero" : "check",
+      },
+      updatedAt: now,
+    });
+    await emitSuccess(ctx, "level_check_saved", String(userId), {
+      "learning_profile.id": String(learningProfile._id),
+      "level_check.start": args.start,
+      "level_check.answers": args.answers.length,
+      "level_check.understanding": measured.understanding,
+      "level_check.speaking": measured.speaking,
+    });
+    return learningProfileView((await ctx.db.get(learningProfile._id))!);
+  },
+});
+
+const applyWrittenSample = internalMutation({
+  args: { learningProfileId: v.id("learningProfiles"), measuredAt: v.number(), sampleScore: v.number() },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const { learningProfile } = await requireOwnedLearningProfile(ctx, args.learningProfileId);
+    const level = learningProfile.level;
+    if (!level || level.measuredAt !== args.measuredAt) return null;
+    await ctx.db.patch(learningProfile._id, {
+      level: { ...level, speaking: speakingWithSample(level.speaking, args.sampleScore) },
+      updatedAt: Date.now(),
+    });
+    return null;
+  },
+});
+
 const completeSetup = mutation({
   args: {
     learningProfileId: v.id("learningProfiles"),
-    proficiencyLevel: proficiencyLevelValidator,
-    interestAreas: v.array(v.string()),
     interests: v.array(v.string()),
-    coachStyle: coachStyleValidator,
-    desiredLanguageSelf: desiredLanguageSelfValidator,
-    languageArchetype: v.optional(languageArchetypeValidator),
-    trainingRhythm: trainingRhythmValidator,
-    exposureChannels: v.array(exposureChannelValidator),
-    voice: v.optional(v.string()),
-    speed: v.optional(v.string()),
-    budgetTimeZone: v.optional(v.string()),
+    goal: goalChoiceValidator,
+    budgetTimeZone: v.string(),
   },
   handler: async (ctx, args) => {
-    const { userId, learningProfile } = await requireOwnedLearningProfile(
-      ctx,
-      args.learningProfileId,
-    );
-    const {
-      learningProfileId: _learningProfileId,
-      proficiencyLevel,
-      interestAreas,
-      interests,
-      coachStyle,
-      desiredLanguageSelf,
-      languageArchetype,
-      budgetTimeZone,
-      ...profile
-    } = args;
-    void _learningProfileId;
+    const { userId, learningProfile } = await requireOwnedLearningProfile(ctx, args.learningProfileId);
+    if (!learningProfile.level) throw new ConvexError("Check your level first.");
+    const now = Date.now();
+    const budgetTimeZone = learningProfile.budgetTimeZone ?? assertTimeZone(args.budgetTimeZone);
+    const goal = learningGoal(args.goal, {
+      startScore: overallLevelScore(learningProfile.level),
+      language: learningProfile.language,
+      today: learnerDay({ budgetTimeZone }, now).localDate,
+    });
     await ctx.db.patch(learningProfile._id, {
-      budgetTimeZone: learningProfile.budgetTimeZone ?? assertTimeZone(budgetTimeZone ?? "UTC"),
-      ...profile,
-      proficiency: proficiencyLevel,
-      domains: interestAreas,
-      interests: validatedInterests(interests),
-      persona: coachStyle,
-      desiredLanguageSelf: validatedDesiredLanguageSelf(desiredLanguageSelf),
-      languageArchetype: validatedLanguageArchetype(learningProfile.language, languageArchetype),
+      budgetTimeZone,
+      interests: validatedInterests(args.interests),
+      goal,
       setupStatus: "completed",
-      commitmentCompleted: true,
-      updatedAt: Date.now(),
+      updatedAt: now,
     });
-    await ctx.db.patch(userId, {
-      activeLearningProfileId: learningProfile._id,
-      updatedAt: Date.now(),
-    });
-    const completed = await ctx.db.get(learningProfile._id);
-    if (completed) {
-      await advanceLearnerDay(ctx, completed);
-      await selectLearningProfilePreparation(ctx, completed);
-    }
+    await ctx.db.patch(userId, { activeLearningProfileId: learningProfile._id, updatedAt: now });
+    const completed = (await ctx.db.get(learningProfile._id))!;
+    await advanceLearnerDay(ctx, completed);
+    await selectLearningProfilePreparation(ctx, completed);
     await emitSuccess(ctx, "learning_profile_setup_completed", String(userId), {
       "learning_profile.id": String(learningProfile._id),
       "learning_profile.language": learningProfile.language,
-      "learning_profile.proficiency": args.proficiencyLevel,
-      "commitment.completed": true,
-      "learning_profile.language_archetype": languageArchetype ?? "none",
+      "learning_profile.level_score": goal.startScore,
+      "learning_profile.destination": goal.destination,
+      "learning_profile.minutes_per_day": goal.minutesPerDay,
     });
-    return completed ? learningProfileView(completed) : null;
+    return learningProfileView(completed);
   },
 });
 
 const update = mutation({
   args: {
     learningProfileId: v.id("learningProfiles"),
-    proficiencyLevel: v.optional(proficiencyLevelValidator),
-    interestAreas: v.optional(v.array(v.string())),
     interests: v.optional(v.array(v.string())),
+    goal: v.optional(goalChoiceValidator),
     coachStyle: v.optional(coachStyleValidator),
-    desiredLanguageSelf: v.optional(desiredLanguageSelfValidator),
-    languageArchetype: v.optional(languageArchetypeValidator),
-    trainingRhythm: v.optional(trainingRhythmValidator),
-    exposureChannels: v.optional(v.array(exposureChannelValidator)),
     voice: v.optional(v.string()),
     speed: v.optional(v.string()),
     l2CheckIns: v.optional(v.boolean()),
   },
   handler: async (ctx, args) => {
-    const { userId, learningProfile } = await requireOwnedLearningProfile(
-      ctx,
-      args.learningProfileId,
-    );
-    const {
-      learningProfileId: _learningProfileId,
-      proficiencyLevel,
-      interestAreas,
-      interests,
-      coachStyle,
-      desiredLanguageSelf,
-      languageArchetype,
-      ...updates
-    } = args;
+    const { userId, learningProfile } = await requireCompletedLearningProfile(ctx, args.learningProfileId);
+    const { learningProfileId: _learningProfileId, interests, goal, coachStyle, ...updates } = args;
     void _learningProfileId;
+    const now = Date.now();
     await ctx.db.patch(learningProfile._id, {
       ...updates,
-      ...(proficiencyLevel === undefined ? {} : { proficiency: proficiencyLevel, examinationProgress: undefined }),
-      ...(interestAreas === undefined ? {} : { domains: interestAreas }),
       ...(interests === undefined ? {} : { interests: validatedInterests(interests) }),
+      ...(goal === undefined ? {} : { goal: await changedGoal(ctx, learningProfile, goal, now) }),
       ...(coachStyle === undefined ? {} : { persona: coachStyle }),
-      ...(languageArchetype === undefined ? {} : {
-        languageArchetype: validatedLanguageArchetype(learningProfile.language, languageArchetype),
-      }),
-      ...(desiredLanguageSelf === undefined ? {} : {
-        desiredLanguageSelf: validatedDesiredLanguageSelf(desiredLanguageSelf),
-      }),
-      updatedAt: Date.now(),
+      updatedAt: now,
     });
     await emitSuccess(ctx, "learning_profile_updated", String(userId), {
       "learning_profile.id": String(learningProfile._id),
-      "learning_profile.changed_fields": Object.keys(args).filter(
-        (key) => key !== "learningProfileId",
-      ),
+      "learning_profile.changed_fields": Object.keys(args).filter((key) => key !== "learningProfileId"),
     });
-    const updated = await ctx.db.get(learningProfile._id);
-    return updated ? learningProfileView(updated) : null;
+    return learningProfileView((await ctx.db.get(learningProfile._id))!);
   },
 });
+
+async function changedGoal(ctx: MutationCtx, profile: Doc<"learningProfiles">, choice: GoalChoice, now: number) {
+  const sameCourse = profile.goal?.destination === choice.destination && profile.goal.months === choice.months;
+  if (profile.goal && sameCourse) return { ...profile.goal, priorities: choice.priorities, passive: choice.passive };
+  return learningGoal(choice, {
+    startScore: await currentLevelScore(ctx, profile, now),
+    language: profile.language,
+    today: learnerDay(profile, now).localDate,
+  });
+}
 
 export {
   list,
@@ -259,6 +256,8 @@ export {
   get,
   getStored,
   create,
+  saveLevelCheck,
+  applyWrittenSample,
   setActive,
   completeSetup,
   update,

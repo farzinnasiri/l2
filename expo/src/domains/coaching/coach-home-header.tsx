@@ -12,6 +12,7 @@ import { ChatFace, type ChatFaceState } from './chat-face';
 import { ProgressRing } from '@/components/progress-ring';
 import type { Palette } from '@/theme/appearance';
 import { LanguageProfileSwitcher } from '@/domains/learning-profile/language-profile-switcher';
+import { levelName } from '@shared/learning-profile/learner_level';
 import { proficiencyBand } from '@shared/learning-profile/proficiency';
 import { useL2 } from '@/shell/l2-provider';
 import { batteryColor } from '@/domains/learning-plan/learning-progress';
@@ -144,7 +145,7 @@ export function CoachHomeHeader({ onBack, onExit, data, onHistory, historyDisabl
   const profileMenu = <>
       {level && <View style={[styles.level, { backgroundColor: colors.accentSurface }]}>
         <View style={styles.levelRow}>
-          <Label style={styles.menuLabel}>Level {proficiencyBand(level.currentLevel)}</Label>
+          <Label style={styles.menuLabel}>{levelName(level.score)}</Label>
           <Label variant="caption">{level.isMaxLevel ? 'Highest level' : `Next: ${proficiencyBand(level.nextLevel)}`}</Label>
         </View>
         <View style={[styles.levelTrack, { backgroundColor: colors.mutedSurface }]}>

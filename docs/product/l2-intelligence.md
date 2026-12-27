@@ -44,9 +44,10 @@ Awareness may include:
 
 - learning profile;
 - learning language;
-- proficiency level;
+- Level, for understanding and for speaking and writing;
 - Coach Style;
-- learning goals and interest areas;
+- the Goal: Destination, date, daily minutes and what matters to the learner;
+- interests;
 - recent learning activities;
 - practice, reading, roleplay, and guided-learning evidence;
 - schedule and appointment history;

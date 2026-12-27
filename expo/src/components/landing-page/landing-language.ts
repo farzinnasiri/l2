@@ -1,4 +1,5 @@
 import { isLanguageCode, type LanguageCode } from "@shared/learning-profile/languages";
+import { localValue } from "@/platform/storage/local-value";
 import type { L2Expression } from "@shared/sensory/model";
 
 export const LANDING_LANGUAGE_STORAGE_KEY = "l2-landing-language";
@@ -103,6 +104,14 @@ export function parseLandingLanguagePreference(
   } catch {
     return null;
   }
+}
+
+export function chosenLandingLanguage() {
+  try { return parseLandingLanguagePreference(localValue.get(LANDING_LANGUAGE_STORAGE_KEY)); } catch { return null; }
+}
+
+export function chooseLandingLanguage(language: LanguageCode) {
+  try { localValue.set(LANDING_LANGUAGE_STORAGE_KEY, serializeLandingLanguagePreference(language)); } catch { /* Setup asks again. */ }
 }
 
 export function serializeLandingLanguagePreference(

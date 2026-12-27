@@ -244,7 +244,7 @@ Waiting for the next iOS build. The app has no over-the-air updates, so installe
 Each schema change was migrated on the live deployment after a `convex export` into `backups/`, then the schema was narrowed.
 
 - The permanently-on feature flags and `shared/features.ts` are gone.
-- The coach policy holds only the seven settings something reads: the chat and session allowances, the flow grace, `coachActivityCounts` per training rhythm (was `appointmentMissionCounts`), the structured flows and the AI limits. The fifteen appointment-era settings, and the one-off "late night" policy migration, are gone.
+- The coach policy holds only the seven settings something reads: the chat and session allowances, the flow grace, `coachActivityCounts` per Daily Pace, the structured flows and the AI limits. The fifteen appointment-era settings, and the one-off "late night" policy migration, are gone.
 - Tables dropped: `checkInPreferences`, `checkInDeliveries` (empty; stop 4 defines what it needs), `journeyInvitations`. The Everyday 1000 invitation had no reader; its functions answer "nothing to show" for one release.
 - Fields and values dropped: `users.introWalkthroughStatus` and `users.timezoneOffsetMinutes`, the old neighborhood fields on Life runs, the Catch-up Activity and evidence kinds, retired roleplay coach tools, the `legacy_domain` reading source, the `legacy_turn_limit` reason and the old review enrichment. `ensureCurrentUser` still accepts the offset for one release.
 

@@ -1,7 +1,7 @@
 import type { Doc } from "../../_generated/dataModel";
 import type { MutationCtx } from "../../_generated/server";
 import { internal } from "../../_generated/api";
-import { learningProfilePreparationVolume } from "../../../shared/learning-profile/preparation_volume";
+import { starterTermCount } from "../../../shared/learning-profile/goal";
 
 export const PREPARATION_MAX_ATTEMPTS = 3;
 export const PREPARATION_LEASE_MS = 10 * 60 * 1000;
@@ -32,15 +32,12 @@ export async function selectLearningProfilePreparation(
     .unique();
   if (existing) return false;
 
-  const volume = learningProfilePreparationVolume(
-    learningProfile.trainingRhythm ?? "flow",
-  );
   const now = Date.now();
   await ctx.db.insert("learningProfilePreparations", {
     learningProfileId: learningProfile._id,
     status: "selected",
     preparationVersion: PREPARATION_WITHOUT_READINGS,
-    requestedTermCount: volume.termCount,
+    requestedTermCount: starterTermCount(learningProfile.goal?.minutesPerDay ?? 0),
     requestedReadingCount: 0,
     generatedTermCount: 0,
     generatedReadingCount: 0,

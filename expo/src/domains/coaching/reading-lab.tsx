@@ -10,7 +10,7 @@ import Animated, { FadeIn, FadeOut, ReduceMotion } from 'react-native-reanimated
 import { Button, Card, IconButton, Label, useColors } from '@/components/ui';
 import { runWithOneTransientRetry } from '@/domains/coaching/transient-action-retry';
 import { ADJACENT_TOPICS } from '@shared/reading/lab/topics';
-import { INTEREST_AREA_LABELS } from '@shared/learning-profile/profile_options';
+import { broadInterestIds, interestById, interestSubjects } from '@shared/learning-profile/interest_catalog';
 import type { LearningActivityLaunch } from '@/domains/coaching/learning-activity-entry';
 
 type ReadingActivityLaunch = Extract<LearningActivityLaunch, { kind: 'reading_lab' }>;
@@ -40,13 +40,13 @@ const NEWS_REGIONS = { it: 'Italy', de: 'Germany', es: 'Spain', fr: 'France' } a
 
 type Topic = { label: string; source: ReadingRequest['topicSource']; area?: string };
 
-export function ReadingLabSetup({ learningProfileId, session, article, allowed, onSession, interestAreas, preset, activityId }: {
+export function ReadingLabSetup({ learningProfileId, session, article, allowed, onSession, interests, preset, activityId }: {
   learningProfileId: Id<'learningProfiles'>;
   session?: CoachSession | null;
   article?: Doc<'readingLabPieces'> | null;
   allowed: boolean;
   onSession: (id: Id<'coachSessions'>) => void;
-  interestAreas?: string[];
+  interests: string[];
   preset?: ReadingActivityLaunch;
   activityId?: Id<'masteryMissions'>;
 }) {
@@ -59,14 +59,15 @@ export function ReadingLabSetup({ learningProfileId, session, article, allowed, 
   const [stage, setStage] = useState<'proposal' | 'generating'>(article && article.status !== 'ready' ? 'generating' : 'proposal');
   const [choosing, setChoosing] = useState(false);
   const [topics] = useState<Topic[]>(() => {
-    const areas = interestAreas?.length ? interestAreas : ['philosophy', 'news_events', 'work_office'];
+    const areas = broadInterestIds(interests);
     const related = areas.flatMap(area => (ADJACENT_TOPICS[area] ?? []).map(label => ({ label, source: 'adjacent' as const, area })));
     for (let index = related.length - 1; index > 0; index -= 1) {
       const other = Math.floor(Math.random() * (index + 1));
       [related[index], related[other]] = [related[other], related[index]];
     }
     return [
-      ...areas.slice(0, 4).map(area => ({ label: INTEREST_AREA_LABELS[area]?.label ?? area.replaceAll('_', ' '), source: 'interest' as const, area })),
+      ...areas.flatMap(area => interestSubjects(interests.filter(id => interestById(id)?.id === area)).slice(0, 2)
+        .map(label => ({ label, source: 'interest' as const, area }))),
       ...related.slice(0, 6),
     ];
   });

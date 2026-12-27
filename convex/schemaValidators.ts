@@ -34,34 +34,34 @@ export const coachStyleValidator = v.union(
   v.literal(5),
 );
 
-export const desiredLanguageSelfContextValidator = v.union(
-  v.literal("friendships"),
-  v.literal("closeness"),
-  v.literal("work"),
-  v.literal("independence"),
-  v.literal("heritage"),
-  v.literal("culture"),
-);
-
-export const desiredLanguageSelfQualityValidator = v.union(
-  v.literal("quick_witted"),
-  v.literal("direct"),
-  v.literal("warm"),
-  v.literal("reserved"),
-  v.literal("precise"),
-  v.literal("diplomatic"),
-  v.literal("expressive"),
-  v.literal("composed"),
-  v.literal("authoritative"),
-  v.literal("curious"),
-);
-
-export const languageArchetypeValidator = v.union(v.string(), v.null());
-
-export const desiredLanguageSelfValidator = v.object({
-  contexts: v.array(desiredLanguageSelfContextValidator),
-  qualities: v.array(desiredLanguageSelfQualityValidator),
+export const learnerLevelValidator = v.object({
+  understanding: v.number(),
+  speaking: v.number(),
+  source: v.union(v.literal("zero"), v.literal("check"), v.literal("examination")),
+  measuredAt: v.number(),
+  evidenceReadiness: v.number(),
+  examinationId: v.optional(v.id("examinations")),
 });
+
+export const goalChoiceValidator = v.object({
+  destination: v.union(v.literal("travel"), v.literal("conversation"), v.literal("living"), v.literal("mastery")),
+  priorities: v.array(v.union(
+    v.literal("speaking"), v.literal("understanding"), v.literal("reading"), v.literal("writing"), v.literal("grammar"),
+  )),
+  passive: v.array(v.union(v.literal("shows"), v.literal("audio"), v.literal("people"), v.literal("around"))),
+  months: v.number(),
+});
+
+export const learningGoalValidator = v.object({
+  ...goalChoiceValidator.fields,
+  minutesPerDay: v.number(),
+  startedOn: v.string(),
+  targetDate: v.string(),
+  startScore: v.number(),
+  targetScore: v.number(),
+});
+
+export const levelCheckStartValidator = v.union(v.literal("words"), v.literal("some"), v.literal("comfortable"));
 
 export const termMeaningExampleValidator = v.object({
   text: v.string(),
@@ -163,12 +163,6 @@ export const readingImportKindValidator = v.union(
   v.literal("pdf"),
 );
 
-export const trainingRhythmValidator = v.union(
-  v.literal("pulse"),
-  v.literal("flow"),
-  v.literal("immersion"),
-);
-
 export const learningProfilePreparationStatusValidator = v.union(
   v.literal("selected"),
   v.literal("pending"),
@@ -177,14 +171,6 @@ export const learningProfilePreparationStatusValidator = v.union(
   v.literal("preparing_plan"),
   v.literal("ready"),
   v.literal("failed"),
-);
-
-export const exposureChannelValidator = v.union(
-  v.literal("l2_only"),
-  v.literal("media"),
-  v.literal("people"),
-  v.literal("work_study"),
-  v.literal("local_environment"),
 );
 
 export const exposureSourceValidator = v.union(
@@ -610,7 +596,7 @@ export const coachPolicySettingsValidator = v.object({
   limitedSessionsPerLocalDay: v.number(),
   limitedGeneralTurnsPerSession: v.number(),
   structuredFlowGraceMinutes: v.number(),
-  coachActivityCounts: v.object({ pulse: v.number(), flow: v.number(), immersion: v.number() }),
+  coachActivityCounts: v.object({ light: v.number(), steady: v.number(), deep: v.number() }),
   enabledStructuredFlows: v.array(coachStructuredFlowValidator),
   operationalAiLimits: v.record(v.string(), v.number()),
 });
@@ -631,13 +617,10 @@ export const coachProfileValidator = v.object({
   learningProfileId: v.id("learningProfiles"),
   learningLanguage: languageValidator,
   proficiencyLevel: proficiencyLevelValidator,
-  interestAreas: v.array(v.string()),
+  level: learnerLevelValidator.pick("understanding", "speaking"),
   interests: v.array(v.string()),
   coachStyle: coachStyleValidator,
-  desiredLanguageSelf: desiredLanguageSelfValidator,
-  languageArchetype: v.optional(languageArchetypeValidator),
-  trainingRhythm: trainingRhythmValidator,
-  exposureChannels: v.array(exposureChannelValidator),
+  goal: learningGoalValidator,
   accessPlanKey: v.string(),
 });
 
@@ -1728,7 +1711,7 @@ export const sceneDescriptionLengthValidator = v.union(
 );
 
 export const scenePlannerProfileValidator = coachProfileValidator.pick(
-  "_id", "proficiencyLevel", "desiredLanguageSelf", "interestAreas", "interests", "accessPlanKey",
+  "_id", "proficiencyLevel", "level", "interests", "goal", "accessPlanKey",
 );
 
 export const sceneDescriptionRequestValidator = v.object({

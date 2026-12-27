@@ -2,16 +2,6 @@ export { PROFICIENCY_LEVELS } from "./proficiency";
 
 export type LearningProfileSetupStatus = "completed" | "pending_setup";
 
-export type TrainingRhythm = "pulse" | "flow" | "immersion";
-
-export type ExposureChannel =
-  | "l2_only"
-  | "media"
-  | "people"
-  | "work_study"
-  | "local_environment";
-
-
 export const COACH_STYLES = [
     {
         id: 1,
@@ -59,81 +49,3 @@ export const COACH_STYLES = [
         correctionLevel: "relaxed - prioritize cultural expression over formal correctness",
     },
 ];
-
-export const INTEREST_AREAS = [
-    {
-        id: "food_dining",
-        label: "Food & Eating Out",
-        desc: "Menus, ordering, small talk, complaints",
-        icon: "🍜",
-        category: "core"
-    },
-    {
-        id: "work_office",
-        label: "Work & Office Life",
-        desc: "Meetings, emails, feedback",
-        icon: "💼",
-        category: "core"
-    },
-    {
-        id: "tech_software",
-        label: "Technology & Internet",
-        desc: "Apps, software, modern slang",
-        icon: "💻",
-        category: "core"
-    },
-    {
-        id: "social_life",
-        label: "Social Life & Dating",
-        desc: "Casual speech, humor",
-        icon: "💬",
-        category: "core"
-    },
-    {
-        id: "travel_nav",
-        label: "Travel & Navigation",
-        desc: "Directions, logistics",
-        icon: "🗺️",
-        category: "core"
-    },
-    {
-        id: "news_events",
-        label: "News & Current Events",
-        desc: "Society, opinions",
-        icon: "📰",
-        category: "core"
-    },
-    {
-        id: "psychology",
-        label: "Psychology & Human Behavior",
-        desc: "Motives, emotions",
-        icon: "🧠",
-        category: "more"
-    },
-    {
-        id: "history",
-        label: "History & Society",
-        desc: "Context, traditions",
-        icon: "🏛️",
-        category: "more"
-    },
-    {
-        id: "philosophy",
-        label: "Philosophy & Ideas",
-        desc: "Abstract thinking",
-        icon: "💡",
-        category: "more"
-    },
-    {
-        id: "science",
-        label: "Science & Explanation",
-        desc: "Processes, clarity",
-        icon: "🔬",
-        category: "more"
-    },
-];
-
-export const INTEREST_AREA_LABELS = INTEREST_AREAS.reduce((acc, domain) => {
-    acc[domain.id] = { label: domain.label, icon: domain.icon };
-    return acc;
-}, {} as Record<string, { label: string; icon: string }>);

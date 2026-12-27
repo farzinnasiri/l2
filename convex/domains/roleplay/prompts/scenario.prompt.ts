@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { PROFICIENCY_LEVELS } from "../../../../shared/learning-profile/profile_options";
+import { levelBandId, levelInWords, overallLevelScore, type LearnerLevel } from "../../../../shared/learning-profile/learner_level";
+import { proficiencyDefinition } from "../../../../shared/learning-profile/proficiency";
 import { structuredOutput } from "../../../platform/ai/service";
 import type { CoachProfile } from "../../coaching/model_runtime";
 import type { RoleplayCastMode, RoleplayDifficulty, RoleplayPressure, RoleplayScenario } from "../../../../shared/roleplay/model";
@@ -82,11 +83,9 @@ function languageName(profile: CoachProfile, input: RoleplayGenerationInput) {
   throw new Error("Learning profile language is missing");
 }
 
-function levelGuidance(level: number | undefined) {
-  const proficiency = PROFICIENCY_LEVELS.find((entry) => entry.id === level);
-  if (!proficiency) return "Beginner estimate. Keep speech clear, concrete, and easy to repair without making the characters sound like teachers.";
-  const band = proficiency.level.split(" - ")[0];
-  return `${band}. The participant described their ability as: “${proficiency.desc}” ${proficiency.vocabulary} ${proficiency.sentenceLength} ${proficiency.features} Keep the characters believable while making their speech possible to follow and repair at this range.`;
+function levelGuidance(level: LearnerLevel) {
+  const range = proficiencyDefinition(levelBandId(overallLevelScore(level)));
+  return `${levelInWords(level)}. ${range.vocabulary} ${range.sentenceLength} ${range.features} Keep the characters believable while making their speech possible to follow and repair at this range.`;
 }
 
 function pressureInstruction(pressure: RoleplayPressure) {
@@ -116,7 +115,7 @@ export async function generateRoleplayScenario(
   input: RoleplayGenerationInput,
 ): Promise<RoleplayScenario & { briefGoals: string[] }> {
   const language = languageName(profile, input);
-  const level = levelGuidance(profile.proficiencyLevel);
+  const level = levelGuidance(profile.level);
   const channel = input.channel ?? "in_person";
   const channelInstruction = {
     call: 'This is a phone call. Open with "Pronto?" in Italian or a natural business greeting in the learning language. Keep the opener and expected replies to one or two short spoken sentences. Progress through what the callers can hear and say. Do not script visible gestures, physical stage actions, or scene changes that require seeing the other caller.',

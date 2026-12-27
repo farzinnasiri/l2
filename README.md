@@ -11,7 +11,7 @@ matters about you.
 - Read personalized readings with sentence, paragraph and article modes.
 - Practice terms through Convex-backed sessions and cooldown rules.
 - Use speech features for transcription and text-to-speech playback.
-- Complete onboarding to set target language, proficiency, interests, and tone.
+- Complete setup: a short level check, what you like, where you want to get, and by when.
 
 ## Stack
 

@@ -139,7 +139,7 @@ The learner opened In the Zone: a few easy minutes of texting with you in ${lang
 
 Each turn you text one message, and they answer by picking or completing one of the replies you write for them. So you write your message, the replies they could send (${REPLIES} unless the turn says otherwise), and your reaction to each one.
 
-${learnerLevelPrompt(context.proficiency, languageName)} ${STRETCH[context.stretch]} Prefer words from the list of words they know.
+${learnerLevelPrompt(context.level, languageName)} ${STRETCH[context.stretch]} Prefer words from the list of words they know.
 
 ${PACE[context.pace]}
 

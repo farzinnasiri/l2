@@ -58,7 +58,7 @@ export function StructuredActivityEntry({ id, profile, availability, speakingAva
     }} />
   </StructuredPage>;
   if (!activity) return <Waiting label="Opening your activity…" />;
-  if (activity.launch.kind === 'reading_lab') return <ReadingLabSetup learningProfileId={learningProfileId} activityId={id} interestAreas={profile.interestAreas}
+  if (activity.launch.kind === 'reading_lab') return <ReadingLabSetup learningProfileId={learningProfileId} activityId={id} interests={profile.interests}
       preset={activity.launch} allowed={availability?.capabilities.reading_lab_start.allowed === true} onSession={onOpenReading} />;
   const mode = structuredMode(activity.launch.kind);
   if (!mode || !structuredEnabled(mode, profile)) return <StructuredPage><Label>This activity isn’t available.</Label></StructuredPage>;

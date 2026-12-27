@@ -1,6 +1,7 @@
 import type { ActivityFamily, LearningActivityLaunch } from "./model";
 import type { LearningPlanState } from "./state";
-import type { DesiredLanguageSelfContext } from "../../../shared/learning-profile/desired_language_self_catalog";
+import { dailyPace, type PriorityId } from "../../../shared/learning-profile/goal";
+import { broadInterestIds, interestById, interestSubjects, subjectInSentence } from "../../../shared/learning-profile/interest_catalog";
 import { buildPlannedRoleplayLaunch } from "../roleplay/planning";
 import {
   learningActivityKey,
@@ -26,34 +27,29 @@ export type ActivityCandidate = {
   coverageDebt: number;
 };
 
-const DOMAIN_NAMES: Record<string, string> = {
-  food_dining: "food and eating out",
-  work_office: "work and office life",
-  tech_software: "technology",
-  social_life: "social life",
-  travel_nav: "travel and navigation",
-  news_events: "current events",
-  psychology: "psychology",
-  history: "history and society",
-  philosophy: "philosophy and ideas",
-  science: "science",
-};
-
 function bounded(value: number) {
   return Math.max(0, Math.min(1, value));
 }
 
-const CONTEXT_FIT: Record<DesiredLanguageSelfContext, Record<ActivityFamily, number>> = {
-  friendships: { retrieval: 0.75, input: 0.8, production: 1, repair: 0.9, capture: 0.8 },
-  closeness: { retrieval: 0.8, input: 0.8, production: 1, repair: 0.95, capture: 0.75 },
-  work: { retrieval: 0.85, input: 0.9, production: 1, repair: 0.95, capture: 0.85 },
-  independence: { retrieval: 0.95, input: 0.75, production: 1, repair: 0.95, capture: 0.95 },
-  heritage: { retrieval: 0.85, input: 0.9, production: 1, repair: 0.85, capture: 0.8 },
-  culture: { retrieval: 0.8, input: 1, production: 0.85, repair: 0.8, capture: 0.8 },
+const SERVES: Record<ActivityEvidenceLaunchKind, readonly PriorityId[]> = {
+  practice: ["speaking", "understanding", "reading", "writing"],
+  capture: ["speaking", "understanding", "reading", "writing"],
+  challenge_exam: ["speaking", "understanding", "reading", "writing"],
+  reading: ["reading"],
+  reading_lab: ["reading"],
+  roleplay: ["speaking", "understanding"],
+  speaking: ["speaking", "understanding"],
+  life: ["speaking", "understanding"],
+  zone: ["writing", "understanding"],
+  scene_description: ["speaking", "writing"],
+  guided_learning: ["speaking", "grammar"],
+  exposure: ["understanding"],
 };
 
-function contextFit(input: LearningPlanState, family: ActivityFamily) {
-  return Math.max(...input.desiredLanguageSelf.contexts.map((context) => CONTEXT_FIT[context][family]));
+function goalFit(input: LearningPlanState, launchKind: ActivityEvidenceLaunchKind) {
+  const { priorities } = input.goal;
+  if (!priorities.length) return 0.85;
+  return SERVES[launchKind].some((priority) => priorities.includes(priority)) ? 1 : 0.5;
 }
 
 function levelFit(level: number, launchKind: ActivityEvidenceLaunchKind) {
@@ -102,10 +98,10 @@ function common(
   const preference = input.activityPreferences?.[activityKey];
   const repeated = input.recentActivityKeys?.includes(activityKey)
     ?? input.recentActivityIds.includes(activityId);
-  const externalSupply = family === "input" && input.exposureChannels.includes("media")
-    || family === "production" && input.exposureChannels.includes("people");
+  const externalSupply = family === "input" && input.goal.passive.some((source) => source !== "people")
+    || family === "production" && input.goal.passive.includes("people");
   return {
-    contextFit: contextFit(input, family),
+    contextFit: goalFit(input, launchKind),
     levelFit: levelFit(input.proficiencyLevel, launchKind),
     variety: repeated ? 0 : 1,
     continuity: externalSupply ? 0.45 : 1,
@@ -115,12 +111,16 @@ function common(
   };
 }
 
-function focus(input: LearningPlanState) {
-  const interestAreaId = input.interestAreas[0];
-  return {
-    interestAreaId,
-    topic: interestAreaId ? DOMAIN_NAMES[interestAreaId] ?? interestAreaId.replaceAll("_", " ") : "daily life",
-  };
+const SUBJECTS_FOR_EVERYONE = ["Daily life", "Local culture"];
+
+function focus(input: LearningPlanState, turn: number) {
+  const chosen = interestSubjects(input.interests);
+  const subjects = chosen.length > 1 ? chosen : [...chosen, ...SUBJECTS_FOR_EVERYONE];
+  const day = Math.round(Date.parse(`${input.localDate}T00:00:00Z`) / 86_400_000);
+  const subject = subjects[(day + turn) % subjects.length];
+  const interestAreaId = broadInterestIds(input.interests).find((id) =>
+    interestById(id)?.label === subject || interestById(id)?.picks.some((pick) => pick.label === subject));
+  return { interestAreaId, topic: subjectInSentence(subject) };
 }
 
 export function buildCandidates(input: LearningPlanState, options: {
@@ -128,11 +128,12 @@ export function buildCandidates(input: LearningPlanState, options: {
   excludedActivityIds?: readonly string[];
 }): ActivityCandidate[] {
   const candidates: ActivityCandidate[] = [];
-  const selectedFocus = focus(input);
-  const practiceSize = input.trainingRhythm === "immersion" && !options.recovery ? 10 : 5;
+  const selectedFocus = focus(input, 0);
+  const deep = dailyPace(input.goal.minutesPerDay) === "deep";
+  const practiceSize = deep && !options.recovery ? 10 : 5;
   const readingLength = options.recovery || input.proficiencyLevel <= 2
     ? "short"
-    : input.trainingRhythm === "immersion"
+    : deep
       ? "long"
       : "medium";
   const difficulty = options.recovery || input.proficiencyLevel <= 2
@@ -142,11 +143,11 @@ export function buildCandidates(input: LearningPlanState, options: {
       : "adaptive";
   const plannedRoleplay = buildPlannedRoleplayLaunch({
     seed: `${input.userId}:${input.learningLanguage}:${input.localDate}:planned-roleplay-v1`,
-    interestAreaIds: input.interestAreas,
+    interestAreaIds: broadInterestIds(input.interests),
     excludedActivityIds: [...input.recentActivityIds, ...(options.excludedActivityIds ?? [])],
     difficulty,
     pressure: difficulty === "simple" ? "gentle" : difficulty === "challenge" ? "chaotic" : "realistic",
-    castMode: options.recovery ? "one" : input.trainingRhythm === "immersion" ? "moving" : "multi",
+    castMode: options.recovery ? "one" : deep ? "moving" : "multi",
   });
 
   const guided = input.guidedLearningRecommendation;
@@ -256,26 +257,31 @@ export function buildCandidates(input: LearningPlanState, options: {
     });
   }
 
-  candidates.push({
-    activityId: "reading_goal_domain",
-    family: "input",
-    title: `${readingLength === "long" ? "Read deeply" : "Read"} about ${selectedFocus.topic}`,
-    detail: `Build comprehension through a ${difficulty} ${readingLength} reading.`,
-    reasonCode: "input_range",
-    launch: {
-      kind: "reading_lab",
-      format: input.proficiencyLevel <= 2 ? "dialogue" : "essay",
-      topic: selectedFocus.topic,
-      topicSource: selectedFocus.interestAreaId ? "interest" : "custom",
-      interestAreaId: selectedFocus.interestAreaId,
-      length: readingLength,
-      difficulty,
-    },
-    availability: "coach_window",
-    need: bounded((input.daysSinceInput ?? 5) / 5),
-    urgency: 0.7,
-    ...common(input, "reading_goal_domain", "input", "reading_lab"),
-  });
+  for (const [activityId, subject, urgency] of [
+    ["reading_goal_domain", selectedFocus, 0.7],
+    ["reading_other_subject", focus(input, 1), 0.3],
+  ] as const) {
+    candidates.push({
+      activityId,
+      family: "input",
+      title: `${readingLength === "long" ? "Read deeply" : "Read"} about ${subject.topic}`,
+      detail: `Build comprehension through a ${difficulty} ${readingLength} reading.`,
+      reasonCode: "input_range",
+      launch: {
+        kind: "reading_lab",
+        format: input.proficiencyLevel <= 2 ? "dialogue" : "essay",
+        topic: subject.topic,
+        topicSource: subject.interestAreaId ? "interest" : "custom",
+        interestAreaId: subject.interestAreaId,
+        length: readingLength,
+        difficulty,
+      },
+      availability: "coach_window",
+      need: bounded((input.daysSinceInput ?? 5) / 5),
+      urgency,
+      ...common(input, activityId, "input", "reading_lab"),
+    });
+  }
 
   candidates.push({
     activityId: plannedRoleplay.activityId,
@@ -325,7 +331,7 @@ export function buildCandidates(input: LearningPlanState, options: {
       kind: "scene_description",
       topic: selectedFocus.topic,
       difficulty,
-      complexity: options.recovery ? "focused" : input.trainingRhythm === "immersion" ? "bustling" : "layered",
+      complexity: options.recovery ? "focused" : deep ? "bustling" : "layered",
     },
     availability: "coach_window",
     need: bounded((input.daysSinceProduction ?? 7) / 7),

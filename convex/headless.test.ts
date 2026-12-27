@@ -48,10 +48,12 @@ it("runs the learner's core path with no UI", async () => {
   await learner.mutation(api.domains.identity.interface.ensureCurrentUser, {});
   const created = await learner.mutation(api.domains.learning_profile.interface.create, { learningLanguage: "it" });
   const learningProfileId = created!.learningProfileId as Id<"learningProfiles">;
+  await learner.mutation(api.domains.learning_profile.interface.saveLevelCheck, {
+    learningProfileId, start: "some", answers: [],
+  });
   await learner.mutation(api.domains.learning_profile.interface.completeSetup, {
-    learningProfileId, proficiencyLevel: 2, interestAreas: ["food_drink"], interests: [], coachStyle: 2,
-    desiredLanguageSelf: { contexts: ["independence"], qualities: ["curious"] },
-    trainingRhythm: "flow", exposureChannels: ["l2_only"], budgetTimeZone: "Europe/Rome",
+    learningProfileId, interests: ["food"], budgetTimeZone: "Europe/Rome",
+    goal: { destination: "conversation", priorities: ["speaking"], passive: [], months: 6 },
   });
 
   await learner.mutation(api.domains.learning_plan.interface.ensureToday, { learningProfileId });

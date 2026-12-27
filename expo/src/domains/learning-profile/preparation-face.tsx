@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import Animated, { FadeInUp, useReducedMotion } from 'react-native-reanimated';
 import { Circle, G, Path, Rect, Svg } from 'react-native-svg';
 import type { L2Expression } from '@shared/sensory/model';
-import type { LanguageDressing } from '@/domains/learning-profile/getting-ready/getting-ready-content';
+import type { LanguageDressing } from './language-dressing';
 import { L2Face } from '@/platform/sensory/l2-face/l2-face';
 
 const art: Record<LanguageDressing['accessory'], React.ReactNode> = {

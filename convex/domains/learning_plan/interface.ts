@@ -20,13 +20,13 @@ import { learningActivityAvailability } from "./availability";
 import type { Id } from "../../_generated/dataModel";
 import { evidenceLaunchKind } from "./activity_identity";
 import { recordPreferenceSignal } from "./preferences";
-import { UNIFIED_READING_BASIS_VERSION } from "./level_readiness";
 import { speakingAvailability } from "../speaking/sessions";
 import { reconcileLearningPlanStatus } from "./plan_status";
 import { activeLockIn, ensureLockInDay } from "./lock_in";
 import { plannedReplacement, replaceActivity } from "./plan_changes";
 import { openChallengeExam } from "./challenge_exam";
 import { advanceLearnerDay, learnerDay } from "../learning_profile/clock";
+import { dailyPace } from "../../../shared/learning-profile/goal";
 
 export const MAINTENANCE_MINUTES = 30;
 
@@ -162,11 +162,6 @@ export async function ensureLearningPlan(ctx: MutationCtx, input: {
       )
     )
   ) {
-    if ((learningProfile.readinessBasisVersion ?? 0) < UNIFIED_READING_BASIS_VERSION) {
-      await collectLearningPlanState(ctx, {
-        userId, learningProfileId: learningProfile._id, localDate, timeZone, now: Date.now(),
-      });
-    }
     await ensureDayCommitments(ctx, existing);
     await removeRetiredReadingSuggestions(ctx, existing._id);
     return existing._id;
@@ -186,7 +181,7 @@ export async function ensureLearningPlan(ctx: MutationCtx, input: {
   const lockedIn = await activeLockIn(ctx, learningProfile._id);
   const suggested = planDailyActivities(state, {
     coachWindow: true,
-    coachActivityCount: entitlement.settings.coachActivityCounts[state.trainingRhythm],
+    coachActivityCount: entitlement.settings.coachActivityCounts[dailyPace(state.goal.minutesPerDay)],
   });
   const planned = {
     ...suggested,
@@ -469,7 +464,7 @@ const addMore = mutation({
       cycle: 1,
       existingActivityIds: live.map((activity) => activity.activityId),
       coachWindow: true,
-      coachActivityCount: entitlement.settings.coachActivityCounts[state.trainingRhythm],
+      coachActivityCount: entitlement.settings.coachActivityCounts[dailyPace(state.goal.minutesPerDay)],
     }).activities.slice(0, LEARNING_PLAN_MAX_PLANNED_ACTIVITIES - plannedCount);
     if (!extra.length) throw new ConvexError("No additional learning activities are available today");
     await insertActivities(ctx, {

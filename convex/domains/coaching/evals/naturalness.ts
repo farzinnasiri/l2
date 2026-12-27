@@ -17,13 +17,13 @@ function evalProfile(proficiencyLevel: number, learningLanguage: string) {
     learningProfileId: "eval-profile",
     learningLanguage,
     proficiencyLevel,
-    interestAreas: [],
     interests: [],
     coachStyle: 1,
-    desiredLanguageSelf: { contexts: ["friendships"], qualities: ["quick_witted"] },
-    languageArchetype: null,
-    trainingRhythm: "steady",
-    exposureChannels: [],
+    level: { understanding: proficiencyLevel * 100 + 50, speaking: proficiencyLevel * 100 + 50 },
+    goal: {
+      destination: "conversation", priorities: ["speaking"], passive: [], months: 6, minutesPerDay: 40,
+      startedOn: "2026-01-01", targetDate: "2026-07-01", startScore: proficiencyLevel * 100 + 50, targetScore: 650,
+    },
     accessPlanKey: "base",
   } as unknown as CoachProfile;
 }

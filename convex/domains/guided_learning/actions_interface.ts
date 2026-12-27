@@ -45,6 +45,7 @@ import {
   guidedLearningTopicRequiresAudio,
   resolveGuidedLearningTopicEvidence,
 } from "../../../shared/guided-learning/topic";
+import { learnerBand } from "../learning_profile/learner";
 
 function memoryContext(memory: Doc<"guidedLearningMemories"> | null): GuidedLearningMemoryContext | undefined {
   if (!memory) return undefined;
@@ -83,7 +84,7 @@ const start = action({
     let selection: { mode: "lesson" | "practice"; topic: NonNullable<GuidedLearningRequest["topic"]>; practiceSlotId: string | null } | undefined;
     if (selectionInput) {
       const canonicalTopic = selectionInput.familyId && selectionInput.targetId
-        ? communicationTopic({ languageCode: learningProfile.language, levelId: learningContentLevel(learningProfile.proficiency ?? 1), familyId: selectionInput.familyId, targetId: selectionInput.targetId })
+        ? communicationTopic({ languageCode: learningProfile.language, levelId: learningContentLevel(learnerBand(learningProfile)), familyId: selectionInput.familyId, targetId: selectionInput.targetId })
         : findLanguageEssentialTopic(selectionInput.topicId);
       if (!canonicalTopic || canonicalTopic.id !== selectionInput.topicId) throw new Error("This learning topic is unavailable.");
       selection = {
@@ -95,7 +96,7 @@ const start = action({
       if (guidedLearningTopicRequiresAudio(selection.topic.id)) {
         throw new Error("This chapter needs listening or speaking evidence, which is not available in Learn with L2 yet.");
       }
-      if (selection.topic.levelId > learningContentLevel(learningProfile.proficiency ?? 1)) throw new Error("This level is not unlocked yet.");
+      if (selection.topic.levelId > learningContentLevel(learnerBand(learningProfile))) throw new Error("This level is not unlocked yet.");
       if (selection.topic.kind === "communication_target") {
         if (selection.mode !== "practice" || selection.practiceSlotId !== null) {
           throw new Error("Communication targets are available as practice sessions.");

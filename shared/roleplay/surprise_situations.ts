@@ -161,16 +161,24 @@ const frictionVariations = [
 ];
 
 const planningBucketIdsByInterestArea: Record<string, readonly string[]> = {
-  food_dining: ["services", "events", "daily_life"],
-  work_office: ["technology", "logistics", "education", "services"],
-  tech_software: ["technology", "logistics"],
-  social_life: ["family", "events", "daily_life", "culture"],
-  travel_nav: ["logistics", "outdoors", "services", "events"],
-  news_events: ["culture", "education", "events"],
-  psychology: ["family", "education", "daily_life"],
+  food: ["services", "events", "daily_life"],
+  travel: ["logistics", "outdoors", "services", "events"],
+  music: ["culture", "events"],
+  screen: ["culture", "events", "technology"],
+  football: ["events", "outdoors", "daily_life"],
+  racing: ["events", "services", "technology"],
+  sport: ["outdoors", "events", "services"],
+  tech: ["technology", "logistics"],
+  games: ["technology", "events", "daily_life"],
+  people: ["family", "events", "daily_life", "culture"],
+  work: ["technology", "logistics", "education", "services"],
+  art: ["culture", "education", "events"],
+  books: ["culture", "education", "family"],
   history: ["culture", "education", "events"],
-  philosophy: ["culture", "education", "family"],
   science: ["technology", "education", "outdoors", "culture"],
+  nature: ["outdoors", "family", "daily_life"],
+  news: ["culture", "education", "events"],
+  making: ["services", "education", "daily_life"],
 };
 
 function stableIndex(seed: string, length: number) {

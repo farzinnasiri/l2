@@ -36,6 +36,7 @@ import {
   checkOfferedCard,
   type CardActionResult,
 } from "./cards";
+import { learnerBand } from "../learning_profile/learner";
 
 const DEFAULT_TURN_MESSAGE_LIMIT = 60;
 
@@ -750,7 +751,7 @@ const appendTurn = internalMutation({
         ...args.phrasePackGeneration.request,
         excludeTerms: args.phrasePackGeneration.excludeTerms,
         language: learningProfile.language,
-        cefr: proficiencyBand(learningProfile.proficiency ?? 1),
+        cefr: proficiencyBand(learnerBand(learningProfile)),
         accessPlanKey: await assignedAccessPlanKey(ctx, learningProfile.userId),
       });
     }

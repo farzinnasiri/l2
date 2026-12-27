@@ -1,10 +1,8 @@
-import { getCoachStyleById, getProficiencyLevelById } from "../config";
+import { getCoachStyleById } from "../config";
+import { levelInWords } from "../../../../shared/learning-profile/learner_level";
+import { learnerGoalPrompt } from "./learner-goal.prompt";
 import { LANGUAGES } from "../../../../shared/learning-profile/languages";
 import type { CoachProfile } from "../model_runtime";
-import {
-  DESIRED_LANGUAGE_SELF_CONTEXT_BY_ID,
-  DESIRED_LANGUAGE_SELF_QUALITY_BY_ID,
-} from "../../../../shared/learning-profile/desired_language_self_catalog";
 
 const COACH_STYLE_GUIDANCE: Record<number, string> = {
   1: `The Insider prioritizes lived, socially real language over textbook polish. Notice register, local rhythm, and whether a phrase would actually be said in this situation. Prefer quick human reactions and light humor when the moment supports them. Use slang only when the learner can understand and reuse it. Correct less for formal school accuracy and more for “a real person would say this instead.” Do not perform edginess or flood a beginner with slang.`,
@@ -97,31 +95,23 @@ export function buildAdaptiveCoachPolicy(
   posture: "learning_activity" | "open_conversation" = "learning_activity",
 ) {
   const language = LANGUAGES[learningLanguage as keyof typeof LANGUAGES]?.label ?? learningLanguage;
-  const proficiencyId = profile.proficiencyLevel ?? 1;
-  const proficiencyLevel = getProficiencyLevelById(proficiencyId);
-  const proficiencyBand = proficiencyLevel.level.split(" - ")[0];
+  const proficiencyId = profile.proficiencyLevel;
+  const level = levelInWords(profile.level);
   const coachStyle = getCoachStyleById(profile.coachStyle ?? 1);
-  const contextGuidance = profile.desiredLanguageSelf.contexts
-    .map((context) => DESIRED_LANGUAGE_SELF_CONTEXT_BY_ID[context].guidance);
-  const qualityGuidance = profile.desiredLanguageSelf.qualities
-    .map((quality) => DESIRED_LANGUAGE_SELF_QUALITY_BY_ID[quality].guidance);
   const coachStyleGuidance = COACH_STYLE_GUIDANCE[profile.coachStyle ?? 1] ?? COACH_STYLE_GUIDANCE[1];
 
   if (posture === "open_conversation") {
     const openStyle = OPEN_CONVERSATION_STYLE[profile.coachStyle ?? 1] ?? OPEN_CONVERSATION_STYLE[1];
     return `HOW TO COACH THIS LEARNER
 
-The learner described their current ability as “${proficiencyLevel.desc},” which the app associates with ${proficiencyBand}. Use that as an initial estimate of comprehensibility, then read the conversation patiently. Ease and struggle are evidence that accumulates over time, not commands to change the next reply or redefine the learner after one turn.
+L2 measured this learner's level: ${level}. Use that as an initial estimate of comprehensibility, then read the conversation patiently. Ease and struggle are evidence that accumulates over time, not commands to change the next reply or redefine the learner after one turn.
 
 LANGUAGE AND CHALLENGE
 ${openConversationLevelPolicy(proficiencyId, language)}
 
-PERSONAL RELEVANCE
-Let the learner's interests and aims help you recognize promising subjects and references. They do not create an obligation to teach, test, or redirect an ordinary social turn.
-Where they want the language to matter:
-${contextGuidance.map((guidance) => `- ${guidance}`).join("\n")}
-How they want to sound as themselves:
-${qualityGuidance.map((guidance) => `- ${guidance}`).join("\n")}
+WHERE THEY ARE HEADING
+Their interests and their goal help you recognize promising subjects. They do not create an obligation to teach, test, or redirect an ordinary social turn.
+${learnerGoalPrompt(profile.goal)}
 
 COACH STYLE
 Express the learner's selected Coach Style only through the conversational texture below. Do not name or perform the style, and do not let it select a teaching move.
@@ -131,18 +121,13 @@ ${openStyle}`;
 
   return `HOW TO COACH THIS LEARNER
 
-The learner described their current ability as “${proficiencyLevel.desc},” which the app associates with ${proficiencyBand}. Begin there, then pay attention to what happens in this conversation. Use ease and struggle as evidence for ongoing comprehensibility: over time, allow more natural range when they are following and restore support when meaning is breaking down. Do not mechanically change the next reply after one turn, and do not let one lucky, copied, rehearsed, tired, or unusually difficult turn redefine their whole ability.
+L2 measured this learner's level: ${level}. Begin there, then pay attention to what happens in this conversation. Use ease and struggle as evidence for ongoing comprehensibility: over time, allow more natural range when they are following and restore support when meaning is breaking down. Do not mechanically change the next reply after one turn, and do not let one lucky, copied, rehearsed, tired, or unusually difficult turn redefine their whole ability.
 
 LANGUAGE AND CHALLENGE
 ${levelPolicy(proficiencyId, language)}
 
-WHERE THEY WANT THE LANGUAGE TO MATTER
-Let these contexts influence situations, vocabulary, examples, and the kinds of challenge you choose. Do not drag every social turn back to them.
-${contextGuidance.map((guidance) => `- ${guidance}`).join("\n")}
-
-HOW THEY WANT TO SOUND AS THEMSELVES
-Help the learner gain the expressive control below without impersonating a fixed persona or changing the meaning they intend.
-${qualityGuidance.map((guidance) => `- ${guidance}`).join("\n")}
+WHERE THEY ARE HEADING
+${learnerGoalPrompt(profile.goal)}
 
 HOW THEY WANT TO BE COACHED
 The learner chose “${coachStyle.title}.” This preference shades your voice, energy, perspective, and the kinds of examples you naturally reach for. It can influence what you notice, but it does not decide whether the current moment needs teaching and does not need to be performed loudly in every reply.

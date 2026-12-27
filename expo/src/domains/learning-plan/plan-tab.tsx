@@ -8,6 +8,7 @@ import { CollectionHeader, CollectionPaper } from '@/components/collection-heade
 import { Label, useColors } from '@/components/ui';
 import { uiLayout } from '@/theme/layout';
 import { radius, space, useLayoutClass } from '@/theme/tokens';
+import { GoalCourse } from './goal-course';
 import { LanguageLevelCard, WeekProgress, type LearningOverview } from './learning-progress';
 import { PlanChangeNote } from './plan-change-note';
 import { TodayActivities } from './today-activities';
@@ -25,6 +26,7 @@ export function PlanTab({ learningProfileId, overview, onAddTime }: {
   </>;
   const stats = <>
     {overview && <WeekProgress overview={overview} />}
+    {overview && <GoalCourse goal={overview.goal} />}
     {overview && <LanguageLevelCard level={overview.level} />}
   </>;
   return <View style={styles.screen}>

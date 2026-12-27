@@ -6,7 +6,9 @@ import { haptic } from '@/platform/haptics';
 import { goBack } from '@/shell/navigation';
 import { useL2 } from '@/shell/l2-provider';
 import { radius, space } from '@/theme/tokens';
+import { levelName } from '@shared/learning-profile/learner_level';
 import { proficiencyBand } from '@shared/learning-profile/proficiency';
+import { GoalCourse } from './goal-course';
 import { ProgressMeter, WeekProgress, useLearningOverview } from './learning-progress';
 import type { Id } from '@backend/_generated/dataModel';
 
@@ -45,10 +47,12 @@ function Progress({ learningProfileId }: { learningProfileId: Id<'learningProfil
       <View style={styles.levelRow}>
         <Text style={[styles.band, { color: p.text }]}>{proficiencyBand(level.currentLevel)}</Text>
         <View style={styles.levelCopy}>
-          <Label style={styles.strong}>{level.isMaxLevel ? 'Highest range reached' : `${level.readiness}% of the way to ${proficiencyBand(level.nextLevel)}`}</Label>
+          <Label style={styles.strong}>{levelName(level.score)}</Label>
+          <Label variant="muted">{level.isMaxLevel ? 'Highest range reached' : `${level.readiness}% of the way to ${proficiencyBand(level.nextLevel)}`}</Label>
           {!level.isMaxLevel && <ProgressMeter label="Level readiness" value={level.readiness} height={10} />}
         </View>
       </View>
+      <GoalCourse goal={overview.goal} />
       {profile?.learningLanguage === 'it' && <Button label="Check my level" variant="secondary" style={styles.check}
         onPress={() => { haptic('light'); router.push('/assessment'); }} />}
 

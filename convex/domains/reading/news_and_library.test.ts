@@ -44,7 +44,7 @@ afterEach(() => {
 async function fixture() {
   const acc = await createTestAccount({
     subject: "wave-2c-reader", proficiency: 3, now, seedEntitlement: false,
-    profilePatch: { persona: 1, desiredLanguageSelf: { contexts: ["culture"], qualities: ["curious"] }, budgetTimeZone: "Europe/Rome" },
+    profilePatch: { persona: 1, budgetTimeZone: "Europe/Rome" },
   });
   const ids = await acc.t.run(async (ctx) => {
     const generalConversationId = await ctx.db.insert("chatSessions", {

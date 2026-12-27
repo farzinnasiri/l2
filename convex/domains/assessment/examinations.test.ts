@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api, internal } from "../../_generated/api";
-import { createTestAccount } from "../../platform/testing/account.fixture";
+import { createTestAccount, testLevel } from "../../platform/testing/account.fixture";
 import type { ExamTaskResult } from "../../../shared/assessment/model";
-import { calculateLevelReadiness } from "../learning_plan/level_readiness";
+import { calculateLevelReadiness, evidenceReadiness } from "../learning_plan/level_readiness";
 import { publicTask, selectExamTasks } from "./bank";
 
 const publicExam = api.domains.assessment.interface;
@@ -25,7 +25,6 @@ async function sitting(level: 0 | 1 | 2 = 0) {
     proficiency: level,
     now: NOW,
     seedEntitlement: false,
-    profilePatch: { desiredLanguageSelf: { contexts: ["friendships"], qualities: ["warm"] } },
   });
   const id = await acc.learner.mutation(privateExam.begin, { learningProfileId: acc.learningProfileId });
   return { t: acc.t, owner: acc.learner, profileId: acc.learningProfileId, id };
@@ -103,12 +102,11 @@ describe("saved Italian examinations", () => {
     const first = await owner.query(publicExam.get, { examinationId: id });
     expect(first.application).toMatchObject({ applied: true, level: 1, progress: 20 });
     const profile = await t.run((ctx) => ctx.db.get(profileId));
-    expect(profile?.proficiency).toBe(1);
-    expect(profile?.examinationProgress).toMatchObject({ level: 1, readiness: 20, evidenceReadiness: 0 });
+    expect(profile?.level).toMatchObject({ understanding: 120, speaking: 120, source: "examination", evidenceReadiness: 0, examinationId: id });
 
     await t.mutation(privateExam.complete, { examinationId: id, revision: examination.reviewRevision, review });
     await owner.mutation(publicExam.submit, { examinationId: id });
-    expect((await t.run((ctx) => ctx.db.get(profileId)))?.examinationProgress).toEqual(profile?.examinationProgress);
+    expect((await t.run((ctx) => ctx.db.get(profileId)))?.level).toEqual(profile?.level);
     await expect(owner.mutation(publicExam.saveResponse, { examinationId: id, taskId: first.tasks[0].id, choices: [], text: "changed" })).rejects.toThrow();
 
     vi.setSystemTime(NOW + WEEK - 1);
@@ -120,13 +118,11 @@ describe("saved Italian examinations", () => {
     expect((await owner.query(publicExam.history, { learningProfileId: profileId, paginationOpts: { numItems: 5, cursor: null } })).page)
       .toMatchObject([{ id, complete: true, score: 90 }]);
 
-    const evidence = { proficiencyLevel: 3, activeTermCount: 110, masteredTermCount: 45, completedReadingCount: 12, activeDaysLast14: 5 };
-    const baseline = calculateLevelReadiness(evidence).readiness;
-    const examinationProgress = { level: 3, readiness: 65, evidenceReadiness: baseline };
-    expect(calculateLevelReadiness({ ...evidence, examinationProgress }).readiness).toBe(65);
+    const evidence = { activeTermCount: 110, masteredTermCount: 45, completedReadingCount: 12, activeDaysLast14: 5 };
+    const level = { understanding: 385, speaking: 345, evidenceReadiness: evidenceReadiness(3, evidence) };
+    expect(calculateLevelReadiness({ ...evidence, level })).toMatchObject({ currentLevel: 3, readiness: 65, score: 365 });
     const later = { ...evidence, activeTermCount: 220 };
-    expect(calculateLevelReadiness({ ...later, examinationProgress }).readiness).toBe(65 + calculateLevelReadiness(later).readiness - baseline);
-    expect(calculateLevelReadiness({ ...evidence, examinationProgress: { ...examinationProgress, level: 2 } }).readiness).toBe(baseline);
+    expect(calculateLevelReadiness({ ...later, level }).readiness).toBe(65 + evidenceReadiness(3, later) - level.evidenceReadiness);
   });
 
   it("caps a poor result decrease and locks either lower-level choice", async () => {
@@ -134,7 +130,7 @@ describe("saved Italian examinations", () => {
       const fixture = await sitting(2);
       const { t, owner, profileId, id } = fixture;
       await t.run((ctx) => ctx.db.patch(profileId, {
-        examinationProgress: { level: 2, readiness: 39, evidenceReadiness: 0, examinationId: id },
+        level: { ...testLevel(239), examinationId: id },
       }));
       await reviewed(fixture, 10);
       const result = await owner.query(publicExam.get, { examinationId: id });
@@ -148,7 +144,7 @@ describe("saved Italian examinations", () => {
       );
       await owner.mutation(publicExam.chooseLower, { examinationId: id, accept: !accept });
       expect((await owner.query(publicExam.get, { examinationId: id })).application).toEqual(chosen.application);
-      expect((await t.run((ctx) => ctx.db.get(profileId)))?.proficiency).toBe(accept ? 1 : 2);
+      expect((await t.run((ctx) => ctx.db.get(profileId)))?.level?.speaking).toBe(accept ? 100 : 234);
     }
   });
 
@@ -158,7 +154,7 @@ describe("saved Italian examinations", () => {
     const { review, examination } = await reviewed(fixture, null);
     expect((await owner.query(publicExam.get, { examinationId: id })).application)
       .toMatchObject({ applied: false, level: 1, reason: "incomplete" });
-    expect((await t.run((ctx) => ctx.db.get(profileId)))?.examinationProgress).toBeUndefined();
+    expect((await t.run((ctx) => ctx.db.get(profileId)))?.level?.source).toBe("check");
     await t.mutation(privateExam.failReview, { examinationId: id, revision: examination.reviewRevision, error: "Late timeout" });
     expect((await owner.query(publicExam.get, { examinationId: id })).status).toBe("completed");
 
@@ -169,7 +165,7 @@ describe("saved Italian examinations", () => {
     await t.mutation(privateExam.complete, { examinationId: next, revision: 0, review });
     expect((await owner.query(publicExam.get, { examinationId: next })).status).toBe("reviewing");
 
-    await t.run((ctx) => ctx.db.patch(profileId, { proficiency: 2 }));
+    await t.run((ctx) => ctx.db.patch(profileId, { level: testLevel(200) }));
     await t.mutation(privateExam.complete, {
       examinationId: next,
       revision: admitted.examination.reviewRevision,

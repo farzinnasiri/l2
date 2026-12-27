@@ -2,11 +2,10 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { isRoleplayStep } from "../../../shared/challenges/model";
 import { authoredChallengeByKey } from "../../../shared/challenges/packs";
 import { api, internal } from "../../_generated/api";
-import { createTestAccount } from "../../platform/testing/account.fixture";
+import { createTestAccount, testLevel } from "../../platform/testing/account.fixture";
 import { SAFE_COACH_POLICY } from "../coach_access/coach_policy";
 import { recordActivityEvidence } from "./activity_evidence";
 import { recordExamVerdict } from "./challenge_exam";
-import { UNIFIED_READING_BASIS_VERSION } from "./level_readiness";
 import { bindChallengeExercise, recordLockInStepMet } from "./lock_in";
 import { LEARNING_PLAN_POLICY_VERSION } from "./policy";
 
@@ -195,7 +194,7 @@ it("counts consumed reading sources once, rebases exam anchors, keeps historical
     await ctx.db.insert("readingLabPieces", piece);
     for (let i = 0; i < 10; i++) await ctx.db.insert("terms", { learningProfileId, language: "it", term: `T${i}`, termLower: `t${i}`, meanings: [], favorite: false, status: i < 3 ? 4 : 1, reviewCount: 1, lastReviewedAt: now, createdAt: dayAgo, updatedAt: now });
     const examinationId = await ctx.db.insert("examinations", { learningProfileId, startingLevel: 0, policyVersion: "test", status: "completed", tasks: [], taskIndex: 0, questionIndex: 0, timeZone: "UTC", reviewRevision: 0, startedAt: now, updatedAt: now, completedAt: now });
-    await ctx.db.patch(learningProfileId, { examinationProgress: { examinationId, level: 0, readiness: 61, evidenceReadiness: 88 } });
+    await ctx.db.patch(learningProfileId, { level: { ...testLevel(61), evidenceReadiness: 88, examinationId } });
     const planId = await ctx.db.insert("masteryPlans", { learningProfileId, ...today, language: "it", status: "active", policyVersion: LEARNING_PLAN_POLICY_VERSION, cycle: 0, swapUsed: false, supplementalAdded: false, publishedAt: now, createdAt: now, updatedAt: now });
     const m = { learningProfileId, planId, language: "it" as const, cycle: 0 as const, title: "Activity", detail: "Try", reasonCode: "test", selectionScore: 1, createdAt: now, updatedAt: now };
     const availableId = await ctx.db.insert("masteryMissions", { ...m, ordinal: 0, activityId: "roleplay", family: "production", status: "blocked", launch: { kind: "roleplay", situation: "Bar", difficulty: "simple", pressure: "gentle", castMode: "one" } });
@@ -216,10 +215,9 @@ it("counts consumed reading sources once, rebases exam anchors, keeps historical
   expect(await learner.mutation(api.domains.reading.lab_interface.markRead, { id: labId })).toEqual({ markedRead: false });
   await t.run(async (ctx) => { await ctx.db.patch(labId, { savedAt: now }); await ctx.db.patch(importedId, { isBookmarked: true, status: "complete" }); });
   expect((await overview()).stats.completedReadingCount).toBe(2);
-  expect((await overview()).level).toMatchObject({ readiness: 61, assessmentReady: true });
+  expect((await overview()).level).toMatchObject({ readiness: 73, assessmentReady: true });
   await learner.mutation(planApi.ensureToday, dated);
   expect((await t.run((ctx) => ctx.db.get(retiredId)))?.status).toBe("replaced");
-  expect(await t.run((ctx) => ctx.db.get(learningProfileId))).toMatchObject({ readinessBasisVersion: UNIFIED_READING_BASIS_VERSION, examinationProgress: { readiness: 61, evidenceReadiness: 100 } });
   await t.run((ctx) => ctx.db.insert("aiUsage", { userId, date: today.localDate, kind: "roleplay_scenario", count: SAFE_COACH_POLICY.operationalAiLimits.roleplay_scenario!, updatedAt: now }));
   await expect(open(availableId)).rejects.toThrow("AI_DAILY_LIMIT_REACHED");
   expect((await overview()).plan?.activities.find((a) => a.id === availableId)).toMatchObject({ status: "blocked" });

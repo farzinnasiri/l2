@@ -1,3 +1,4 @@
+import type { LearnerLevel } from "../../../../shared/learning-profile/learner_level";
 import { z } from "zod";
 import type { SceneDescriptionDifficulty, SceneLesson } from "../../../../shared/scene-description/model";
 import { withoutMarkup } from "../../../platform/ai/plain_text";
@@ -43,14 +44,14 @@ The picture was drawn from this plan and may differ in small ways, such as a man
 
 export function buildSceneLessonPrompt(input: {
   language: string;
-  proficiencyLevel: number;
+  level: LearnerLevel;
   difficulty: SceneDescriptionDifficulty;
   scene: SceneFacts;
   focus?: string;
 }) {
   return `Prepare the language help an adult can open while describing a picture in ${input.language}.
 
-${learnerLevelPrompt(input.proficiencyLevel, input.language)}
+${learnerLevelPrompt(input.level, input.language)}
 ${input.difficulty === "challenge" ? "They want to work without much help, so choose structures that make longer, connected sentences." : input.difficulty === "simple" ? "They want a lot of help, so choose the most basic structures this scene needs." : ""}
 ${input.focus ? `They asked to practise this, so the first structure must cover it: ${JSON.stringify(input.focus)}.` : ""}
 
@@ -84,7 +85,7 @@ export function tidyWords(words: SceneLesson["words"], limit: number): SceneLess
   }).slice(0, limit);
 }
 
-export async function generateSceneLesson(profile: Pick<CoachProfile, "proficiencyLevel" | "accessPlanKey">, input: {
+export async function generateSceneLesson(profile: Pick<CoachProfile, "level" | "accessPlanKey">, input: {
   language: string;
   difficulty: SceneDescriptionDifficulty;
   scene: SceneFacts;
@@ -92,7 +93,7 @@ export async function generateSceneLesson(profile: Pick<CoachProfile, "proficien
 }): Promise<SceneLesson> {
   const lesson = await structuredOutput(
     sceneLessonSchema,
-    buildSceneLessonPrompt({ ...input, proficiencyLevel: profile.proficiencyLevel }),
+    buildSceneLessonPrompt({ ...input, level: profile.level }),
     {
       model: "sceneDescriptionHelp",
       temperature: 0.4,

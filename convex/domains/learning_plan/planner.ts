@@ -88,9 +88,8 @@ export function planDailyActivities(input: LearningPlanState, options?: {
   )
     && (input.recentFamilyCompletions?.repair ?? 0) === 0;
   const shape = baseActivityCount({
-    trainingRhythm: input.trainingRhythm,
+    minutesPerDay: input.goal.minutesPerDay,
     learning,
-    previousDeepPulseCompleted: input.previousDeepPulseCompleted,
     activeDaysLast14: input.activeDaysLast14,
     averageCreditsPerActiveDay: input.averageCreditsPerActiveDay,
     fixedCommitmentCount: input.fixedCommitmentFamilies?.length,
@@ -142,7 +141,6 @@ export function planDailyActivities(input: LearningPlanState, options?: {
   return {
     activities,
     recovery: shape.recovery,
-    pulseConsolidation: shape.pulseConsolidation,
     requiredFamilies: required,
     explorationActivityId,
   };

@@ -1,14 +1,14 @@
-import type { ExposureChannel, TrainingRhythm } from "../learning_profile/model";
+import { dailyPace, type DailyPace } from "../../../shared/learning-profile/goal";
 import type { ActivityFamily } from "./model";
 import type { LearningStateMeasures } from "../learner_state/model";
 
-export const LEARNING_PLAN_POLICY_VERSION = "learning_plan_v6_guided_progression";
+export const LEARNING_PLAN_POLICY_VERSION = "learning_plan_v7_goal";
 export const LEARNING_PLAN_MAX_PLANNED_ACTIVITIES = 8;
 export const LEARNING_PLAN_MAX_DAY_ROWS = 40;
-export const LEARNING_PLAN_BASE_LIMITS: Record<TrainingRhythm, number> = {
-  pulse: 4,
-  flow: 3,
-  immersion: 5,
+export const LEARNING_PLAN_BASE_LIMITS: Record<DailyPace, number> = {
+  light: 2,
+  steady: 3,
+  deep: 5,
 };
 
 export const RECOVERY_BATTERY_THRESHOLD = 35;
@@ -36,18 +36,9 @@ export const LEVEL_TARGETS: Record<number, { active: number; mastered: number; p
   5: { active: 700, mastered: 320, pieces: 70, days: 11 },
 };
 
-export function defaultRhythm(value?: TrainingRhythm): TrainingRhythm {
-  return value ?? "flow";
-}
-
-export function defaultExposure(value?: ExposureChannel[]): ExposureChannel[] {
-  return value?.length ? value : ["l2_only"];
-}
-
 export function baseActivityCount(input: {
-  trainingRhythm: TrainingRhythm;
+  minutesPerDay: number;
   learning: LearningStateMeasures;
-  previousDeepPulseCompleted: boolean;
   activeDaysLast14?: number;
   averageCreditsPerActiveDay?: number;
   fixedCommitmentCount?: number;
@@ -72,15 +63,7 @@ export function baseActivityCount(input: {
   if (recovery) return {
     count: Math.max(0, 2 - fixedCommitmentCount),
     recovery: true,
-    pulseConsolidation: false,
   };
-  if (input.trainingRhythm === "pulse" && input.previousDeepPulseCompleted) {
-    return {
-      count: Math.max(0, 3 - fixedCommitmentCount),
-      recovery: false,
-      pulseConsolidation: true,
-    };
-  }
   const earnedDepth = activeDays >= 4
     && averageCredits >= 5
     && input.learning.battery.score >= 70
@@ -88,14 +71,13 @@ export function baseActivityCount(input: {
     : 0;
   const total = Math.min(
     5,
-    LEARNING_PLAN_BASE_LIMITS[input.trainingRhythm]
+    LEARNING_PLAN_BASE_LIMITS[dailyPace(input.minutesPerDay)]
       + earnedDepth
       + (input.repairCoverageDue ? 1 : 0),
   );
   return {
     count: Math.max(0, total - fixedCommitmentCount),
     recovery: false,
-    pulseConsolidation: false,
   };
 }
 

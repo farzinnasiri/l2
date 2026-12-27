@@ -10,7 +10,7 @@ afterEach(() => vi.restoreAllMocks());
 async function fixture() {
   const primary = await createTestAccount({
     subject: "coach-session", role: "admin", proficiency: 3, accessMode: "unrestricted",
-    profilePatch: { desiredLanguageSelf: { contexts: ["work"], qualities: ["curious"] }, persona: 2 },
+    profilePatch: { persona: 2 },
   });
   const secondary = await seedTestAccount(primary.t, { subject: "other-coach-session", seedEntitlement: false });
   const ids = await primary.t.run(async (ctx) => {

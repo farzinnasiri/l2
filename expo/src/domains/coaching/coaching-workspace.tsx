@@ -618,7 +618,7 @@ function ProfileWorkspace({ profile, name }: { profile: Profile; name?: string }
       )}
       {view === 'reading_setup' && (
         <View style={[styles.fill, setupClearance]}>
-          <ReadingLabSetup learningProfileId={learningProfileId} session={session} article={article} interestAreas={profile.interestAreas}
+          <ReadingLabSetup learningProfileId={learningProfileId} session={session} article={article} interests={profile.interests}
               allowed={availability?.capabilities.reading_lab_start.allowed === true}
               onSession={id => router.setParams({ coachSessionId: id, readingLab: '1' })} />
         </View>

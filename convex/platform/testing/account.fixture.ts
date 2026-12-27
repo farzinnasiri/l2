@@ -1,6 +1,7 @@
 /// <reference types="vite/client" />
 
 import { convexTest, type TestConvex as ConvexTest } from "convex-test";
+import { learningGoal } from "../../../shared/learning-profile/goal";
 import type { Doc } from "../../_generated/dataModel";
 import { SAFE_COACH_POLICY } from "../../domains/coach_access/coach_policy";
 import type { CoachPolicySettings } from "../../domains/coach_access/model";
@@ -23,6 +24,17 @@ export type TestAccountOptions = {
   now?: number;
   profilePatch?: Partial<Omit<Doc<"learningProfiles">, "_id" | "_creationTime" | "userId">>;
 };
+
+export function testLevel(score: number, measuredAt = 0) {
+  return { understanding: score, speaking: score, source: "check" as const, measuredAt, evidenceReadiness: 0 };
+}
+
+export function testGoal(startScore: number) {
+  return learningGoal(
+    { destination: "conversation", priorities: ["speaking"], passive: [], months: 12 },
+    { startScore, language: "it", today: "2026-01-01" },
+  );
+}
 
 export async function seedTestAccount(
   t: TestConvex,
@@ -52,10 +64,8 @@ export async function seedTestAccount(
       userId,
       language: options.language ?? "it",
       setupStatus: options.setupStatus ?? "completed",
-      proficiency: options.proficiency ?? 2,
-      desiredLanguageSelf: { contexts: ["independence"], qualities: ["curious"] },
-      trainingRhythm: "flow",
-      exposureChannels: ["l2_only"],
+      level: testLevel((options.proficiency ?? 2) * 100, now),
+      goal: testGoal((options.proficiency ?? 2) * 100),
       createdAt: now,
       updatedAt: now,
       ...options.profilePatch,

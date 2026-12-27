@@ -17,7 +17,7 @@ const plan = {
 async function fixture() {
   const primary = await createTestAccount({
     subject: "scene-description", proficiency: 2, seedEntitlement: false,
-    profilePatch: { persona: 1, desiredLanguageSelf: { contexts: ["independence"], qualities: ["direct"] } },
+    profilePatch: { persona: 1 },
   });
   const other = await seedTestAccount(primary.t, { subject: "other-scene-description", seedEntitlement: false });
   return { ...primary, other: other.learner };

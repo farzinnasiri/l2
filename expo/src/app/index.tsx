@@ -4,7 +4,7 @@ import { Redirect, router } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Animated, { FadeInUp, useReducedMotion } from 'react-native-reanimated';
-import { LANDING_LANGUAGE_PROFILES } from '@/components/landing-page/landing-language';
+import { LANDING_LANGUAGE_PROFILES, chooseLandingLanguage } from '@/components/landing-page/landing-language';
 import { LANGUAGES, type LanguageCode } from '@shared/learning-profile/languages';
 import { Button, Card, Label, Screen, Waiting, useColors } from '@/components/ui';
 import { PreparationFace } from '@/domains/learning-profile/preparation-face';
@@ -41,7 +41,7 @@ export default function WelcomeRoute() {
             ))}
           </View>
           <View style={styles.actions}>
-            <Button label={`Start learning ${LANGUAGES[language].label}`} onPress={() => router.push('/sign-up')} />
+            <Button label={`Start learning ${LANGUAGES[language].label}`} onPress={() => { chooseLandingLanguage(language); router.push('/sign-up'); }} />
             <Button label="I already have an account" variant="ghost" onPress={() => router.push('/sign-in')} />
           </View>
           <Card>

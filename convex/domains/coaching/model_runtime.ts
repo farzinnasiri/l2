@@ -7,19 +7,9 @@ import type { ReadingLabSession } from "../reading/model";
 import type { CoachSurfaceContext } from "./presence/model";
 import type { SceneSupport } from "../../../shared/scene-description/teaching";
 import type { DailyMood } from "../../../shared/learner-state/mood";
-import type { DesiredLanguageSelf } from "../../../shared/learning-profile/desired_language_self_catalog";
+import type { LearnerFacts } from "../learning_profile/learner";
 
-export type CoachProfile = Doc<"users"> & {
-    learningProfileId: Doc<"learningProfiles">["_id"];
-    learningLanguage: Doc<"learningProfiles">["language"];
-    proficiencyLevel: NonNullable<Doc<"learningProfiles">["proficiency"]>;
-    interestAreas: NonNullable<Doc<"learningProfiles">["domains"]>;
-    interests: NonNullable<Doc<"learningProfiles">["interests"]>;
-    coachStyle: NonNullable<Doc<"learningProfiles">["persona"]>;
-    desiredLanguageSelf: DesiredLanguageSelf;
-    languageArchetype?: string | null;
-    trainingRhythm: NonNullable<Doc<"learningProfiles">["trainingRhythm"]>;
-    exposureChannels: NonNullable<Doc<"learningProfiles">["exposureChannels"]>;
+export type CoachProfile = Doc<"users"> & LearnerFacts & {
     accessPlanKey: string;
   };
 export type ResolvedConversationFocus =

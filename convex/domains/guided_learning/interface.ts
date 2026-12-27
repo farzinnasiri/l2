@@ -41,6 +41,7 @@ import { claimReview, markReviewFailed } from "../coaching/review_lease";
 import { applyGuidedLearningReview, guidedLearningTargetKey } from "./memory";
 import { emitSuccess } from "../../platform/observability/wide_events";
 import { lessonPreferencesForLevel } from "../../../shared/coaching/practice";
+import { learnerBand } from "../learning_profile/learner";
 
 const sessionResult = v.union(guidedLearningSessionValidator, v.null());
 const messagesResult = v.array(guidedLearningMessageValidator);
@@ -104,7 +105,7 @@ const getSetupContext = query({
       .take(240);
     return {
       languageCode: learningProfile.language,
-      proficiencyLevel: learningProfile.proficiency ?? 1,
+      proficiencyLevel: learnerBand(learningProfile),
       progress: progress.map((item) => ({
         topicId: item.topicId,
         topicVersion: item.topicVersion,
@@ -149,7 +150,7 @@ const getStartState = internalQuery({
     const progress = await ctx.db.query("guidedLearningChapterProgress")
       .withIndex("by_learningProfileId_and_topicId", (q) => q.eq("learningProfileId", learningProfile._id).eq("topicId", args.topicId))
       .unique();
-    return { languageCode: learningProfile.language, proficiencyLevel: learningProfile.proficiency ?? 1, progress };
+    return { languageCode: learningProfile.language, proficiencyLevel: learnerBand(learningProfile), progress };
   },
 });
 
@@ -388,7 +389,7 @@ const create = internalMutation({
       request,
       phase: "check",
       support: request.difficulty === "simple" ? "high" : "medium",
-      practicePreferences: lessonPreferencesForLevel(learningProfile.proficiency),
+      practicePreferences: lessonPreferencesForLevel(learnerBand(learningProfile)),
       challengeLevel: initialChallengeLevel(request.difficulty),
       turnCount: 0,
       substantiveAttemptCount: 0,

@@ -3,7 +3,7 @@ import type { ActionCtx } from "../../_generated/server";
 import type { Id } from "../../_generated/dataModel";
 import { internal } from "../../_generated/api";
 import type { CoachProfile } from "../../domains/coaching/model_runtime";
-import { desiredLanguageSelfForCompletedProfile } from "../../domains/learning_profile/desired_language_self";
+import { learnerFacts } from "../../domains/learning_profile/learner";
 
 export const MAX_CHAT_MESSAGE_CHARACTERS = 10_000;
 
@@ -35,16 +35,7 @@ export async function requireAiAccess(
   }
   return {
     ...account,
-    learningProfileId: learningProfile._id,
-    learningLanguage: learningProfile.language,
-    proficiencyLevel: learningProfile.proficiency ?? 1,
-    interestAreas: learningProfile.domains ?? [],
-    interests: learningProfile.interests ?? [],
-    coachStyle: learningProfile.persona ?? 1,
-    languageArchetype: learningProfile.languageArchetype ?? null,
-    desiredLanguageSelf: desiredLanguageSelfForCompletedProfile(learningProfile),
-    trainingRhythm: learningProfile.trainingRhythm ?? "flow",
-    exposureChannels: learningProfile.exposureChannels ?? ["l2_only"],
+    ...learnerFacts(learningProfile),
     accessPlanKey: account.accessPlanKey,
   };
 }

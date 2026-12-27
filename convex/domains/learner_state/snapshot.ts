@@ -1,4 +1,4 @@
-import type { TrainingRhythm } from "../learning_profile/model";
+import { dailyPace, type DailyPace } from "../../../shared/learning-profile/goal";
 import type {
   LearningStateMeasures,
   MomentumDirection,
@@ -21,11 +21,11 @@ export const LEARNER_STATE_POLICY = {
     above: 10,
     below: -15,
   },
-  rhythmBaselines: {
-    pulse: { expectedActiveDaysPer14: 4, targetBattery: 45 },
-    flow: { expectedActiveDaysPer14: 6, targetBattery: 60 },
-    immersion: { expectedActiveDaysPer14: 10, targetBattery: 75 },
-  } satisfies Record<TrainingRhythm, {
+  paceBaselines: {
+    light: { expectedActiveDaysPer14: 4, targetBattery: 45 },
+    steady: { expectedActiveDaysPer14: 6, targetBattery: 60 },
+    deep: { expectedActiveDaysPer14: 10, targetBattery: 75 },
+  } satisfies Record<DailyPace, {
     expectedActiveDaysPer14: number;
     targetBattery: number;
   }>,
@@ -55,7 +55,7 @@ function momentumLevel(score: number, target: number): MomentumLevel {
 }
 
 export type LearningMeasureInput = {
-  trainingRhythm: TrainingRhythm;
+  goal: { minutesPerDay: number };
   languageBattery: number;
   dailyActivityCredits: number[];
   daysSinceActivity: number | null;
@@ -64,7 +64,7 @@ export type LearningMeasureInput = {
 };
 
 export function deriveLearningMeasures(state: LearningMeasureInput): LearningStateMeasures {
-  const baseline = LEARNER_STATE_POLICY.rhythmBaselines[state.trainingRhythm];
+  const baseline = LEARNER_STATE_POLICY.paceBaselines[dailyPace(state.goal.minutesPerDay)];
   const consistencyScore = Math.round(
     boundedRatio(state.activeDaysLast14, baseline.expectedActiveDaysPer14) * 100,
   );

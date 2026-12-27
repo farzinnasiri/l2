@@ -87,8 +87,8 @@ const generate = action({
       args.complexity,
       String(learningProfile._id),
     ].join(":"));
-    const { _id, proficiencyLevel, desiredLanguageSelf, interestAreas, interests, accessPlanKey } = profile;
-    const planner = { _id, proficiencyLevel, desiredLanguageSelf, interestAreas, interests, accessPlanKey };
+    const { _id, proficiencyLevel, level, interests, goal, accessPlanKey } = profile;
+    const planner = { _id, proficiencyLevel, level, interests, goal, accessPlanKey };
     try {
       const pending = await ctx.runMutation(internal.domains.scene_description.interface.createPending, {
         coachSessionId: args.coachSessionId,

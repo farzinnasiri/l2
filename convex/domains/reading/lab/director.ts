@@ -1,4 +1,4 @@
-import { INTEREST_AREA_LABELS } from "../../../../shared/learning-profile/profile_options";
+import { broadInterestIds, interestById, interestSubjects } from "../../../../shared/learning-profile/interest_catalog";
 import type { CoachProfile } from "../../coaching/model_runtime";
 import { ADJACENT_TOPICS } from "../../../../shared/reading/lab/topics";
 import { seededRandom, shuffleWithSeed } from "./random";
@@ -132,10 +132,6 @@ function pick<T>(items: T[], seed: string, itemIndex: number): T {
   return shuffleWithSeed(items, seed)[itemIndex % items.length];
 }
 
-function fallbackTopicForInterestArea(interestAreaId: string): string {
-  return INTEREST_AREA_LABELS[interestAreaId]?.label ?? interestAreaId.replaceAll("_", " ");
-}
-
 function selectTopic(
   profile: CoachProfile,
   itemIndex: number,
@@ -151,8 +147,7 @@ function selectTopic(
     };
   }
 
-  const interestAreas = profile.interestAreas?.length ? profile.interestAreas : ["general"];
-  const interestAreaId = pick(interestAreas, `${seed}-interest-area`, itemIndex);
+  const interestAreaId = pick(profile.interests.length ? broadInterestIds(profile.interests) : ["general"], `${seed}-interest-area`, itemIndex);
   const adjacentTopics = ADJACENT_TOPICS[interestAreaId] ?? [];
   const shouldExplore = adjacentTopics.length > 0 && seededRandom(`${seed}-explore-${itemIndex}`) < 0.25;
 
@@ -165,7 +160,9 @@ function selectTopic(
   }
 
   return {
-    topic: fallbackTopicForInterestArea(interestAreaId),
+    topic: interestById(interestAreaId)
+      ? pick(interestSubjects(profile.interests.filter((id) => interestById(id)?.id === interestAreaId)), `${seed}-subject`, itemIndex)
+      : "everyday life",
     topicInterestAreaId: interestAreaId,
     isExploration: false,
   };

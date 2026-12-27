@@ -17,7 +17,7 @@ import { PREPARATION_WITHOUT_READINGS,
   PREPARATION_MAX_ATTEMPTS,
 } from "./preparation";
 import { localDateAt } from "../../platform/time/local_calendar";
-import { desiredLanguageSelfForCompletedProfile } from "./desired_language_self";
+import { learnerFacts } from "./learner";
 import { learnerTimeZone } from "./clock";
 
 
@@ -164,7 +164,8 @@ const completeWelcome = mutation({
         q.eq("learningProfileId", learningProfile._id),
       )
       .unique();
-    if (!preparation || !learningProfilePreparationIsReady(preparation)) {
+    const canStart = preparation && (learningProfilePreparationIsReady(preparation) || preparation.status === "failed");
+    if (!canStart) {
       throw new Error("Your personalized setup is not ready yet");
     }
     if (preparation.welcomeCompletedAt === undefined) {
@@ -245,15 +246,7 @@ const claim = internalMutation({
       existingTerms: terms.filter((term) => !term.isArchived).map((term) => term.term),
       localDate: localDateAt(now, learnerTimeZone(learningProfile)),
       profile: {
-        learningProfileId: learningProfile._id,
-        learningLanguage: learningProfile.language,
-        proficiencyLevel: learningProfile.proficiency ?? 1,
-        interestAreas: learningProfile.domains ?? [],
-        interests: learningProfile.interests ?? [],
-        coachStyle: learningProfile.persona ?? 1,
-        desiredLanguageSelf: desiredLanguageSelfForCompletedProfile(learningProfile),
-        trainingRhythm: learningProfile.trainingRhythm ?? "flow",
-        exposureChannels: learningProfile.exposureChannels ?? ["l2_only"],
+        ...learnerFacts(learningProfile),
         accessPlanKey,
       },
     };

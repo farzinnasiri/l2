@@ -10,17 +10,18 @@ import { api } from '@backend/_generated/api';
 import type { Id } from '@backend/_generated/dataModel';
 import { DEFAULT_VOICE, VOICES } from '@/platform/audio/tts-config';
 import { LANGUAGES } from '@shared/learning-profile/languages';
-import { proficiencyDefinition } from '@shared/learning-profile/proficiency';
+import { destinationById } from '@shared/learning-profile/goal';
+import { interestSubjects } from '@shared/learning-profile/interest_catalog';
+import { levelName, overallLevelScore } from '@shared/learning-profile/learner_level';
 import { COACH_STYLES } from '@shared/learning-profile/profile_options';
-import { languageArchetypeFor } from '@shared/learning-profile/language_archetypes';
-import { isProfileEditSection, type ProfileEditSection } from '@/domains/learning-profile/onboarding-flow';
+import { isProfileEditSection, type ProfileEditSection } from '@/domains/learning-profile/profile-sections';
 import { Segmented } from '@/components/segmented';
 import { palette, type Appearance } from '@/theme/appearance';
 import { Button, CircleButton, Label, useColors } from '@/components/ui';
 import { uiLayout } from '@/theme/layout';
 import { space, type } from '@/theme/tokens';
 import { EditProfileSection } from '@/domains/learning-profile/profile-settings';
-import { ReadingInterestFields, VoiceFields } from '@/domains/learning-profile/profile-fields';
+import { VoiceFields } from '@/domains/learning-profile/profile-fields';
 import { WhatL2Knows } from '@/domains/coaching/what-l2-knows';
 import { ttsCache } from '@/platform/audio/tts-cache';
 import { useInteractionSound } from '@/platform/audio/interaction-sound';
@@ -32,7 +33,7 @@ import { goBack } from '@/shell/navigation';
 import { SettingsGroup, SettingsRow } from './settings-list';
 import { UsageCosts } from './usage-costs';
 
-type Subpage = 'voice' | 'interests' | 'knowledge' | 'costs';
+type Subpage = 'voice' | 'knowledge' | 'costs';
 const appearanceOptions = [
   { value: 'system', label: 'System' },
   { value: 'light', label: 'Light' },
@@ -95,7 +96,7 @@ function SettingsList({ subpage, setSubpage }: { subpage?: Subpage; setSubpage: 
   function edit(section: ProfileEditSection) { haptic('light'); router.setParams({ edit: section }); }
   function open(next: Subpage) { haptic('light'); play('navigation.forward'); setError(''); setSubpage(next); }
 
-  const title = subpage === 'voice' ? 'Voice' : subpage === 'interests' ? 'Topics to read about' : subpage === 'knowledge' ? 'What L2 knows' : subpage === 'costs' ? 'Usage & costs' : 'Settings';
+  const title = subpage === 'voice' ? 'Voice' : subpage === 'knowledge' ? 'What L2 knows' : subpage === 'costs' ? 'Usage & costs' : 'Settings';
   const header = <View style={styles.header}>
     {subpage ? <CircleButton icon={ChevronLeft} label="Back to Settings" onPress={() => { play('navigation.backward'); setSubpage(); }} />
       : <Label variant="title" style={styles.title}>{title}</Label>}
@@ -108,14 +109,11 @@ function SettingsList({ subpage, setSubpage }: { subpage?: Subpage; setSubpage: 
     body = <UsageCosts />;
   } else if (subpage === 'knowledge' && profile) {
     body = <WhatL2Knows learningProfileId={profile.learningProfileId} />;
-  } else if (subpage === 'interests' && profile) {
-    body = <InterestsPage learningProfileId={profile.learningProfileId} initial={profile.interests} onDone={() => setSubpage()} />;
   } else if (subpage === 'voice' && profile) {
     body = <VoicePage profile={profile} />;
   } else {
     const language = profile ? LANGUAGES[profile.learningLanguage] : undefined;
     const coach = profile ? COACH_STYLES.find(item => item.id === profile.coachStyle) : undefined;
-    const archetype = profile ? languageArchetypeFor(profile.learningLanguage, profile.languageArchetype) : undefined;
     const voice = VOICES.find(item => item.id === (profile?.voice ?? DEFAULT_VOICE));
     const speed = profile?.speed === 'slow' || profile?.speed === 'fast' ? profile.speed : 'normal';
     body = <>
@@ -133,18 +131,15 @@ function SettingsList({ subpage, setSubpage }: { subpage?: Subpage; setSubpage: 
 
       {profile && language ? <SettingsGroup title={`Learning ${language.label}`}>
         <SettingsRow label="Language" value={`${language.flag} ${language.label}`} onPress={() => edit('language')} />
-        <SettingsRow label="Level" value={proficiencyDefinition(profile.proficiencyLevel)?.title ?? 'Not set'} onPress={() => edit('proficiencyLevel')} />
-        <SettingsRow label={`Your ${language.label} self`} onPress={() => edit('desiredLanguageSelf')} />
-        <SettingsRow label="Situations" value={count(profile.interestAreas.length)} onPress={() => edit('interestAreas')} />
-        <SettingsRow label="Topics to read about" value={count(profile.interests.length)} onPress={() => open('interests')} />
-        <SettingsRow label="Language life" value={capitalise(profile.trainingRhythm)} onPress={() => edit('life')} />
+        <SettingsRow label="Level" value={profile.level ? levelName(overallLevelScore(profile.level)) : 'Not set'} onPress={() => edit('level')} />
+        <SettingsRow label="Interests" value={interestSubjects(profile.interests).slice(0, 2).join(', ')} onPress={() => edit('interests')} />
+        <SettingsRow label="Goal" value={profile.goal ? destinationById(profile.goal.destination).label : undefined} onPress={() => edit('goal')} />
       </SettingsGroup> : <SettingsGroup title="Learning">
         <SettingsRow label="Finish setting up" onPress={() => router.replace('/onboarding')} />
       </SettingsGroup>}
 
       {profile && <SettingsGroup title="How L2 talks" footer={`L2 writes first when you miss a Challenge day, a Challenge is about to end, or you've been away for a few days. Once a day at most, around when you usually talk, and never after you've practised that day.${pushAvailable ? ' Reply right from the notification.' : ''}`}>
         <SettingsRow label="Persona" value={coach?.title ?? 'Regular'} onPress={() => edit('coachStyle')} />
-        <SettingsRow label="Expression style" value={archetype?.name ?? 'Open'} onPress={() => edit('languageArchetype')} />
         <SettingsRow label="Voice" value={`${voice?.label ?? 'Default'} · ${speedLabels[speed]}`} onPress={() => open('voice')} />
         <MessagesFromL2 learningProfileId={profile.learningProfileId} enabled={profile.l2CheckIns} onError={setError} />
       </SettingsGroup>}
@@ -222,8 +217,6 @@ function SettingsList({ subpage, setSubpage }: { subpage?: Subpage; setSubpage: 
   </View>;
 }
 
-function count(value: number) { return value ? String(value) : 'None'; }
-function capitalise(value: string) { return value ? value[0].toUpperCase() + value.slice(1) : value; }
 
 function VoicePage({ profile }: { profile: NonNullable<ReturnType<typeof useL2>['profile']> }) {
   const p = useColors();
@@ -236,33 +229,10 @@ function VoicePage({ profile }: { profile: NonNullable<ReturnType<typeof useL2>[
     saveProfile({ learningProfileId: profile.learningProfileId, ...change }).catch(() => { revert(); setError('Could not save that change. Try again.'); });
   }
   return <View style={styles.page}>
-    <VoiceFields voice={voice} speed={speed} language={profile.learningLanguage} setup={false}
+    <VoiceFields voice={voice} speed={speed} language={profile.learningLanguage}
       onVoice={next => { if (next === voice) return; haptic('selection'); const before = voice; setVoice(next); save({ voice: next }, () => setVoice(before)); }}
       onSpeed={next => { if (next === speed) return; haptic('selection'); const before = speed; setSpeed(next); save({ speed: next }, () => setSpeed(before)); }} />
     {error ? <Label color={p.danger} accessibilityLiveRegion="polite">{error}</Label> : null}
-  </View>;
-}
-
-function InterestsPage({ learningProfileId, initial, onDone }: { learningProfileId: Id<'learningProfiles'>; initial: string[]; onDone: () => void }) {
-  const p = useColors();
-  const play = useInteractionSound();
-  const saveProfile = useMutation(api.domains.learning_profile.interface.update);
-  const [draft, setDraft] = useState(initial);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-  const changed = draft.length !== initial.length || draft.some(item => !initial.includes(item));
-  return <View style={styles.page}>
-    <Label variant="muted">Your topics guide Reading Lab and the readings L2 suggests.</Label>
-    <ReadingInterestFields value={draft} onChange={setDraft} />
-    {error ? <Label color={p.danger} accessibilityLiveRegion="polite">{error}</Label> : null}
-    <Button label={busy ? 'Saving…' : 'Save topics'} disabled={busy || !changed} onPress={() => {
-      setBusy(true);
-      setError('');
-      saveProfile({ learningProfileId, interests: draft })
-        .then(() => { play('notification.success'); haptic('success'); onDone(); })
-        .catch(() => setError('Could not save your topics. Try again.'))
-        .finally(() => setBusy(false));
-    }} />
   </View>;
 }
 

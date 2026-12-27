@@ -4,6 +4,7 @@ import { internalMutation, internalQuery, query } from "../../_generated/server"
 import { checkInFactsValidator, checkInReasonValidator } from "../../schemaValidators";
 import { requireCompletedLearningProfile } from "../learning_profile/interface";
 import { checkInRun, claimCheckIn, deliverCheckIn, todaysCheckIn } from "./check_ins";
+import { learnerBand } from "../learning_profile/learner";
 
 export const sweep = internalMutation({
   args: {},
@@ -56,7 +57,7 @@ export const claimed = internalQuery({
       facts: claim.facts,
       learningProfileId: claim.learningProfile._id,
       language: claim.learningProfile.language,
-      proficiency: claim.learningProfile.proficiency ?? 1,
+      proficiency: learnerBand(claim.learningProfile),
       displayName: claim.displayName,
     };
   },

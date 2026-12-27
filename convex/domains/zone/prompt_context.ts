@@ -14,6 +14,7 @@ import { photoPremise } from "./photos";
 import { readMemory } from "./sessions";
 import { everydayLife } from "./catalog/life";
 import { hourOf, shuffled, topicAt } from "./topics";
+import { learnerFacts } from "../learning_profile/learner";
 
 const DUE_WORDS = 4;
 const KNOWN_WORDS = 30;
@@ -36,7 +37,7 @@ async function learner(ctx: QueryCtx, session: Session) {
       userId: profile.userId,
       language: profile.language,
       languageName: LANGUAGES[profile.language].label,
-      proficiency: profile.proficiency ?? 1,
+      level: learnerFacts(profile).level,
       accessPlanKey: await assignedAccessPlanKey(ctx, profile.userId),
     },
   };

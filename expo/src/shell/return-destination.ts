@@ -1,6 +1,6 @@
 import type { Href } from 'expo-router';
 import { PRACTICE_MODES } from '@/domains/practice/config';
-import { isProfileEditSection } from '@/domains/learning-profile/onboarding-flow';
+import { isProfileEditSection } from '@/domains/learning-profile/profile-sections';
 
 const id = /^[a-z0-9]{20,64}$/;
 const route = /^\/(?:home|chat|explore|library|practice|feed|assessment|settings|plan|life|zone|onboarding|welcome|term\/[a-z0-9]{20,64}|reading\/[a-z0-9]{20,64})$/;

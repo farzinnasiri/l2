@@ -1,11 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
 import { api, internal } from "../../_generated/api";
-import { createTestAccount, seedTestAccount } from "../../platform/testing/account.fixture";
+import { createTestAccount, seedTestAccount, testGoal } from "../../platform/testing/account.fixture";
 
 async function phraseConversation() {
   const acc = await createTestAccount({
     subject: "phrase-learner", proficiency: 2, now: 1, seedEntitlement: false,
-    profilePatch: { exposureChannels: ["media"] },
+    profilePatch: { goal: { ...testGoal(200), passive: ["shows"] } },
   });
   const messageId = await acc.t.run(async (ctx) => {
     const sessionId = await ctx.db.insert("chatSessions", { learningProfileId: acc.learningProfileId, turnCount: 1, createdAt: 1, updatedAt: 1 });

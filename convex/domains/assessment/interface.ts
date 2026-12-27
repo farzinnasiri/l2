@@ -12,7 +12,8 @@ import { internal } from "../../_generated/api";
 import type { Doc, Id } from "../../_generated/dataModel";
 import { requireCompletedLearningProfile } from "../learning_profile/ownership";
 import { emitSuccess } from "../../platform/observability/wide_events";
-import { collectLearningPlanState } from "../learning_plan/evidence";
+import { collectLearningPlanState, levelMeasuredNow } from "../learning_plan/evidence";
+import { movedToOverall } from "../../../shared/learning-profile/learner_level";
 import { calculateLevelReadiness } from "../learning_plan/level_readiness";
 import { localDateAt } from "../../platform/time/local_calendar";
 import {
@@ -23,6 +24,7 @@ import { publicTask, selectExamTasks } from "./bank";
 import { reviewValidator } from "./validators";
 import { resolveCoachEntitlement } from "../coach_access/policy";
 import { learnerTimeZone } from "../learning_profile/clock";
+import { learnerBand } from "../learning_profile/learner";
 
 type ReadCtx = QueryCtx | MutationCtx;
 const examArgs = { examinationId: v.id("examinations") };
@@ -138,7 +140,7 @@ export const availability = query({
       learningProfile._id,
     );
     return {
-      currentLevel: learningProfile.proficiency ?? 1,
+      currentLevel: learnerBand(learningProfile),
       activeExaminationId: active?._id ?? null,
       status: active?.status ?? null,
       nextAvailableAt,
@@ -175,7 +177,7 @@ export const begin = internalMutation({
       )
       .order("desc")
       .take(4);
-    const startingLevel = learningProfile.proficiency ?? 1;
+    const startingLevel = learnerBand(learningProfile);
     const tasks = selectExamTasks(
       startingLevel,
       recent.flatMap((row) => row.tasks.map((task) => task.id)),
@@ -604,30 +606,17 @@ export const complete = internalMutation({
       examination.submittedAt! +
       ASSESSMENT_POLICY.daysBetweenChecks * 86_400_000;
     const unchangedLevel =
-      learningProfile.proficiency === examination.startingLevel;
+      learnerBand(learningProfile) === examination.startingLevel;
     const applied = report.complete && unchangedLevel;
     const level = applied
       ? report.progression.proposedLevel
-      : (learningProfile.proficiency ?? 1);
+      : (learnerBand(learningProfile));
     const progress = applied
       ? report.progression.proposedProgress
       : currentProgress;
     if (applied) {
-      const evidenceReadiness = calculateLevelReadiness({
-        ...state,
-        proficiencyLevel: level,
-        examinationProgress: undefined,
-      }).readiness;
       await ctx.db.patch(learningProfile._id, {
-        proficiency: level as NonNullable<
-          Doc<"learningProfiles">["proficiency"]
-        >,
-        examinationProgress: {
-          level,
-          readiness: progress,
-          evidenceReadiness,
-          examinationId: examination._id,
-        },
+        level: await examinedLevel(ctx, learningProfile, examination._id, level * 100 + Math.min(99, progress), now),
         updatedAt: now,
       });
     }
@@ -667,6 +656,21 @@ export const complete = internalMutation({
   },
 });
 
+async function examinedLevel(
+  ctx: MutationCtx,
+  profile: Doc<"learningProfiles">,
+  examinationId: Id<"examinations">,
+  overall: number,
+  now: number,
+) {
+  const level = profile.level ?? { understanding: overall, speaking: overall };
+  return {
+    ...await levelMeasuredNow(ctx, profile, movedToOverall(level, overall), now),
+    source: "examination" as const,
+    examinationId,
+  };
+}
+
 export const chooseLower = mutation({
   args: { ...examArgs, accept: v.boolean() },
   handler: async (ctx, args) => {
@@ -688,34 +692,16 @@ export const chooseLower = mutation({
       return;
     }
     if (
-      learningProfile.proficiency !== examination.startingLevel ||
-      learningProfile.examinationProgress?.examinationId !== examination._id
+      learnerBand(learningProfile) !== examination.startingLevel ||
+      learningProfile.level?.examinationId !== examination._id
     )
       throw new ConvexError(
         "Your level has changed since this report. This older recommendation cannot change it.",
       );
     const level = examination.report.assessedLevel;
     const now = Date.now();
-    const state = await collectLearningPlanState(ctx, {
-      userId,
-      learningProfileId: learningProfile._id,
-      localDate: localDateAt(now, examination.timeZone),
-      timeZone: examination.timeZone,
-      now,
-    });
-    const evidenceReadiness = calculateLevelReadiness({
-      ...state,
-      proficiencyLevel: level,
-      examinationProgress: undefined,
-    }).readiness;
     await ctx.db.patch(learningProfile._id, {
-      proficiency: level as NonNullable<Doc<"learningProfiles">["proficiency"]>,
-      examinationProgress: {
-        level,
-        readiness: 0,
-        evidenceReadiness,
-        examinationId: examination._id,
-      },
+      level: await examinedLevel(ctx, learningProfile, examination._id, level * 100, now),
       updatedAt: now,
     });
     await ctx.db.patch(examination._id, {

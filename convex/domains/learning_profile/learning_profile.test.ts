@@ -4,12 +4,13 @@ import { api, internal } from "../../_generated/api";
 import { convexTestModules, createTestAccount, seedTestAccount } from "../../platform/testing/account.fixture";
 import { localDateAt } from "../../platform/time/local_calendar";
 import schema from "../../schema";
+import type { Id } from "../../_generated/dataModel";
 
 it("prevents a signed-in learner from editing another learner’s profile", async () => {
   const { t, learningProfileId } = await createTestAccount();
   const other = await seedTestAccount(t, { subject: "other" });
   await expect(other.learner.mutation(api.domains.learning_profile.interface.update, {
-    learningProfileId, languageArchetype: "it-elegant",
+    learningProfileId, interests: ["food"],
   })).rejects.toThrow("Learning profile not found");
 });
 
@@ -31,20 +32,19 @@ function freshLearner(subject = "learning-profile") {
   };
 }
 
-async function setupCompletedProfile(subject = "learning-profile", proficiencyLevel: 0 | 2 | 5 = 5) {
+async function finishSetup(asUser: ReturnType<typeof freshLearner>["asUser"], learningProfileId: Id<"learningProfiles">, start: "zero" | "some" = "some") {
+  await asUser.mutation(api.domains.learning_profile.interface.saveLevelCheck, { learningProfileId, start, answers: [] });
+  await asUser.mutation(api.domains.learning_profile.interface.completeSetup, {
+    learningProfileId, interests: ["racing", "racing.f1"], budgetTimeZone: "UTC",
+    goal: { destination: "conversation", priorities: ["speaking"], passive: [], months: 6 },
+  });
+}
+
+async function setupCompletedProfile(subject = "learning-profile") {
   const fixture = freshLearner(subject);
   const created = await fixture.asUser.mutation(api.domains.learning_profile.interface.create, { learningLanguage: "it" });
   const learningProfileId = created!.learningProfileId;
-  await fixture.asUser.mutation(api.domains.learning_profile.interface.completeSetup, {
-    learningProfileId,
-    proficiencyLevel,
-    interestAreas: ["news_events", "science"],
-    interests: [],
-    coachStyle: 2,
-    desiredLanguageSelf: { contexts: ["culture"], qualities: ["precise"] },
-    trainingRhythm: "flow",
-    exposureChannels: ["l2_only"],
-  });
+  await finishSetup(fixture.asUser, learningProfileId);
   return { ...fixture, learningProfileId, created };
 }
 
@@ -52,15 +52,16 @@ describe("learning profile", () => {
   it("moves a profile through setup, prepares terms before plan without readings, and repairs missing plans", async () => {
     const { t, asUser } = freshLearner("setup-lifecycle");
     const created = await asUser.mutation(api.domains.learning_profile.interface.create, { learningLanguage: "it" });
-    expect(created).toMatchObject({ setupStatus: "pending_setup", commitmentCompleted: false });
+    expect(created).toMatchObject({ setupStatus: "pending_setup", level: null, goal: null });
     const learningProfileId = created!.learningProfileId;
 
-    await asUser.mutation(api.domains.learning_profile.interface.completeSetup, {
-      learningProfileId, proficiencyLevel: 2, interestAreas: [], interests: [], coachStyle: 1,
-      desiredLanguageSelf: { contexts: ["friendships"], qualities: ["warm"] }, trainingRhythm: "flow", exposureChannels: ["l2_only"],
-    });
+    await expect(asUser.mutation(api.domains.learning_profile.interface.completeSetup, {
+      learningProfileId, interests: [], budgetTimeZone: "UTC",
+      goal: { destination: "conversation", priorities: [], passive: [], months: 6 },
+    })).rejects.toThrow("Check your level first");
+    await finishSetup(asUser, learningProfileId);
     await expect(asUser.query(api.domains.learning_profile.interface.get, { learningProfileId }))
-      .resolves.toMatchObject({ setupStatus: "completed", commitmentCompleted: true, languageArchetype: null });
+      .resolves.toMatchObject({ setupStatus: "completed", interests: ["racing", "racing.f1"], goal: { months: 6, targetScore: 350 } });
     expect(await t.run((ctx) => ctx.db.query("learningProfilePreparations").unique())).toMatchObject({
       learningProfileId, status: "selected", requestedTermCount: 40, requestedReadingCount: 0, generatedTermCount: 0, attemptCount: 0,
     });
@@ -105,7 +106,7 @@ describe("learning profile", () => {
     await expect(asUser.mutation(prepApi.ensure, { learningProfileId })).resolves.toBe(false);
     const outsider = t.withIdentity({ tokenIdentifier: "test|someone-else", subject: "someone-else" });
     await expect(outsider.mutation(prepApi.ensure, { learningProfileId, retry: true })).rejects.toThrow();
-    await expect(outsider.mutation(api.domains.learning_profile.interface.update, { learningProfileId, proficiencyLevel: 3 })).rejects.toThrow();
+    await expect(outsider.mutation(api.domains.learning_profile.interface.update, { learningProfileId, interests: [] })).rejects.toThrow();
     await expect(asUser.mutation(prepApi.ensure, { learningProfileId, retry: true })).resolves.toBe(true);
     await expect(asUser.mutation(prepApi.ensure, { learningProfileId, retry: true })).resolves.toBe(false);
 
@@ -118,16 +119,12 @@ describe("learning profile", () => {
     expect(await t.run((ctx) => ctx.db.query("terms").collect())).toHaveLength(first.requestedTermCount);
   });
 
-  it("distinguishes an unset proficiency from starting at zero through setup and editing", async () => {
+  it("starts from zero, then measures again and moves the goal without moving its date", async () => {
     const { asUser } = freshLearner("starting-zero");
     const created = await asUser.mutation(api.domains.learning_profile.interface.create, { learningLanguage: "it" });
-    expect(created?.proficiencyLevel).toBe(-1);
     const learningProfileId = created!.learningProfileId;
 
-    await asUser.mutation(api.domains.learning_profile.interface.completeSetup, {
-      learningProfileId, proficiencyLevel: 0, interestAreas: [], interests: [], coachStyle: 1,
-      desiredLanguageSelf: { contexts: ["friendships"], qualities: ["warm"] }, trainingRhythm: "flow", exposureChannels: ["l2_only"],
-    });
+    await finishSetup(asUser, learningProfileId, "zero");
     await expect(asUser.query(api.domains.learning_profile.interface.get, { learningProfileId }))
       .resolves.toMatchObject({ setupStatus: "completed", proficiencyLevel: 0 });
 
@@ -135,9 +132,14 @@ describe("learning profile", () => {
       learningProfileId,
     })).resolves.toMatchObject({ learningPlan: { level: { currentLevel: 0, nextLevel: 1 }, languageBattery: expect.any(Number) } });
 
-    await asUser.mutation(api.domains.learning_profile.interface.update, { learningProfileId, proficiencyLevel: 1 });
-    await asUser.mutation(api.domains.learning_profile.interface.update, { learningProfileId, proficiencyLevel: 0 });
-    await expect(asUser.query(api.domains.learning_profile.interface.get, { learningProfileId })).resolves.toMatchObject({ proficiencyLevel: 0 });
+    await asUser.mutation(api.domains.learning_profile.interface.saveLevelCheck, { learningProfileId, start: "some", answers: [] });
+    const before = (await asUser.query(api.domains.learning_profile.interface.get, { learningProfileId }))!;
+    expect(before.proficiencyLevel).toBe(2);
+    await asUser.mutation(api.domains.learning_profile.interface.update, {
+      learningProfileId, goal: { destination: "conversation", priorities: ["reading"], passive: ["shows"], months: 6 },
+    });
+    await expect(asUser.query(api.domains.learning_profile.interface.get, { learningProfileId }))
+      .resolves.toMatchObject({ goal: { ...before.goal, priorities: ["reading"], passive: ["shows"] } });
   });
 
   it("keeps the welcome gate required until the learner completes it", async () => {

@@ -15,6 +15,7 @@ import {
 import { endRun, findMemory, recordMeeting } from "./memory";
 import { familiarityValidator, lineValidator, noteValidator, talkArgs, talkResultValidator } from "./tables";
 import { advanceLearnerDay, learnerDay } from "../learning_profile/clock";
+import { learnerBand } from "../learning_profile/learner";
 
 const saveArgs = { learningProfileId: v.id("learningProfiles"), packId: v.string() };
 const saveFields = { stateJson: v.string(), version: v.number() };
@@ -128,7 +129,7 @@ export const initGame = mutation({
     if (existing) return saveView(existing);
     const now = Date.now();
     const name = boundedText(args.name, "Name", 32);
-    const initial = createLifeGame(pack, learnerDaySeed(profile._id, pack.id, 1), profile.proficiency);
+    const initial = createLifeGame(pack, learnerDaySeed(profile._id, pack.id, 1), learnerBand(profile));
     const avatar = lifeGameReducer(pack, initial, { type: "set_avatar", avatar: args.avatar });
     const started = lifeGameReducer(pack, avatar, { type: "start", name });
     const result = { stateJson: JSON.stringify(started), version: 1 };

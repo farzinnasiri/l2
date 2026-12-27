@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { api } from "../../_generated/api";
 import type { Doc } from "../../_generated/dataModel";
-import { createTestAccount, type TestConvex } from "../../platform/testing/account.fixture";
+import { createTestAccount, type TestConvex, testGoal } from "../../platform/testing/account.fixture";
 import { recordActivityEvidence } from "./activity_evidence";
 import { collectLearningPlanState } from "./evidence";
 import { learningPlanOverview } from "./overview";
@@ -100,7 +100,7 @@ describe("Activity Evidence and Learning Plan lifecycle", () => {
 
   it("records voluntary Term capture, validates exposure logging, and removes deleted exposure credit", async () => {
     const { t, learner, learningProfileId } = await createTestAccount({
-      subject: "activity-sources", profilePatch: { exposureChannels: ["media"] },
+      subject: "activity-sources", profilePatch: { goal: { ...testGoal(200), passive: ["shows"] } },
     });
     await learner.mutation(api.domains.vocabulary.interface.create, {
       learningProfileId, term: "magari", meanings: [{ translation: "perhaps", examples: [] }], status: 0,

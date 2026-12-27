@@ -1,4 +1,4 @@
-import type { TrainingRhythm } from "../learning-profile/profile_options";
+import { dailyPace, type DailyPace } from "../learning-profile/goal";
 
 export const EXPOSURE_POLICY_VERSION = "outside_l2_v2";
 
@@ -110,10 +110,10 @@ const BASE_EFFECTIVE_MINUTES: Record<number, number> = {
   6: 22,
 };
 
-const RHYTHM_MULTIPLIER: Record<TrainingRhythm, number> = {
-  pulse: 0.8,
-  flow: 1,
-  immersion: 1.3,
+const PACE_MULTIPLIER: Record<DailyPace, number> = {
+  light: 0.8,
+  steady: 1,
+  deep: 1.3,
 };
 
 export function comprehensionMultiplier(level: ComprehensionLevel) {
@@ -131,7 +131,7 @@ export function effectiveExposureMinutes(
 
 export function dailyExposureTarget(input: {
   proficiencyLevel: number;
-  trainingRhythm: TrainingRhythm;
+  goal: { minutesPerDay: number; passive: readonly string[] };
   languageBattery: number;
   daysSinceActivity: number | null;
 }) {
@@ -144,7 +144,7 @@ export function dailyExposureTarget(input: {
   const targetEffectiveMinutes = Math.max(
     5,
     Math.round(
-      base * RHYTHM_MULTIPLIER[input.trainingRhythm] * (recovering ? 0.8 : 1),
+      base * PACE_MULTIPLIER[dailyPace(input.goal.minutesPerDay)] * (input.goal.passive.length ? 1.2 : 0.8) * (recovering ? 0.8 : 1),
     ),
   );
   const suggestedMinutes = Math.ceil(targetEffectiveMinutes / 0.4 / 5) * 5;

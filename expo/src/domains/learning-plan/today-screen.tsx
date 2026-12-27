@@ -24,7 +24,8 @@ import { openComposer } from '@/shell/quick-composer';
 import { useL2 } from '@/shell/l2-provider';
 import { radius, space } from '@/theme/tokens';
 import { LANGUAGES } from '@shared/learning-profile/languages';
-import { proficiencyBand } from '@shared/learning-profile/proficiency';
+import { destinationById, monthInWords } from '@shared/learning-profile/goal';
+import { levelName } from '@shared/learning-profile/learner_level';
 import { ExposureForm } from './exposure-form';
 import { TodayActivities, TodayPlaceholder } from './today-activities';
 import { useZoneInvitation } from '@/domains/zone/use-zone-invitation';
@@ -208,9 +209,9 @@ function WeekCard({ overview, onOpen }: {
         </View>)}
       </View>
     </View>
-    {!level.isMaxLevel && <Label variant="caption" numberOfLines={1}>
-      {proficiencyBand(level.currentLevel)}, {level.readiness}% of the way to {proficiencyBand(level.nextLevel)}
-    </Label>}
+    <Label variant="caption" numberOfLines={1}>
+      {levelName(level.score)}. {destinationById(overview.goal.destination).label} by {monthInWords(overview.goal.targetDate)}.
+    </Label>
   </Pressable>;
 }
 

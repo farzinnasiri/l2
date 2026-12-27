@@ -1,6 +1,5 @@
 import { COACHING_CONFIG } from "../config";
 import { BASE_COACH_SYSTEM_PROMPT } from "./base.prompt";
-import { languageArchetypePrompt } from "./language-archetype.prompt";
 import { buildAdaptiveCoachPolicy } from "./adaptive-policy.prompt";
 import { buildCoachProfileBlock } from "./profile-block.prompt";
 import { GENERAL_CONVERSATION_PERSONALITY_VERSION } from "./general-conversation.prompt";
@@ -40,7 +39,7 @@ export function coachPromptTelemetry(messages: CoachPromptMessage[]) {
     "prompt.personality_present": hasSection("THIS IS A CHAT"),
     "prompt.natural_speech_present": hasSection("HOW REAL PEOPLE TEXT"),
     "prompt.learner_portrait_present": hasSection("WHAT YOU KNOW ABOUT"),
-    "prompt.language_archetype_present": hasSection("THE LEARNER'S CHOSEN EXPRESSION"),
+    "prompt.learner_goal_present": hasSection("WHERE THEY ARE HEADING"),
     "prompt.conversation_recall_present": hasSection("PAST CONVERSATION EXCERPTS"),
     "prompt.daily_mood_present": systemMessages.some((message) =>
       message.content.includes("today. Do not") && message.content.includes("announce that you are adjusting")),
@@ -63,10 +62,8 @@ export function buildStableCoachContext(
 }
 
 export function buildCoachPromptStack(input: CoachPromptStackInput): CoachPromptMessage[] {
-  const expression = languageArchetypePrompt(input.learningLanguage, input.profile.languageArchetype);
   return [
     ...buildStableCoachContext(input.profile, input.learningLanguage, input.adaptivePosture),
-    ...(expression ? [{ role: "system" as const, content: expression }] : []),
     { role: "system", content: input.flowPrompt },
     ...(input.extraSystemPrompts ?? []).map((content) => ({ role: "system" as const, content })),
     ...(input.history ?? []),

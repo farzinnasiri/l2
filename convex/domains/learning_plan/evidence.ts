@@ -1,9 +1,5 @@
 import type { Doc, Id } from "../../_generated/dataModel";
 import { env, type MutationCtx, type QueryCtx } from "../../_generated/server";
-import type {
-  ExposureChannel,
-  TrainingRhythm,
-} from "../learning_profile/model";
 import type { ActivityFamily } from "./model";
 import { dailyExposureTarget } from "../../../shared/learning-plan/exposure";
 import { recordActivityEvidence } from "./activity_evidence";
@@ -15,17 +11,14 @@ import type {
   ActivityEvidenceLaunchKind,
   ActivityEvidenceSourceKind,
 } from "./activity_identity";
-import { defaultExposure, defaultRhythm } from "./policy";
 import { preferenceMap } from "./preferences";
 import type { LearningPlanState } from "./state";
-import { desiredLanguageSelfForCompletedProfile } from "../learning_profile/desired_language_self";
 import { speakingBudgetProjection } from "../coach_access/speaking_budget";
 import { nextGuidedLearningRecommendation } from "../guided_learning/recommendation";
-import {
-  rebaseExaminationProgress,
-  UNIFIED_READING_BASIS_VERSION,
-} from "./level_readiness";
-import { learnerTimeZone } from "../learning_profile/clock";
+import { learnerDay, learnerTimeZone } from "../learning_profile/clock";
+import { calculateLevelReadiness, evidenceReadiness } from "./level_readiness";
+import { levelBandId, overallLevelScore, type LearnerLevel } from "../../../shared/learning-profile/learner_level";
+import { learnerBand, learnerFacts } from "../learning_profile/learner";
 
 export type { ActivityEvidenceSnapshot } from "./activity_history";
 
@@ -62,14 +55,34 @@ function daysSince(timestamp: number | null | undefined, now: number) {
   return timestamp ? Math.max(0, Math.floor((now - timestamp) / DAY_MS)) : null;
 }
 
-function profileConfiguration(profile: Doc<"learningProfiles">) {
+async function readinessEvidence(
+  ctx: ReadCtx,
+  profileId: Id<"learningProfiles">,
+  history: Awaited<ReturnType<typeof collectActivityHistory>>,
+) {
+  const activeTerms = history.terms.filter((term) => !term.isArchived);
   return {
-    desiredLanguageSelf: desiredLanguageSelfForCompletedProfile(profile),
-    trainingRhythm: defaultRhythm(
-      profile.trainingRhythm as TrainingRhythm | undefined,
+    activeTermCount: activeTerms.filter((term) => term.status >= 1 || term.reviewCount > 0).length,
+    masteredTermCount: activeTerms.filter((term) => term.status >= 4).length,
+    completedReadingCount: await completedReadingSources(
+      ctx,
+      profileId,
+      history.deliveryReadings.filter((item) => item.status === "complete"),
     ),
-    exposureChannels: defaultExposure(
-      profile.exposureChannels as ExposureChannel[] | undefined,
+    activeDaysLast14: history.battery.activeDays,
+  };
+}
+
+export async function levelMeasuredNow(ctx: ReadCtx, profile: Doc<"learningProfiles">, measured: LearnerLevel, now: number) {
+  const { localDate, timeZone } = learnerDay(profile, now);
+  const history = await collectActivityHistory(ctx, { learningProfileId: profile._id, localDate, timeZone, now });
+  return {
+    understanding: measured.understanding,
+    speaking: measured.speaking,
+    measuredAt: now,
+    evidenceReadiness: evidenceReadiness(
+      levelBandId(overallLevelScore(measured)),
+      await readinessEvidence(ctx, profile._id, history),
     ),
   };
 }
@@ -113,34 +126,11 @@ export async function collectLearningPlanState(ctx: ReadCtx, input: {
   }
 
   const activeTerms = history.terms.filter((term) => !term.isArchived);
-  const legacyCompletions = history.deliveryReadings.filter((item) => item.status === "complete");
-  const readinessEvidence = {
-    proficiencyLevel: profile.proficiency ?? 1,
-    activeTermCount: activeTerms.filter((term) => term.status >= 1 || term.reviewCount > 0).length,
-    masteredTermCount: activeTerms.filter((term) => term.status >= 4).length,
-    completedReadingCount: await completedReadingSources(ctx, profile._id, legacyCompletions),
-    activeDaysLast14: history.battery.activeDays,
-  };
-  let examinationProgress = profile.examinationProgress;
-  if ((profile.readinessBasisVersion ?? 0) < UNIFIED_READING_BASIS_VERSION) {
-    if (examinationProgress?.level === readinessEvidence.proficiencyLevel) {
-      examinationProgress = {
-        ...examinationProgress,
-        ...rebaseExaminationProgress(readinessEvidence, legacyCompletions.length, examinationProgress),
-      };
-    }
-    if ("patch" in ctx.db) {
-      await ctx.db.patch(profile._id, {
-        examinationProgress,
-        readinessBasisVersion: UNIFIED_READING_BASIS_VERSION,
-      });
-    }
-  }
-  const profileConfig = profileConfiguration(profile);
+  const { goal } = learnerFacts(profile);
   const todayExposure = history.exposureByDate.get(input.localDate);
   const generatedTarget = dailyExposureTarget({
-    proficiencyLevel: profile.proficiency ?? 1,
-    trainingRhythm: profileConfig.trainingRhythm,
+    proficiencyLevel: learnerBand(profile),
+    goal,
     languageBattery: history.battery.languageBattery,
     daysSinceActivity: history.battery.daysSinceActivity,
   });
@@ -161,12 +151,11 @@ export async function collectLearningPlanState(ctx: ReadCtx, input: {
     learningLanguage: profile.language,
     localDate: input.localDate,
     timeZone: input.timeZone,
-    ...readinessEvidence,
-    desiredLanguageSelf: profileConfig.desiredLanguageSelf,
-    examinationProgress,
-    interestAreas: profile.domains ?? [],
-    trainingRhythm: profileConfig.trainingRhythm,
-    exposureChannels: profileConfig.exposureChannels,
+    proficiencyLevel: learnerBand(profile),
+    ...await readinessEvidence(ctx, profile._id, history),
+    level: profile.level!,
+    interests: profile.interests ?? [],
+    goal,
     languageBattery: history.battery.languageBattery,
     dailyActivityCredits: history.battery.dailyCredits,
     heatmap: history.battery.heatmap,
@@ -198,8 +187,9 @@ export async function collectLearningPlanState(ctx: ReadCtx, input: {
     })),
     guidedLearningRecommendation: nextGuidedLearningRecommendation({
       languageCode: profile.language,
-      levelId: profile.proficiency ?? 1,
+      levelId: learnerBand(profile),
       progress: guidedLearningProgress,
+      wantsGrammar: goal.priorities.includes("grammar"),
     }) ?? undefined,
     recentActivityIds: history.recentActivityIds,
     recentActivityKeys: history.recentActivityKeys,
@@ -209,7 +199,6 @@ export async function collectLearningPlanState(ctx: ReadCtx, input: {
     fixedCommitmentFamilies: everydayJourney && everydayJourney.status !== "complete"
       ? ["retrieval"]
       : [],
-    previousDeepPulseCompleted: history.previousDeepPulseCompleted,
     speakingCapacitySeconds: speakingBudget
       ? Math.min(speakingBudget.dailyRemainingSeconds, speakingBudget.cycleRemainingSeconds)
       : 0,
@@ -221,6 +210,13 @@ export async function collectLearningPlanState(ctx: ReadCtx, input: {
       entryCount: todayExposure?.entryCount ?? 0,
     },
   };
+}
+
+export async function currentLevelScore(ctx: ReadCtx, profile: Doc<"learningProfiles">, now: number) {
+  const { localDate, timeZone } = learnerDay(profile, now);
+  return calculateLevelReadiness(await collectLearningPlanState(ctx, {
+    userId: profile.userId, learningProfileId: profile._id, localDate, timeZone, now,
+  })).score;
 }
 
 export async function completeLearningActivity(ctx: MutationCtx, input: {

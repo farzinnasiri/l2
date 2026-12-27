@@ -41,7 +41,6 @@ export class WideEventBuilder {
         profile?: {
             proficiencyLevel?: number;
             coachStyle?: number;
-            interestAreas?: string[];
             learningLanguage?: string;
         }
     ): this {
@@ -52,9 +51,6 @@ export class WideEventBuilder {
             }
             if (profile.coachStyle !== undefined) {
                 this.event['user.persona'] = profile.coachStyle;
-            }
-            if (profile.interestAreas) {
-                this.event['user.domains'] = profile.interestAreas;
             }
             if (profile.learningLanguage) {
                 this.event['user.target_language'] = profile.learningLanguage;

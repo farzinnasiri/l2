@@ -8,6 +8,7 @@ import type { Id } from '@backend/_generated/dataModel';
 import { Button, Card, Label, useColors } from '@/components/ui';
 import { useL2 } from '@/shell/l2-provider';
 import { resolveAdaptivePhrase, type AdaptiveCopyId } from '@/domains/learning-profile/adaptive-copy';
+import { levelName } from '@shared/learning-profile/learner_level';
 import { proficiencyBand } from '@shared/learning-profile/proficiency';
 import { PROFICIENCY_LEVELS } from '@shared/learning-profile/profile_options';
 
@@ -99,7 +100,7 @@ export function LanguageLevelCard({ level, onNavigate, style }: {
     <View style={[styles.levels, wide && styles.levelsWide]}>
       <View style={[styles.fill, styles.levelColumn]}>
         <Label variant="caption" style={styles.micro}>{copy('level.current')}</Label>
-        <Label style={styles.strong}>{proficiencyBand(level.currentLevel)} · {title(level.currentLevel)}</Label>
+        <Label style={styles.strong}>{levelName(level.score)}</Label>
       </View>
       {wide && !level.isMaxLevel && readiness}
       {!level.isMaxLevel && <View style={[styles.fill, styles.levelColumn, !wide && { borderLeftWidth: StyleSheet.hairlineWidth, borderLeftColor: p.border, paddingLeft: 14 }]}>

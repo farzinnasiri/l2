@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { GroundedNewsEvidence } from "../../domains/reading/news_actions_interface";
-import { INTEREST_AREA_LABELS } from "../../../shared/learning-profile/profile_options";
+import { interestLabel } from "../../../shared/learning-profile/interest_catalog";
+import { readingBand } from "../../domains/learning_profile/learner";
 import { selectReadingLabScenario } from "../../domains/reading/lab/director";
 import { structuredOutput, textOutput } from "./service";
 import type { CoachProfile } from "../../domains/coaching/model_runtime";
@@ -161,7 +162,7 @@ export async function generateReadingLabContent(
     throw new Error("Verified news evidence is required to generate this reading.");
   }
   const nonce = crypto.randomUUID();
-  const level = targetReadingLevel(profile.proficiencyLevel, input.difficulty);
+  const level = targetReadingLevel(readingBand(profile), input.difficulty);
   const policy = readingLevelPolicy(level);
   const length = lengthTargets[input.length];
   const scenario = selectReadingLabScenario(
@@ -169,7 +170,7 @@ export async function generateReadingLabContent(
     Math.floor(Math.random() * 1000),
     {
       topic: input.topic,
-      interestAreaId: news ? "news_events" : input.interestAreaId,
+      interestAreaId: news ? "news" : input.interestAreaId,
       isExploration: input.topicSource === "adjacent" || input.topicSource === "surprise",
     },
     `reading-lab-${nonce}`,
@@ -190,7 +191,7 @@ export async function generateReadingLabContent(
     format: input.format,
     topic: news ? "Recent verified news" : input.topic,
     topicSource: input.topicSource,
-    domain: news ? "News" : INTEREST_AREA_LABELS[scenario.topicInterestAreaId]?.label ?? scenario.topicInterestAreaId,
+    domain: news ? "News" : interestLabel(scenario.topicInterestAreaId) ?? scenario.topicInterestAreaId,
     targetWords: length.words,
     targetParagraphs: length.paragraphs,
     difficulty: input.difficulty,

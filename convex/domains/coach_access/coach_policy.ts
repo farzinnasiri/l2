@@ -8,7 +8,7 @@ export const SAFE_COACH_POLICY: CoachPolicySettings = {
   limitedSessionsPerLocalDay: 1,
   limitedGeneralTurnsPerSession: 30,
   structuredFlowGraceMinutes: 30,
-  coachActivityCounts: { pulse: 1, flow: 1, immersion: 2 },
+  coachActivityCounts: { light: 1, steady: 1, deep: 2 },
   enabledStructuredFlows: ["reading_lab", "roleplay", "guided_learning"],
   operationalAiLimits: {
     coach_chat: 200,

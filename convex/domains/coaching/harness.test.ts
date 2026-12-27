@@ -5,7 +5,7 @@ import type { ActionCtx } from "../../_generated/server";
 import type { AuthoredChallenge } from "../../../shared/challenges/model";
 import { authoredChallengeByKey } from "../../../shared/challenges/packs";
 import type { ChatMessageCardV2, PhrasePack } from "../../../shared/vocabulary/phrase_pack";
-import { createTestAccount } from "../../platform/testing/account.fixture";
+import { createTestAccount, testGoal, testLevel } from "../../platform/testing/account.fixture";
 import { buildChallengeCard, buildPhrasePackCard, buildSessionLaunchCard, proposeChallengeCard } from "./cards";
 import { buildHarnessTools, l2TurnActor, recoverHarnessTurn } from "./harness_tools";
 import { generateCoachReply } from "./reply";
@@ -32,7 +32,7 @@ const market: PhrasePack = {
 };
 
 async function fixture(turnCount = 1) {
-  const { t, learner, learningProfileId } = await createTestAccount({ subject: "harness-learner", now: 1, profilePatch: { exposureChannels: ["media"] } });
+  const { t, learner, learningProfileId } = await createTestAccount({ subject: "harness-learner", now: 1, profilePatch: { goal: { ...testGoal(200), passive: ["shows"] } } });
   const { generalConversationId, coachSessionId } = await t.run(async (ctx) => {
     const generalConversationId = await ctx.db.insert("chatSessions", { learningProfileId, turnCount, createdAt: 1, updatedAt: 1 });
     const coachSessionId = await ctx.db.insert("coachSessions", { learningProfileId, generalConversationId, mode: "general", origin: "chat", status: "active", historyVisible: true, turnCount, createdAt: 1, updatedAt: 1 });
@@ -164,7 +164,7 @@ test("OpenRouter parallel respond and offer drafts a custom Challenge without st
   try {
     const profile = await t.run(async (db) => {
       const lp = (await db.db.get(learningProfileId))!;
-      return { ...(await db.db.get(lp.userId))!, learningProfileId, learningLanguage: lp.language, proficiencyLevel: 0 as const, coachStyle: 1 as const, interestAreas: [], interests: [], desiredLanguageSelf: { contexts: ["independence" as const], qualities: ["curious" as const] }, trainingRhythm: "flow" as const, exposureChannels: [], accessPlanKey: "base" };
+      return { ...(await db.db.get(lp.userId))!, learningProfileId, learningLanguage: lp.language, proficiencyLevel: 0 as const, coachStyle: 1 as const, level: testLevel(0), interests: [], goal: testGoal(0), accessPlanKey: "base" };
     });
     await expect(generateCoachReply({ profile, learningLanguage: "it", flow: { kind: "general" }, history: [], userMessage: "Make a challenge" }, makeTools({ turn, learnerMessage: "Make a challenge", draftChallenge }))).resolves.toMatchObject({ content: "Here's your challenge. Start it?" });
   } finally { vi.unstubAllEnvs(); vi.unstubAllGlobals(); }

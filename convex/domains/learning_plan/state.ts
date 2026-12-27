@@ -1,20 +1,19 @@
-import type { ExposureChannel, TrainingRhythm } from "../learning_profile/model";
+import type { LanguageCode } from "../../../shared/learning-profile/languages";
+import type { LearningGoal } from "../../../shared/learning-profile/goal";
+import type { LearnerLevel } from "../../../shared/learning-profile/learner_level";
 import type { ActivityFamily } from "./model";
 import type { ActivityPreference } from "./preferences";
-import type { DesiredLanguageSelf } from "../../../shared/learning-profile/desired_language_self_catalog";
 import type { GuidedLearningRecommendation } from "../guided_learning/recommendation";
 
 export type LearningPlanState = {
   userId: string;
-  learningLanguage: string;
+  learningLanguage: LanguageCode;
   localDate: string;
   timeZone: string;
   proficiencyLevel: number;
-  examinationProgress?: import("./level_readiness").ExaminationProgress;
-  desiredLanguageSelf: DesiredLanguageSelf;
-  interestAreas: string[];
-  trainingRhythm: TrainingRhythm;
-  exposureChannels: ExposureChannel[];
+  level: LearnerLevel & { evidenceReadiness: number };
+  interests: string[];
+  goal: LearningGoal;
   languageBattery: number;
   dailyActivityCredits: number[];
   heatmap: number[];
@@ -40,7 +39,6 @@ export type LearningPlanState = {
   activityPreferences?: Record<string, ActivityPreference>;
   averageCreditsPerActiveDay?: number;
   fixedCommitmentFamilies?: ActivityFamily[];
-  previousDeepPulseCompleted: boolean;
   speakingCapacitySeconds?: number;
   outsideInput: {
     durationMinutes: number;

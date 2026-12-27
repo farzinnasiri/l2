@@ -12,24 +12,24 @@
 | **Learning Profile Preparation** | The one-time backend process that prepares a completed learning profile's initial Terms, Daily Delivery, and first Learning Plan.                                                            | Welcome job, initialization, seeding flow         |
 | **Active Learning Profile**      | The learning profile currently selected by the learner.                                                                                                                                      | Active language, current user profile             |
 | **Learning Language**            | The language associated with a learning profile.                                                                                                                                             | Target language, L2 language, profile language    |
-| **Proficiency Level**            | The learner's current self-reported ability in a learning language.                                                                                                                          | Level, proficiency, CEFR level                    |
+| **Level**                        | Where a learner is in a Learning Language: one 0 to 699 score for understanding and one for speaking and writing. The Level Check sets it and learning evidence moves it.                     | CEFR certificate, self-rating                     |
+| **Level Check**                  | The short adaptive set of questions, plus one written answer, that finds a learner's Level in setup or from Settings.                                                                         | Placement test, quiz, Examination                 |
+| **Proficiency Level**            | The A0 to C2 band a Level falls in. Always derived from the Level, never chosen.                                                                                                              | Level, CEFR level                                 |
 | **Coach Style**                  | The learner-selected conversational tone and correction posture used by L2.                                                                                                                  | Persona, personality, tutor persona               |
-| **Desired Language Self**        | The real-life contexts where a learner wants the Learning Language to matter, together with the personal qualities they want to express when using it.                                       | Goal, persona, learner type                       |
-| **Language Archetype**           | An optional, learning-language-specific expression style the learner wants to develop. It shades direct coaching suggestions, not L2 Character or Coach Style.                               | Tutor persona, personality type                   |
+| **Goal**                         | What a learner wants from a Learning Language and when: a Destination, what matters to them, a date, the daily minutes that date takes, and where else they meet the language.                | Desired self, mission, target                     |
+| **Destination**                  | The life a Goal leads to: getting by on a trip, holding a conversation, living in it, or being fully yourself in it. Each one has a Level score.                                              | Level target, track                               |
 | **L2 Character**                 | The stable AI character and teaching philosophy through which the product presents L2 across prompts, copy, notifications, and UI moments.                                                   | Persona, mascot, tutor personality                |
 | **L2 Intelligence**              | The cross-product system of presence, awareness, judgment, momentum, and continuity that lets L2 notice state and respond appropriately.                                                     | AI persona, chatbot memory, notification logic    |
 | **Learner State**                | The derived, inspectable L2 Intelligence snapshot used by product domains to adapt behavior without owning their decisions.                                                                  | Signals, engagement state, user score             |
 | **Daily Mood**                   | The learner's optional, self-reported feeling and energy for one local day. It may modulate L2's expression and pressure, but it is not proficiency, momentum, or a mental-health inference. | Learner posture, motivation score, wellness score |
-| **Learner Baseline**             | The separate learning-activity and appointment expectations derived from a learning profile's stated Training Rhythm and Coach Schedule.                                                     | Global target, average learner                    |
-| **Learning Consistency**         | Recent learning-activity follow-through interpreted relative to the Training Rhythm portion of the Learner Baseline.                                                                         | Streak, compliance score                          |
+| **Learner Baseline**             | The learning activity expected from a learner, given the Daily Pace of their Goal.                                                                                                            | Global target, average learner                    |
+| **Learning Consistency**         | Recent learning-activity follow-through interpreted relative to the Learner Baseline.                                                                                                         | Streak, compliance score                          |
 | **Learner Momentum**             | An internal L2 Intelligence estimate of whether the learner's learning activity is moving, drifting, steady, or returning.                                                                   | Streak, score, motivation level                   |
 | **Coach Schedule Fit**           | Recent Coach Appointment attendance interpreted against the recurring Coach Schedule, kept separate from general learning activity.                                                          | Attendance score, learner momentum, compliance    |
-| **Training Rhythm**              | The learner's preferred intensity and cadence for learning activity.                                                                                                                         | Pace, schedule, frequency                         |
-| **Exposure Channel**             | A real-life setting in which the learner encounters the learning language.                                                                                                                   | Environment, context, source                      |
-| **Interest Area**                | A broad subject area used to personalize learning material.                                                                                                                                  | Domain, learning domain, category                 |
-| **Interest**                     | A specific topic used to personalize readings and activities.                                                                                                                                | Content focus, precise interest, domain           |
+| **Daily Pace**                   | Light, steady or deep: how much a day the minutes in a Goal amount to.                                                                                                                        | Training rhythm, schedule, frequency              |
+| **Interest**                     | A subject the learner picked, such as racing, optionally narrowed to a pick inside it, such as Formula 1. It seeds readings, chats, scenes and first words.                                   | Interest area, domain, category                   |
 
-Proficiency definitions live in `shared/learning-profile/proficiency.ts`.
+Level, Goal, Destination and Interest definitions live in `shared/learning-profile/`.
 Stable IDs are 0 for **A0 / Starting from zero**, then 1–6 for A1–C2. A0 is
 an L2 entry label informed by CEFR Pre-A1, not an additional certified CEFR
 level. An unset setup selection is distinct from zero. Plain capability
@@ -174,8 +174,8 @@ See [Challenges](docs/product/lock-in-challenges.md).
   **Learning Language**.
 - One **Learning Profile** is the learner's **Active Learning Profile** at a
   time.
-- A completed **Learning Profile** has one **Desired Language Self** and may have
-  zero or more **Interest Areas**, **Interests**, and **Exposure Channels**.
+- A completed **Learning Profile** has one **Level**, one **Goal** and one to six
+  **Interests**.
 - **Learner State** derives **Learner Baseline**, **Language Battery**,
   **Learning Consistency**, **Learner Momentum**, and **Coach Schedule Fit**
   from domain-owned facts; consuming domains still own the decision to speak,
@@ -281,11 +281,12 @@ See [Challenges](docs/product/lock-in-challenges.md).
   `UserProfile` type. Stored `users` and `learningProfiles` documents remain
   separate persistence records.
 - Domain and registered interface code uses `learningLanguage`,
-  `proficiencyLevel`, `interestAreas`, and `coachStyle`. The stored learning
-  profile fields `language`, `proficiency`, `domains`, and `persona` are mapped
-  at projection and repository boundaries.
-- **Interest** and **Interest Area** remain distinct personalization inputs.
-  The word “domain” is reserved for architectural ownership outside storage
+  `proficiencyLevel`, `interests`, and `coachStyle`. The stored learning profile
+  fields `language` and `persona` are mapped at projection and repository
+  boundaries.
+- A **Goal** belongs to the Learning Profile and shapes everything L2 prepares.
+  A **Learning Goal** is one outcome inside a **Learning Plan**.
+- The word “domain” is reserved for architectural ownership outside storage
   adapters and historical analytics keys.
 - **Learning Goal** names learner intent. **Learning Activity** names an
   actionable plan item. Historical mastery table and analytics identifiers are

@@ -26,7 +26,6 @@ async function account() {
     profilePatch: {
       persona: 1,
       interests: ["coffee"],
-      desiredLanguageSelf: { contexts: ["independence"], qualities: ["direct"] },
       budgetTimeZone: "Europe/Rome",
     },
   });

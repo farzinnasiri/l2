@@ -1,5 +1,5 @@
 export const ADJACENT_TOPICS: Record<string, string[]> = {
-    food_dining: [
+    food: [
         "food science and molecular gastronomy",
         "the history of spices and trade routes",
         "fermentation: from bread to kimchi",
@@ -17,7 +17,7 @@ export const ADJACENT_TOPICS: Record<string, string[]> = {
         "the chemistry of baking",
     ],
 
-    work_office: [
+    work: [
         "organizational psychology",
         "the evolution of remote work",
         "negotiation and persuasion tactics",
@@ -35,7 +35,7 @@ export const ADJACENT_TOPICS: Record<string, string[]> = {
         "nomadic work lifestyles",
     ],
 
-    tech_software: [
+    tech: [
         "mathematical logic and paradoxes",
         "quantum computing impact",
         "cryptography and privacy",
@@ -53,7 +53,7 @@ export const ADJACENT_TOPICS: Record<string, string[]> = {
         "ethics of biometric surveillance",
     ],
 
-    social_life: [
+    people: [
         "attachment theory and relationships",
         "the psychology of attraction",
         "social network analysis",
@@ -69,9 +69,24 @@ export const ADJACENT_TOPICS: Record<string, string[]> = {
         "evolution of body language",
         "cross-cultural social norms",
         "the psychology of gift-giving",
+        "behavioral economics and nudges",
+        "cognitive biases: a catalog",
+        "the neuroscience of habits",
+        "dream analysis and theories",
+        "the placebo and nocebo effects",
+        "meditation and neuroplasticity",
+        "the psychology of money",
+        "learned helplessness",
+        "the Dunning-Kruger effect",
+        "emotional intelligence research",
+        "evolutionary psychology basics",
+        "child development theories",
+        "groupthink and social influence",
+        "resilience and trauma recovery",
+        "the psychology of creativity",
     ],
 
-    travel_nav: [
+    travel: [
         "cartography through history",
         "nomadic lifestyles and digital nomads",
         "architecture of transit hubs",
@@ -89,7 +104,7 @@ export const ADJACENT_TOPICS: Record<string, string[]> = {
         "cultural heritage preservation",
     ],
 
-    news_events: [
+    news: [
         "media literacy and propaganda",
         "the attention economy and clickbait",
         "political polarization studies",
@@ -105,24 +120,6 @@ export const ADJACENT_TOPICS: Record<string, string[]> = {
         "investigative journalism techniques",
         "disinformation campaigns in history",
         "public relations vs journalism",
-    ],
-
-    psychology: [
-        "behavioral economics and nudges",
-        "cognitive biases: a catalog",
-        "the neuroscience of habits",
-        "dream analysis and theories",
-        "the placebo and nocebo effects",
-        "meditation and neuroplasticity",
-        "the psychology of money",
-        "learned helplessness",
-        "the Dunning-Kruger effect",
-        "emotional intelligence research",
-        "evolutionary psychology basics",
-        "child development theories",
-        "groupthink and social influence",
-        "resilience and trauma recovery",
-        "the psychology of creativity",
     ],
 
     history: [
@@ -143,7 +140,7 @@ export const ADJACENT_TOPICS: Record<string, string[]> = {
         "forgotten female figures in history",
     ],
 
-    philosophy: [
+    books: [
         "stoicism in daily life",
         "existentialism and the search for meaning",
         "ethics of artificial intelligence",

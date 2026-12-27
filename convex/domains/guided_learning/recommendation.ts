@@ -174,6 +174,7 @@ export function nextGuidedLearningRecommendation(input: {
   languageCode: LanguageCode;
   levelId: number;
   progress: GuidedLearningProgressSnapshot[];
+  wantsGrammar?: boolean;
 }): GuidedLearningRecommendation | null {
   const prioritizeEarlyExchanges = input.languageCode === "it"
     && (input.levelId === 0 || input.levelId === 1);
@@ -181,8 +182,9 @@ export function nextGuidedLearningRecommendation(input: {
   const preferCommunicationOnTie = prioritizeEarlyExchanges && communication !== null
     && communicationPriority(communication.selection.familyId, communication.selection.targetId)
       < EARLY_ITALIAN_COMMUNICATION_TARGETS.length;
+  const essentials = essentialsRecommendation(input);
   const recommendations = [
-    essentialsRecommendation(input),
+    input.wantsGrammar === false && communication && !essentials?.retry ? null : essentials,
     communication,
   ].filter((item): item is GuidedLearningRecommendation => Boolean(item));
   return recommendations.sort((left, right) => {

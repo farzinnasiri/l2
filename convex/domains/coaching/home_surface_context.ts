@@ -5,6 +5,7 @@ import { collectLearningPlanState } from "../learning_plan/evidence";
 import { learningPlanActivitySummaryForDate } from "../learning_plan/overview";
 import { learnerDay } from "../learning_profile/clock";
 import { deriveLearningMeasures } from "../learner_state/snapshot";
+import { learnerBand } from "../learning_profile/learner";
 
 export async function resolveChatHomeCoachContext(
   ctx: QueryCtx,
@@ -35,7 +36,7 @@ export async function resolveChatHomeCoachContext(
     kind: "home",
     label: "Home",
     facts: [
-      `Learning language: ${learningProfile.language}; proficiency level: ${learningProfile.proficiency ?? 1}.`,
+      `Learning language: ${learningProfile.language}; proficiency level: ${learnerBand(learningProfile)}.`,
       `Language Battery: ${state.languageBattery}/100; ${state.daysSinceActivity === null ? "no recent meaningful activity" : `last meaningful activity ${state.daysSinceActivity} day(s) ago`}.`,
       `Learning Consistency: ${measures.consistency.score}/100 across ${measures.consistency.activeDays} active day(s) in the last 14 days.`,
       `Learner Momentum: ${measures.momentum.level.replaceAll("_", " ")}, ${measures.momentum.direction}.`,

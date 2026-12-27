@@ -11,6 +11,7 @@ import type { ActivityFamily } from "./model";
 import { planDailyActivities, type PlannedActivity } from "./planner";
 import { reconcileLearningPlanStatus } from "./plan_status";
 import { isLockInLearnPart } from "../../../shared/challenges/lock_in";
+import { dailyPace } from "../../../shared/learning-profile/goal";
 
 export type PlanChange = Doc<"planChanges">;
 
@@ -33,7 +34,7 @@ export async function plannedReplacement(ctx: MutationCtx, input: {
     cycle: 1,
     existingActivityIds: activities.map((item) => item.activityId),
     coachWindow: true,
-    coachActivityCount: entitlement.settings.coachActivityCounts[state.trainingRhythm],
+    coachActivityCount: entitlement.settings.coachActivityCounts[dailyPace(state.goal.minutesPerDay)],
     replacementFamily: input.family,
   }).activities[0] ?? null;
 }

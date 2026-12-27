@@ -11,6 +11,7 @@ import { EVERYDAY_1000_ACTIVITY_ID } from "./everyday_activity";
 import { learningActivityAvailability } from "./availability";
 import { learningActivityLabel } from "./activity_identity";
 import { planDailyActivities } from "./planner";
+import { goalStanding } from "../../../shared/learning-profile/goal";
 import type { LearningPlanState } from "./state";
 
 function activityHref(activity: Doc<"masteryMissions">) {
@@ -193,6 +194,7 @@ export async function learningPlanOverview(
         )
         .collect(),
     ]);
+  const level = calculateLevelReadiness(state);
   return {
     localDate,
     languageBattery: state.languageBattery,
@@ -215,14 +217,13 @@ export async function learningPlanOverview(
       masteredTermCount: state.masteredTermCount,
       completedReadingCount: state.completedReadingCount,
     },
-    level: calculateLevelReadiness({
-      proficiencyLevel: state.proficiencyLevel,
-      examinationProgress: state.examinationProgress,
-      activeTermCount: state.activeTermCount,
-      masteredTermCount: state.masteredTermCount,
-      completedReadingCount: state.completedReadingCount,
-      activeDaysLast14: state.activeDaysLast14,
-    }),
+    level,
+    goal: {
+      destination: state.goal.destination,
+      targetDate: state.goal.targetDate,
+      minutesPerDay: state.goal.minutesPerDay,
+      ...goalStanding(state.goal, { score: level.score, language: state.learningLanguage, today: localDate }),
+    },
     plan: await learningPlanView(ctx, plan, activityEvidence, state),
   };
 }

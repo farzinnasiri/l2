@@ -24,8 +24,8 @@ the examination report.
 Shared definitions use stable IDs 0–6: A0, A1, A2, B1, B2, C1, C2. A0 means
 Starting from zero and is informed by CEFR Pre-A1. It is not an official seventh
 CEFR certificate band. Existing IDs 1–6 retain their numeric identity. Old
-hybrid labels and personality names have been removed. Onboarding is an
-estimate, with an unset selection distinct from zero. Introductory A1 learning
+hybrid labels and personality names have been removed. The Level Check
+in setup is an estimate; an Examination is the stronger measurement. Introductory A1 learning
 content remains available to A0 learners with zero-level coaching instructions.
 
 ## Examination shape
