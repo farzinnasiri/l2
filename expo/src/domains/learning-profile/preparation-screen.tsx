@@ -11,11 +11,12 @@ import { createWideEvent } from '@shared/observability/wide-events';
 import { Waiting } from '@/components/ui';
 import { useInteractionSound } from '@/platform/audio/interaction-sound';
 import { haptic } from '@/platform/haptics';
+import { enablePush, pushPermission } from '@/platform/notifications/push';
 import { useL2 } from '@/shell/l2-provider';
 import { setupDestination } from '@/shell/return-destination';
 import { LANGUAGE_DRESSING } from './language-dressing';
 import { SpeakingL2 } from './setup/speaking-l2';
-import { SetupPage, SetupStage, useStageColors } from './setup/stage';
+import { SetupPage, SetupStage, useStage, useStageColors } from './setup/stage';
 
 const WORD_TIME = 1500;
 const WORDS_BEFORE_READY = 3;
@@ -41,14 +42,18 @@ function Preparing({ profile, preparation, onStart, destination }: {
   onStart: () => void; destination: string;
 }) {
   const { user } = useL2();
+  const { go } = useStage();
   const play = useInteractionSound();
   const ensure = useMutation(api.domains.learning_profile.preparation_interface.ensure);
   const complete = useMutation(api.domains.learning_profile.preparation_interface.completeWelcome);
+  const register = useMutation(api.domains.notifications.interface.registerDevice);
   const { learningProfileId } = profile;
   const { status, terms } = preparation;
   const [shown, setShown] = useState(0);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [askable, setAskable] = useState(false);
+  const [asking, setAsking] = useState(false);
   const started = useRef(false);
   const ready = status === 'ready' && shown >= Math.min(WORDS_BEFORE_READY, terms.length);
   const failed = status === 'failed';
@@ -57,6 +62,9 @@ function Preparing({ profile, preparation, onStart, destination }: {
   useEffect(() => {
     createWideEvent('getting_ready_view').set('learning_profile.id', learningProfileId).success().emit();
   }, [learningProfileId]);
+  useEffect(() => {
+    void pushPermission().then(permission => setAskable(permission === 'undetermined'));
+  }, []);
   useEffect(() => {
     if (status !== 'selected' || started.current) return;
     started.current = true;
@@ -84,7 +92,8 @@ function Preparing({ profile, preparation, onStart, destination }: {
     } finally { setBusy(false); }
   }
   const retry = () => void run(() => ensure({ learningProfileId, retry: true }), 'That didn’t work. Check your connection and try again.');
-  const start = () => void run(async () => {
+  const start = (messages = false) => void run(async () => {
+    if (messages) await enablePush(register).catch(() => undefined);
     await complete({ learningProfileId });
     createWideEvent('getting_ready_first_action').set('learning_profile.id', learningProfileId)
       .set('getting_ready.destination', destination).success().emit();
@@ -95,12 +104,18 @@ function Preparing({ profile, preparation, onStart, destination }: {
   const dressing = LANGUAGE_DRESSING[profile.learningLanguage];
   const name = user?.displayName && user.displayName !== 'Learner' ? user.displayName.trim().split(/\s+/)[0] : '';
   const word = waiting && shown ? terms[(shown - 1) % terms.length] : undefined;
+  if (asking) return <SetupPage field="peach" title="Want me to message you when you’ve been away?"
+    note="Once a day at most. You can answer right from the notification." error={error}
+    aside={{ label: 'Not now', onPress: () => start() }}
+    action={{ label: 'Yes, message me', onPress: () => start(true), disabled: busy }}>
+    <SpeakingL2 says={dressing.nudge.text} translation={dressing.nudge.gloss} language={profile.learningLanguage} expression="happy" size={132} dressed={dressing} />
+  </SetupPage>;
   return <SetupPage field="mint"
     title={ready ? `Your ${language} is ready${name ? `, ${name}` : ''}` : failed ? 'Your first words didn’t come together' : `Give me a moment${name ? `, ${name}` : ''}`}
     note={ready ? undefined : failed ? 'Everything you told me is saved.' : 'I’m picking your first words.'}
     error={error}
-    aside={failed ? { label: 'Start anyway', onPress: start } : undefined}
-    action={ready ? { label: 'Start', onPress: start, disabled: busy } : failed || error ? { label: 'Try again', onPress: retry, disabled: busy } : undefined}>
+    aside={failed ? { label: 'Start anyway', onPress: () => start() } : undefined}
+    action={ready ? { label: askable ? 'Continue' : 'Start', onPress: askable ? () => go(() => setAsking(true)) : () => start(), disabled: busy } : failed || error ? { label: 'Try again', onPress: retry, disabled: busy } : undefined}>
     <SpeakingL2 says={ready ? dressing.greeting.text : word?.term} translation={ready ? dressing.greeting.gloss : word?.meaning}
       language={profile.learningLanguage} expression={ready ? 'excited' : failed ? 'sad' : 'thinking'} size={132} dressed={ready ? dressing : undefined} />
     <Recap profile={profile} />

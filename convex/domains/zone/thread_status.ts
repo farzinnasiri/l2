@@ -13,6 +13,6 @@ export async function zoneWaiting(ctx: Pick<QueryCtx, "db">, learningProfileId: 
   return line ? { line: line.text } : null;
 }
 
-export async function zonePlayedSince(ctx: Pick<QueryCtx, "db">, learningProfileId: Id<"learningProfiles">, since: number) {
-  return ((await readMemory(ctx, learningProfileId))?.playedAt ?? 0) >= since;
+export async function zonePlayedAt(ctx: Pick<QueryCtx, "db">, learningProfileId: Id<"learningProfiles">) {
+  return (await readMemory(ctx, learningProfileId))?.playedAt ?? 0;
 }

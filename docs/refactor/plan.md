@@ -199,6 +199,8 @@ Done on 2026-12-08:
 - Home shows today's unanswered check-in in place of the greeting; opening it, or replying from the Home composer, continues that conversation.
 - `check_ins.test.ts` runs the holiday story on a fake clock: first day, a practised day, quiet hours, one check-in despite repeated sweeps, Europe/Rome across the 2027-03-28 DST change, deadline near, an opt-out between claim and delivery, the pause after two unanswered check-ins, and the model failing.
 
+Changed on 2026-12-30: any later use of L2 (opening the app with notifications on, a conversation, practice or In the Zone) ends the pause, not only an answer to a check-in. On iPhone, setup ends by asking to allow notifications when iOS hasn't asked yet.
+
 Added on 2026-12-10:
 
 - Push. A check-in also goes out as an iPhone notification with a Reply button. The reply reaches the backend without opening the app: each notification carries a one-time reply key (stored hashed, good for 48 hours, one reply), so no sign-in is needed in the background. L2 answers in the same conversation with the ordinary chat model, history, portrait and mood, plus a brief for a notification-sized message and no cards, and the answer comes back as a notification that can be answered the same way. The reply counts against the chat allowance like any turn. `notifications/` owns devices, the notification log and reply keys; `platform/push/expo.ts` sends through Expo's push service; `coaching/notification_reply_actions_interface.ts` runs L2's answer.

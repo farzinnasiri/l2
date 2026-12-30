@@ -6,7 +6,7 @@ import type { checkInFactsValidator } from "../../schemaValidators";
 import { learnerTimeZone } from "../learning_profile/clock";
 import { challengeStanding, practisedOn, type ChallengeStanding } from "../learning_plan/standing";
 import { lastSeenAt, notify } from "../notifications/delivery";
-import { zonePlayedSince, zoneWaiting } from "../zone/thread_status";
+import { zonePlayedAt, zoneWaiting } from "../zone/thread_status";
 import { buildSessionLaunchCard } from "./cards";
 import { checkInRunId, finishRun, startRun } from "./runs";
 import { createGeneralCoachSession } from "./sessions";
@@ -77,17 +77,6 @@ async function recentCheckIns(ctx: Pick<QueryCtx, "db">, learningProfileId: Id<"
   return done.filter((run) => run.trigger.kind === "check_in" && run.decision?.coachSessionId);
 }
 
-async function ignoredInARow(ctx: Pick<QueryCtx, "db">, learningProfileId: Id<"learningProfiles">, checkIns: Doc<"l2Runs">[]) {
-  let ignored = 0;
-  for (const run of checkIns.slice(0, CHECK_INS_IGNORED_BEFORE_PAUSE)) {
-    const session = await ctx.db.get(run.decision!.coachSessionId!);
-    if (session && session.turnCount > 0) break;
-    if (run.trigger.kind === "check_in" && run.trigger.reason === "zone" && await zonePlayedSince(ctx, learningProfileId, run.startedAt)) break;
-    ignored += 1;
-  }
-  return ignored;
-}
-
 async function recentConversations(ctx: Pick<QueryCtx, "db">, learningProfileId: Id<"learningProfiles">) {
   const latest = await ctx.db.query("chatSessions")
     .withIndex("by_learningProfileId_and_updatedAt", (q) => q.eq("learningProfileId", learningProfileId))
@@ -96,12 +85,24 @@ async function recentConversations(ctx: Pick<QueryCtx, "db">, learningProfileId:
   return latest.filter((conversation) => conversation.turnCount > 0);
 }
 
-async function lastActiveDate(ctx: QueryCtx, learningProfile: Doc<"learningProfiles">, conversations: Doc<"chatSessions">[], localDate: string, timeZone: string) {
+async function lastActiveAt(ctx: QueryCtx, learningProfile: Doc<"learningProfiles">, conversations: Doc<"chatSessions">[]) {
+  const practised = await ctx.db.query("activityEvidence")
+    .withIndex("by_learningProfileId_and_occurredAt", (q) => q.eq("learningProfileId", learningProfile._id))
+    .order("desc")
+    .first();
+  return Math.max(
+    conversations[0]?.updatedAt ?? 0,
+    practised?.occurredAt ?? 0,
+    await zonePlayedAt(ctx, learningProfile._id),
+    await lastSeenAt(ctx, learningProfile.userId),
+  );
+}
+
+async function lastActiveDate(ctx: QueryCtx, learningProfile: Doc<"learningProfiles">, latest: number, localDate: string, timeZone: string) {
   for (let back = 0; back <= AWAY_AFTER_DAYS; back += 1) {
     const date = addLocalDays(localDate, -back);
     if (await practisedOn(ctx, learningProfile._id, date)) return date;
   }
-  const latest = Math.max(conversations[0]?.updatedAt ?? 0, await lastSeenAt(ctx, learningProfile.userId));
   return latest ? localDateAt(latest, timeZone) : null;
 }
 
@@ -110,8 +111,9 @@ export async function checkInGate(ctx: QueryCtx, learningProfile: Doc<"learningP
   const localDate = localDateAt(now, timeZone);
   const checkIns = await recentCheckIns(ctx, learningProfile._id);
   const conversations = await recentConversations(ctx, learningProfile._id);
+  const activeAt = await lastActiveAt(ctx, learningProfile, conversations);
   const standing = learningProfile.setupStatus === "completed" ? await challengeStanding(ctx, learningProfile, localDate) : null;
-  const active = standing || learningProfile.setupStatus !== "completed" ? null : await lastActiveDate(ctx, learningProfile, conversations, localDate, timeZone);
+  const active = standing || learningProfile.setupStatus !== "completed" ? null : await lastActiveDate(ctx, learningProfile, activeAt, localDate, timeZone);
   const lastCheckIn = checkIns[0]?.trigger.kind === "check_in" ? checkIns[0].trigger.localDate : null;
   return {
     enabled: learningProfile.l2CheckIns !== false,
@@ -119,7 +121,7 @@ export async function checkInGate(ctx: QueryCtx, learningProfile: Doc<"learningP
     localMinute: localMinuteAt(now, timeZone),
     sendFromMinute: sendFromMinute(conversations.map((conversation) => localMinuteAt(conversation.updatedAt, timeZone))),
     checkedInToday: Boolean(await runByRunId(ctx, checkInRunId(learningProfile._id, localDate))),
-    ignoredInARow: await ignoredInARow(ctx, learningProfile._id, checkIns),
+    ignoredInARow: checkIns.slice(0, CHECK_INS_IGNORED_BEFORE_PAUSE).filter((run) => run.startedAt > activeAt).length,
     talkedToday: (conversations[0]?.updatedAt ?? 0) >= instantForLocal(localDate, 0, timeZone),
     standing,
     daysAway: active ? localDaysBetween(active, localDate) : null,
