@@ -17,7 +17,7 @@ import { COACH_STYLES } from '@shared/learning-profile/profile_options';
 import { isProfileEditSection, type ProfileEditSection } from '@/domains/learning-profile/profile-sections';
 import { Segmented } from '@/components/segmented';
 import { palette, type Appearance } from '@/theme/appearance';
-import { Button, CircleButton, Label, useColors } from '@/components/ui';
+import { CircleButton, Label, useColors } from '@/components/ui';
 import { uiLayout } from '@/theme/layout';
 import { space, type } from '@/theme/tokens';
 import { EditProfileSection } from '@/domains/learning-profile/profile-settings';
@@ -138,11 +138,12 @@ function SettingsList({ subpage, setSubpage }: { subpage?: Subpage; setSubpage: 
         <SettingsRow label="Finish setting up" onPress={() => router.replace('/onboarding')} />
       </SettingsGroup>}
 
-      {profile && <SettingsGroup title="How L2 talks" footer={`L2 writes first when you miss a Challenge day, a Challenge is about to end, or you've been away for a few days. Once a day at most, around when you usually talk, and never after you've practised that day.${pushAvailable ? ' Reply right from the notification.' : ''}`}>
+      {profile && <SettingsGroup title="How L2 talks">
         <SettingsRow label="Persona" value={coach?.title ?? 'Regular'} onPress={() => edit('coachStyle')} />
         <SettingsRow label="Voice" value={`${voice?.label ?? 'Default'} · ${speedLabels[speed]}`} onPress={() => open('voice')} />
-        <MessagesFromL2 learningProfileId={profile.learningProfileId} enabled={profile.l2CheckIns} onError={setError} />
       </SettingsGroup>}
+
+      {profile && <Notifications learningProfileId={profile.learningProfileId} enabled={profile.l2CheckIns} onError={setError} />}
 
       <SettingsGroup title="App">
         <SettingsRow label="Appearance">
@@ -236,7 +237,7 @@ function VoicePage({ profile }: { profile: NonNullable<ReturnType<typeof useL2>[
   </View>;
 }
 
-function MessagesFromL2({ learningProfileId, enabled, onError }: {
+function Notifications({ learningProfileId, enabled, onError }: {
   learningProfileId: Id<'learningProfiles'>; enabled: boolean; onError: (message: string) => void;
 }) {
   const save = useMutation(api.domains.learning_profile.interface.update);
@@ -250,21 +251,25 @@ function MessagesFromL2({ learningProfileId, enabled, onError }: {
     const subscription = AppState.addEventListener('change', state => { if (state === 'active') read(); });
     return () => { active = false; subscription.remove(); };
   }, []);
-  const blocked = enabled && permission === 'denied';
-  const askable = enabled && permission === 'undetermined';
-  return <SettingsRow label="Messages from L2" disabled={pending !== null}
-    detail={blocked ? 'Notifications for L2 are off in iOS Settings.' : askable ? 'They show on Home. Get them as notifications too?' : undefined}
-    toggle={{ value: pending ?? enabled, onChange: next => {
+  const askable = permission === 'undetermined';
+  return <SettingsGroup title={pushAvailable ? 'Notifications' : 'Messages'}
+    footer={`L2 writes first when you miss a Challenge day, a Challenge is about to end, or you've been away for a few days. Once a day at most, around when you usually talk, and never after you've practised that day.${pushAvailable ? ' Reply right from the notification.' : ''}`}>
+    {pushAvailable && <SettingsRow label="Allow notifications" value={permission === 'granted' ? 'On' : 'Off'} disabled={permission === 'unavailable'}
+      detail={askable ? 'Tap and your iPhone will ask you.' : permission === 'denied' ? 'Off for L2 in iPhone Settings. Tap to open them.' : undefined}
+      onPress={() => {
+        haptic('light');
+        if (!askable) openPushSettings();
+        else enablePush(register).then(setPermission).catch(() => onError('Could not turn on notifications. Try again.'));
+      }} />}
+    <SettingsRow label="Messages from L2" disabled={pending !== null} toggle={{ value: pending ?? enabled, onChange: next => {
       haptic('selection');
       setPending(next);
       save({ learningProfileId, l2CheckIns: next })
         .then(() => next ? enablePush(register).then(setPermission) : undefined)
         .catch(() => onError('Could not change messages from L2. Try again.'))
         .finally(() => setPending(null));
-    } }}>
-    {blocked ? <Button label="Open iOS Settings" variant="secondary" onPress={openPushSettings} />
-      : askable ? <Button label="Turn on notifications" variant="secondary" onPress={() => void enablePush(register).then(setPermission)} /> : null}
-  </SettingsRow>;
+    } }} />
+  </SettingsGroup>;
 }
 
 function AudioCache() {
